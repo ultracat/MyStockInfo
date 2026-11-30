@@ -8,6 +8,7 @@ import {
   investedAsOf,
   quantityBySymbol,
   excludeReceived,
+  sortUpcoming,
   upcomingMonthlyRows,
 } from '../src/calc/dividends';
 import type { DividendRecord, StoredTrade, UpcomingDividend } from '../src/types';
@@ -85,6 +86,22 @@ test('다가오는 배당: 받은 기록이 있는 것만 뺀다 — 같은 증�
   assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-19' }]).length, 0);
   assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-10' }]).length, 1);
   assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'B', paidDate: '2026-11-17' }]).length, 1, '다른 종목');
+});
+
+test('다가오는 배당 순서: 지급일(미정은 뒤) → 증권사 순서 → 계좌 → 종목명', () => {
+  const up = (p: Partial<UpcomingDividend>): UpcomingDividend =>
+    ({ status: 'estimated', broker: 'kb', accountId: 'a', symbol: 'A', name: 'A', currency: 'KRW', payDate: '2026-12-05', recordDate: null, quantity: 1, perShare: null, grossAmount: 1, tax: null, source: 'ksd-schedule', ...p }) as UpcomingDividend;
+  const out = sortUpcoming([
+    up({ accountId: 'b', payDate: '2026-12-01' }),
+    up({ accountId: 'a', payDate: null, name: '가' }),
+    up({ accountId: 'a', payDate: '2026-12-20', name: '나' }),
+    up({ accountId: 'a', payDate: '2026-12-20', name: '가' }),
+    up({ broker: 'toss', accountId: 'z', payDate: '2026-12-31' }),
+  ]);
+  assert.deepEqual(
+    out.map((i) => `${i.broker}/${i.accountId}/${i.payDate}/${i.name}`),
+    ['kb/b/2026-12-01/A', 'kb/a/2026-12-20/가', 'kb/a/2026-12-20/나', 'toss/z/2026-12-31/A', 'kb/a/null/가']
+  );
 });
 
 test('증권사별 줄: 달러가 있으면 원화/달러/합계(환산) 3줄, 배당은 지급월 환율, 투자금은 오늘 환율', () => {

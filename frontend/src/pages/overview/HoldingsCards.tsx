@@ -91,6 +91,7 @@ export function HoldingsCards({
         />
       </div>
 
+      <div id="ov-sector" className="section-anchor" />
       {sectorWeights === null && holdings.length > 0 ? (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>섹터 비중</h3>

@@ -80,6 +80,7 @@ export function TrendCards({
         <MonthlyInvestmentChart rows={monthlyAmountRows} />
       </div>
 
+      <div id="ov-networth" className="section-anchor" />
       <div className="card">
         <h3 style={{ marginTop: 0 }}>순자산 추이(기록 시작 이후)</h3>
         <Hint>

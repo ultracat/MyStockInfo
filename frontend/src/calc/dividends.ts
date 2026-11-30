@@ -125,6 +125,30 @@ export function excludeReceived(
   });
 }
 
+const accountCollator = new Intl.Collator('ko', { numeric: true });
+
+/** 다가오는 배당 목록의 지급일 묶음 키 — 화면이 이 값이 바뀌는 줄 위에 구분선을 긋는다(미정은 기준일, 둘 다 없으면 '미정'). */
+export const upcomingDateKey = (i: Pick<UpcomingDividend, 'payDate' | 'recordDate'>) => i.payDate ?? i.recordDate ?? '미정';
+
+/**
+ * 다가오는 배당 목록 순서 — **지급일 → 계좌**(증권사는 `BROKER_ORDER`, 같은 증권사는 계좌 id) → 종목명, 지급일 미정은 맨 뒤
+ * (2026-12-01 사용자 요청 — 같은 날 지급분 안에서 계좌끼리 모이게, 날짜가 바뀌는 곳은 화면이 구분선으로 표시).
+ */
+export function sortUpcoming(items: UpcomingDividend[]): UpcomingDividend[] {
+  const brokerRank = (b: BrokerId) => {
+    const i = BROKER_ORDER.indexOf(b);
+    return i < 0 ? BROKER_ORDER.length : i;
+  };
+  const dateOf = (i: UpcomingDividend) => i.payDate ?? i.recordDate ?? '9999-99-99';
+  return [...items].sort(
+    (a, b) =>
+      dateOf(a).localeCompare(dateOf(b)) ||
+      brokerRank(a.broker) - brokerRank(b.broker) ||
+      accountCollator.compare(a.accountId, b.accountId) ||
+      accountCollator.compare(a.name, b.name)
+  );
+}
+
 /** 다가오는 배당 한 건의 세후 추정 — 세금이 있으면(확정, ISA·연금의 원화 건은 0) 세전 − 세금, 없으면 국내 15.4%·미국 15% 원천징수 가정. */
 export function upcomingNet(i: Pick<UpcomingDividend, 'grossAmount' | 'tax' | 'currency'>): number {
   return i.tax !== null ? i.grossAmount - i.tax : i.grossAmount * (1 - (i.currency === 'USD' ? US_WITHHOLDING : KR_WITHHOLDING));

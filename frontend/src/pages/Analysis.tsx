@@ -19,6 +19,7 @@ import type { AccountTaxType, AccountTaxTypeEntry, BrokerId } from '../types';
 import { useOverviewData } from './overview/useOverviewData';
 import { BenchmarkCard, CostCard, DiversificationCard, RiskCard } from './analysis/AnalysisCards';
 import { SimulationCard } from './analysis/SimulationCard';
+import SectionNav from '../components/SectionNav';
 
 /**
  * 분석 — 벤치마크 대비 성과, 위험 지표, 분산 현황, 비용 분석, 은퇴·목표 시뮬레이션(calc/analysis.ts·simulation.ts).
@@ -110,11 +111,26 @@ export default function Analysis() {
         </div>
       ) : (
         <>
+          {/* 카드가 다섯 개라 화면이 길다 — 실현손익·배당금처럼 맨 위에 바로가기(2026-12-01 사용자 요청) */}
+          <SectionNav
+            items={[
+              { id: 'an-benchmark', label: '벤치마크 대비 성과' },
+              { id: 'an-risk', label: '위험 지표' },
+              { id: 'an-diversification', label: '분산 현황' },
+              { id: 'an-cost', label: '비용 분석' },
+              { id: 'an-simulation', label: '은퇴·목표 시뮬레이션' },
+            ]}
+          />
           {data.loadingClosePrices && <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>월별 종가를 받는 중입니다 — 성과·위험 지표가 곧 채워집니다.</p>}
+          <div id="an-benchmark" className="section-anchor" />
           <BenchmarkCard rows={benchRows} benchKeys={Object.keys(benches)} />
+          <div id="an-risk" className="section-anchor" />
           <RiskCard risk={risk} holdingRows={hRisk.rows} matrix={hRisk.matrix} />
+          <div id="an-diversification" className="section-anchor" />
           <DiversificationCard d={div} />
+          <div id="an-cost" className="section-anchor" />
           <CostCard rows={costs} />
+          <div id="an-simulation" className="section-anchor" />
           <SimulationCard currentKrw={div.totalKrw} planner={planner} onSave={update} />
         </>
       )}

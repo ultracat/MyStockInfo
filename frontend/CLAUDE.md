@@ -200,6 +200,8 @@ React + Vite 렌더러 UI (TypeScript). 라우터 라이브러리 없이 `App.ts
   `available:false`일 때 **카드 자리에 "한국투자증권 키를 등록하라"는 안내**를 그린다(사용자 요청 2026-11-16). 다가오는 배당의 미국 행은
   `currency: 'USD'`라 "국내"/"해외 (미국)" 두 묶음(`DividendSection`, 소제목 + 표 + 합계)으로 나눠 그린다 — 금액은 달러(`usdFmt`, 주당은
   `usd4dp`), 합계도 묶음마다 따로(환율로 합치지 않는다, 사용자 요청 2026-11-16).
+  줄 순서는 **지급일 → 계좌**(`calc/dividends.ts`의 `sortUpcoming` — 지급일(미정은 뒤) → 증권사 `BROKER_ORDER` → 계좌 → 종목명, 사용자 요청 2026-12-01). 지급일(`upcomingDateKey`)이
+  바뀌는 줄은 `tr.date-break`(위 테두리 2px `--series-1` 60%)로 날짜 묶음을 구분한다.
   비교 카드는 응답의 계좌(KIS `accountId`=`CANO-상품코드` 하나, NH `accountIds`=실전 계좌 전부)와 같은 계좌의 **KRW 매도 전부**
   (세금 유형 무관)를 앱 쪽 값으로 쓴다. NH 증권사 값은 종목별 기간 합계라 카드가 종목별로 합치는 방식과 그대로 맞는다.
   해외 카드는 KIS만(NH 해외 기간손익엔 종목코드가 없음).
@@ -424,7 +426,7 @@ React + Vite 렌더러 UI (TypeScript). 라우터 라이브러리 없이 `App.ts
   "증권사 · 계좌" 한 칸이면 `sub`로 증권사를 별칭 앞에. 조각은 `accountLabels.ts`의 `accountParts`, select 옵션처럼 한 줄인 곳은 그대로 `formatAccountOption`.
   쓰는 곳: 보유 종목(전체 계좌)·매매내역(전체)·배당 기록 목록(표시용 번호로 적힌 배당도 `resolveDividendAccountId`로 별칭을 찾음 — 예전엔 별칭만 보였다)·
   실현손익(전체)·다가오는 배당·ISA·연금 한도. 대시보드 상세 팝업의 계좌 행 제목은 한 줄 그대로.
-- **긴 화면 바로가기 `components/SectionNav.tsx`** + 카드 앞 `<div id=… className="section-anchor" />`(배당금·실현손익·설정).
+- **긴 화면 바로가기 `components/SectionNav.tsx`** + 카드 앞 `<div id=… className="section-anchor" />`(배당금·실현손익·설정·분석·대시보드 — 뒤 둘은 2026-12-01, 대시보드의 섹터·순자산 앵커는 `HoldingsCards`·`TrendCards` 안).
 - **차트 폭은 `useContainerWidth()`(콜백 ref + ResizeObserver)** — 예전엔 480px 고정이라 넓은 카드의 절반만 썼다. ⚠ 콜백 ref인 이유: 차트가 데이터 없을 땐 상자 없이
   안내만 그리다 나중에 상자를 그려서, useRef + 마운트 effect는 상자를 놓쳤다(순자산 추이가 계속 480px). 숨긴 화면(폭 0)이면 직전 값을 둔다. 막대가 30px보다 가늘면
   막대 위 숫자를 빼고 라벨을 건너뛴다(DividendsChart). 순자산 추이는 0원이 아니라 기록 범위로 그리고 금액 눈금을 단다.

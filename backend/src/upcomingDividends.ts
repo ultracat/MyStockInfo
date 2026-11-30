@@ -333,8 +333,16 @@ export function itemsFromSnapshot(
   const usCal = usMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30));
   // 국내: 휴장일 표(설·추석 등, 12개월 예상까지) 위에 KIS 국내휴장일조회 값을 덮는다(받은 날짜는 KIS가 정본, 2026-11-18)
   const krCal: BusinessDays = { ...krMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30)), ...snap.krCalendar };
+  // 같은 증권사·계좌·종목의 보유 행은 수량을 합쳐 한 번만 계산한다 — IRP처럼 한 종목을 메모(개인·회사 납입)로 나눈 행이 같은 날짜의
+  // 배당 줄을 둘로 만들던 것(2026-12-01 사용자 요청). 지급일이 다른 배당은 그대로 따로 둔다.
+  const merged = new Map<string, HoldingRow>();
   for (const h of holdings) {
     if (h.quantity <= 0) continue;
+    const k = `${h.broker}|${h.accountId}|${h.symbol}|${h.currency}`;
+    const prev = merged.get(k);
+    merged.set(k, prev ? { ...prev, quantity: prev.quantity + h.quantity } : h);
+  }
+  for (const h of merged.values()) {
     const usd = h.currency === 'USD';
     const plans = usd ? usPlans : krPlans;
     if (!plans.has(h.symbol)) {

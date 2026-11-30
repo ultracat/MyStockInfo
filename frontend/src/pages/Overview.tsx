@@ -14,6 +14,7 @@ import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
 import { useOverviewData } from './overview/useOverviewData';
 import { FxEffectCard, LookThroughCard } from './overview/InsightCards';
+import SectionNav from '../components/SectionNav';
 
 /**
  * 대시보드 — 전체 브로커/계좌를 한데 합친 요약 화면. 다른 화면들(보유 종목/배당금/
@@ -92,6 +93,20 @@ export default function Overview() {
         </div>
       </div>
 
+      {/* 카드가 많아 화면이 길다 — 분석·실현손익처럼 맨 위에 바로가기(2026-12-01 사용자 요청). 섹터·순자산 앵커는 카드 컴포넌트 안에 있다 */}
+      <SectionNav
+        items={[
+          { id: 'ov-holdings', label: '보유종목 비중' },
+          { id: 'ov-sector', label: '섹터 비중' },
+          { id: 'ov-dividends', label: '배당금' },
+          // 달러 보유가 없으면 이 카드를 그리지 않는다(FxEffectCard) — 바로가기도 뺀다
+          ...(holdings.some((h) => h.currency === 'USD' && h.quantity > 0) ? [{ id: 'ov-fx', label: '주가·환율 효과' }] : []),
+          { id: 'ov-etf', label: 'ETF 실질 비중' },
+          { id: 'ov-returns', label: '수익률' },
+          { id: 'ov-networth', label: '순자산 추이' },
+        ]}
+      />
+
       {data.unconvertedUsdHoldings && (
         <div className="notice">
           USD 보유종목이 있지만 환율을 가져오지 못해 일부 합계에서 제외됩니다. 설정 화면에서 USD/KRW 환율을
@@ -137,6 +152,7 @@ export default function Overview() {
         </div>
       </div>
 
+      <div id="ov-holdings" className="section-anchor" />
       <HoldingsCards
         holdings={holdings}
         accountLabels={accountLabels}
@@ -144,6 +160,7 @@ export default function Overview() {
         toKrw={toKrw}
         whenActive={data.whenActive}
       />
+      <div id="ov-dividends" className="section-anchor" />
       <DividendCards
         year={year}
         onYearChange={setYear}
@@ -155,8 +172,11 @@ export default function Overview() {
         rateFor={dividendFxRateFor}
         qtyBySymbol={qtyBySymbol}
       />
+      <div id="ov-fx" className="section-anchor" />
       <FxEffectCard holdings={holdings} trades={trades} currentFx={toKrw(1, 'USD')} />
+      <div id="ov-etf" className="section-anchor" />
       <LookThroughCard holdings={holdings} toKrw={toKrw} />
+      <div id="ov-returns" className="section-anchor" />
       <TrendCards
         monthlyReturnRows={monthlyReturnRows}
         monthlyAmountRows={monthlyAmountRows}

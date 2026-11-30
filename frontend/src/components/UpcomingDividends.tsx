@@ -7,6 +7,7 @@ import { krw, localToday, usd4dp, usdFmt } from '../format';
 import CollapseToggle from './CollapseToggle';
 import Hint from './Hint';
 import StockCell from './StockCell';
+import { sortUpcoming, upcomingDateKey } from '../calc/dividends';
 
 // 다가오는 배당(백엔드 upcomingDividends.ts) — 한국투자증권 키로만 만든다. 키가 없으면(`available:false`) 카드 자리에
 // "한국투자증권 API 키를 등록하면 보인다"는 안내만 그린다.
@@ -55,8 +56,9 @@ export default function UpcomingDividends({
       </div>
     );
   }
-  const domestic = (items ?? []).filter((i) => i.currency !== 'USD');
-  const overseas = (items ?? []).filter((i) => i.currency === 'USD');
+  const sorted = sortUpcoming(items ?? []);
+  const domestic = sorted.filter((i) => i.currency !== 'USD');
+  const overseas = sorted.filter((i) => i.currency === 'USD');
 
   return (
     <div className="card">
@@ -91,7 +93,7 @@ export default function UpcomingDividends({
             보유해야 받음). <strong>추정</strong>은 아직 일정이 없거나 금액이 미정인 배당을, 매주·매달·분기처럼 일정하게 주는
             종목의 지난 일정으로 짐작한 것입니다(주당 금액은 최근 3회의 중간값, 기준일이 휴일이면 직전 영업일, 지급일은 지난 일정처럼 기준일 뒤 몇 영업일 —
             미국 종목은 미국 증시 정기 휴장일 기준). 확정은 앞으로 120일, 예상·추정은 <strong>이번 달 지급분까지만</strong>{' '}
-            보여 줍니다. 금액은 세전이고(미국 배당은 현지 원천징수 15% 전), 국내는 원화·해외는 달러로 따로 합계를 냅니다.
+            보여 줍니다. 줄은 <strong>지급일 순</strong>, 같은 날은 계좌별로 모으고 날짜가 바뀌는 곳에 굵은 선을 긋습니다. 금액은 세전이고(미국 배당은 현지 원천징수 15% 전), 국내는 원화·해외는 달러로 따로 합계를 냅니다.
             배당 일정은 <strong>하루 한 번</strong> 새로 받아 저장해 두고(그사이엔 저장된 일정 × 지금 보유 수량), 새로 산 종목은
             바로 받아 더합니다 — 지금 다시 받으려면 <strong>새로고침</strong>.
           </Hint>
@@ -156,7 +158,10 @@ function DividendSection({
             </thead>
             <tbody>
               {rows.map((i, idx) => (
-                <tr key={`${i.broker}:${i.accountId}:${i.symbol}:${i.recordDate}:${idx}`}>
+                <tr
+                  key={`${i.broker}:${i.accountId}:${i.symbol}:${i.recordDate}:${idx}`}
+                  className={idx > 0 && upcomingDateKey(rows[idx - 1]) !== upcomingDateKey(i) ? 'date-break' : undefined}
+                >
                   <td>
                     {i.payDate ?? '미정'}
                     {i.payDate === today && <span className="today-badge">오늘 지급</span>}

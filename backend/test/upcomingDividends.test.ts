@@ -204,6 +204,24 @@ test('itemsFromSnapshot: 저장된 일정에 지금 보유 수량을 곱한다(�
   assert.equal(more[0].grossAmount, Math.round(p.perShare * 20));
 });
 
+test('itemsFromSnapshot: 같은 계좌·종목을 메모로 나눈 보유 행은 수량을 합쳐 한 줄, 다른 계좌는 따로', () => {
+  const snap = { confirmed: [], krCalendar: {}, kr: { '111110': monthly }, us: {} };
+  const [p] = planSymbolDividends(monthly, '2026-11-16', '2026-11-30');
+  const items = itemsFromSnapshot(
+    snap,
+    [holding('kb', 'irp', '111110', 6), holding('kb', 'irp', '111110', 4), holding('kb', 'other', '111110', 3)],
+    '2026-11-16',
+    ''
+  );
+  assert.deepEqual(
+    items.map((i) => [i.accountId, i.quantity, i.grossAmount]),
+    [
+      ['irp', 10, Math.round(p.perShare * 10)],
+      ['other', 3, Math.round(p.perShare * 3)],
+    ]
+  );
+});
+
 test('itemsFromSnapshot: 저장본에 없는 종목·수량 0은 빼고, 확정 건은 지급일 당일까지 남기고 지난 건은 거른다', () => {
   const snap = {
     confirmed: [

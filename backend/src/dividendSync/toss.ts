@@ -1,5 +1,4 @@
-import { fetchTossDividendCandidates, toHeldShareClass } from '../../brokers/src/toss/tossDividendSync';
-import type { DividendSyncKind } from '../../brokers/src/types';
+import { fetchTossDividendCandidates, toHeldShareClass, type DividendSyncKind } from '../../brokers/src';
 import { listDividends, replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import { listAccountLabels } from '../db/accountLabels';
 import { listHoldings } from '../db/holdingsStore';

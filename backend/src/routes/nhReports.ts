@@ -1,9 +1,6 @@
 import { Router } from 'express';
-import { fetchNhAccounts, fetchNhDomesticTradingPnl, isNhConfigured } from '../../brokers/src/nh/nhClient';
+import { fetchNhAccounts, fetchNhDomesticTradingPnl, isNhConfigured, nhDomesticSymbol, nhNum, withCache, handleBrokerApiError } from '../../brokers/src';
 import { getNhCashFlows } from '../cashFlows/nh';
-import { nhDomesticSymbol, nhNum } from '../../brokers/src/nh/nhMappers';
-import { withCache } from '../../brokers/src/responseCache';
-import { handleBrokerApiError } from '../../brokers/src/errors';
 
 export const nhReportsRouter = Router();
 

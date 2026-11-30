@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../src/server';
-import { API_BROKER_IDS } from '../brokers/src/types';
+import { API_BROKER_IDS } from '../brokers/src';
 
 // 증권사 모듈이 API 증권사 id만 알게 된 뒤에도(ApiBrokerId), 설정 화면이 받는 응답은 CSV 전용 증권사(삼성·미래에셋)까지 같은 키로 준다.
 test('GET /api/settings/credential-fields: API 증권사 키 + samsung·mirae는 빈 목록', async () => {

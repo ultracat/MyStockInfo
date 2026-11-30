@@ -1,7 +1,9 @@
 import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { classifyKisRights } from '../brokers/src/kis/kisDividendSync';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { classifyLedgerDividends } from '../brokers/src/xingFamily';
 import { isTaxDeferredAccount, upsertAccountTaxType } from '../src/db/accountTaxTypes';
 

@@ -1,10 +1,16 @@
 import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyTossTransactions, toHeldShareClass, TAX_REFUND_MEMO } from '../brokers/src/toss/tossDividendSync';
+import { toHeldShareClass } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { classifyTossTransactions, TAX_REFUND_MEMO } from '../brokers/src/toss/tossDividendSync';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { classifyKisRights } from '../brokers/src/kis/kisDividendSync';
-import type { TossTransaction } from '../brokers/src/toss/tossClient';
-import type { KisPeriodRight } from '../brokers/src/kis/kisClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { type TossTransaction } from '../brokers/src/toss/tossClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { type KisPeriodRight } from '../brokers/src/kis/kisClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { KIS_LIVE_FIELDS } from '../brokers/src/kis/kisSpec.gen';
 import { addDividend, listDividends, replaceSyncedDividends } from '../src/db/dividends';
 import { setCredentialFields } from '../src/credentials';

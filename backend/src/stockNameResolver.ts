@@ -1,7 +1,5 @@
 import { getCachedStockName, cacheStockName } from './db/stockNames';
-import { displayNameOf, fetchTossPrices, fetchTossStockInfo, isTossConfigured } from '../brokers/src/toss/tossClient';
-import { fetchKisDomesticPrice, fetchKisStockName, isKisConfigured } from '../brokers/src/kis/kisClient';
-import { fetchKbStockName, isKbConfigured } from '../brokers/src/kb/kbClient';
+import { displayNameOf, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '../brokers/src';
 
 const KR_SYMBOL_RE = /^\d{6}$/;
 

@@ -1,7 +1,9 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { checkDrift, describeResponse, observeResponses, noteResponse } from '../brokers/src/responseShape';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { tossPathTemplate } from '../brokers/src/toss/tossCore';
 
 // 증권사 공통 응답 모양(brokers/responseShape.ts) — 본문 모양이 증권사마다 달라도(중첩·최상위 요약·봉투) 블록이 맞게 나뉘고,

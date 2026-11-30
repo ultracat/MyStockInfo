@@ -4,20 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
+import { mapKiwoomDomesticRealized, summarizeKiwoomCashFlows } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../brokers/src/kiwoom/kiwoomClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { kiwoomAdapter } from '../brokers/src/kiwoom/kiwoomAdapter';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { classifyKiwoomDividends, kiwoomFlowDirection, kwNum, kwSymbol, mapKiwoomDomesticPositions, mapKiwoomTrades, mapKiwoomUsPositions } from '../brokers/src/kiwoom/kiwoomMappers';
 import { syncKiwoomDividends } from '../src/dividendSync/kiwoom';
-import {
-  classifyKiwoomDividends,
-  kiwoomFlowDirection,
-  kwNum,
-  kwSymbol,
-  mapKiwoomDomesticPositions,
-  mapKiwoomDomesticRealized,
-  mapKiwoomTrades,
-  mapKiwoomUsPositions,
-  summarizeKiwoomCashFlows,
-} from '../brokers/src/kiwoom/kiwoomMappers';
 import { listDividends } from '../src/db/dividends';
 
 // 키움증권 — 실키 없이 도는 테스트. 응답은 **공식 명세(kiwoom_api_spec.json)의 응답 예시**를 그대로 쓴다

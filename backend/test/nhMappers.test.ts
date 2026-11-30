@@ -1,17 +1,10 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  mapNhDomesticPosition,
-  mapNhDomesticTrades,
-  mapNhOverseasPosition,
-  mapNhOverseasTrades,
-  nhDomesticSymbol,
-  nhNum,
-  nhTradeSide,
-  classifyNhDomesticDividends,
-  classifyNhOverseasDividends,
-} from '../brokers/src/nh/nhMappers';
+import { nhDomesticSymbol, nhNum } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { mapNhDomesticPosition, mapNhDomesticTrades, mapNhOverseasPosition, mapNhOverseasTrades, nhTradeSide, classifyNhDomesticDividends, classifyNhOverseasDividends } from '../brokers/src/nh/nhMappers';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { hasNextPage, rowsOf } from '../brokers/src/nh/nhClient';
 
 // 가짜 응답은 www.nhplug.com/openapi-docs 명세(2026-11-06)의 필드명 그대로다 — 값은 지어낸 것.

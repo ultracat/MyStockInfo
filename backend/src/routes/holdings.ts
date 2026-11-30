@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { getAdapter } from '../../brokers/src/registry';
-import type { BrokerId } from '../brokerIds';
-import { handleBrokerApiError } from '../../brokers/src/errors';
+import { handleBrokerApiError } from '../../brokers/src';
+import { getBrokerAdapter, type BrokerId } from '../brokerIds';
 import { replaceSnapshot } from '../db/holdingsStore';
 
 export const holdingsRouter = Router();
@@ -11,7 +10,7 @@ holdingsRouter.get('/:broker/:accountId', async (req, res) => {
   const { accountId } = req.params;
   const forceRefresh = req.query.refresh === 'true';
   try {
-    const adapter = getAdapter(broker);
+    const adapter = getBrokerAdapter(broker);
     if (!adapter.isConfigured()) {
       return res.status(409).json({ error: `${adapter.displayName} API 키가 설정되지 않았습니다.` });
     }

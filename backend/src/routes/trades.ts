@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { getAdapter } from '../../brokers/src/registry';
-import type { BrokerId } from '../brokerIds';
-import { handleBrokerApiError } from '../../brokers/src/errors';
+import { handleBrokerApiError } from '../../brokers/src';
+import { getBrokerAdapter, type BrokerId } from '../brokerIds';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
 
@@ -20,7 +19,7 @@ tradesRouter.get('/:broker/:accountId', async (req, res) => {
   }
 
   try {
-    const adapter = getAdapter(broker);
+    const adapter = getBrokerAdapter(broker);
     if (!adapter.isConfigured()) {
       return res.status(409).json({ error: `${adapter.displayName} API 키가 설정되지 않았습니다.` });
     }

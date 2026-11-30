@@ -3,16 +3,24 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { resetBrokersConfigForTest } from '../brokers/src/config';
-import { setCredentialFields } from '../src/credentials';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { credentialKeyHash } from '../brokers/src/tokenManager';
-import { SecretJsonStore } from '../src/secretJsonStore';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { kisGet } from '../brokers/src/kis/kisCore';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { kbPost } from '../brokers/src/kb/kbClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { nhPost } from '../brokers/src/nh/nhClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { kiwoomPost } from '../brokers/src/kiwoom/kiwoomClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { lsPost } from '../brokers/src/ls/lsClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { dbPost } from '../brokers/src/db/dbClient';
+import { setCredentialFields } from '../src/credentials';
+import { SecretJsonStore } from '../src/secretJsonStore';
 
 // 증권사 모듈에 주입한 저장소(brokerSetup.ts)가 예전과 같은 파일 이름·봉투 형식으로 토큰을 읽고 쓰는지 고정한다.
 

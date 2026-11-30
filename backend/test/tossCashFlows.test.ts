@@ -1,8 +1,10 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
-import type { TossTransaction } from '../brokers/src/toss/tossClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { type TossTransaction } from '../brokers/src/toss/tossClient';
 
 const tx = (o: Partial<TossTransaction>): TossTransaction => ({
   transactionType: 'DEPOSIT', marketCountry: 'KR', currency: 'KRW', symbol: null, assetClass: null, isinCode: null,

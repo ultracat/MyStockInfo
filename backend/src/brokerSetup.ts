@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { configureBrokers, isBrokersConfigured } from '../brokers/src/config';
+import { configureBrokers, isBrokersConfigured } from '../brokers/src';
 import { getCredentialFields, hasCredential } from './credentials';
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';

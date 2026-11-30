@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends } from '../src/upcomingDividends';
 import type { UpcomingDividend } from '../src/upcomingDividends';
-import type { KisOverseasIceRight, KisOverseasPeriodRight } from '../brokers/src/kis/kisClient';
+import { type KisOverseasIceRight, type KisOverseasPeriodRight } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { KIS_LIVE_FIELDS } from '../brokers/src/kis/kisSpec.gen';
 
 // 예탁원 배당일정(HHKDB669102C0) 행 — 기준일은 YYYYMMDD, 지급일은 YYYY/MM/DD로 온다(2026-11-10 실측). 값은 지어낸 것.

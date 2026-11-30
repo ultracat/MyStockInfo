@@ -25,7 +25,7 @@ export interface TossCandle {
  * 2026-08-17) — `/api/v1/prices`처럼 계좌 무관, KR/US 심볼 공통. 한 번에 최대
  * 200봉까지만 주므로(`count`), 여러 달치가 필요하면 `before`(직전 응답의
  * `nextBefore`)로 과거로 페이지네이션한다. `interval`은 `1d`(일봉)만 쓴다 —
- * 월봉 자체는 API에 없어서, 일봉을 모아 이 파일 아래 `fetchTossMonthlyClosePrices`가
+ * 월봉 자체는 API에 없어서, 일봉을 모아 앱의 `fetchTossMonthlyClosePrices`(src/tossMonthlyClose.ts)가
  * 달마다 마지막 거래일 종가를 직접 뽑는다.
  */
 // 이미 지나간 달의 종가는 다시 바뀌지 않는다(오늘이 속한 달의 봉만 장중에

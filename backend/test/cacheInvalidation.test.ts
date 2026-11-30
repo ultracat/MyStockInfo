@@ -1,8 +1,7 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { invalidateCacheByPrefix, withCache } from '../brokers/src/responseCache';
-import { invalidateBrokerTokens } from '../brokers/src/tokenManager';
+import { invalidateCacheByPrefix, withCache, invalidateBrokerTokens } from '../brokers/src';
 
 // 자격증명을 바꾸거나 지우면(invalidateBrokerTokens) 그 증권사의 응답 캐시도 버린다 — 이전 키로 받은 보유·잔고가
 // 최대 30초 동안 새 키 화면에 나오던 것.

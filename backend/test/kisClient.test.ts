@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
-import { KisApiError, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../brokers/src/kis/kisClient';
+import { fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { KisApiError } from '../brokers/src/kis/kisClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { kisAdapter } from '../brokers/src/kis/kisAdapter';
 
 // 한국투자증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.

@@ -1,11 +1,5 @@
 import { KNOWN_BROKERS } from './knownBrokers';
-import { getKbLinkedAccountId, isKbConfigured } from '../brokers/src/kb/kbClient';
-import { isTossConfigured } from '../brokers/src/toss/tossClient';
-import { isKisConfigured } from '../brokers/src/kis/kisClient';
-import { isNhConfigured } from '../brokers/src/nh/nhClient';
-import { isKiwoomConfigured } from '../brokers/src/kiwoom/kiwoomClient';
-import { isLsConfigured } from '../brokers/src/ls/lsClient';
-import { isDbConfigured } from '../brokers/src/db/dbClient';
+import { getKbLinkedAccountId, isKbConfigured, isTossConfigured, isKisConfigured, isNhConfigured, isKiwoomConfigured, isLsConfigured, isDbConfigured } from '../brokers/src';
 import type { BrokerId } from './brokerIds';
 
 /** holdings.json/trades.json의 행은 두 종류다 — (1) 실시간 조회(write-through)와

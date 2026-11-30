@@ -1,5 +1,5 @@
 import type { BrokerId } from './brokerIds';
-import type { DividendSyncKind } from '../brokers/src/types';
+import { type DividendSyncKind } from '../brokers/src';
 
 export type { DividendSyncKind };
 

@@ -4,25 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
-import {
-  fetchTossAccounts,
-  fetchTossBuyingPower,
-  fetchTossExchangeRate,
-  fetchTossHoldings,
-  fetchTossIndicatorDailyCandles,
-  fetchTossMarketCalendar,
-  fetchTossOrders,
-  fetchTossPrices,
-  fetchTossSectorEtfs,
-  fetchTossSectorStocks,
-  fetchTossSectors,
-  fetchTossStockInfo,
-  fetchTossStockWarnings,
-  fetchTossTransactions,
-} from '../brokers/src/toss/tossClient';
-import { fetchTossMonthlyClosePrices } from '../src/tossMonthlyClose';
+import { fetchTossExchangeRate, fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossPrices, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockInfo, fetchTossStockWarnings } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { fetchTossAccounts, fetchTossBuyingPower, fetchTossHoldings, fetchTossOrders, fetchTossTransactions } from '../brokers/src/toss/tossClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { classifyTossTransactions } from '../brokers/src/toss/tossDividendSync';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
+import { fetchTossMonthlyClosePrices } from '../src/tossMonthlyClose';
 
 // 토스증권 — **공식 명세(openapi.json)의 응답 예시**를 그대로 가짜 서버 응답으로 써서, 클라이언트가 명세가 보여 주는 모든
 // 경우(빈 목록·미국 종목만·다음 페이지 있음 등)를 예외 없이 읽고 숫자로 바꾸는지 본다. 예시는 `npm run spec:update`가

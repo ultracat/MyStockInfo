@@ -1,5 +1,4 @@
-import { fetchDbDividendCandidates } from '../../brokers/src/db/dbDividendSync';
-import type { DividendSyncKind } from '../../brokers/src/types';
+import { fetchDbDividendCandidates, type DividendSyncKind } from '../../brokers/src';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import { isTaxDeferredAccount } from '../db/accountTaxTypes';
 import type { DividendSyncResult } from '../dividendSyncTypes';

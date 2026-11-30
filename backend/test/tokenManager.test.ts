@@ -4,8 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { clearCredential, setCredentialFields } from '../src/credentials';
-import { createTokenManager, credentialKeyHash, invalidateBrokerTokens } from '../brokers/src/tokenManager';
+import { invalidateBrokerTokens } from '../brokers/src';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
+import { createTokenManager, credentialKeyHash } from '../brokers/src/tokenManager';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { tossFetch } from '../brokers/src/toss/tossClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { kisGet } from '../brokers/src/kis/kisClient';
 
 // 공용 토큰 관리자(brokers/tokenManager.ts) — 2026-11-26 리뷰에서 나온 세 가지를 고정한다:

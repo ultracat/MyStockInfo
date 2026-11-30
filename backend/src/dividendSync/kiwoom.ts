@@ -1,5 +1,4 @@
-import { fetchKiwoomDividendCandidates } from '../../brokers/src/kiwoom/kiwoomDividendSync';
-import type { DividendSyncKind } from '../../brokers/src/types';
+import { fetchKiwoomDividendCandidates, type DividendSyncKind } from '../../brokers/src';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 

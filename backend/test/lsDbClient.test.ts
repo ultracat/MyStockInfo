@@ -4,14 +4,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { lsAdapter } from '../brokers/src/ls/lsAdapter';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { LsApiError } from '../brokers/src/ls/lsClient';
-import { syncLsDividends } from '../src/dividendSync/ls';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { dbAdapter } from '../brokers/src/db/dbAdapter';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { DbApiError } from '../brokers/src/db/dbClient';
-import { syncDbDividends } from '../src/dividendSync/db';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { classifyDbOverseasDividends } from '../brokers/src/db/dbDividendSync';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { krSymbol, xNum } from '../brokers/src/xingFamily';
+import { syncLsDividends } from '../src/dividendSync/ls';
+import { syncDbDividends } from '../src/dividendSync/db';
 import { listDividends } from '../src/db/dividends';
 
 // LS증권·DB증권 — 실키 없이 도는 테스트(2026-11-17, 두 회사 모두 실키 미확인). LS 응답은 **공식 TR 가이드의 응답 예시**

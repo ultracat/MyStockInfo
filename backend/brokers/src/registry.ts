@@ -21,9 +21,8 @@ const registry: Partial<Record<ApiBrokerId, BrokerAdapter>> = {
   db: dbAdapter,
 };
 
-/** `broker`는 문자열로 받는다 — API 어댑터가 없는 id(CSV 전용 증권사·알 수 없는 값)는 던진다. */
-export function getAdapter(broker: string): BrokerAdapter {
-  const adapter = (registry as Record<string, BrokerAdapter | undefined>)[broker];
+export function getAdapter(broker: ApiBrokerId): BrokerAdapter {
+  const adapter = registry[broker];
   if (!adapter) {
     throw new Error(`지원하지 않는 증권사입니다: ${broker}`);
   }

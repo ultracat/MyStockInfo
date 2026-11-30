@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { cacheStockName, getCachedStockName } from '../db/stockNames';
-import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '../../brokers/src/toss/tossClient';
-import { handleBrokerApiError } from '../../brokers/src/errors';
+import { displayNameOf, fetchTossStockInfo, isTossConfigured, handleBrokerApiError } from '../../brokers/src';
 
 export const stockInfoRouter = Router();
 

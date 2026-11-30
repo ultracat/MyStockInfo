@@ -1,6 +1,6 @@
 import { APP_VERSION } from './generated/appInfo';
 import { getSettings } from './db/settings';
-import { fetchWithTimeout } from '../brokers/src/util/fetchWithTimeout';
+import { fetchWithTimeout } from '../brokers/src/util';
 
 // 새 버전 알림(2026-11-16) — 자동 업데이트는 코드 서명이 있어야 안전해서 아직 없다. 대신 GitHub 공개 릴리스 API로 최신
 // 버전만 확인해 화면에 "새 버전이 나왔습니다"를 띄운다(설치는 사용자가 릴리스 페이지에서). 보안 수정이 기존 사용자에게

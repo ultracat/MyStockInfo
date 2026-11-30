@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { checkKisDrift, describeKisResponse, mergeKisShapes, valueKind } from '../brokers/src/kis/kisResponseShape';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { KIS_LIVE_FIELDS } from '../brokers/src/kis/kisSpec.gen';
 
 // KIS API 검증 묶음(scripts/kis-verify.cjs, backend/CLAUDE.md "KIS API 검증 묶음")의 순수 부분 — 응답 모양 추출(값을 남기지 않음),

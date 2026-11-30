@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import * as store from './store';
 import { getGoogleClientCredentials, hasGoogleClientCredentials } from './clientCredentials';
 // 요청마다 15초 제한 — 응답이 없으면 로그인 콜백·Sheets 내보내기가 끝없이 멈춘다(2026-11-26).
-import { fetchWithTimeout } from '../../brokers/src/util/fetchWithTimeout';
+import { fetchWithTimeout } from '../../brokers/src/util';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';

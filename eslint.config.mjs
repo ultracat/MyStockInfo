@@ -30,6 +30,40 @@ export default tseslint.config(
     },
   },
   {
+    // 증권사 모듈 경계(2026-11-30) — 앱은 `brokers/src`(index)와 `brokers/src/util`로만 가져온다. 내부 파일을 직접 가져오면 오류.
+    // electron은 `@mystock/backend/dist/brokers/src/util`로 util 입구를 쓴다. scripts/**는 dist 경로 require라 린트 밖(예외).
+    files: ['backend/src/**/*.ts', 'backend/test/**/*.ts', 'electron/src/**/*.ts'],
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/brokers/src/*', '!**/brokers/src/util', '!**/brokers/src/index', '!**/brokers/src/index.js', '**/brokers/src/*/**'],
+              message: '증권사 코드는 brokers/src(index)나 brokers/src/util로만 가져온다 — backend/brokers/CLAUDE.md',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // 증권사 자신의 테스트 — 내부 파일은 봐도 되지만 앱 코드(backend/src)는 가져오지 않는다(증권사 모듈이 앱을 모르게).
+    files: ['backend/brokers/test/**/*.ts'],
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['../../src', '../../src/**', '**/backend/src/**'], message: '증권사 테스트는 앱(backend/src)을 가져오지 않는다 — backend/brokers/CLAUDE.md' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // 화면(React) — 훅 호출 규칙은 오류, 의존성 배열은 경고(코드에 이유를 단 예외 주석이 이미 있다).
     files: ['frontend/src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },

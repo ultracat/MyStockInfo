@@ -1,8 +1,7 @@
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
-import type { BrokerId } from './brokerIds';
+import { invalidateTokensFor, type BrokerId } from './brokerIds';
 import { ensureBrokersConfigured } from './brokerSetup';
-import { invalidateBrokerTokens } from '../brokers/src/tokenManager';
 import { getSecureStorageState, openJson, sealJson, type StoredEnvelope } from './secureStorage';
 
 // 봉투 형식·암호화 가능 여부 판단은 secureStorage.ts가 한다(google/store.ts와 공용).
@@ -30,7 +29,7 @@ export async function setCredentialFields(broker: BrokerId, fields: Record<strin
   // 토큰 관리자가 앱키 해시로 다른 키의 토큰을 거른다.
   if (changed) {
     ensureBrokersConfigured();
-    invalidateBrokerTokens(broker);
+    invalidateTokensFor(broker);
   }
 }
 
@@ -106,7 +105,7 @@ export function clearCredential(broker: BrokerId): void {
   });
   // 키를 지우면 그 키로 받은 접속 토큰도 메모리·디스크에서 지운다(brokers/tokenManager.ts).
   ensureBrokersConfigured();
-  invalidateBrokerTokens(broker);
+  invalidateTokensFor(broker);
 }
 
 export function listConfiguredBrokers(): BrokerId[] {

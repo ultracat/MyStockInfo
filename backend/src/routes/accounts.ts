@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { getAdapter } from '../../brokers/src/registry';
+import { handleBrokerApiError } from '../../brokers/src';
 import { KNOWN_BROKERS } from '../knownBrokers';
-import type { BrokerId } from '../brokerIds';
-import { handleBrokerApiError } from '../../brokers/src/errors';
+import { getBrokerAdapter, type BrokerId } from '../brokerIds';
 
 export const accountsRouter = Router();
 
@@ -18,7 +17,7 @@ accountsRouter.get('/', (_req, res) => {
     }
     let configured = false;
     try {
-      configured = getAdapter(b.id).isConfigured();
+      configured = getBrokerAdapter(b.id).isConfigured();
     } catch (err) {
       console.error(`[${b.id}] isConfigured() threw:`, err);
     }
@@ -33,7 +32,7 @@ accountsRouter.get('/:broker', async (req, res) => {
   // ?paper=true — 모의투자 계좌도(보유·매매 화면의 계좌 선택용). 합계를 내는 화면은 붙이지 않는다.
   const includePaper = req.query.paper === 'true';
   try {
-    const adapter = getAdapter(broker);
+    const adapter = getBrokerAdapter(broker);
     if (!adapter.isConfigured()) {
       return res.status(409).json({ error: `${adapter.displayName} API 키가 설정되지 않았습니다.` });
     }

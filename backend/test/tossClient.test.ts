@@ -2,7 +2,9 @@ import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { setCredentialFields } from '../src/credentials';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { TossApiError, fetchTossTransactions } from '../brokers/src/toss/tossClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { tossAdapter } from '../brokers/src/toss/tossAdapter';
 
 // 토스증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.

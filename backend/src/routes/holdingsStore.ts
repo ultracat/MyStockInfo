@@ -6,7 +6,7 @@ import {
   type UpsertHoldingInput,
 } from '../db/holdingsStore';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
-import { isTossConfigured } from '../../brokers/src/toss/tossClient';
+import { isTossConfigured } from '../../brokers/src';
 import { BROKER_IDS } from '../knownBrokers';
 import { loadSyncOwnership } from '../rowOwnership';
 import type { ImportResult } from './importResult';

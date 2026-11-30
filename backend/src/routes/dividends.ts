@@ -10,10 +10,8 @@ import {
   type NewDividendInput,
 } from '../db/dividends';
 import { cacheStockName } from '../db/stockNames';
-import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '../../brokers/src/toss/tossClient';
-import { handleBrokerApiError } from '../../brokers/src/errors';
+import { displayNameOf, fetchTossStockInfo, isTossConfigured, handleBrokerApiError, isKisConfigured } from '../../brokers/src';
 import { resolveStockNames } from '../stockNameResolver';
-import { isKisConfigured } from '../../brokers/src/kis/kisClient';
 import { getUpcomingDividends } from '../upcomingDividends';
 import { syncAllDividends } from '../dividendSyncAll';
 import type { ImportResult } from './importResult';

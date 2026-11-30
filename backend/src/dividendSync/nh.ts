@@ -1,5 +1,4 @@
-import { fetchNhDividendCandidates } from '../../brokers/src/nh/nhDividendSync';
-import type { DividendSyncKind } from '../../brokers/src/types';
+import { fetchNhDividendCandidates, type DividendSyncKind } from '../../brokers/src';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 

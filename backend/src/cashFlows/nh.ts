@@ -1,5 +1,4 @@
-import { fetchNhCashFlows, type NhAccountCashFlowsBase } from '../../brokers/src/nh/nhCashFlows';
-import type { FetchOpts } from '../../brokers/src/types';
+import { fetchNhCashFlows, type NhAccountCashFlowsBase, type FetchOpts } from '../../brokers/src';
 import { listAccountLabels } from '../db/accountLabels';
 
 export interface NhAccountCashFlows extends NhAccountCashFlowsBase {

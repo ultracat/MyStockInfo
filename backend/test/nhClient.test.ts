@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { NhApiError, fetchNhDomesticBalance, fetchNhOverseasBalance, setNhMaxPagesForTest } from '../brokers/src/nh/nhClient';
+// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
 import { nhAdapter } from '../brokers/src/nh/nhAdapter';
 import { syncNhDividends } from '../src/dividendSync/nh';
 import { listDividends } from '../src/db/dividends';

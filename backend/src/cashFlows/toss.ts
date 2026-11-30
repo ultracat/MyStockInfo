@@ -1,4 +1,4 @@
-import { fetchTossCashFlows, type TossAccountCashFlowsBase } from '../../brokers/src/toss/tossCashFlows';
+import { fetchTossCashFlows, type TossAccountCashFlowsBase } from '../../brokers/src';
 import { listAccountLabels } from '../db/accountLabels';
 
 export interface TossAccountCashFlows extends TossAccountCashFlowsBase {

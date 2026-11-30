@@ -56,15 +56,17 @@ export function credentialKeyHash(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
 }
 
-export function tokenFileName(broker: string): string {
+export function tokenFileName(broker: ApiBrokerId): string {
   return `${broker}-token.json`;
 }
 
-const resetters = new Map<string, Set<() => void>>();
+const resetters = new Map<ApiBrokerId, Set<() => void>>();
 
-/** 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과를 버리고 토큰 파일을 지운다. */
-/** `broker`는 문자열로 받는다 — 앱이 CSV 전용 증권사 id로 불러도 지울 게 없을 뿐 오류가 아니다. */
-export function invalidateBrokerTokens(broker: string): void {
+/**
+ * 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과를 버리고 토큰 파일을 지운다.
+ * CSV 전용 증권사 id는 받지 않는다(지울 게 없다) — 앱이 `isApiBrokerId`로 걸러 부른다(src/brokerIds.ts).
+ */
+export function invalidateBrokerTokens(broker: ApiBrokerId): void {
   for (const reset of resetters.get(broker) ?? []) reset();
   brokerDeps().secretStore(tokenFileName(broker)).remove();
   // 이전 키로 받은 응답 캐시도 버린다(보유·잔고 30초 등) — 키 이름이 전부 '<브로커>:'로 시작한다.

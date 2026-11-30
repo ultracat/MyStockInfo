@@ -3,7 +3,7 @@
 MyStock의 버전별 변경 사항입니다. 설치 파일은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 받습니다.
 기능별 사용법은 [사용자 매뉴얼](doc/user-manual.md)을 참고하세요.
 
-## 다음 버전 (미배포)
+## v1.6.3 — 2026-12-01
 
 - **Linux `.deb` 설치 파일 추가**: Ubuntu 23.10 이후(24.04 포함)에서 AppImage가 샌드박스 오류("SUID sandbox helper ...")로 바로 꺼지던 것 —
   `.deb`는 설치할 때 필요한 AppArmor 설정까지 자동으로 해서 그대로 실행됩니다. Ubuntu·Debian 계열은 `.deb`를 권장합니다([매뉴얼](doc/user-manual.md#linux)).

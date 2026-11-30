@@ -80,7 +80,7 @@ Express 서버를 구동하고(별도 프로세스 아님), 렌더러 창을 띄
   패키징된 앱(아래 "Mac 배포용 빌드" 참고)과 `electron .`(인자 없이)은 이 컴파일된 산출물로
   뜬다 — dev 스크립트가 `src/index.cjs`를 명시적으로 지정하는 이유가 바로 이 `"main"`
   변경과 dev 워크플로를 분리하기 위해서다.
-- 이 워크스페이스는 `@mystock/backend`(`dist/index.js`)를 require한다 — **루트 `npm run dev`는 `scripts/dev-electron.cjs`가
+- 이 워크스페이스는 `@mystock/backend`(`dist/src/index.js`)를 require한다 — **루트 `npm run dev`는 `scripts/dev-electron.cjs`가
   백엔드 `tsc -w`를 돌리며 오류 0건으로 다시 빌드될 때마다, 그리고 `electron/src/**`가 바뀔 때마다 Electron을 다시 띄운다**(2026-11-17).
   이전 프로세스가 완전히 끝난 뒤 띄운다(단일 인스턴스 락·백엔드 포트). 재시작 중에 들어온 변경은 버리지 않고 로그만 남긴다(`pendingReason`) —
   새 프로세스가 이전 프로세스가 끝난 **뒤에** 떠서 그 사이 저장된 변경이 이미 실리므로, 한 번 더 띄우지 않는다(토스 토큰만 또 받게 됨). 사용자가 앱을 끝내면 스크립트도 끝나 `concurrently -k`가 Vite까지 내린다.

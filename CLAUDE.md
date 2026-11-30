@@ -37,7 +37,7 @@ API 키 암호화(`Electron safeStorage`, OS 키체인 기반)가 Electron 메�
 
 ```bash
 npm install
-npm run build:backend   # electron이 dist/index.js를 require하므로 최초 1회 필요
+npm run build:backend   # electron이 dist/src/index.js를 require하므로 최초 1회 필요
 npm run dev              # frontend(Vite) + electron을 동시에 실행
 ```
 

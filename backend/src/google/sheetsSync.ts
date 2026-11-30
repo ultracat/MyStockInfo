@@ -297,7 +297,7 @@ const IMPORTERS: Record<
 // replaceAllXxx 참고). CSV 가져오기의 기존 부분 병합/추가 동작과는 의도적으로
 // 다르다 — 사용자가 명시적으로 요청한 동작. 단 두 가지는 지킨다:
 // - export는 API·동기화 계좌까지 **전부** 쓰지만, import는 그 행을 건너뛰고 기존
-//   로컬 행을 그대로 둔다(brokers/rowOwnership.ts) — 실시간 조회·동기화가 주인이다.
+//   로컬 행을 그대로 둔다(src/rowOwnership.ts) — 실시간 조회·동기화가 주인이다.
 // - 한 행이라도 실패하면 전부 취소한다(`aborted`, routes/importResult.ts).
 export async function importDataType(dataType: SheetDataType): Promise<ImportResult> {
   const { spreadsheetId } = await ensureSpreadsheet();

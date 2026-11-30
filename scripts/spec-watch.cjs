@@ -400,7 +400,7 @@ function genLiveFields(outFile) {
   fs.writeFileSync(
     outFile,
     `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 backend/brokers/spec/snapshots/<증권사>-live.json(실제 응답 기록)에서 만든다.\n` +
-      `// 블록별 필드 이름만(값 없음). 앱이 응답을 받을 때 여기 있던 필드가 빠지면 로그에 한 번 경고한다(brokers/responseShape.ts).\n/* eslint-disable */\n\n` +
+      `// 블록별 필드 이름만(값 없음). 앱이 응답을 받을 때 여기 있던 필드가 빠지면 로그에 한 번 경고한다(backend/brokers/src/responseShape.ts).\n/* eslint-disable */\n\n` +
       `export const LIVE_FIELDS: Record<string, { recordedAt: string; fields: Record<string, Record<string, readonly string[]>> }> = ${body};\n`
   );
 }

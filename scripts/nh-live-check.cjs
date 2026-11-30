@@ -72,6 +72,7 @@ async function run() {
 }
 
 async function runChecks() {
+  require(path.join(DIST, 'src/brokerSetup.js')).ensureBrokersConfigured(); // 증권사 모듈에 자격증명·저장소 주입(브로커 모듈 require 전)
   const c = require(path.join(DIST, 'brokers/src/nh/nhClient.js'));
   const m = require(path.join(DIST, 'brokers/src/nh/nhMappers.js'));
   const { nhAdapter } = require(path.join(DIST, 'brokers/src/nh/nhAdapter.js'));

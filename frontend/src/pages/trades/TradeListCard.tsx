@@ -286,7 +286,7 @@ export function TradeListCard({
             ) : (
               pagedTrades.map((t) => {
                 // KB 연동 계좌는 CSV 전용 브로커여도 동기화가 주인이다(backend
-                // brokers/rowOwnership.ts) — 고쳐도 백엔드가 건너뛴다.
+                // src/rowOwnership.ts) — 고쳐도 백엔드가 건너뛴다.
                 const editable =
                   CSV_ONLY_BROKER_IDS.includes(t.broker) &&
                   !(t.broker === 'kb' && kbLinkedAccountId !== null && t.accountId === kbLinkedAccountId);

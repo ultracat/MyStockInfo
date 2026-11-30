@@ -485,7 +485,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 - KB는 `SRQM3051`(계좌권리발생내역)·`SWQA2301` 입금 필터가 호출은 되지만(권한 오류 없음), 연동 계좌에 배당이 없어
   필드를 실측할 수 없었고, 배당이 나오는 IRP·연금저축·예전 종합계좌는 API로 연동할 수 없다 — 그래서 KB 배당은 수동.
 
-테스트: `brokers/test/tossDividendSync.test.ts`(토스·KIS 분류, 우선주, 교체·id 이어받기·멱등, 가져오기 건너뜀).
+테스트: `brokers/test/tossDividendSync.test.ts`(토스·KIS 분류, 우선주)·`test/dividendSyncStore.test.ts`(교체·id 이어받기·멱등, 가져오기 건너뜀).
 
 ## 다가오는 배당·공식 실현손익 (한국투자증권, `src/upcomingDividends.ts`, `routes/kisReports.ts`)
 

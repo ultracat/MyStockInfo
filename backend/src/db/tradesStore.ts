@@ -256,7 +256,7 @@ export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
 }
 
 /** Google Sheets 가져오기 전용 — `preserve`가 true인 기존 행(API·동기화 계좌,
- *  brokers/rowOwnership.ts)만 남기고 나머지 전부를 rows로 통째로 교체한다(위
+ *  src/rowOwnership.ts)만 남기고 나머지 전부를 rows로 통째로 교체한다(위
  *  upsertFromImport는 id 기준으로 병합/누적하지만, 이건 시트에 없는 수동 계좌
  *  매매내역까지 전부 지운다). Sheets 내보내기가 매번 로컬 전체를 시트에
  *  덮어쓰는 것과 대칭을 이루도록, 가져오기도 시트 내용을 로컬의 유일한 진실로

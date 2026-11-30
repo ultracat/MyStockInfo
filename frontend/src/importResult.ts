@@ -6,7 +6,7 @@ export function formatImportResult(result: ImportResult): string {
   if (result.aborted) {
     return `가져오기 취소됨 — 실패한 행이 있어 아무것도 바꾸지 않았습니다. 시트를 고친 뒤 다시 가져와주세요. (실패 ${result.failed.length}건: ${failedText})`;
   }
-  // API·동기화 계좌 행은 실시간 조회/동기화만 쓴다(backend brokers/rowOwnership.ts) —
+  // API·동기화 계좌 행은 실시간 조회/동기화만 쓴다(backend src/rowOwnership.ts) —
   // 내보낸 파일을 다시 가져오면 늘 생기는 정상 상황이라 실패로 세지 않는다.
   const skippedText = result.skipped > 0 ? ` · API·동기화 계좌 ${result.skipped}건은 건너뜀` : '';
   const base = `${result.added}건 추가됨${skippedText}`;

@@ -170,7 +170,7 @@ export function replaceHoldingsFromImport(rows: UpsertHoldingInput[]): void {
 }
 
 /** Google Sheets 가져오기 전용 — `preserve`가 true인 기존 행(API·동기화 계좌,
- *  brokers/rowOwnership.ts)만 남기고 나머지 전부를 rows로 통째로 교체한다(위
+ *  src/rowOwnership.ts)만 남기고 나머지 전부를 rows로 통째로 교체한다(위
  *  replaceHoldingsFromImport는 CSV에 등장한 (broker,accountId)만 덮어쓰지만, 이건
  *  시트에 없는 수동 계좌까지 지운다). Sheets 내보내기가 매번 로컬 전체를 시트에
  *  덮어쓰는 것과 대칭을 이루도록, 가져오기도 시트 내용을 수동 행의 유일한 진실로

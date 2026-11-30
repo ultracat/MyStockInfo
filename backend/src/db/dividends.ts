@@ -124,7 +124,7 @@ export function updateDividend(id: string, input: NewDividendInput): DividendRec
 export function replaceAllDividends(
   rows: NewDividendInput[],
   /** 이 조건에 맞는 기존 기록은 지우지 않고 남긴다 — API 동기화 계좌(토스·한국투자증권)의 배당은
-   *  시트가 아니라 API가 원천이라서(brokers/rowOwnership.ts의 `isDividendSyncOwned`). */
+   *  시트가 아니라 API가 원천이라서(src/rowOwnership.ts의 `isDividendSyncOwned`). */
   preserve: (r: DividendRecord) => boolean = () => false
 ): DividendRecord[] {
   const kept = listDividends().filter(preserve);

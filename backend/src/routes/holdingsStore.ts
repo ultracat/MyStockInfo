@@ -132,7 +132,7 @@ function parseImportRowShape(body: unknown): { input: ImportRowShape } | { error
 // (검증/자동조회 로직을 두 곳에 중복시키지 않기 위해 라우트 핸들러에서 분리) —
 // options.fullReplace가 true면(Sheets 가져오기 전용) 시트에 없는 다른 수동 계좌까지
 // 포함해 시트 내용으로 통째로 교체한다(CSV 가져오기는 계속 기본 동작인 부분 병합 —
-// false). 어느 쪽이든 API·동기화 계좌 행은 건너뛴다(brokers/rowOwnership.ts) —
+// false). 어느 쪽이든 API·동기화 계좌 행은 건너뛴다(src/rowOwnership.ts) —
 // 이름/시세 조회 전에 걸러서 쓰지도 않을 행 때문에 API를 부르지 않는다.
 export async function importHoldingsRecords(
   records: unknown[],

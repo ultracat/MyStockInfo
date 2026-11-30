@@ -110,7 +110,7 @@ function parseImportRowShape(body: unknown): { input: ImportTradeInput } | { err
 // options.fullReplace가 true면(Sheets 가져오기 전용) 시트에 없는 다른 수동 계좌
 // 매매내역까지 포함해 시트 내용으로 통째로 교체한다(CSV 가져오기는 계속 기본
 // 동작인 id 기준 upsert/누적 — false). 어느 쪽이든 API·동기화 계좌 행은 건너뛴다
-// (brokers/rowOwnership.ts) — 그 체결은 브로커 id로 실시간 조회/동기화가 쓴다.
+// (src/rowOwnership.ts) — 그 체결은 브로커 id로 실시간 조회/동기화가 쓴다.
 export async function importTradesRecords(
   records: unknown[],
   options?: { fullReplace?: boolean }

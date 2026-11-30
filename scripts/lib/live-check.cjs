@@ -11,7 +11,7 @@ const SNAPSHOTS = path.join(__dirname, '..', '..', 'backend', 'brokers', 'spec',
 const RECORD = process.argv.includes('--record');
 
 /**
- * 응답 모양 기록기 — 점검 중 그 증권사의 성공 응답을 모아(brokers/responseShape.ts) 끝에 save()로 쓴다. 이번에 줄이 없던 블록
+ * 응답 모양 기록기 — 점검 중 그 증권사의 성공 응답을 모아(backend/brokers/src/responseShape.ts) 끝에 save()로 쓴다. 이번에 줄이 없던 블록
  * (보유 0건 등)은 예전 기록을 그대로 둔다(자료가 있던 때의 필드가 더 정확하다). 기록 뒤엔 `npm run spec:types`로 앱의 비교 목록·타입을 갱신.
  */
 function shapeRecorder(broker, requireDist, log, todayKst) {

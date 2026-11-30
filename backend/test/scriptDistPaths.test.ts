@@ -16,6 +16,7 @@ function distRequires(): Array<{ file: string; ref: string }> {
   for (const f of files) {
     const text = fs.readFileSync(path.join(SCRIPTS, f), 'utf8');
     for (const m of text.matchAll(/(?:requireDist|ctx\.require)\(\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
+    for (const m of text.matchAll(/require\(\s*path\.join\(\s*DIST\s*,\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
   }
   return out;
 }
@@ -29,5 +30,15 @@ test('점검 스크립트의 dist 경로가 전부 실제 소스에 대응한다
     const known = rel.startsWith('brokers/src/') || rel.startsWith('src/');
     if (!known || !fs.existsSync(path.join(ROOT, 'backend', rel))) bad.push(`${file}: ${ref}`);
   }
+  assert.deepEqual(bad, []);
+});
+
+test('모든 *-live-check.cjs가 증권사 모듈 설정(runLiveCheck 또는 brokerSetup)을 거친다', () => {
+  const files = fs.readdirSync(SCRIPTS).filter((f) => f.endsWith('-live-check.cjs'));
+  assert.ok(files.length >= 7, `점검 스크립트를 못 찾음: ${files.length}`);
+  const bad = files.filter((f) => {
+    const text = fs.readFileSync(path.join(SCRIPTS, f), 'utf8');
+    return !text.includes('runLiveCheck(') && !text.includes('src/brokerSetup.js');
+  });
   assert.deepEqual(bad, []);
 });

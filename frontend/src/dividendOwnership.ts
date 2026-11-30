@@ -1,6 +1,6 @@
 import type { BrokerId } from './types';
 
-// 배당 기록의 동기화 소유 규칙(화면 쪽) — 백엔드 `brokers/rowOwnership.ts`의 `isDividendSyncOwned`와 **같은 규칙을 한 곳에** 둔다
+// 배당 기록의 동기화 소유 규칙(화면 쪽) — 백엔드 `src/rowOwnership.ts`의 `isDividendSyncOwned`와 **같은 규칙을 한 곳에** 둔다
 // (2026-11-26 — 예전엔 useDividendSync·DividendAddCard가 한국투자증권만 예외로 하드코딩해서, 백엔드가 직접 입력을 받는 LS 달러 배당을
 // 화면이 막았다). API 키가 있는 증권사의 배당은 동기화가 그 계좌 기록을 통째로 바꾸므로 직접 추가·수정·삭제를 막는다. 단 아래
 // "달러는 직접 입력" 증권사는 원화 배당만 API로 오고 달러 배당은 사용자가 적는다.

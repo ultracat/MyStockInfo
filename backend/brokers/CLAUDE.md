@@ -29,8 +29,8 @@ backend/brokers/
   증권사별 묶음. 증권사 이름은 **두 방식 다** 된다: `export * as toss from './toss'`(네임스페이스, `toss.fetchTossPrices`) **그리고**
   각 증권사 `index.ts`의 `export *`(평평하게 `fetchTossPrices`). 평평하게도 내보내는 이유: 앱 코드가 예전에 이름으로 바로 가져오던 모양을 유지하려고,
   그리고 이름이 증권사 접두(`fetchToss…`·`fetchKis…`·`nh…`)라 겹치지 않아서다.
-  ⚠ **다른 증권사 이름과 겹치는 이름을 내보내면 `export *`는 오류 없이 그 이름을 뺀다**(모호한 이름은 조용히 제외 — TS도 안 알려 줄 수 있다).
-  새 이름을 내보낼 땐 증권사 접두를 붙이고, 앱에서 import가 안 잡히면 충돌부터 의심한다.
+  ⚠ **다른 증권사 이름과 겹치는 이름을 내보내면 tsc가 재내보내는 `index.ts`에서 TS2308("Module … has already exported a member named …")로 알려 준다**
+  — 빌드가 잡는다. 새 이름을 내보낼 땐 증권사 접두를 붙이고, 그 오류가 나면 이름 충돌이다.
 - **`src/util/index.ts`** — `kstDate`·`logRedact`·`fetchWithTimeout`. brokers도 앱도 쓰는 것이라 brokers 쪽에 두고 앱이 가져간다
   (나중 패키지의 `…/brokers/util` 하위 경로). **Electron 로그 가림(`electron/src/redact.ts`)은 `@mystock/backend/dist/brokers/src/util`을 가져온다** —
   로그 모듈이 증권사 어댑터 전체를 불러오지 않게 메인 입구 대신 이쪽이다.

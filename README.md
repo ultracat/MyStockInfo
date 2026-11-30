@@ -84,7 +84,7 @@ doc/        사용자 매뉴얼과 스크린샷
 
 - 백엔드가 Electron 메인 프로세스 안에서 도는 이유: API 키 암호화(`safeStorage`)가 메인 프로세스에서만 동작해서입니다.
   백엔드는 `127.0.0.1`에서만, 실행마다 다른 API 토큰으로만 받습니다.
-- **새 증권사 추가**: `BrokerAdapter`(`backend/src/brokers/types.ts`) 구현 → `registry.ts` 등록 → `credentialFields.ts`에 키 필드 선언.
+- **새 증권사 추가**: `BrokerAdapter`(`backend/brokers/src/types.ts`) 구현 → `registry.ts` 등록 → `credentialFields.ts`에 키 필드 선언. 증권사 코드는 앱 코드를 import하지 않는 독립 폴더 — 절차·경계 규칙은 `backend/brokers/CLAUDE.md`.
   CSV로만 지원하려면 `knownBrokers.ts`에 `hasApiIntegration: false` 한 줄.
 - 설계 이유·함정·증권사 API 세부(TR 코드 등)는 각 폴더의 `CLAUDE.md`(= `AGENTS.md`)에 있습니다.
 

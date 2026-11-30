@@ -5,7 +5,7 @@ Electron 데스크톱 앱. API 연동: **토스증권**, **한국투자증권(KI
 **키움·LS·DB증권(셋 다 실키 미확인)**. **삼성증권/미래에셋증권**은 CSV로만 관리한다(어댑터를 만들 계획 없음 — 확정된 결정).
 **KB증권**은 중간 형태 — 앱키가 계좌 하나에 고정돼(계좌 목록 API 없음) 여러 계좌를 실시간으로 못 보여 줘서, CSV 전용 저장소를 API로
 채우는 자동 동기화만 한다(`backend/CLAUDE.md` "KB증권 Open API"). 새 증권사: API 연동은 아래 "브로커 확장 포인트", CSV 전용은
-`backend/src/brokers/knownBrokers.ts`에 `hasApiIntegration: false` 한 줄.
+`backend/src/knownBrokers.ts`에 `hasApiIntegration: false` 한 줄.
 
 ## 워크스페이스 구조
 
@@ -13,7 +13,8 @@ npm workspaces 모노레포이며, 각 폴더에 더 상세한 `CLAUDE.md`가 �
 `CLAUDE.md`를 가리키는 심볼릭 링크다(다른 코딩 에이전트도 같은 지침을 읽게) — **`CLAUDE.md`만 고친다.**
 
 ```
-backend/    Express 서버 — 증권사 API 호출, 자격증명 암호화 저장, 로컬 저장소(보유종목·매매·배당 등)
+backend/    Express 서버 — 자격증명 암호화 저장, 로컬 저장소(보유종목·매매·배당 등), 라우트
+  brokers/  증권사 API 연동 모듈(나중에 독립 패키지가 될 자리 — 앱 코드를 import하지 않음, `backend/brokers/CLAUDE.md`)
 frontend/   React + Vite 렌더러 UI
 electron/   Electron 메인 프로세스 — backend를 같은 프로세스에서 구동하고 창을 띄움
 doc/        사용자 매뉴얼(user-manual.md) + 스크린샷(images/) — 버전별 변경은 루트 CHANGELOG.md
@@ -46,7 +47,7 @@ npm run dev              # frontend(Vite) + electron을 동시에 실행
 - 백엔드는 `127.0.0.1`에서만 리슨한다 (외부 노출 없음). 포트는 4317이 기본이고, 사용 중이면
   빈 포트로 옮긴다(dev Vite 5173도 마찬가지) — `electron/CLAUDE.md`의 "포트는 고정이 아니다" 참고.
 - `npm run build` (backend → frontend → electron 순서)로 전체 빌드 검증 가능.
-- **증권사 공식 명세 감시**: `spec:check`/`spec:update`/`spec:types`(쓰는 API 목록 `backend/spec/watch.json`, 생성 타입 `*Spec.gen.ts`는 손으로 안 고침),
+- **증권사 공식 명세 감시**: `spec:check`/`spec:update`/`spec:types`(쓰는 API 목록 `backend/brokers/spec/watch.json`, 생성 타입 `*Spec.gen.ts`는 손으로 안 고침),
   KIS는 `kis:verify`/`kis:record`, 실서버 점검 `-- --record`, 매주 `spec-watch.yml`이 업데이트 PR — 전부 `backend/CLAUDE.md` "공식 명세 감시".
 - `npm test`(백엔드 + 프론트엔드 순수 함수 + Electron 로그 가림 테스트), `npm run lint`(ESLint — 스타일이 아니라 `await` 누락·Promise 조건·React 훅
   규칙·프론트의 `toISOString().slice` 금지만, `eslint.config.mjs`), `npm run typecheck:test`(테스트 파일까지 타입 검사 — `tsx --test`는 타입을 안 본다).
@@ -62,13 +63,16 @@ npm run dev              # frontend(Vite) + electron을 동시에 실행
 ## 브로커 확장 포인트
 
 새 증권사를 추가하려면:
-1. `backend/src/brokers/<broker>/`에 어댑터 구현 (`BrokerAdapter` 인터페이스,
-   `backend/src/brokers/types.ts` 참조)
-2. `backend/src/brokers/registry.ts`에 등록
-3. `backend/src/brokers/credentialFields.ts`에 그 브로커가 필요로 하는 자격증명 필드 선언
+1. `backend/brokers/src/<broker>/`에 어댑터 구현 (`BrokerAdapter` 인터페이스,
+   `backend/brokers/src/types.ts` 참조)
+2. `backend/brokers/src/registry.ts`에 등록
+3. `backend/brokers/src/credentialFields.ts`에 그 브로커가 필요로 하는 자격증명 필드 선언
    → 설정 화면 폼이 자동으로 그에 맞게 렌더링됨 (프론트엔드 수정 불필요)
 
 라우트/프론트엔드 코드는 `BrokerAdapter` 인터페이스만 의존하므로 그대로 재사용된다.
+
+**`backend/brokers/`는 앱 코드를 import하지 않는 독립 모듈**이고 앱은 `brokers/src`(공개 입구)·`brokers/src/util`로만 가져온다 — 빌드(TS6059)와 린트가 강제.
+주입(`configureBrokers`)·새 증권사 절차·나중 패키지화는 `backend/brokers/CLAUDE.md`.
 
 ## 알아둘 것
 

@@ -55,7 +55,7 @@ React + Vite 렌더러 UI (TypeScript). 라우터 라이브러리 없이 `App.ts
 - `src/api.ts` — 백엔드 호출 레이어. 백엔드 포트와 API 토큰은 Electron이 렌더러 URL 해시(`#token=…&port=…`)로
   넘긴다 — `BASE_URL`을 그 `port`로 만들고(없으면 4317), 모든 요청에 `AUTH_HEADER`를 싣는다(포트는 고정이 아니다,
   `electron/CLAUDE.md`의 "포트는 고정이 아니다"). 에러 응답은 `{error, detail?}`을 기대.
-- `src/types.ts` — 백엔드 응답 타입 미러링(`brokers/types.ts`와 형태 유지). CSV 관련
+- `src/types.ts` — 백엔드 응답 타입 미러링(`backend/brokers/src/types.ts`와 형태 유지). CSV 관련
   로컬 저장소 타입은 `StoredHolding`/`StoredTrade`.
 - `src/brokers.ts` — `BROKER_LABELS`/`BROKER_ORDER`/`API_BROKER_IDS`/`CSV_ONLY_BROKER_IDS`.
   브로커 표시 이름/순서의 단일 소스(백엔드 `brokers/knownBrokers.ts`와 짝) —

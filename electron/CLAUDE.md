@@ -372,7 +372,7 @@ Electron 기본 아이콘이 그대로 보인다. 이 런타임 PNG는 루트 `p
   2MB 넘으면 `main.1.log`로 돌림 — 최대 약 4MB). 정보 화면 "로그 폴더 열기"가 연다(backend `routes/about.ts`).
 - **`redactLogLine`(`src/redact.ts` — electron을 import하지 않아 테스트 가능, `electron/test/redact.test.ts`)으로 가려서 쓴다**: 홈 폴더 → `~`(계정 이름),
   숫자가 6개 이상인 숫자열(`,` `.` `-`가 끼어도 한 덩어리 — 계좌번호·금액·소수 금액·날짜·6자리 종목코드; 버전·IPv4·5자리 이하는 남김), 이메일, `Bearer …`,
-  영문+숫자가 섞인 24자 이상 덩어리(토큰·키). 숫자열 규칙은 백엔드 `maskDigitRuns`(`@mystock/backend/dist/logRedact`)를 그대로 쓴다 — 한 곳에서만 고친다
+  영문+숫자가 섞인 24자 이상 덩어리(토큰·키). 숫자열 규칙은 백엔드 `maskDigitRuns`(`@mystock/backend/dist/brokers/src/util`)를 그대로 쓴다 — 한 곳에서만 고친다
   (테스트 전에 backend 빌드 필요). 예전 정규식 `\d[\d,-]{5,}\d`는 이름과 달리 7자부터 걸려 6자리 금액·소수 금액이 남았다.
 - **렌더러 크래시**(2026-11-26): `render-process-gone`이면 reason·exitCode를 남기고 `clean-exit`가 아니면 `reload()` — **60초에 3번**을 넘으면 그만 띄우고
   "MyStock 화면 오류" 안내 창(무한 재시작 방지). `unresponsive`/`responsive`와 `app`의 `child-process-gone`(clean-exit 제외)은 로그만.

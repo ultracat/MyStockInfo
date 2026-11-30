@@ -52,11 +52,11 @@ Express 서버. `@mystock/backend`로 `electron/`에서 직접 `import`되어 El
   읽어도 하루짜리 계좌 토큰을 가져갈 수 있었다). 자격증명과 달리 토큰은 **캐시**라서: 풀 수 없으면(키체인 거부·손상)
   던지지 않고 `null`(→ 새로 발급), 키링 없는 Linux면 평문으로 쓰지 않고 **파일을 지운다**(그 실행 동안 메모리에만 —
   KIS는 재실행 때 한 번 더 발급), 예전 평문 파일은 읽으면서 봉투로 다시 쓴다. ⚠ 토큰 파일을 직접 `JSON.parse`하지
-  말 것 — 테스트는 `test/setup.ts`의 `readSecretJson`, 실서버 점검 스크립트(`check:kis`/`check:nh`)도 이 클래스로 읽는다.
+  말 것 — 앱 테스트는 `test/setup.ts`의 `readSecretJson`(증권사 테스트는 `brokers/test/helpers.ts`의 `readStoredSecret` — 봉투 형식 검사는 `test/brokerStorage.test.ts`), 실서버 점검 스크립트(`check:kis`/`check:nh`)도 이 클래스로 읽는다.
   새 브로커 토큰도 **`<브로커>-token.json` 이름 + 이 클래스**로 — 백업이 이름 규칙으로 뺀다("백업/복원" 절).
-- `src/logRedact.ts` — **증권사 응답을 로그에 남길 땐 이걸 거친다**(2026-11-16). "응답 형식이 예상과 다름" 로그는
+- `brokers/src/util/logRedact.ts` — **증권사 응답을 로그에 남길 땐 이걸 거친다**(2026-11-16). "응답 형식이 예상과 다름" 로그는
   `shapeForLog(raw)`(값을 버리고 키·타입·길이만), 오류 본문은 `redactText()`(숫자 **개수** 6개 이상인 숫자열 가림 — `,` `.` `-`가 끼어도 한 덩어리, 날짜·6자리 종목코드도 가려지고 버전·IPv4·5자리 이하는 남김 + 500자).
-  가림 자체는 `maskDigitRuns()` 하나 — Electron 로그 파일(`electron/src/redact.ts`)이 `backend/dist/logRedact`를 그대로 import해 같은 규칙을 쓴다. 예전엔 원본 응답
+  가림 자체는 `maskDigitRuns()` 하나 — Electron 로그 파일(`electron/src/redact.ts`)이 `@mystock/backend/dist/brokers/src/util`을 그대로 import해 같은 규칙을 쓴다. 예전엔 원본 응답
   전체(계좌번호·수량·금액)를 찍었다 — 터미널·Linux·Windows에선 남을 수 있다. 새 로그에 `JSON.stringify(raw)`를 쓰지 말 것.
 - `src/paths.ts` — `getDataDir()`: Electron 안에서 `app.getPath('userData')/data`,
   단독 실행 시 `backend/data/`(gitignore). 단독 실행에서 `MYSTOCK_DATA_DIR` 환경변수가
@@ -84,7 +84,7 @@ Express 서버. `@mystock/backend`로 `electron/`에서 직접 `import`되어 El
   키체인 복호화가 여러 번(스프레드시트 확인, 탭 생성, 읽기/쓰기 등 호출 수만큼) 반복됐다(당시엔 동기
   `decryptString`이라 메인 프로세스를 붙잡았고, 지금은 `decryptStringAsync`라도 키체인 왕복이라 캐시를 유지한다).
   `SealedValueStore`(환율 키·Google 클라이언트)도 같은 캐시를 쓴다.
-- **브로커 토큰은 전부 `brokers/tokenManager.ts`의 `createTokenManager({ broker, persist, loadCreds, keyOf, issue })` 하나로 관리한다**
+- **브로커 토큰은 전부 `brokers/src/tokenManager.ts`의 `createTokenManager({ broker, persist, loadCreds, keyOf, issue })` 하나로 관리한다**
   (2026-11-26 — 6벌이던 구현이 갈라져 401 경쟁·키 변경 미감지·타임아웃 누락이 생겼다). 브로커별 차이(발급 요청 모양·만료·리미터·NH IGW40054 재시도)는
   `issue`에, 토스만 `persist: false`(메모리). 지키는 것:
   - **동시 발급 공유**(아래 이유).
@@ -93,8 +93,8 @@ Express 서버. `@mystock/backend`로 `electron/`에서 직접 `import`되어 El
   - **`keyHash`**(앱키·Client ID의 sha256 앞 16자, 원문 저장 안 함) — 키가 바뀌면 이전 토큰을 쓰지 않는다. 해시 없는 예전 파일은 한 번 받아들이고 해시를 붙인다(업그레이드로 KIS 재발급 안 나게).
   - **`invalidateBrokerTokens(broker)`** — `credentials.ts`의 `setCredentialFields`(이전 값이 있고 **달라졌을 때만** — NH는 발급마다 보안 알림)와
     `clearCredential`이 부른다. 메모리 캐시와 `<브로커>-token.json`을 지우고, 발급 도중이면 세대 번호로 그 결과를 버린다.
-    **응답 캐시도 버린다** — `responseCache.ts`의 `invalidateCacheByPrefix('<브로커>:')`(진행 중 요청은 결과를 캐시하지 않음). 그래서 **`withCache` 키는
-    반드시 `'<브로커>:'`로 시작한다**(이전 키로 받은 보유·잔고가 최대 30초 새 키 화면에 나오던 것, `test/cacheInvalidation.test.ts`).
+    **응답 캐시도 버린다** — `brokers/src/responseCache.ts`의 `invalidateCacheByPrefix('<브로커>:')`(진행 중 요청은 결과를 캐시하지 않음). 그래서 **`withCache` 키는
+    반드시 `'<브로커>:'`로 시작한다**(이전 키로 받은 보유·잔고가 최대 30초 새 키 화면에 나오던 것, `brokers/test/cacheInvalidation.test.ts`).
   - 새 브로커도 이걸 쓴다.
   예전 설명(동시 발급 공유가 생긴 이유): 캐시된 토큰이
   만료/부재일 때 두 요청이 동시에 들어오면(예: 화면 두 개가 거의 동시에 API를
@@ -106,7 +106,10 @@ Express 서버. `@mystock/backend`로 `electron/`에서 직접 `import`되어 El
   나면 더 나쁘다: 동시 요청 중 하나가 막 발급받아 쓰고 있는 토큰을 다른 하나가
   재발급하면서 무효화시켜버릴 수 있음).
 
-## 브로커 어댑터 (`src/brokers/`)
+## 브로커 어댑터 (`brokers/src/`)
+
+> **경계·주입·공개 입구·새 증권사 추가·나중 패키지화 절차는 `brokers/CLAUDE.md`**(2026-11-30 — 증권사 코드는 `backend/brokers/`로 옮겼고 앱 코드를 import하지 않는다).
+> 아래 이 절과 증권사별 절의 파일 이름은 따로 적지 않으면 `backend/brokers/src/` 기준이다(`src/…`로 쓴 앱 파일은 `backend/src/`).
 
 - `types.ts` — `BrokerAdapter`(`isConfigured`, `listAccounts`, `getPortfolio`, 선택적
   `getExchangeRate`/`getTradeHistory`), `FetchOpts.forceRefresh`.
@@ -118,12 +121,12 @@ Express 서버. `@mystock/backend`로 `electron/`에서 직접 `import`되어 El
   `account-not-found` 등)로 샐 수 있어서 생긴 장치 — 새 브로커 클라이언트도 이걸로 감싼다.
   진행 중 항목 삭제·캐시 쓰기는 **지금 진행 중인 요청이 자기일 때만**(forceRefresh가 끼어들면 먼저 시작한 요청의 늦은 결과가 새 값을 덮던 경합).
   `ttlMs`는 값을 보고 정하는 함수도 되고 0 이하면 캐시하지 않는다 — 실패·일부만 성공한 결과를 긴 TTL로 캐시하지 말 것(수출입은행 월평균은 미확정 날짜가 있으면 10분).
-- `src/http/fetchWithTimeout.ts` — **새 외부 요청은 `fetch` 대신 이걸 쓴다**(2026-11-26). 기본 15초, 호출부 signal과 `AbortSignal.any`로 합치고,
+- `brokers/src/util/fetchWithTimeout.ts` — **새 외부 요청은 `fetch` 대신 이걸 쓴다**(2026-11-26). 기본 15초, 호출부 signal과 `AbortSignal.any`로 합치고,
   **본문까지** 제한 시간 안에 읽어 같은 상태·헤더의 Response로 돌려준다(헤더 뒤 본문이 멈추는 경우도 끊음 — JSON API 전용, 큰 다운로드엔 쓰지 않음).
   시간 초과는 `FetchTimeoutError`(status 0, **메시지에 URL 없음** — NH 토큰 요청은 쿼리에 앱키) → `handleBrokerApiError`가 502. 매번 `globalThis.fetch`를 불러 테스트 가짜 서버가 그대로 통한다
   (`setDefaultFetchTimeoutForTest`). 예전엔 토스·KIS·KB·키움·Google에 제한이 없어 토큰 발급이 걸리면 그 증권사 요청 전체가 수 분 멈췄다.
   **백엔드의 외부 요청은 전부 이걸 거친다**(2026-11-26 LS·DB·수출입은행(5초)·새 버전 확인(5초)까지 — 날 `fetch(`가 남아 있지 않다).
-- `src/kstDate.ts` — 한국 날짜·시각(`kstToday`·`kstTodayCompact`·`kstHour`·`kstWeekday`·`kstMinuteOfDay`·`addDays`·`weekdayOf`·`daysInMonth`·`compactYmd`).
+- `brokers/src/util/kstDate.ts` — 한국 날짜·시각(`kstToday`·`kstTodayCompact`·`kstHour`·`kstWeekday`·`kstMinuteOfDay`·`addDays`·`weekdayOf`·`daysInMonth`·`compactYmd`).
   **한국 날짜는 여기서만** — `getDate`/`getDay`(OS 시간대 — PC가 해외 시간대면 하루 어긋남, 예전 환율 조회 버그)나 인라인 `+9*3600_000`을 새로 쓰지 않는다.
   2026-11-26 백엔드 전체를 옮겼다(파일마다 따로 있던 `todayKst`/`kstToday` 8벌 제거). 예외: `autoBackup.ts`의 파일 이름 `stamp`는 사용자가 보는 이름이라 일부러 PC 지역 시간.
 - **Express 5**(2026-11-26, 4에서 올림): async 핸들러의 거부를 프레임워크가 `next(err)`로 넘긴다. 4와 달라 손댄 곳 —
@@ -358,7 +361,7 @@ UI만 복잡해지고 실제로 채울 방법이 없는 브로커가 더 많아 
 (`routes/importResult.ts` — 수동 작성 CSV라 오타가 흔해서, 몇백 건 중 실패한 몇 건만
 골라 고칠 수 있게).
 
-**행 소유권(`brokers/rowOwnership.ts`의 `loadSyncOwnership()` — KB 연동 계좌 id를 한 번 비동기로 읽고 행마다 쓰는 동기 판정 함수를 돌려준다)**: 토스/KIS의 모든 계좌와 KB 연동
+**행 소유권(`src/rowOwnership.ts`의 `loadSyncOwnership()` — KB 연동 계좌 id를 한 번 비동기로 읽고 행마다 쓰는 동기 판정 함수를 돌려준다)**: 토스/KIS의 모든 계좌와 KB 연동
 계좌 하나는 **실시간 조회·동기화만 쓴다** — 보유종목/매매내역 가져오기(CSV·Sheets
 둘 다)는 그 행을 이름/시세 조회 전에 걸러 `skipped`로 세고 쓰지 않는다(실패 아님 —
 내보낸 파일을 그대로 다시 가져오면 늘 생긴다). 수동 입력 브로커(삼성/미래에셋)와 KB의
@@ -448,7 +451,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 덮어쓴다"). 동기화할 때마다 그 계좌의 배당 기록을 API 결과로 **통째로 교체**한다(`db/dividends.ts`의
 `replaceSyncedDividends` — 같은 내용의 기존 기록은 id를 이어받는다). 그래서 이 두 증권사(키가 있을 때)의 배당
 행은(**KIS의 달러 기록 제외** — 아래 한국투자증권 항목) 직접 추가·수정·삭제(409)와 CSV·Sheets 가져오기(건너뜀, `skipped`)의 대상이 아니다
-(`brokers/rowOwnership.ts`의 `isDividendSyncOwned`). 라우트는 키가 있는 증권사마다 따로 돌려(`Promise.allSettled`)
+(`src/rowOwnership.ts`의 `isDividendSyncOwned`). 라우트는 키가 있는 증권사마다 따로 돌려(`Promise.allSettled`)
 `{results, errors}`를 준다. 프론트 배당금 화면이 진입 시 자동으로 부른다.
 
 **배당 기록의 `amount`는 세후 실수령액, `tax`는 원천징수 세금**(null=모름, 세전 = amount + tax). 모든 화면의
@@ -457,7 +460,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 **규칙은 2026-11-09 사용자 기록과 API를 한 건씩 대조해 확인한 것이다**(토스 전부, KIS는 입력 실수 몇 건 말고 전부 일치·나머지는
 입력 실수). 실데이터 사본으로 두 번 돌려 두 번째는 변화 0건임을 확인했다.
 
-토스(`brokers/toss/tossDividendSync.ts`, 거래내역 `GET /api/v1/transactions`, `TRANSACTION` 5tps, 전체 기간):
+토스(원천 조회·분류 `brokers/src/toss/tossDividendSync.ts` + 앱의 DB 교체 `src/dividendSync/toss.ts`, 거래내역 `GET /api/v1/transactions`, `TRANSACTION` 5tps, 전체 기간):
 - 2026-08엔 "토스에 입금 배당 API 없음"으로 판단했었다 — 이후 추가된 것으로 보이며 정확한 시점은 모른다.
 - `DIVIDEND` → 세후 `netAmount`, 세금 `tax`, 날짜 `settlementDate`. 미국 배당은 현지 원천징수 후 금액이라 tax=0.
 - **국내 ETF 분배금은 `DIVIDEND`가 아니라 `DEPOSIT`(symbol 있음, KRW)로 온다.**
@@ -468,7 +471,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
   새 기록은 표시용 번호 > API 계좌번호 > accountSeq. 계좌 칸이 빈 기록은 토스 계좌가 하나일 때만 그 계좌 것.
 - 토큰은 계정당 1개라, 앱 밖에서 같은 키로 토큰을 받으면 실행 중인 앱의 토큰이 무효화된다(앱은 401에서 다시 받음).
 
-한국투자증권(`brokers/kis/kisDividendSync.ts`, 기간별계좌권리현황조회 `CTRGA011R`, `kisClient.ts`의
+한국투자증권(`brokers/src/kis/kisDividendSync.ts` + 앱 `src/dividendSync/kis.ts`, 기간별계좌권리현황조회 `CTRGA011R`, `kisClient.ts`의
 `fetchKisPeriodRights`, 2000-01-01부터 한 번에 — 긴 기간도 받아짐(실측), 25건씩 연속조회, 매매내역과 같은 1tps 리미터):
 - `last_alct_amt`(세전) − `tax_amt` = 세후, 날짜는 `cash_dfrm_dt`(현금지급일). ⚠ **ISA·연금저축·IRP 계좌**(계좌 세금 유형,
   `db/accountTaxTypes.ts`의 `isTaxDeferredAccount`)는 원천징수가 없어 **세후 = 세전, 세금 0** — API는 그런 계좌에도 계산상 `tax_amt`를 준다
@@ -478,11 +481,11 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 - **국내만** — 해외 배당을 계좌 기준으로 주는 KIS API는 없다(2026-11-09 조사). 계좌는 자격증명의 `CANO-상품코드`.
   그래서 **KIS의 동기화 소유는 원화 기록만**이다(`isDividendSyncOwned({broker, currency})`) — 미국 주식 배당은 사용자가 달러로
   직접 적고, 동기화(`replaceSyncedDividends`의 `inScope`가 기록 전체를 받아 `currency !== 'USD'`로 거름)·가져오기가 그 기록을
-  건드리지 않는다. 테스트: `test/tossDividendSync.test.ts`.
+  건드리지 않는다. 테스트: `brokers/test/tossDividendSync.test.ts`(분류)·`test/dividendSyncStore.test.ts`(DB 교체).
 - KB는 `SRQM3051`(계좌권리발생내역)·`SWQA2301` 입금 필터가 호출은 되지만(권한 오류 없음), 연동 계좌에 배당이 없어
   필드를 실측할 수 없었고, 배당이 나오는 IRP·연금저축·예전 종합계좌는 API로 연동할 수 없다 — 그래서 KB 배당은 수동.
 
-테스트: `test/tossDividendSync.test.ts`(토스·KIS 분류, 우선주, 교체·id 이어받기·멱등, 가져오기 건너뜀).
+테스트: `brokers/test/tossDividendSync.test.ts`(토스·KIS 분류, 우선주, 교체·id 이어받기·멱등, 가져오기 건너뜀).
 
 ## 다가오는 배당·공식 실현손익 (한국투자증권, `src/upcomingDividends.ts`, `routes/kisReports.ts`)
 
@@ -552,7 +555,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
   (`FHKST01011800`) — **`FID_INPUT_ISCD`를 줘도 다른 종목 뉴스가 섞여 온다**(40건 중 ~25건만 해당 종목) →
   `iscd1~10`에 그 코드가 있는 것만 남긴다. 칸별 실패는 null(나머지는 보여줌). 캐시: 재무 1일·의견/구성 6시간·뉴스 10분·ETF 시세 1분.
 
-## 토스 투자원금 (`brokers/toss/tossCashFlows.ts`, `routes/tossReports.ts`)
+## 토스 투자원금 (`brokers/src/toss/tossCashFlows.ts` + 앱 `src/cashFlows/toss.ts`, `routes/tossReports.ts`)
 
 `GET /toss/cash-flows`(1시간 캐시, `?refresh=true`) — 계좌별 순입금. 2026-11-09 실데이터 분류:
 - **원금**: `DEPOSIT`/`WITHDRAWAL` 중 `assetClass === null`(종목·상품 없음 = 은행 이체)만. 달러는 그 거래 `exchangeRate`로 환산
@@ -561,7 +564,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
   `BOND` 원리금·세금, `INTEREST`/`FEE`, 환전(`EXCHANGE_IN/OUT` — 한 건이 KR/US 두 줄로 옴), 미결제·취소.
 - **`SECURITIES_TRANSFER_IN/OUT`은 `amount`가 null**(타사 이관·주식배당) — 원금에 못 넣어 건수만 준다. 실데이터는 입고가 많아
   첫 입금일보다 거래가 훨씬 이르다 — 화면이 "수익이 부풀 수 있음"을 알린다.
-- KIS는 입출금 내역 API가 없어 토스만. 테스트: `test/tossCashFlows.test.ts`.
+- KIS는 입출금 내역 API가 없어 토스만. 테스트: `brokers/test/tossCashFlows.test.ts`.
 
 ## KIS 해외주식(미국) (`kisClient.ts`의 "해외주식" 절, `kisAdapter.ts`)
 
@@ -578,7 +581,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
   `totalXxxUsd`가 채워지고, 없으면 예전처럼 null.
 - 해외 배당은 여전히 없다(계좌 기준 API 없음, 위 "배당 동기화" 절).
 
-## 키움증권 REST API (`brokers/kiwoom/`, `routes/kiwoomReports.ts`)
+## 키움증권 REST API (`brokers/src/kiwoom/`, `routes/kiwoomReports.ts`)
 
 **⚠⚠ 실제 키로 한 번도 호출하지 않았다**(2026-11-09 — 개발자에게 키움 계좌가 없음, 사용자 요청: "명세와 GitHub만 보고 구현하고
 실제 API Key로 연동 확인을 해야 한다는 점을 남겨 놓을 것"). **키를 받으면 `npm run check:kiwoom`부터** 돌려 FAIL·WARN을 고친다
@@ -615,7 +618,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 - 테스트: `brokers/test/kiwoomClient.test.ts` — 응답은 **명세의 공식 응답 예시**(`brokers/test/fixtures/kiwoom-spec-examples.json`, 예시 JSON의 빠진
   쉼표만 보정)로 돈다. 배당·입출금 줄은 명세에 예시가 없어 지어낸 값.
 
-## NH투자증권(나무) Open API (`brokers/nh/`, `routes/nhReports.ts`)
+## NH투자증권(나무) Open API (`brokers/src/nh/`, `routes/nhReports.ts`)
 
 **⚠ 실데이터 미검증(행 해석)** — 실키로 인증·계좌 목록·모든 조회 엔드포인트(실전·모의투자)가 정상 응답하는 것까지
 확인했지만(2026-11-09) 연동 계좌에 보유·거래·입출금이 0건이다. 거래가 생기면 `npm run check:nh`로 다시 확인한다.
@@ -667,7 +670,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
   원화로 본다. 타사 입고 건수는 종합거래내역 입출고(`02`)의 "입고" 적요. 토스와 같은 `CashFlowSummary` 모양이라 카드 공용.
 - 쓰지 않은 것: 다가오는 배당 확정분(`rightsScheduled`엔 금액이 없고 비율만), 주문 API 전부.
 
-## LS증권·DB증권 (`brokers/ls/`, `brokers/db/`, 공용 `brokers/xingFamily.ts`, 2026-11-17)
+## LS증권·DB증권 (`brokers/src/ls/`, `brokers/src/db/`, 공용 `brokers/src/xingFamily.ts`, 2026-11-17)
 
 **⚠⚠ 둘 다 실제 키로 한 번도 호출하지 않았다**(개발자에게 계좌가 없음) — 키를 받으면 **`npm run check:ls|check:db -- --record`부터**(가정을
 PASS/WARN으로 판정하고 응답 모양을 `<증권사>-live.json`에 남긴다) → `spec:types` → `build`. 두 회사는 같은 계열 시스템이라(TR 코드
@@ -689,7 +692,7 @@ PASS/WARN으로 판정하고 응답 모양을 `<증권사>-live.json`에 남긴�
   **1분 1건**·유효기간 안 재발급은 같은 토큰(공식). 원화·달러 배당 모두 동기화 소유. ⚠ **포털 응답 예시(resExample)엔 실제 고객 데이터로 보이는 값**이
   있어 저장소에 두지 않는다 — 명세 감시는 구조만(`db.json`), 테스트는 지어낸 값.
 - 명세 감시: LS `tr-guides.json`(공식 다운로드), DB 포털 TR 필드 명세 JSON(`guide/tr/property/{trId}` — 공개 API로 문서화된 것은 아님) →
-  `snapshots/ls.json`·`db.json` → `ls/lsSpec.gen.ts`·`db/dbSpec.gen.ts`(공용 생성기 `genBlockTypes`). 테스트 `test/lsDbClient.test.ts`(LS는 공식
+  `snapshots/ls.json`·`db.json` → `ls/lsSpec.gen.ts`·`db/dbSpec.gen.ts`(공용 생성기 `genBlockTypes`). 테스트 `brokers/test/lsDbClient.test.ts`(LS는 공식
   TR 가이드 응답 예시 `brokers/test/fixtures/ls-spec-examples.json` — 계좌번호·계좌명은 가짜로 바꿈).
 - 부가 기능(공식 실현손익 비교·입금 기준 원금 카드)은 아직 없다 — 두 회사 모두 API는 있다(LS `FOCCQ33600`, DB `CSPAQ07800`·`CAZCQ00300`·`FOCCQ10800`).
 
@@ -958,7 +961,7 @@ USD/KRW 환율은 **토스 → 한국수출입은행 순으로 시도한다**(`r
 없어서 호출마다 최대 6번 API를 쳤음)와 "월평균 환율" 조회(아래, 기존 메모리
 캐시는 앱 재시작하면 초기화됐음) 둘 다 자동으로 혜택을 받는다.
 
-## 월별 종가 조회 (`brokers/toss/tossClient.ts`의 `fetchTossMonthlyClosePrices`)
+## 월별 종가 조회 (`brokers/src/toss/tossClient.ts`의 `fetchTossMonthlyClosePrices`)
 
 프론트 `Overview.tsx`의 "월별 총 투자금 · 총 수입금"/"매월 보유종목 투자금 대비
 수익률" 두 카드가 각 달의 평가금액을 계산할 때, 예전엔 그 달 보유수량에 **오늘
@@ -1318,7 +1321,7 @@ Google Sheets 연동은 "동기화"(부분 교체/append)라 백업이 아니므
 github.com/koreainvestment/open-trading-api)를 확인하고 필드명/엔드포인트/에러 포맷을
 그대로 반영한다. 추측해서 채우지 않는다.
 
-### 공식 명세 감시 (`backend/spec/`, `scripts/spec-watch.cjs`, 2026-11-17)
+### 공식 명세 감시 (`backend/brokers/spec/`, `scripts/spec-watch.cjs`, 2026-11-17)
 
 증권사 공식 저장소의 라이브러리를 그대로 쓰지 않는 이유(2026-11-17 조사): 공식 코드는 전부 **Python**(KIS 예제 모음·키움 SDK·NH SDK,
 KB는 테스트 화면)이라 Electron 메인 프로세스(Node) 안에 넣으려면 Python 런타임을 같이 배포해야 하고, **키움은 라이선스가 복제·수정·배포를
@@ -1339,20 +1342,20 @@ KB는 테스트 화면)이라 Electron 메인 프로세스(Node) 안에 넣으�
   - NH·키움: 위 각 절의 "타입".
 - 생성 타입 `kis/kisSpec.gen.ts`는 KIS 검증 묶음이 만든다(`spec:types`·`spec:update`가 같이 부름).
 - `brokers/test/fixtures/toss-spec-examples.json` — `spec:update`가 토스 명세의 **공식 응답 예시**(쓰는 operation 17개, 예시 40여 개)를 뽑아 둔다.
-  `test/tossSpecExamples.test.ts`가 예시 전부를 가짜 서버로 돌려 예외 없이 숫자로 바뀌는지 본다 — 이 테스트가 **같은 커서 반복 시 거래내역
+  `brokers/test/tossSpecExamples.test.ts`가 예시 전부를 가짜 서버로 돌려 예외 없이 숫자로 바뀌는지 본다 — 이 테스트가 **같은 커서 반복 시 거래내역
   200페이지를 다 돌던 문제**를 잡았다(지금은 같은 커서가 반복돼도 상한에 닿아도 **던진다** — 잘린 목록으로 배당을 통째 교체하지 않게). NH·KIS 명세엔 응답 예시가 없다.
 
 ### 증권사 공통 — 실제 응답 기록·응답 변화 감지·자동 업데이트 PR (2026-11-17, 아래 KIS 묶음을 전 증권사로)
 
 - **실제 응답 기록**: 모든 실서버 점검에 `-- --record`(`npm run check:toss|nh|kb|kiwoom -- --record`, KIS는 `kis:record`) — 성공 응답의
-  **블록별 필드 이름과 값 형태만**(값·계좌번호·금액 없음, `test/responseShape.test.ts`) `spec/snapshots/<증권사>-live.json`에 남긴다
+  **블록별 필드 이름과 값 형태만**(값·계좌번호·금액 없음, `brokers/test/responseShape.test.ts`) `spec/snapshots/<증권사>-live.json`에 남긴다
   (`scripts/lib/live-check.cjs`의 `shapeRecorder`, 줄 없던 블록은 예전 기록 유지). 블록 이름은 본문 경로: `$`(최상위 글자 값)·`output1`·
   `result.items`·`Output_1`·`dataBody.Record1`. 토스는 토큰이 하나라 **앱을 닫고**, NH는 **저장 토큰이 유효할 때**(재발급 = 계좌주 보안 알림).
   2026-11-17 기록: KIS 18·토스 16·NH 8·KB 3 API(NH·KB는 연동 계좌 0건이라 요약 블록만). 키움·LS·DB는 키가 없어 없음 — **키를 받으면 `check:<증권사> -- --record`**.
-- **응답 변화 감지**(`brokers/responseShape.ts`): 각 요청 함수(`kisGet`·`tossFetch`·`nhPost`·`kiwoomPost`·`kbPost`)가 성공 응답마다
+- **응답 변화 감지**(`brokers/src/responseShape.ts`): 각 요청 함수(`kisGet`·`tossFetch`·`nhPost`·`kiwoomPost`·`kbPost`)가 성공 응답마다
   `noteResponse(증권사, API, 본문)` → 기록(`liveFields.gen.ts`, `spec:types`가 생성)에 있던 필드가 **빠지면** 로그 파일에 한 번 경고. 키는 KIS TR·
   토스 경로 템플릿(`tossPathTemplate`)·NH 경로·키움 api-id·KB TR.
-- **코드 ↔ 감시 목록**: `test/specCoverage.test.ts`가 코드가 부르는 토스 경로·NH 경로·키움 API·KIS TR·KB TR이 전부 감시 목록에 있는지 본다.
+- **코드 ↔ 감시 목록**: `brokers/test/specCoverage.test.ts`가 코드가 부르는 토스 경로·NH 경로·키움 API·KIS TR·KB TR이 전부 감시 목록에 있는지 본다.
 - **자동 업데이트 PR**(`.github/workflows/spec-watch.yml` + `scripts/spec-watch.cjs auto`, 매주 월 09:17 KST): 다섯 증권사 명세와 KIS 카탈로그를
   비교해 바뀌었으면 스냅샷·카탈로그·생성 타입·토스 예시를 갱신하고 빌드·테스트·`kis:verify --offline` 결과를 붙여 **`bot/spec-update` PR 하나**를
   열거나 갱신한다(같으면 조용히, 못 받으면 잡 실패 → 메일). **앱 코드는 고치지 않는다** — 읽는 필드가 사라지면 PR의 빌드가 실패한 채로 열리고 그게
@@ -1391,7 +1394,11 @@ KIS는 OpenAPI 같은 명세가 없다. 포털(apiportal) 화면의 필드 표·
 - KIS 연속조회: 이미 받은 `ctx_area_nk*`로 되돌아와도, `MAX_PAGES`(200)에 닿아도 **던진다**(2026-11-26 — 예전엔 반복이면 받은 데까지 돌려줬다)(권리현황·실현손익·
   체결·해외 FK200) — 권리현황은 배당 기록 전체 교체의 원천이라 잘리면 안 된다.
 
-### 자동 테스트 (`backend/test/`)
+### 자동 테스트 (`backend/test/` 앱, `backend/brokers/test/` 증권사)
+
+증권사 연동 테스트(클라이언트 HTTP 흐름·명세 예시·응답 모양·토큰·`fetchWithTimeout`·`logRedact` 등)는 `brokers/test/`에 있고 **앱 코드를 import하지 않는다**(메모리 저장소
+`brokers/test/helpers.ts`의 `useMemoryBrokers()`, `brokers/CLAUDE.md`). 앱 쪽(라우트·동기화·저장소·백업)은 `test/`, `backend`의 `test` 스크립트가 둘 다 돈다.
+아래 파일 이름 중 `tossClient`·`kisClient`·`nhClient`·`kiwoomClient`·`lsDbClient`·`tossSpecExamples`·`responseShape`·`specCoverage`·`kisVerification`·`tokenManager`·`cacheInvalidation`은 `brokers/test/`다.
 
 `npm test`(루트) 또는 `npm run test -w backend` — Node 내장 `node:test`를 `tsx --test`로
 돌린다(별도 테스트 프레임워크 없음). 데이터를 잃거나 중복이 생기는 규칙만 골라 덮는다:
@@ -1414,8 +1421,8 @@ KIS 달러 배당은 동기화 소유가 아님, 토스 투자원금 분류(`tos
 - 브로커를 하나도 연동하지 않은 상태로 돈다 — 네트워크를 타지 않게, 종목명은
   `cacheStockName()`으로 SQLite 캐시에 미리 넣어 성공 행을 만들고 캐시에 없는 심볼로
   실패 행을 만든다.
-- `tsconfig.json`의 `include`가 `src`뿐이라 테스트는 `dist`로 빌드되지 않는다(타입
-  검사도 안 한다 — `tsx`는 타입을 지우기만 한다).
+- `tsconfig.json`의 `include`가 `src`·`brokers/src`뿐이라 테스트는 `dist`로 빌드되지 않는다(타입
+  검사는 `npm run typecheck:test` — `tsx`는 타입을 지우기만 한다).
 - **증권사 클라이언트 HTTP 흐름**(`tossClient.test.ts`·`kisClient.test.ts`·`nhClient.test.ts`): `globalThis.fetch`를
   가짜 서버로 바꿔 실키 없이 돈다 — 요청 모양(경로·헤더·쿼리/Input_0), 토큰 재사용(KIS 하루 1회·NH 보안 알림 때문에
   파일 캐시, 동시 호출은 발급 1회), 401 재발급, 429/EGW00201/IGW429 재시도, 연속조회(토스 커서·KIS tr_cont+ctx_area·

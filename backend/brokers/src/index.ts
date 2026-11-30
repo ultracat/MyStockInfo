@@ -7,7 +7,7 @@ export {
   configureBrokers,
   isBrokersConfigured,
   BrokersNotConfiguredError,
-  resetBrokersConfigForTest,
+  resetBrokersConfigForTest, // 테스트 전용 — 앱 코드는 쓰지 않는다
   type BrokerDeps,
   type CredentialProvider,
   type AsyncKeyValueStore,

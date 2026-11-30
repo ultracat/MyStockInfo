@@ -1,7 +1,7 @@
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
-import type { BrokerId } from './brokers/types';
-import { invalidateBrokerTokens } from './brokers/tokenManager';
+import type { BrokerId } from '../brokers/src/types';
+import { invalidateBrokerTokens } from '../brokers/src/tokenManager';
 import { getSecureStorageState, openJson, sealJson, type StoredEnvelope } from './secureStorage';
 
 // 봉투 형식·암호화 가능 여부 판단은 secureStorage.ts가 한다(google/store.ts와 공용).

@@ -9,9 +9,9 @@ const { runLiveCheck, RECORD } = require('./lib/live-check.cjs');
 
 runLiveCheck(`LS증권 Open API 실서버 점검 (조회 TR만, 개인 데이터 미출력)${RECORD ? ' + 응답 모양 기록' : ''}`, async (ctx) => {
   const { log, check, tally, todayKst, daysAgo } = ctx;
-  const ls = ctx.require('brokers/ls/lsClient.js');
-  const { lsAdapter } = ctx.require('brokers/ls/lsAdapter.js');
-  const { classifyLedgerDividends } = ctx.require('brokers/xingFamily.js');
+  const ls = ctx.require('brokers/src/ls/lsClient.js');
+  const { lsAdapter } = ctx.require('brokers/src/ls/lsAdapter.js');
+  const { classifyLedgerDividends } = ctx.require('brokers/src/xingFamily.js');
   const recorder = ctx.startRecording('ls');
   try {
     if (!ls.isLsConfigured()) return log('FAIL', '자격증명', '설정 → API 키 등록에서 LS증권 키를 먼저 저장하세요');

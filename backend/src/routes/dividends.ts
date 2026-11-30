@@ -10,16 +10,16 @@ import {
   type NewDividendInput,
 } from '../db/dividends';
 import { cacheStockName } from '../db/stockNames';
-import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '../brokers/toss/tossClient';
-import { handleBrokerApiError } from '../brokers/errors';
+import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '../../brokers/src/toss/tossClient';
+import { handleBrokerApiError } from '../../brokers/src/errors';
 import { resolveStockNames } from '../stockNameResolver';
-import { isKisConfigured } from '../brokers/kis/kisClient';
+import { isKisConfigured } from '../../brokers/src/kis/kisClient';
 import { getUpcomingDividends } from '../upcomingDividends';
 import { syncAllDividends } from '../dividendSyncAll';
 import type { ImportResult } from './importResult';
-import { BROKER_IDS } from '../brokers/knownBrokers';
-import { isDividendSyncOwned } from '../brokers/rowOwnership';
-import type { BrokerId } from '../brokers/types';
+import { BROKER_IDS } from '../../brokers/src/knownBrokers';
+import { isDividendSyncOwned } from '../../brokers/src/rowOwnership';
+import type { BrokerId } from '../../brokers/src/types';
 
 export const dividendsRouter = Router();
 

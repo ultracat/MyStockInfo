@@ -7,7 +7,7 @@
 //   없을 때만 한 번 받는다(그 토큰을 앱도 그대로 쓴다). 앱이 켜져 있어도 된다.
 //
 // `--record`(npm run kis:record): 점검하면서 **실제 응답의 모양**(블록별 필드 이름과 값의 형태 — 값 자체는 버림)을 모아
-// backend/spec/snapshots/kis-live.json에 남긴다. KIS 검증 묶음(scripts/kis-verify.cjs)이 이 기록으로 타입(kisSpec.gen.ts)을 만들고,
+// backend/brokers/spec/snapshots/kis-live.json에 남긴다. KIS 검증 묶음(scripts/kis-verify.cjs)이 이 기록으로 타입(kisSpec.gen.ts)을 만들고,
 // 앱은 평소 조회 때 이 기록과 응답 모양을 비교한다. 이번에 줄이 없던 블록(예: 해외 보유 0건)은 예전 기록을 그대로 둔다.
 // 기록 모드는 점검 항목 외에 앱이 쓰는 나머지 TR(휴장일·종목명·종목 상세·ETF 구성·해외 권리)도 공개 종목으로 한 번씩 부른다.
 const { runLiveCheck } = require('./lib/live-check.cjs');
@@ -16,16 +16,16 @@ const { RECORD } = require('./lib/live-check.cjs');
 
 runLiveCheck(`한국투자증권 Open API 실서버 점검 (조회 TR만, 개인 데이터 미출력)${RECORD ? ' + 응답 모양 기록' : ''}`, async (ctx) => {
   const { log, check, num, tally, todayKst, daysAgo } = ctx;
-  const kis = ctx.require('brokers/kis/kisClient.js');
+  const kis = ctx.require('brokers/src/kis/kisClient.js');
   const recorder = ctx.startRecording('kis');
-  const { kisAdapter } = ctx.require('brokers/kis/kisAdapter.js');
-  const { classifyKisRights } = ctx.require('brokers/kis/kisDividendSync.js');
-  const { getDataDir } = ctx.require('paths.js');
+  const { kisAdapter } = ctx.require('brokers/src/kis/kisAdapter.js');
+  const { classifyKisRights } = ctx.require('brokers/src/kis/kisDividendSync.js');
+  const { getDataDir } = ctx.require('src/paths.js');
 
   if (!kis.isKisConfigured()) return log('FAIL', '자격증명', '설정 → API 키 등록에서 한국투자증권 키를 먼저 저장하세요');
   log('PASS', '자격증명', '저장돼 있음');
   // 토큰 파일은 키체인 봉투라(SecretJsonStore) 직접 JSON.parse하지 않는다.
-  const { SecretJsonStore } = ctx.require('secretJsonStore.js');
+  const { SecretJsonStore } = ctx.require('src/secretJsonStore.js');
   const readToken = () => new SecretJsonStore('kis-token.json', getDataDir()).read();
   const before = await readToken();
   if (!before || before.expiresAt <= Date.now()) log('INFO', '토큰', '유효한 저장 토큰이 없어 한 번 발급합니다(하루 1회 제한 중 1회 사용)');
@@ -123,7 +123,7 @@ runLiveCheck(`한국투자증권 Open API 실서버 점검 (조회 TR만, 개인
   if (sched) {
     check.rows('배당일정 필드', sched, ['per_sto_divi_amt'], ['record_date', 'sht_cd']);
     // 지급일은 YYYY/MM/DD로 온다(2026-11-10 실측) — 형식이 바뀌면 예상 지급일이 다시 비게 된다.
-    const { parseKsdDate } = ctx.require('upcomingDividends.js');
+    const { parseKsdDate } = ctx.require('src/upcomingDividends.js');
     const pays = sched.map((r) => r.divi_pay_dt).filter((d) => d && d.trim());
     const bad = pays.filter((d) => !parseKsdDate(d));
     log(bad.length ? 'FAIL' : pays.length ? 'PASS' : 'SKIP', '배당일정 지급일 형식', bad.length ? `읽지 못한 형식 ${bad.length}건(예: ${bad[0]})` : `${pays.length}건 모두 읽음`);

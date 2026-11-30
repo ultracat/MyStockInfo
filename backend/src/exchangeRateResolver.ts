@@ -1,6 +1,6 @@
-import { fetchTossExchangeRate, isTossConfigured } from './brokers/toss/tossClient';
+import { fetchTossExchangeRate, isTossConfigured } from '../brokers/src/toss/tossClient';
 import { fetchEximbankUsdKrwRate, isEximbankConfigured } from './fx/eximbankClient';
-import type { ExchangeRate } from './brokers/types';
+import type { ExchangeRate } from '../brokers/src/types';
 
 export interface ResolvedExchangeRate extends ExchangeRate {
   source: 'toss' | 'eximbank';

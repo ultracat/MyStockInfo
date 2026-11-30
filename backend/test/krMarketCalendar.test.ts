@@ -2,7 +2,7 @@ import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isKrMarketClosed, krMarketClosedDays, krYearEndClosing } from '../src/krMarketCalendar';
-import { candleTradingDate, previousCloseFrom } from '../src/brokers/toss/tossMonthlyClose';
+import { candleTradingDate, previousCloseFrom } from '../brokers/src/toss/tossMonthlyClose';
 
 // 국내 휴장일 표(월력요항 2026·2027 + KRX 근로자의 날·연말 휴장) — 12개월 예상 배당의 추정 날짜가 설·추석에 어긋나지 않게.
 test('설·추석·대체공휴일·연말 휴장', () => {

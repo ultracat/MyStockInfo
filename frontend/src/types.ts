@@ -149,7 +149,7 @@ export interface DividendRecord {
   tax: number | null;
 }
 
-/** POST /api/dividends/sync 응답의 증권사 하나 — backend/src/brokers/dividendSyncTypes.ts와 같은 모양.
+/** POST /api/dividends/sync 응답의 증권사 하나 — backend/brokers/src/dividendSyncTypes.ts와 같은 모양.
  *  그 증권사 API 계좌의 배당 기록은 API 내용으로 통째로 교체된다. */
 export interface DividendSyncResult {
   broker: BrokerId;

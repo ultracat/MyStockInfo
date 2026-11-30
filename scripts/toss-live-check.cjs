@@ -18,9 +18,9 @@ if (isAppRunning() && !process.argv.includes('--force')) {
 runLiveCheck('토스증권 Open API 실서버 점검 (조회 API만, 개인 데이터 미출력)', async (ctx) => {
   const recorder = ctx.startRecording('toss'); // -- --record면 응답 모양(값 없음)을 toss-live.json에
   const { log, check, tally, todayKst, daysAgo } = ctx;
-  const toss = ctx.require('brokers/toss/tossClient.js');
-  const { tossAdapter } = ctx.require('brokers/toss/tossAdapter.js');
-  const { summarizeTossCashFlows } = ctx.require('brokers/toss/tossCashFlows.js');
+  const toss = ctx.require('brokers/src/toss/tossClient.js');
+  const { tossAdapter } = ctx.require('brokers/src/toss/tossAdapter.js');
+  const { summarizeTossCashFlows } = ctx.require('brokers/src/toss/tossCashFlows.js');
 
   if (!toss.isTossConfigured()) return log('FAIL', '자격증명', '설정 → API 키 등록에서 토스증권 Client ID/Secret을 먼저 저장하세요');
   log('PASS', '자격증명', '저장돼 있음');

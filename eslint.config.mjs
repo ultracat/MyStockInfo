@@ -16,7 +16,7 @@ export default tseslint.config(
   // scripts/*.cjs 등 규칙을 안 거는 파일의 옛 eslint-disable 주석까지 경고하지 않는다.
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   {
-    files: ['backend/src/**/*.ts', 'electron/src/**/*.ts', 'frontend/src/**/*.{ts,tsx}'],
+    files: ['backend/src/**/*.ts', 'backend/brokers/src/**/*.ts', 'electron/src/**/*.ts', 'frontend/src/**/*.{ts,tsx}'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

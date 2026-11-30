@@ -1,8 +1,8 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeTossCashFlows } from '../src/brokers/toss/tossCashFlows';
-import type { TossTransaction } from '../src/brokers/toss/tossClient';
+import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
+import type { TossTransaction } from '../brokers/src/toss/tossClient';
 
 const tx = (o: Partial<TossTransaction>): TossTransaction => ({
   transactionType: 'DEPOSIT', marketCountry: 'KR', currency: 'KRW', symbol: null, assetClass: null, isinCode: null,

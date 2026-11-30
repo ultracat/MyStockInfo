@@ -1,6 +1,6 @@
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
-import type { BrokerId } from '../brokers/types';
+import type { BrokerId } from '../../brokers/src/types';
 
 // (broker, accountId) → 사람이 읽을 수 있는 별칭/표시용 계좌번호. CSV 전용 브로커(KB/삼성/
 // 미래에셋)는 실시간 계좌 목록 API가 없어 accountId가 사용자가 CSV/수동 입력에

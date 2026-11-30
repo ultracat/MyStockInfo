@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { clearCredential, setCredentialFields } from '../src/credentials';
-import { createTokenManager, credentialKeyHash, invalidateBrokerTokens } from '../src/brokers/tokenManager';
-import { tossFetch } from '../src/brokers/toss/tossClient';
-import { kisGet } from '../src/brokers/kis/kisClient';
+import { createTokenManager, credentialKeyHash, invalidateBrokerTokens } from '../brokers/src/tokenManager';
+import { tossFetch } from '../brokers/src/toss/tossClient';
+import { kisGet } from '../brokers/src/kis/kisClient';
 
 // 공용 토큰 관리자(brokers/tokenManager.ts) — 2026-11-26 리뷰에서 나온 세 가지를 고정한다:
 // ① 동시에 401을 받은 요청들은 재발급을 한 번만 한다(토스는 재발급하면 이전 토큰이 죽고, KIS는 발급 빈도 제한이 있다)

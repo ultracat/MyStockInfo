@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { deleteAccountLabel, listAccountLabels, upsertAccountLabel } from '../db/accountLabels';
-import { BROKER_IDS } from '../brokers/knownBrokers';
-import type { BrokerId } from '../brokers/types';
+import { BROKER_IDS } from '../../brokers/src/knownBrokers';
+import type { BrokerId } from '../../brokers/src/types';
 
 export const accountLabelsRouter = Router();
 

@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { getAdapter } from '../brokers/registry';
-import { KNOWN_BROKERS } from '../brokers/knownBrokers';
-import type { BrokerId } from '../brokers/types';
-import { handleBrokerApiError } from '../brokers/errors';
+import { getAdapter } from '../../brokers/src/registry';
+import { KNOWN_BROKERS } from '../../brokers/src/knownBrokers';
+import type { BrokerId } from '../../brokers/src/types';
+import { handleBrokerApiError } from '../../brokers/src/errors';
 
 export const accountsRouter = Router();
 

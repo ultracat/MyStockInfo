@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { getAdapter } from '../brokers/registry';
-import type { BrokerId } from '../brokers/types';
-import { handleBrokerApiError } from '../brokers/errors';
+import { getAdapter } from '../../brokers/src/registry';
+import type { BrokerId } from '../../brokers/src/types';
+import { handleBrokerApiError } from '../../brokers/src/errors';
 import { replaceSnapshot } from '../db/holdingsStore';
 
 export const holdingsRouter = Router();

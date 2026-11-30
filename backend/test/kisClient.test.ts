@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
-import { KisApiError, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../src/brokers/kis/kisClient';
-import { kisAdapter } from '../src/brokers/kis/kisAdapter';
+import { KisApiError, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../brokers/src/kis/kisClient';
+import { kisAdapter } from '../brokers/src/kis/kisAdapter';
 
 // 한국투자증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(TR ID·헤더·쿼리)은 koreainvestment/open-trading-api 공식 예제 기준, 응답은 그 필드명으로 지은 가짜 값.

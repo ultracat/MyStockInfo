@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
-import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../src/brokers/kiwoom/kiwoomClient';
-import { kiwoomAdapter } from '../src/brokers/kiwoom/kiwoomAdapter';
-import { syncKiwoomDividends } from '../src/brokers/kiwoom/kiwoomDividendSync';
+import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../brokers/src/kiwoom/kiwoomClient';
+import { kiwoomAdapter } from '../brokers/src/kiwoom/kiwoomAdapter';
+import { syncKiwoomDividends } from '../brokers/src/kiwoom/kiwoomDividendSync';
 import {
   classifyKiwoomDividends,
   kiwoomFlowDirection,
@@ -17,7 +17,7 @@ import {
   mapKiwoomTrades,
   mapKiwoomUsPositions,
   summarizeKiwoomCashFlows,
-} from '../src/brokers/kiwoom/kiwoomMappers';
+} from '../brokers/src/kiwoom/kiwoomMappers';
 import { listDividends } from '../src/db/dividends';
 
 // 키움증권 — 실키 없이 도는 테스트. 응답은 **공식 명세(kiwoom_api_spec.json)의 응답 예시**를 그대로 쓴다

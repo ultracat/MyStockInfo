@@ -1,6 +1,6 @@
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
-import type { BrokerId } from '../brokers/types';
+import type { BrokerId } from '../../brokers/src/types';
 
 /** ISA/연금저축/IRP처럼 매매차익에 일반 해외주식 양도소득세(22%)가 아니라
  *  완전히 다른 과세 체계가 적용되는 계좌를 표시해두는 분류 — 저장 안 돼

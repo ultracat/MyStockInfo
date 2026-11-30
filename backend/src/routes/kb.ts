@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { fetchKbPortfolio, fetchKbTradeHistory, getKbLinkedAccountId, isKbConfigured } from '../brokers/kb/kbClient';
+import { fetchKbPortfolio, fetchKbTradeHistory, getKbLinkedAccountId, isKbConfigured } from '../../brokers/src/kb/kbClient';
 import { replaceSnapshot } from '../db/holdingsStore';
 import { upsertTrades } from '../db/tradesStore';
-import { handleBrokerApiError } from '../brokers/errors';
+import { handleBrokerApiError } from '../../brokers/src/errors';
 import { resolveStockNames } from '../stockNameResolver';
 
 export const kbRouter = Router();

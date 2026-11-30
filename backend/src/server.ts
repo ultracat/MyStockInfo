@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { redactText } from './logRedact';
+import { redactText } from '../brokers/src/util/logRedact';
 import express from 'express';
 import cors from 'cors';
 import { settingsRouter } from './routes/settings';

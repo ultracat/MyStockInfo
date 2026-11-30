@@ -20,9 +20,9 @@ import {
   fetchTossStockInfo,
   fetchTossStockWarnings,
   fetchTossTransactions,
-} from '../src/brokers/toss/tossClient';
-import { classifyTossTransactions } from '../src/brokers/toss/tossDividendSync';
-import { summarizeTossCashFlows } from '../src/brokers/toss/tossCashFlows';
+} from '../brokers/src/toss/tossClient';
+import { classifyTossTransactions } from '../brokers/src/toss/tossDividendSync';
+import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
 
 // 토스증권 — **공식 명세(openapi.json)의 응답 예시**를 그대로 가짜 서버 응답으로 써서, 클라이언트가 명세가 보여 주는 모든
 // 경우(빈 목록·미국 종목만·다음 페이지 있음 등)를 예외 없이 읽고 숫자로 바꾸는지 본다. 예시는 `npm run spec:update`가

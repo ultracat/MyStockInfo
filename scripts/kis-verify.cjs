@@ -1,8 +1,8 @@
 /* eslint-disable */
 // KIS API 검증 묶음(KIS API Verification Suite) — 한국투자증권은 기계가 읽을 명세가 없어서 세 가지를 맞대어 본다(2026-11-17):
-//   ① 공식 예제 카탈로그  backend/spec/kis-catalog.json  — 공식 저장소 examples_llm 전체(API 334개)의 주소·TR·요청 파라미터·응답 필드
-//   ② 실제 응답 기록      backend/spec/snapshots/kis-live.json — `npm run kis:record`가 실제 키로 쓰는 TR을 불러 남긴 블록별 필드(값 없음)
-//   ③ 앱 코드             backend/src/brokers/kis/ — 쓰는 TR, 그리고 ①②로 만든 타입(kisSpec.gen.ts)으로 읽는 필드
+//   ① 공식 예제 카탈로그  backend/brokers/spec/kis-catalog.json  — 공식 저장소 examples_llm 전체(API 334개)의 주소·TR·요청 파라미터·응답 필드
+//   ② 실제 응답 기록      backend/brokers/spec/snapshots/kis-live.json — `npm run kis:record`가 실제 키로 쓰는 TR을 불러 남긴 블록별 필드(값 없음)
+//   ③ 앱 코드             backend/brokers/src/kis/ — 쓰는 TR, 그리고 ①②로 만든 타입(kisSpec.gen.ts)으로 읽는 필드
 //
 //   npm run kis:verify             ①②③을 맞대어 PASS/WARN/FAIL로 보고(최신 공식 예제를 받아 ①과도 비교). FAIL이면 종료 코드 1
 //   npm run kis:verify -- --offline   네트워크 없이(받아 오는 비교만 건너뜀) — CI 매 푸시용
@@ -16,11 +16,11 @@ const path = require('node:path');
 const { cloneKisExamples, buildKisCatalog, indexByTr, REPO } = require('./lib/kis-catalog.cjs');
 
 const root = path.join(__dirname, '..');
-const SPEC = path.join(root, 'backend', 'spec');
+const SPEC = path.join(root, 'backend', 'brokers', 'spec');
 const CATALOG = path.join(SPEC, 'kis-catalog.json');
 const LIVE = path.join(SPEC, 'snapshots', 'kis-live.json');
-const GEN = path.join(root, 'backend', 'src', 'brokers', 'kis', 'kisSpec.gen.ts');
-const KIS_SRC = path.join(root, 'backend', 'src', 'brokers', 'kis');
+const GEN = path.join(root, 'backend', 'brokers', 'src', 'kis', 'kisSpec.gen.ts');
+const KIS_SRC = path.join(root, 'backend', 'brokers', 'src', 'kis');
 const LIVE_MAX_AGE_DAYS = 90;
 
 const watch = () => JSON.parse(fs.readFileSync(path.join(SPEC, 'watch.json'), 'utf8')).kis;
@@ -109,8 +109,8 @@ function generateTypes() {
     if (liveBlocks.length) liveFields.push(`  ${tr}: {\n${liveBlocks.join('\n')}\n  },`);
   }
   return (
-    `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run kis:types\`가 backend/spec/kis-catalog.json(공식 예제 ${cat.source.commit.slice(0, 7)})과\n` +
-    `// backend/spec/snapshots/kis-live.json(실제 응답 기록 ${live.recordedAt ?? '없음'})에서 만든다(scripts/kis-verify.cjs).\n` +
+    `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run kis:types\`가 backend/brokers/spec/kis-catalog.json(공식 예제 ${cat.source.commit.slice(0, 7)})과\n` +
+    `// backend/brokers/spec/snapshots/kis-live.json(실제 응답 기록 ${live.recordedAt ?? '없음'})에서 만든다(scripts/kis-verify.cjs).\n` +
     `// 값은 KIS가 전부 문자열로 준다. 실측한 블록의 필드는 필수, 실측 전 블록은 공식 예제 목록이라 선택.\n/* eslint-disable */\n\n` +
     `export interface KisResponses {\n${types.join('\n')}\n}\n\n` +
     `/** TR별 요청 파라미터 이름(공식 예제의 params, 대문자로 맞춤). */\nexport interface KisParamNames {\n${params.join('\n')}\n}\n\n` +

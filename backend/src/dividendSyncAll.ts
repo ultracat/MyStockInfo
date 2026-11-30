@@ -1,20 +1,20 @@
 // 배당 동기화 한 번(키가 있는 증권사 전부) — 배당금 화면(`POST /api/dividends/sync`)과 배당 입금 알림의 백그라운드 동기화(alerts.ts)가 같이 쓴다.
 // 증권사별로 따로 돌아 한쪽이 실패해도 나머지는 반영된다. 동기화 전후 기록을 비교해 **새로 생긴 배당 기록**을 돌려준다(알림용) —
 // 같은 내용의 기록은 id를 이어받으므로(replaceSyncedDividends) id가 처음 보이는 것만 새 기록이다.
-import { isTossConfigured } from './brokers/toss/tossClient';
-import { syncTossDividends } from './brokers/toss/tossDividendSync';
-import { syncKisDividends } from './brokers/kis/kisDividendSync';
-import { isKisConfigured } from './brokers/kis/kisClient';
-import { syncNhDividends } from './brokers/nh/nhDividendSync';
-import { isNhConfigured } from './brokers/nh/nhClient';
-import { syncKiwoomDividends } from './brokers/kiwoom/kiwoomDividendSync';
-import { isKiwoomConfigured } from './brokers/kiwoom/kiwoomClient';
-import { syncLsDividends } from './brokers/ls/lsDividendSync';
-import { isLsConfigured } from './brokers/ls/lsClient';
-import { syncDbDividends } from './brokers/db/dbDividendSync';
-import { isDbConfigured } from './brokers/db/dbClient';
-import type { DividendSyncResult } from './brokers/dividendSyncTypes';
-import type { BrokerId } from './brokers/types';
+import { isTossConfigured } from '../brokers/src/toss/tossClient';
+import { syncTossDividends } from '../brokers/src/toss/tossDividendSync';
+import { syncKisDividends } from '../brokers/src/kis/kisDividendSync';
+import { isKisConfigured } from '../brokers/src/kis/kisClient';
+import { syncNhDividends } from '../brokers/src/nh/nhDividendSync';
+import { isNhConfigured } from '../brokers/src/nh/nhClient';
+import { syncKiwoomDividends } from '../brokers/src/kiwoom/kiwoomDividendSync';
+import { isKiwoomConfigured } from '../brokers/src/kiwoom/kiwoomClient';
+import { syncLsDividends } from '../brokers/src/ls/lsDividendSync';
+import { isLsConfigured } from '../brokers/src/ls/lsClient';
+import { syncDbDividends } from '../brokers/src/db/dbDividendSync';
+import { isDbConfigured } from '../brokers/src/db/dbClient';
+import type { DividendSyncResult } from '../brokers/src/dividendSyncTypes';
+import type { BrokerId } from '../brokers/src/types';
 import { listDividends, type DividendRecord } from './db/dividends';
 
 export interface DividendSyncAllResult {

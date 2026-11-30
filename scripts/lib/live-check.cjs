@@ -6,7 +6,7 @@ const path = require('node:path');
 const { execSync } = require('node:child_process');
 
 const DIST = path.join(__dirname, '..', '..', 'backend', 'dist');
-const SNAPSHOTS = path.join(__dirname, '..', '..', 'backend', 'spec', 'snapshots');
+const SNAPSHOTS = path.join(__dirname, '..', '..', 'backend', 'brokers', 'spec', 'snapshots');
 /** `-- --record`: 점검하면서 실제 응답의 모양(블록별 필드 이름·값 형태 — 값 자체는 버림)을 <증권사>-live.json에 남긴다. */
 const RECORD = process.argv.includes('--record');
 
@@ -15,7 +15,7 @@ const RECORD = process.argv.includes('--record');
  * (보유 0건 등)은 예전 기록을 그대로 둔다(자료가 있던 때의 필드가 더 정확하다). 기록 뒤엔 `npm run spec:types`로 앱의 비교 목록·타입을 갱신.
  */
 function shapeRecorder(broker, requireDist, log, todayKst) {
-  const rs = requireDist('brokers/responseShape.js');
+  const rs = requireDist('brokers/src/responseShape.js');
   const shapes = {};
   const off = rs.observeResponses((b, key, body) => {
     if (b === broker) shapes[key] = rs.mergeShapes(shapes[key] || {}, rs.describeResponse(body, broker));
@@ -35,7 +35,7 @@ function shapeRecorder(broker, requireDist, log, todayKst) {
       fs.writeFileSync(file, JSON.stringify(sortKeys({ recordedAt: todayKst(), trs }), null, 2) + '\n');
       const keys = Object.keys(shapes).sort();
       const empty = keys.filter((k) => !Object.values(shapes[k]).some((b) => b.seenRows));
-      log(keys.length ? 'PASS' : 'WARN', '응답 모양 기록', `${keys.length}개 API → backend/spec/snapshots/${broker}-live.json${empty.length ? ` (줄 없음: ${empty.join(', ')})` : ''}`);
+      log(keys.length ? 'PASS' : 'WARN', '응답 모양 기록', `${keys.length}개 API → backend/brokers/spec/snapshots/${broker}-live.json${empty.length ? ` (줄 없음: ${empty.join(', ')})` : ''}`);
       log('INFO', '다음', 'npm run spec:types → npm run build(타입·비교 목록 갱신)');
     },
   };

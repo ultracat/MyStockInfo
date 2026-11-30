@@ -8,10 +8,10 @@ import {
   upsertFromImport,
   type ImportTradeInput,
 } from '../db/tradesStore';
-import { BROKER_IDS } from '../brokers/knownBrokers';
-import { loadSyncOwnership } from '../brokers/rowOwnership';
+import { BROKER_IDS } from '../../brokers/src/knownBrokers';
+import { loadSyncOwnership } from '../../brokers/src/rowOwnership';
 import type { ImportResult } from './importResult';
-import type { BrokerId } from '../brokers/types';
+import type { BrokerId } from '../../brokers/src/types';
 import { resolveStockNames } from '../stockNameResolver';
 
 export const tradesStoreRouter = Router();

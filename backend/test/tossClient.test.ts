@@ -2,8 +2,8 @@ import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { setCredentialFields } from '../src/credentials';
-import { TossApiError, fetchTossTransactions } from '../src/brokers/toss/tossClient';
-import { tossAdapter } from '../src/brokers/toss/tossAdapter';
+import { TossApiError, fetchTossTransactions } from '../brokers/src/toss/tossClient';
+import { tossAdapter } from '../brokers/src/toss/tossAdapter';
 
 // 토스증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양은 developers.tossinvest.com/docs 공식 스펙, 응답은 그 스키마로 지은 가짜 값(금액은 문자열 — 스펙대로).

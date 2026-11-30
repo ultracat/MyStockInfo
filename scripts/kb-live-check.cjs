@@ -9,7 +9,7 @@ const { runLiveCheck, RECORD } = require('./lib/live-check.cjs');
 
 runLiveCheck(`KB증권 Open API 실서버 점검 (조회 TR만, 개인 데이터 미출력)${RECORD ? ' + 응답 모양 기록' : ''}`, async (ctx) => {
   const { log, check, todayKst, daysAgo } = ctx;
-  const kb = ctx.require('brokers/kb/kbClient.js');
+  const kb = ctx.require('brokers/src/kb/kbClient.js');
   const recorder = ctx.startRecording('kb');
 
   if (!kb.isKbConfigured()) return log('FAIL', '자격증명', '설정 → API 키 등록에서 KB증권 키를 먼저 저장하세요');

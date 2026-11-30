@@ -12,15 +12,15 @@ const { runLiveCheck } = require('./lib/live-check.cjs');
 runLiveCheck('키움증권 REST API 실서버 점검 (조회 API만, 개인 데이터 미출력) — 첫 실키 확인용', async (ctx) => {
   const recorder = ctx.startRecording('kiwoom'); // -- --record면 응답 모양(값 없음)을 kiwoom-live.json에 — 첫 실키 때 꼭
   const { log, check, num, tally, todayKst, daysAgo } = ctx;
-  const kw = ctx.require('brokers/kiwoom/kiwoomClient.js');
-  const m = ctx.require('brokers/kiwoom/kiwoomMappers.js');
-  const { kiwoomAdapter } = ctx.require('brokers/kiwoom/kiwoomAdapter.js');
-  const { getDataDir } = ctx.require('paths.js');
+  const kw = ctx.require('brokers/src/kiwoom/kiwoomClient.js');
+  const m = ctx.require('brokers/src/kiwoom/kiwoomMappers.js');
+  const { kiwoomAdapter } = ctx.require('brokers/src/kiwoom/kiwoomAdapter.js');
+  const { getDataDir } = ctx.require('src/paths.js');
 
   if (!kw.isKiwoomConfigured()) return log('FAIL', '자격증명', '설정 → API 키 등록에서 키움증권 앱키/시크릿키를 먼저 저장하세요');
   log('PASS', '자격증명', '저장돼 있음');
   // 토큰 파일은 키체인 봉투라(SecretJsonStore) 직접 JSON.parse하지 않는다.
-  const { SecretJsonStore } = ctx.require('secretJsonStore.js');
+  const { SecretJsonStore } = ctx.require('src/secretJsonStore.js');
   const readToken = () => new SecretJsonStore('kiwoom-token.json', getDataDir()).read();
   const before = await readToken();
 

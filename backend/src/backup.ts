@@ -8,7 +8,7 @@ import { clearCredential, getCredentialFields, listConfiguredBrokers, setCredent
 import * as googleStore from './google/store';
 import type { GoogleAccountState } from './google/store';
 import { getSecureStorageState } from './secureStorage';
-import { BROKER_IDS } from './brokers/knownBrokers';
+import { BROKER_IDS } from '../brokers/src/knownBrokers';
 import { clearEximbankAuthKey, EXIMBANK_KEY_FILE, getEximbankAuthKey, setEximbankAuthKey } from './fx/eximbankKey';
 import {
   clearGoogleClientCredentials,
@@ -17,7 +17,7 @@ import {
   setGoogleClientCredentials,
   type GoogleClientCredentials,
 } from './google/clientCredentials';
-import type { BrokerId } from './brokers/types';
+import type { BrokerId } from '../brokers/src/types';
 
 /** 데이터 폴더 안의 파일만 백업 대상으로 인정한다 — 영문/숫자/점/하이픈/밑줄로
  *  된 평평한 파일명 + `.json`/`.sqlite` 확장자만. 경로 구분자나 `..`가 섞인

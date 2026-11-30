@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
-import { lsAdapter } from '../src/brokers/ls/lsAdapter';
-import { LsApiError } from '../src/brokers/ls/lsClient';
-import { syncLsDividends } from '../src/brokers/ls/lsDividendSync';
-import { dbAdapter } from '../src/brokers/db/dbAdapter';
-import { DbApiError } from '../src/brokers/db/dbClient';
-import { classifyDbOverseasDividends, syncDbDividends } from '../src/brokers/db/dbDividendSync';
-import { krSymbol, xNum } from '../src/brokers/xingFamily';
+import { lsAdapter } from '../brokers/src/ls/lsAdapter';
+import { LsApiError } from '../brokers/src/ls/lsClient';
+import { syncLsDividends } from '../brokers/src/ls/lsDividendSync';
+import { dbAdapter } from '../brokers/src/db/dbAdapter';
+import { DbApiError } from '../brokers/src/db/dbClient';
+import { classifyDbOverseasDividends, syncDbDividends } from '../brokers/src/db/dbDividendSync';
+import { krSymbol, xNum } from '../brokers/src/xingFamily';
 import { listDividends } from '../src/db/dividends';
 
 // LS증권·DB증권 — 실키 없이 도는 테스트(2026-11-17, 두 회사 모두 실키 미확인). LS 응답은 **공식 TR 가이드의 응답 예시**

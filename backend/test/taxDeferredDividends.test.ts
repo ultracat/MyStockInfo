@@ -1,8 +1,8 @@
 import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyKisRights } from '../src/brokers/kis/kisDividendSync';
-import { classifyLedgerDividends } from '../src/brokers/xingFamily';
+import { classifyKisRights } from '../brokers/src/kis/kisDividendSync';
+import { classifyLedgerDividends } from '../brokers/src/xingFamily';
 import { isTaxDeferredAccount, upsertAccountTaxType } from '../src/db/accountTaxTypes';
 
 // ISA·연금저축·IRP 계좌의 배당은 원천징수가 없다 — KIS 권리현황(CTRGA011R)은 그런 계좌에도 계산상 세금(tax_amt)을 주지만

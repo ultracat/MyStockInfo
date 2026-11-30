@@ -3,10 +3,10 @@ import { asyncRoute } from './asyncRoute';
 import { listWatchlist, removeWatchlistEntry, setWatchlistMemo, upsertWatchlistEntry } from '../db/watchlist';
 import { getCachedStockName } from '../db/stockNames';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
-import { fetchTossDailyCandles, fetchTossPreviousClose, fetchTossPrices, isTossConfigured } from '../brokers/toss/tossClient';
-import { fetchKisDomesticBasePrice, fetchKisOverseasPriceDetail, isKisConfigured } from '../brokers/kis/kisClient';
+import { fetchTossDailyCandles, fetchTossPreviousClose, fetchTossPrices, isTossConfigured } from '../../brokers/src/toss/tossClient';
+import { fetchKisDomesticBasePrice, fetchKisOverseasPriceDetail, isKisConfigured } from '../../brokers/src/kis/kisClient';
 import { getSymbolDividends } from '../upcomingDividends';
-import { redactText } from '../logRedact';
+import { redactText } from '../../brokers/src/util/logRedact';
 
 export const watchlistRouter = Router();
 

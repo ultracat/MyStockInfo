@@ -1,7 +1,7 @@
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
-import { BROKER_IDS } from '../brokers/knownBrokers';
-import type { BrokerId } from '../brokers/types';
+import { BROKER_IDS } from '../../brokers/src/knownBrokers';
+import type { BrokerId } from '../../brokers/src/types';
 
 /**
  * 사용자가 정해 두는 계획·목표 값 한 곳(`planner.json`, 2026-11-17) — 화면 여러 곳이 쓰는 작은 설정이라 저장소를 하나로 모았다.

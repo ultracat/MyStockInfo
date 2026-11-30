@@ -1,6 +1,6 @@
 import { getValidAccessToken, invalidateAccessToken, reconnectAndGetAccessToken } from './oauth';
-// 요청마다 15초 제한(본문까지) — http/fetchWithTimeout.ts.
-import { fetchWithTimeout } from '../http/fetchWithTimeout';
+// 요청마다 15초 제한(본문까지) — brokers/src/util/fetchWithTimeout.ts.
+import { fetchWithTimeout } from '../../brokers/src/util/fetchWithTimeout';
 
 const BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets';
 

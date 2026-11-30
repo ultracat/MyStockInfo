@@ -1,6 +1,6 @@
 # 증권사 공식 명세 주간 점검 + 자동 업데이트 PR(2026-11-17) — 토스·NH openapi.json, 키움 kiwoom_api_spec.json, KIS 공식 예제
 # (examples_llm 전체), KB 공개 명세(계좌 TR은 고정 기준 커밋)를 받아, MyStock이 쓰는 엔드포인트의 구조가 저장된 스냅샷
-# (backend/spec/snapshots)·KIS 카탈로그와 같은지 본다(scripts/spec-watch.cjs auto).
+# (backend/brokers/spec/snapshots)·KIS 카탈로그와 같은지 본다(scripts/spec-watch.cjs auto).
 # - 같으면 조용히 끝난다. 명세를 못 받으면 잡이 실패해 소유자에게 메일이 간다.
 # - 바뀌었으면 스냅샷·카탈로그·생성 타입(*Spec.gen.ts)을 다시 만들고, 빌드(타입 검사)·테스트·KIS 검증 결과를 붙여
 #   `bot/spec-update` PR 하나를 열거나 갱신한다. **앱 코드는 고치지 않는다** — 앱이 읽는 필드가 사라졌으면 빌드가 실패한 채로
@@ -112,7 +112,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B "$BRANCH"
-          git add backend/spec backend/src/brokers backend/test/fixtures/toss-spec-examples.json
+          git add backend/brokers/spec backend/brokers/src backend/test/fixtures/toss-spec-examples.json
           git commit -q -m "chore(spec): 증권사 공식 명세 변경 반영 — 스냅샷·카탈로그·생성 타입 자동 갱신"
           git push -q -f origin "$BRANCH"
 

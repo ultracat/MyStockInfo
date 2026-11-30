@@ -11,8 +11,8 @@ import {
   nhTradeSide,
   classifyNhDomesticDividends,
   classifyNhOverseasDividends,
-} from '../src/brokers/nh/nhMappers';
-import { hasNextPage, rowsOf } from '../src/brokers/nh/nhClient';
+} from '../brokers/src/nh/nhMappers';
+import { hasNextPage, rowsOf } from '../brokers/src/nh/nhClient';
 
 // 가짜 응답은 www.nhplug.com/openapi-docs 명세(2026-11-06)의 필드명 그대로다 — 값은 지어낸 것.
 
@@ -123,7 +123,7 @@ test('NH 해외 배당: 입금 중 배당 적요, 달러만, 외화 금액·세�
 });
 
 test('NH 입금 기준 원금: 유형·적요의 입금/출금만, 배당·이자·세금·취소는 원금이 아니다, 입고는 건수만', async () => {
-  const { summarizeNhCashFlows, nhFlowDirection } = await import('../src/brokers/nh/nhCashFlows');
+  const { summarizeNhCashFlows, nhFlowDirection } = await import('../brokers/src/nh/nhCashFlows');
   assert.equal(nhFlowDirection({ act_trd_tp_nm: '입금', sps_cd_krl_anm: '이체입금' }), 'in');
   assert.equal(nhFlowDirection({ act_trd_tp_nm: '출금', sps_cd_krl_anm: '이체출금' }), 'out');
   assert.equal(nhFlowDirection({ act_trd_tp_nm: '입금', sps_cd_krl_anm: '배당금입금' }), null);

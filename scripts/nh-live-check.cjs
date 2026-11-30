@@ -72,10 +72,10 @@ async function run() {
 }
 
 async function runChecks() {
-  const c = require(path.join(DIST, 'brokers/nh/nhClient.js'));
-  const m = require(path.join(DIST, 'brokers/nh/nhMappers.js'));
-  const { nhAdapter } = require(path.join(DIST, 'brokers/nh/nhAdapter.js'));
-  const { getDataDir } = require(path.join(DIST, 'paths.js'));
+  const c = require(path.join(DIST, 'brokers/src/nh/nhClient.js'));
+  const m = require(path.join(DIST, 'brokers/src/nh/nhMappers.js'));
+  const { nhAdapter } = require(path.join(DIST, 'brokers/src/nh/nhAdapter.js'));
+  const { getDataDir } = require(path.join(DIST, 'src/paths.js'));
 
   console.log('NH투자증권 Open API 실서버 점검 (조회 API만, 개인 데이터 미출력)\n');
 
@@ -86,7 +86,7 @@ async function runChecks() {
   }
   log('PASS', '자격증명', '저장돼 있음');
   // 토큰 파일은 키체인 봉투라(SecretJsonStore) 직접 JSON.parse하지 않는다.
-  const { SecretJsonStore } = require(path.join(DIST, 'secretJsonStore.js'));
+  const { SecretJsonStore } = require(path.join(DIST, 'src/secretJsonStore.js'));
   const readToken = () => new SecretJsonStore('nh-token.json', getDataDir()).read();
   const before = await readToken();
 
@@ -250,7 +250,7 @@ async function runChecks() {
 
     // 8-1) 입금 기준 원금(보유 종목 화면 카드) — 화면이 받는 요약을 그대로 만든다
     try {
-      const { getNhCashFlows } = require(path.join(DIST, 'brokers/nh/nhCashFlows.js'));
+      const { getNhCashFlows } = require(path.join(DIST, 'brokers/src/nh/nhCashFlows.js'));
       const flows = await getNhCashFlows({ forceRefresh: true });
       const mine = flows.find((f) => f.accountSeq === acct.id);
       if (!mine) log('FAIL', `${label} 입금 기준 원금 요약`, '이 계좌 요약이 없음');

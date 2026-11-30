@@ -1,8 +1,8 @@
-import { withCache } from '../brokers/responseCache';
+import { withCache } from '../../brokers/src/responseCache';
 import { eximbankKeyFingerprint, getEximbankAuthKey } from './eximbankKey';
 import { getCachedRate, setCachedRate } from './eximbankCache';
-import { addDays, compactYmd, daysInMonth, kstToday, weekdayOf } from '../kstDate';
-import { fetchWithTimeout } from '../http/fetchWithTimeout';
+import { addDays, compactYmd, daysInMonth, kstToday, weekdayOf } from '../../brokers/src/util/kstDate';
+import { fetchWithTimeout } from '../../brokers/src/util/fetchWithTimeout';
 
 // 한국수출입은행 Open API(환율, data=AP01). 공공데이터포털 공지("도메인이
 // 2025-06-25에 www.koreaexim.go.kr로 이전, 구 도메인은 2026-04-30 폐쇄 예정")를
@@ -52,7 +52,7 @@ function daysAgoCompact(daysAgo: number): string {
 // 6회 재시도로 총 대기 시간을 30초 안쪽으로 묶어둔다.
 const REQUEST_TIMEOUT_MS = 5_000;
 
-// 공용 헬퍼(http/fetchWithTimeout.ts — 본문까지 제한, 오류 메시지에 URL을 넣지 않아 쿼리의 인증키가 안 샌다)에
+// 공용 헬퍼(brokers/src/util/fetchWithTimeout.ts — 본문까지 제한, 오류 메시지에 URL을 넣지 않아 쿼리의 인증키가 안 샌다)에
 // 이 API만의 짧은 제한(5초)을 준다.
 function fetchEximbank(url: string): Promise<Response> {
   return fetchWithTimeout(url, { timeoutMs: REQUEST_TIMEOUT_MS, label: '한국수출입은행' });

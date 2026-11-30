@@ -9,9 +9,9 @@ const { runLiveCheck, RECORD } = require('./lib/live-check.cjs');
 
 runLiveCheck(`DB증권 Open API 실서버 점검 (조회 TR만, 개인 데이터 미출력)${RECORD ? ' + 응답 모양 기록' : ''}`, async (ctx) => {
   const { log, check, tally, todayKst, daysAgo } = ctx;
-  const db = ctx.require('brokers/db/dbClient.js');
-  const { dbAdapter } = ctx.require('brokers/db/dbAdapter.js');
-  const { classifyDbOverseasDividends } = ctx.require('brokers/db/dbDividendSync.js');
+  const db = ctx.require('brokers/src/db/dbClient.js');
+  const { dbAdapter } = ctx.require('brokers/src/db/dbAdapter.js');
+  const { classifyDbOverseasDividends } = ctx.require('brokers/src/db/dbDividendSync.js');
   const recorder = ctx.startRecording('db');
   try {
     if (!db.isDbConfigured()) return log('FAIL', '자격증명', '설정 → API 키 등록에서 DB증권 키를 먼저 저장하세요');

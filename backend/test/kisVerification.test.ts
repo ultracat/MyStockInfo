@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { checkKisDrift, describeKisResponse, mergeKisShapes, valueKind } from '../src/brokers/kis/kisResponseShape';
-import { KIS_LIVE_FIELDS } from '../src/brokers/kis/kisSpec.gen';
+import { checkKisDrift, describeKisResponse, mergeKisShapes, valueKind } from '../brokers/src/kis/kisResponseShape';
+import { KIS_LIVE_FIELDS } from '../brokers/src/kis/kisSpec.gen';
 
 // KIS API 검증 묶음(scripts/kis-verify.cjs, backend/CLAUDE.md "KIS API 검증 묶음")의 순수 부분 — 응답 모양 추출(값을 남기지 않음),
 // 기록과의 차이 경고, 공식 예제 파일 해석. 실제 응답 기록·최신 예제 비교는 `npm run kis:record`·`kis:verify`(네트워크)가 한다.

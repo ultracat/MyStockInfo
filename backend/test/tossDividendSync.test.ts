@@ -1,14 +1,14 @@
 import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyTossTransactions, toHeldShareClass, TAX_REFUND_MEMO } from '../src/brokers/toss/tossDividendSync';
-import { classifyKisRights } from '../src/brokers/kis/kisDividendSync';
-import type { TossTransaction } from '../src/brokers/toss/tossClient';
-import type { KisPeriodRight } from '../src/brokers/kis/kisClient';
-import { KIS_LIVE_FIELDS } from '../src/brokers/kis/kisSpec.gen';
+import { classifyTossTransactions, toHeldShareClass, TAX_REFUND_MEMO } from '../brokers/src/toss/tossDividendSync';
+import { classifyKisRights } from '../brokers/src/kis/kisDividendSync';
+import type { TossTransaction } from '../brokers/src/toss/tossClient';
+import type { KisPeriodRight } from '../brokers/src/kis/kisClient';
+import { KIS_LIVE_FIELDS } from '../brokers/src/kis/kisSpec.gen';
 import { addDividend, listDividends, replaceSyncedDividends } from '../src/db/dividends';
 import { setCredentialFields } from '../src/credentials';
-import { isDividendSyncOwned } from '../src/brokers/rowOwnership';
+import { isDividendSyncOwned } from '../brokers/src/rowOwnership';
 import { importDividendsRecords } from '../src/routes/dividends';
 import { cacheStockName } from '../src/db/stockNames';
 

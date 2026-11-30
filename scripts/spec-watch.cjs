@@ -1,5 +1,5 @@
 /* eslint-disable */
-// 증권사 공식 명세 감시 — MyStock이 실제로 쓰는 엔드포인트만 뽑아(backend/spec/watch.json) 구조를 스냅샷으로 고정하고,
+// 증권사 공식 명세 감시 — MyStock이 실제로 쓰는 엔드포인트만 뽑아(backend/brokers/spec/watch.json) 구조를 스냅샷으로 고정하고,
 // 최신 공식 명세와 비교해 바뀐 곳을 알려 준다. 사용자가 "안 돼요" 하기 전에 필드 이름·형식 변경을 먼저 알기 위해서다(2026-11-17).
 //
 //   npm run spec:check     최신 명세를 받아 스냅샷과 비교 — 구조가 바뀌었으면 종료 코드 1(CI 주간 점검이 실패로 알림)
@@ -11,32 +11,32 @@
 // 자동 테스트의 입력으로 쓴다(backend/test/fixtures/toss-spec-examples.json, 키움 예시 픽스처와 같은 방식).
 //
 // 출처별:
-// - 토스: OpenAPI 3.1 → snapshots/toss.json → backend/src/brokers/toss/tossSpec.gen.ts (openapi-typescript)
-// - NH:   OpenAPI 3.0 세 개(common·krstock·gbstock) → 하나로 합친 snapshots/nh.json → backend/src/brokers/nh/nhSpec.gen.ts
-// - 키움: 저장소의 kiwoom_api_spec.json(자체 형식) → 필드 목록 snapshots/kiwoom.json → backend/src/brokers/kiwoom/kiwoomSpec.gen.ts
-// - KIS:  기계가 읽을 명세가 없다 → 공식 예제 전체를 카탈로그(backend/spec/kis-catalog.json)로 만들고, 쓰는 TR의 주소·TR ID·
+// - 토스: OpenAPI 3.1 → snapshots/toss.json → backend/brokers/src/toss/tossSpec.gen.ts (openapi-typescript)
+// - NH:   OpenAPI 3.0 세 개(common·krstock·gbstock) → 하나로 합친 snapshots/nh.json → backend/brokers/src/nh/nhSpec.gen.ts
+// - 키움: 저장소의 kiwoom_api_spec.json(자체 형식) → 필드 목록 snapshots/kiwoom.json → backend/brokers/src/kiwoom/kiwoomSpec.gen.ts
+// - KIS:  기계가 읽을 명세가 없다 → 공식 예제 전체를 카탈로그(backend/brokers/spec/kis-catalog.json)로 만들고, 쓰는 TR의 주소·TR ID·
 //         요청 파라미터·응답 필드를 snapshots/kis.json으로 비교한다. 실제 응답 기록·KIS 타입은 scripts/kis-verify.cjs(KIS 검증 묶음).
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const specDir = path.join(root, 'backend', 'spec');
+const specDir = path.join(root, 'backend', 'brokers', 'spec');
 const snapDir = path.join(specDir, 'snapshots');
 const watch = JSON.parse(fs.readFileSync(path.join(specDir, 'watch.json'), 'utf8'));
 const GEN = {
-  toss: path.join(root, 'backend/src/brokers/toss/tossSpec.gen.ts'),
-  nh: path.join(root, 'backend/src/brokers/nh/nhSpec.gen.ts'),
-  kiwoom: path.join(root, 'backend/src/brokers/kiwoom/kiwoomSpec.gen.ts'),
-  kis: path.join(root, 'backend/src/brokers/kis/kisSpec.gen.ts'),
-  kb: path.join(root, 'backend/src/brokers/kb/kbSpec.gen.ts'),
-  ls: path.join(root, 'backend/src/brokers/ls/lsSpec.gen.ts'),
-  db: path.join(root, 'backend/src/brokers/db/dbSpec.gen.ts'),
-  live: path.join(root, 'backend/src/brokers/liveFields.gen.ts'),
+  toss: path.join(root, 'backend/brokers/src/toss/tossSpec.gen.ts'),
+  nh: path.join(root, 'backend/brokers/src/nh/nhSpec.gen.ts'),
+  kiwoom: path.join(root, 'backend/brokers/src/kiwoom/kiwoomSpec.gen.ts'),
+  kis: path.join(root, 'backend/brokers/src/kis/kisSpec.gen.ts'),
+  kb: path.join(root, 'backend/brokers/src/kb/kbSpec.gen.ts'),
+  ls: path.join(root, 'backend/brokers/src/ls/lsSpec.gen.ts'),
+  db: path.join(root, 'backend/brokers/src/db/dbSpec.gen.ts'),
+  live: path.join(root, 'backend/brokers/src/liveFields.gen.ts'),
 };
 const BROKERS_WITH_LIVE = ['kis', 'toss', 'nh', 'kiwoom', 'kb', 'ls', 'db'];
 const TOSS_EXAMPLES = path.join(root, 'backend/test/fixtures/toss-spec-examples.json');
 const GEN_HEADER = (src) =>
-  `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 backend/spec/snapshots/${src}에서 만든다.\n` +
+  `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 backend/brokers/spec/snapshots/${src}에서 만든다.\n` +
   `// 증권사 공식 명세 중 MyStock이 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).\n/* eslint-disable */\n`;
 
 // ── 공통 ─────────────────────────────────────────────────────────────────────
@@ -399,7 +399,7 @@ function genLiveFields(outFile) {
   const body = JSON.stringify(sortKeys(all), null, 2);
   fs.writeFileSync(
     outFile,
-    `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 backend/spec/snapshots/<증권사>-live.json(실제 응답 기록)에서 만든다.\n` +
+    `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 backend/brokers/spec/snapshots/<증권사>-live.json(실제 응답 기록)에서 만든다.\n` +
       `// 블록별 필드 이름만(값 없음). 앱이 응답을 받을 때 여기 있던 필드가 빠지면 로그에 한 번 경고한다(brokers/responseShape.ts).\n/* eslint-disable */\n\n` +
       `export const LIVE_FIELDS: Record<string, { recordedAt: string; fields: Record<string, Record<string, readonly string[]>> }> = ${body};\n`
   );

@@ -5,7 +5,7 @@ import { importHoldingsRecords } from '../routes/holdingsStore';
 import { importTradesRecords } from '../routes/tradesStore';
 import { importDividendsRecords } from '../routes/dividends';
 import type { ImportResult } from '../routes/importResult';
-import { getAdapter } from '../brokers/registry';
+import { getAdapter } from '../../brokers/src/registry';
 import { listAccountLabels } from '../db/accountLabels';
 import * as store from './store';
 import * as sheetsApi from './sheetsApi';

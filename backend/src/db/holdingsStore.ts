@@ -1,7 +1,7 @@
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
-import type { BrokerId } from '../brokers/types';
-import type { HoldingPosition } from '../brokers/types';
+import type { BrokerId } from '../../brokers/src/types';
+import type { HoldingPosition } from '../../brokers/src/types';
 
 export interface StoredHolding {
   broker: BrokerId;

@@ -10,6 +10,25 @@ import fs from 'node:fs';
 // require('electron') + mkdirSync를 반복하지 않도록 한 번만 계산한다.
 let resolvedDir: string | null = null;
 
+// 단독 실행(Electron 밖) 기본 폴더 — 백엔드 패키지 루트(backend/)의 data. 빌드 출력이 dist/src/라서 __dirname 기준 '..'로는
+// 소스(src/)와 빌드(dist/src/)에서 결과가 달라진다 → package.json(@mystock/backend)을 찾아 올라가서 정한다.
+export function standaloneDataDir(): string {
+  let dir = __dirname;
+  for (;;) {
+    const pkg = path.join(dir, 'package.json');
+    if (fs.existsSync(pkg)) {
+      try {
+        if (JSON.parse(fs.readFileSync(pkg, 'utf8')).name === '@mystock/backend') return path.join(dir, 'data');
+      } catch {
+        // 읽을 수 없는 package.json은 건너뛰고 위로 계속 올라간다
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error('@mystock/backend 패키지 루트를 찾지 못했습니다');
+    dir = parent;
+  }
+}
+
 export function getDataDir(): string {
   if (resolvedDir) return resolvedDir;
   let dir: string;
@@ -26,10 +45,10 @@ export function getDataDir(): string {
     } else {
       // Standalone (non-Electron) dev/test run — keep it inside the backend
       // package regardless of the shell's cwd, matching .gitignore's `backend/data/`.
-      dir = path.join(__dirname, '..', 'data');
+      dir = standaloneDataDir();
     }
   } catch {
-    dir = override || path.join(__dirname, '..', 'data');
+    dir = override || standaloneDataDir();
   }
 
   // 보유 내역·거래·토큰 봉투가 들어 있는 폴더 — 같은 PC의 다른 사용자가 못 읽게 소유자 전용(0700)으로.

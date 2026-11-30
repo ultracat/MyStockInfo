@@ -1,5 +1,5 @@
 {
-  "source": {"repo":"koreainvestment/open-trading-api","branch":"main","commit":"74b0a082fa67a0be5bf53f561719c853890ed2df"},
+  "source": {"repo":"koreainvestment/open-trading-api","branch":"main","commit":"f098dc73cd418042d74f3c09c8dc6b80ee50f6a0"},
   "apis": {
     "auth/auth_token": {"blocks":[],"fields":{"access_token":"접근토큰","access_token_token_expired":"접근토큰유효기간_일시표시","expires_in":"접근토큰유효기간_초","token_type":"접근토큰유형"},"method":"GET","params":[],"requiredParams":[],"title":"[인증] OAuth 접근토큰 발급","trIds":[],"url":"/oauth2/tokenP"},
     "auth/auth_ws_token": {"blocks":[],"fields":{"approval_key":"웹소켓접속키","code":"응답코드","message":"응답메세지"},"method":"GET","params":[],"requiredParams":[],"title":"[인증] WebSocket 웹소켓 접속키 발급","trIds":[],"url":"/oauth2/Approval"},

@@ -41,7 +41,8 @@ GitHub 릴리스에서 OS에 맞는 파일을 받아 설치합니다.
 |---|---|---|
 | macOS | `MyStock-<버전>-arm64.dmg` | Apple 칩(M1 이후) Mac, **macOS 13(Ventura) 이상**. Intel Mac용 설치본은 없습니다. |
 | Windows | `MyStock.Setup.<버전>.exe` | 64비트 Windows. 지금 사용자 계정에만 설치됩니다. |
-| Linux | `MyStock-<버전>.AppImage` | 64비트(x86_64) 배포판 |
+| Linux | `MyStock-<버전>.deb` | 64비트(x86_64) Ubuntu·Debian 계열 — **Ubuntu 23.10 이후는 이것을 쓰세요** |
+| Linux | `MyStock-<버전>.AppImage` | 64비트(x86_64) 그 밖의 배포판(설치 없이 실행) |
 
 > ⚠ **MyStock 설치본은 OS별 코드 서명 인증서로 서명되어 있지 않습니다.** 그래서 처음 실행할 때 macOS·Windows가
 > 앱을 막는 것은 정상 동작입니다. 아래 [처음 실행할 때 OS 경고 허용하기](#처음-실행할-때-os-경고-허용하기)를 따라 한 번만 허용해 주세요.
@@ -57,7 +58,7 @@ GitHub 릴리스에 올라간 그 파일이 맞습니다(받는 도중 바뀌거
 |---|---|
 | macOS | `shasum -a 256 ~/Downloads/MyStock-<버전>-arm64.dmg` |
 | Windows (PowerShell) | `Get-FileHash $HOME\Downloads\MyStock.Setup.<버전>.exe -Algorithm SHA256` |
-| Linux | `sha256sum MyStock-<버전>.AppImage` (같은 폴더에 `SHA256SUMS.txt`가 있으면 `sha256sum -c --ignore-missing SHA256SUMS.txt`) |
+| Linux | `sha256sum MyStock-<버전>.deb`(또는 `.AppImage`) (같은 폴더에 `SHA256SUMS.txt`가 있으면 `sha256sum -c --ignore-missing SHA256SUMS.txt`) |
 
 나온 값을 `SHA256SUMS.txt`의 같은 파일 줄과 비교합니다(대소문자는 상관없습니다). 다르면 설치하지 말고 다시 받으세요.
 
@@ -74,7 +75,7 @@ GitHub 릴리스에 올라간 그 파일이 맞습니다(받는 도중 바뀌거
 |---|---|
 | macOS | 응용 프로그램 폴더로 옮긴 뒤 열기 → "열지 않음" 창에서 **완료** → **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**. 키체인 접근 창은 **항상 허용** |
 | Windows | "Windows의 PC 보호" 창에서 **추가 정보 → 실행** |
-| Linux | `chmod +x MyStock-<버전>.AppImage` 후 실행 |
+| Linux | `.deb`는 `sudo apt install ./MyStock-<버전>.deb`, AppImage는 `chmod +x MyStock-<버전>.AppImage` 후 실행 |
 
 ### 새 버전으로 업데이트
 앱에는 자동 설치가 없습니다. 새 버전이 나오면 사이드바 아래에 **새 버전 알림**이 뜨고([앱 정보](#앱-정보)에서 끌 수 있음),
@@ -85,7 +86,8 @@ GitHub 릴리스에 올라간 그 파일이 맞습니다(받는 도중 바뀌거
 2. OS별로 새 파일을 설치합니다.
    - **macOS**: `.dmg`를 열어 `MyStock`을 응용 프로그램 폴더로 끌어 놓고, 기존 앱을 **대치**합니다.
    - **Windows**: 새 `MyStock.Setup.<버전>.exe`를 실행합니다. 기존 설치 위에 덮어씁니다.
-   - **Linux**: 새 `.AppImage`에 실행 권한(`chmod +x`)을 주고 실행합니다. 예전 파일은 지워도 됩니다.
+   - **Linux**: `.deb`는 새 파일을 `sudo apt install ./MyStock-<버전>.deb`로 설치합니다(기존 설치 위에 올라갑니다).
+     AppImage는 새 파일에 실행 권한(`chmod +x`)을 주고 실행합니다. 예전 파일은 지워도 됩니다.
 3. 처음 실행할 때 OS 경고가 다시 뜰 수 있습니다. [처음 실행할 때 OS 경고 허용하기](#처음-실행할-때-os-경고-허용하기)와 같은 방법으로 허용하세요.
    macOS는 키체인 접근을 다시 물을 수 있는데, 이때도 **항상 허용**을 누릅니다.
 
@@ -103,11 +105,14 @@ GitHub 릴리스에 올라간 그 파일이 맞습니다(받는 도중 바뀌거
 | OS | 방법 |
 |---|---|
 | macOS | Finder에서 `start-mac.command` 더블클릭 (또는 터미널에서 `./start.sh`) |
-| Linux | 터미널에서 `./start.sh` |
+| Linux | 터미널에서 `./start.sh` (Ubuntu 23.10 이후는 처음 한 번 샌드박스 설정을 묻습니다 — 아래) |
 | Windows | `start-windows.bat` 더블클릭 |
 
 - 앱은 한 번에 하나만 뜹니다. 이미 실행 중이면 새로 띄우지 않고 기존 창을 앞으로 가져옵니다.
 - 기본 포트(4317, 5173)를 다른 프로그램이 쓰고 있어도 자동으로 빈 포트로 옮겨 실행됩니다.
+- **Ubuntu 23.10 이후(24.04 포함)**는 AppArmor 정책 때문에 설정 없이는 앱이 "SUID sandbox helper ..." 오류로 바로 꺼집니다.
+  `./start.sh`가 이를 미리 알아채고 `scripts/setup-linux-sandbox.sh`를 실행할지 묻습니다(관리자 비밀번호 필요, 한 번만).
+  이 저장소의 Electron에만 허용하는 AppArmor 프로필을 설치하며, 보안 샌드박스는 켜진 채로 둡니다. 지우려면 `./scripts/setup-linux-sandbox.sh --remove`.
 
 ### 지원 증권사
 
@@ -732,7 +737,7 @@ MyStock의 데이터는 이 컴퓨터에만 저장됩니다. PC를 바꾸거나 
 | macOS: "'MyStock'을(를) 열지 않음" | 완료 → 시스템 설정 → 개인정보 보호 및 보안 → **그래도 열기** ([자세히](#macos)) |
 | macOS: "손상되었기 때문에 열 수 없습니다" | 터미널에서 `xattr -dr com.apple.quarantine "/Applications/MyStock.app"` |
 | Windows: "Windows의 PC 보호" | **추가 정보 → 실행**, 버튼이 없으면 파일 속성의 **차단 해제** ([자세히](#windows)) |
-| Linux: AppImage가 실행되지 않음 | `chmod +x`, FUSE 오류면 `libfuse2`/`libfuse2t64` 설치 ([자세히](#linux)) |
+| Linux: AppImage가 실행되지 않음 | `chmod +x`, FUSE 오류면 `libfuse2`/`libfuse2t64` 설치, Ubuntu 23.10 이후 샌드박스 오류면 `.deb`로 설치 ([자세히](#linux)) |
 | "통신 보안을 약하게 만드는 환경 변수…" 창이 뜨고 종료됨 | 창에 적힌 환경 변수를 지우고 다시 실행합니다. 터미널에서 띄웠다면 그 셸의 변수(`unset 이름`)를, Windows는 시스템 환경 변수를 확인합니다. ([자세히](#내-데이터와-api-키는-어떻게-보호되나요)) |
 | 증권사 조회가 갑자기 실패함(새 버전 설치 후) | macOS 키체인 접근을 거부했을 수 있습니다. **설정 → API 키 등록**에서 키를 다시 저장하세요. |
 | 화면이 잠깐 하얘졌다가 다시 뜸 | 화면 프로세스가 비정상 종료돼 앱이 자동으로 다시 띄운 것입니다(1분에 3번까지). 계속되면 "MyStock 화면 오류" 창이 뜨니 앱을 다시 켜고, 반복되면 **정보 → 로그 폴더 열기**의 `main.log`를 첨부해 알려 주세요. |
@@ -920,6 +925,16 @@ Google Cloud Console 화면 이름은 자주 바뀌니, 아래 이름이 안 보
 
 ### Linux
 
+**Ubuntu·Debian 계열은 `.deb`를 권장합니다.** 설치할 때 아래 샌드박스 설정까지 자동으로 하고, 앱 메뉴에 MyStock이 생깁니다.
+
+```bash
+sudo apt install ./MyStock-<버전>.deb
+```
+
+지울 때는 `sudo apt remove mystock`입니다(데이터 폴더 `~/.config/@mystock/electron/`은 남습니다).
+
+**AppImage**(그 밖의 배포판, 설치 없이 실행):
+
 1. 실행 권한을 주고 실행합니다.
 
    ```bash
@@ -930,8 +945,9 @@ Google Cloud Console 화면 이름은 자주 바뀌니, 아래 이름이 안 보
 - **FUSE 관련 오류**("dlopen(): error loading libfuse.so.2" 등)가 나면 FUSE 2 라이브러리를 설치합니다.
   Ubuntu 22.04는 `sudo apt install libfuse2`, Ubuntu 24.04 이후는 `sudo apt install libfuse2t64`입니다.
   설치할 수 없으면 `./MyStock-<버전>.AppImage --appimage-extract-and-run`으로 실행합니다.
-- **Ubuntu 24.04 이후 샌드박스 오류**("The SUID sandbox helper binary was found, but is not configured correctly" 등)는
-  배포판의 AppArmor 정책 때문입니다. 관리자에게 AppArmor 프로필 추가를 요청하세요.
+- **Ubuntu 23.10 이후 샌드박스 오류**("The SUID sandbox helper binary was found, but is not configured correctly" 등)는
+  배포판의 AppArmor 정책(프로필이 없는 프로그램의 user namespace 차단) 때문입니다. AppImage는 실행할 때마다 다른 경로에 풀려서
+  미리 허용해 둘 수 없으니 **`.deb`로 설치하세요** — 설치 과정에서 MyStock용 AppArmor 프로필이 자동으로 들어갑니다.
   `--no-sandbox` 옵션으로도 실행은 되지만 보안 격리가 꺼지므로 잠깐 시험할 때만 쓰세요.
 - **키링이 없는 환경**(GNOME 키링·KWallet 미설치)에서는 API 키를 안전하게 암호화할 수 없어서,
   MyStock은 키를 평문으로 저장하지 않고 **저장 자체를 거부**합니다. 이때 **설정 → API 키 등록** 위에 빨간 안내가 뜹니다.

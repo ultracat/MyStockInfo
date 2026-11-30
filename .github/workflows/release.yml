@@ -1,4 +1,4 @@
-#  세 OS 배포용 산출물(dmg / AppImage / exe)을 각 OS의 러너에서 만든다.
+#  세 OS 배포용 산출물(dmg / AppImage·deb / exe)을 각 OS의 러너에서 만든다.
 #
 #  왜 OS별 러너인가: Apple Silicon 맥에서 로컬 크로스 빌드는 도구 아키텍처 때문에
 #  막힌다 — Windows는 rcedit가 Wine(x86_64)을 타고, Linux AppImage는 mksquashfs가
@@ -46,7 +46,7 @@ jobs:
         run: |
           selected="${{ inputs.platforms || 'all' }}"
           all='[
-            {"name":"linux","runner":"ubuntu-latest","script":"package:linux","glob":"release/*.AppImage"},
+            {"name":"linux","runner":"ubuntu-latest","script":"package:linux","glob":"release/*.AppImage\nrelease/*.deb"},
             {"name":"mac","runner":"macos-latest","script":"package:mac","glob":"release/*.dmg"},
             {"name":"windows","runner":"windows-latest","script":"package:win","glob":"release/*.exe"}
           ]'

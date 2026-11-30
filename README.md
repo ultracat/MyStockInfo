@@ -21,7 +21,7 @@
 ## 다운로드와 사용법
 
 - **설치 파일**: [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 OS에 맞는 파일을 받습니다.
-  - macOS(Apple 칩, macOS 13 이상) `.dmg`, Windows `.exe`(64비트), Linux `.AppImage`(x86_64)
+  - macOS(Apple 칩, macOS 13 이상) `.dmg`, Windows `.exe`(64비트), Linux `.deb`(Ubuntu·Debian 계열, Ubuntu 23.10 이후는 이것) · `.AppImage`(x86_64)
   - 릴리스마다 `SHA256SUMS.txt`가 함께 올라갑니다 — 받은 파일이 진짜인지 확인하는 방법은
     [매뉴얼의 "받은 파일 확인하기"](doc/user-manual.md#받은-파일-확인하기-선택)를 보세요.
     다음 릴리스부터는 GitHub 빌드 출처 증명도 붙어 `gh attestation verify <파일> --repo ultracat/MyStockInfo`로 확인할 수 있습니다.
@@ -106,6 +106,7 @@ npm run kis:verify       # 한국투자증권: 공식 예제·실제 응답 기�
 ```
 
 - 더블클릭 실행: macOS `start-mac.command`, Windows `start-windows.bat`, Linux `./start.sh`.
+  Ubuntu 23.10 이후는 처음 한 번 Electron 샌드박스용 AppArmor 설정(`scripts/setup-linux-sandbox.sh`, sudo)을 묻습니다.
 - `npm run dev` 중엔 백엔드를 고치면 저절로 다시 빌드하고 Electron을 다시 띄우고, 프론트엔드는 바로 반영됩니다.
 - push·PR마다 GitHub Actions가 빌드 → 린트 → 테스트를 돌리고, 매주 증권사 공식 명세(토스·NH·키움·KB·LS·DB·한국투자증권 예제)를 점검해
   바뀌었으면 갱신본과 확인 결과를 담은 PR을 자동으로 엽니다.

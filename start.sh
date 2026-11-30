@@ -40,5 +40,21 @@ if [ ! -d node_modules ]; then
   npm install
 fi
 
+# Ubuntu 23.10 이후(24.04 포함)는 AppArmor가 user namespace를 막아서, 설정 없이는 Electron이
+# "SUID sandbox helper ... not configured correctly"로 바로 죽는다(2026-11-30). 미리 감지해 한 번만 설정한다.
+if [ "$(uname -s)" = "Linux" ] && ! ./scripts/setup-linux-sandbox.sh --check; then
+  echo "[MyStock] 이 시스템(Ubuntu 23.10 이후 등)에선 Electron 샌드박스용 AppArmor 설정이 한 번 필요합니다."
+  if [ -t 0 ]; then
+    read -r -p "[MyStock] 지금 설정할까요? 관리자 비밀번호를 묻습니다 [Y/n] " answer
+    case "${answer:-Y}" in
+      [Yy]*) ./scripts/setup-linux-sandbox.sh ;;
+      *) echo "[MyStock] 나중에 ./scripts/setup-linux-sandbox.sh 를 실행한 뒤 다시 시작하세요."; exit 1 ;;
+    esac
+  else
+    echo "[MyStock] 터미널에서 ./scripts/setup-linux-sandbox.sh 를 한 번 실행한 뒤 다시 시작하세요." >&2
+    exit 1
+  fi
+fi
+
 echo "[MyStock] 앱을 실행합니다 (npm run dev). 종료하려면 앱 창을 닫거나 Ctrl+C."
 exec npm run dev

@@ -203,12 +203,22 @@ Express 서버를 구동하고(별도 프로세스 아님), 렌더러 창을 띄
 
 ### Linux (`build.linux`, `npm run package:linux`) — 검증 완료
 
-- **타겟은 `AppImage` 하나.** 설치 없이 실행 파일 하나로 배포 가능해서 골랐다(Mac의
-  서명 없는 `.dmg`와 같은 맥락 — 별도 배포 채널/서명 없이 그냥 실행할 수 있는 형태).
-  `deb`/`rpm` 등 배포판 패키지는 추가하지 않았다 — `deb`는 electron-builder가
-  `author`에 이메일이 있어야 빌드되므로(현재 루트 `package.json`의 `author`는 이름
-  문자열만 있음), 개인정보를 커밋된 `package.json`에 넣지 않기 위해 보류했다. 필요해지면
-  `build.linux.target`에 `"deb"`를 추가하고 `author`를 `{name, email}` 객체로 바꾸면 된다.
+- **타겟은 `AppImage` + `deb`**(2026-11-30 `deb` 추가). 산출물은 `MyStock-<버전>.AppImage`, `MyStock-<버전>.deb`
+  (`build.deb.artifactName`), 패키지 이름·실행 파일·AppArmor 프로필 이름은 `mystock`(`deb.packageName`, `linux.executableName`).
+  - **왜 `deb`가 필요한가 — Ubuntu 23.10 이후(24.04 LTS 포함)의 user namespace 제한.** `kernel.apparmor_restrict_unprivileged_userns=1`이
+    기본이라 AppArmor 프로필 없는 프로그램은 userns를 못 만들고, Chromium은 SUID 헬퍼(`chrome-sandbox`)로 넘어가는데 그게
+    root 4755가 아니면 `FATAL: The SUID sandbox helper binary was found, but is not configured correctly`로 **SIGTRAP 종료**한다.
+    AppImage는 매번 `/tmp/.mount_XXXX`에 FUSE로 풀려서 경로 기반 프로필도, root 소유 헬퍼도 불가 → 사용자가 고칠 방법이 사실상 없다.
+    `deb`는 electron-builder의 `after-install.tpl`(app-builder-lib `templates/linux/`)이 설치 때 `/opt/MyStock/resources/apparmor-profile`을
+    `/etc/apparmor.d/mystock`으로 깔고 적용한다(abi/4.0을 모르는 22.04에선 건너뜀 — 거기엔 제한이 없다). 샌드박스는 켜진 채다.
+  - `--no-sandbox` 자동 부착(AppImage)은 하지 않는다 — 아래 "보안 하드닝"의 `sandbox: true` 원칙과 같은 이유.
+  - `deb`는 `author`에 이메일이 있어야 빌드된다(Maintainer) — 루트 `package.json` `author`는 **문자열** `"이름 <이메일>"`로 둔다
+    (`scripts/generate-app-info.cjs`가 문자열만 읽어 About 화면에 쓴다). `homepage`는 deb의 Homepage.
+  - 소스 실행(dev)도 같은 제한에 걸린다 → `scripts/setup-linux-sandbox.sh`가 `node_modules/electron/dist/electron`(실경로)에만
+    userns를 허락하는 프로필을 `/etc/apparmor.d/mystock-dev-<경로 해시>`로 깐다(sudo, `--check`/`--remove`). `start.sh`가 실행 전에
+    `--check`로 감지해 물어보고, `scripts/dev-electron.cjs`는 Linux에서 SIGTRAP 종료 시 이 스크립트를 안내한다.
+  - 2026-11-30 이 리눅스(Ubuntu, kernel 7.0, 제한 켜짐)에서 `package:linux` → `.deb` 메타데이터·포함 프로필 `apparmor_parser` 문법 확인까지 함.
+    **`.deb` 실제 설치 후 실행은 아직 검증 안 됨.**
 - **아이콘**: `build/icons/`(`build.linux.icon`) — **단일 PNG가 아니라 디렉터리**를
   준다. 단일 PNG를 주면 electron-builder가 그 크기 하나만 hicolor에 설치해서(실측:
   `1024x1024/apps/` 하나뿐) 데스크톱 메뉴/작업표시줄이 매번 축소해 쓴다. 디렉터리를

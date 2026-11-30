@@ -3,7 +3,8 @@
   "private": true,
   "version": "1.6.2",
   "description": "여러 증권사 Open API를 연동해 보유 종목, 손익, 비중, 배당금을 보여주는 데스크톱 앱",
-  "author": "ChangWoo Lee <ultracat.lcw@gmail.com>",
+  "author": "ultracat <ultracat.lcw@gmail.com>",
+  "homepage": "https://github.com/ultracat/MyStockInfo",
   "license": "AGPL-3.0-only",
   "main": "electron/dist/main.js",
   "workspaces": [
@@ -124,9 +125,15 @@
     "linux": {
       "icon": "build/icons",
       "category": "Office",
+      "executableName": "mystock",
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb"
       ]
+    },
+    "deb": {
+      "packageName": "mystock",
+      "artifactName": "${productName}-${version}.${ext}"
     },
     "win": {
       "icon": "build/icon.ico",

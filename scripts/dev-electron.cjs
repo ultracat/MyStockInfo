@@ -39,6 +39,10 @@ function startElectron() {
     child = null;
     if (restarting) return; // 우리가 끈 것 — restart()가 다시 띄운다
     log(`Electron이 끝났습니다(${signal ?? code}) — 개발 실행을 마칩니다.`);
+    // Ubuntu 23.10+의 user namespace 제한으로 샌드박스가 못 뜨면 Chromium이 SIGTRAP으로 죽는다(start.sh는 미리 감지한다).
+    if (signal === 'SIGTRAP' && process.platform === 'linux') {
+      log('샌드박스 오류("SUID sandbox helper ...")였다면 ./scripts/setup-linux-sandbox.sh 를 한 번 실행하세요.');
+    }
     shutdown(code ?? 0);
   });
 }

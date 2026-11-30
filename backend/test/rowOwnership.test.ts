@@ -1,7 +1,7 @@
 import { resetDataDir } from './setup';
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSyncOwnership } from '../brokers/src/rowOwnership';
+import { loadSyncOwnership } from '../src/rowOwnership';
 import { setCredentialFields } from '../src/credentials';
 
 beforeEach(resetDataDir);

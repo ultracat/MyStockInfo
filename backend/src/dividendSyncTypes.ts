@@ -1,7 +1,7 @@
-import type { BrokerId } from './types';
+import type { BrokerId } from './brokerIds';
+import type { DividendSyncKind } from '../brokers/src/types';
 
-/** 동기화로 들어온 배당의 종류 — 화면 안내 문구용 집계. */
-export type DividendSyncKind = 'dividend' | 'etfDistribution' | 'taxRefund';
+export type { DividendSyncKind };
 
 /** 배당 동기화 한 번의 결과(브로커 하나). 그 브로커의 API 계좌 배당 기록은 API 내용으로 통째로 교체된다. */
 export interface DividendSyncResult {

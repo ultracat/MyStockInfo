@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "test": "tsx --test \"test/*.test.ts\" \"brokers/test/*.test.ts\"",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p brokers/tsconfig.json && tsc -p tsconfig.json",
     "start": "node dist/src/index.js"
   },
   "dependencies": {

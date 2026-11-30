@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getAdapter } from '../../brokers/src/registry';
-import type { BrokerId } from '../../brokers/src/types';
+import type { BrokerId } from '../brokerIds';
 import { handleBrokerApiError } from '../../brokers/src/errors';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';

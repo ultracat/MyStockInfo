@@ -9,7 +9,7 @@ import { brokerDeps } from './config';
 import { fetchWithTimeout } from './util/fetchWithTimeout';
 import { createTokenManager, type IssuedToken } from './tokenManager';
 import type { RateLimiter } from './rateLimiter';
-import type { BrokerId, TradeRecord } from './types';
+import type { ApiBrokerId, TradeRecord } from './types';
 
 export const xStr = (v: unknown): string => String(v ?? '').trim();
 
@@ -65,7 +65,7 @@ export class XingTokenError extends Error {
  * 준다(공식) — 그래서 재발급은 만료·401(무효)일 때만. `getToken(stale)`: 무효라고 본 토큰이 이미 바뀌었으면 또 발급하지 않는다.
  * 캐시·공유·비교·자격증명 변경 시 무효화는 공용 tokenManager.ts(2026-11-26), 여기엔 두 회사 공통의 발급 요청 모양만 남았다.
  */
-export function createXingTokenCache(opts: { broker: BrokerId; label: string; tokenUrl: string; limiter: RateLimiter }) {
+export function createXingTokenCache(opts: { broker: ApiBrokerId; label: string; tokenUrl: string; limiter: RateLimiter }) {
   async function creds() {
     const c = await brokerDeps().credentials.get(opts.broker);
     if (!c?.appKey || !c?.appSecret) throw new Error(`${opts.label} API 키가 설정되지 않았습니다. 설정 화면에서 앱키/시크릿키를 입력해주세요.`);

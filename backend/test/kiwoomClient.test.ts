@@ -6,7 +6,7 @@ import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
 import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../brokers/src/kiwoom/kiwoomClient';
 import { kiwoomAdapter } from '../brokers/src/kiwoom/kiwoomAdapter';
-import { syncKiwoomDividends } from '../brokers/src/kiwoom/kiwoomDividendSync';
+import { syncKiwoomDividends } from '../src/dividendSync/kiwoom';
 import {
   classifyKiwoomDividends,
   kiwoomFlowDirection,

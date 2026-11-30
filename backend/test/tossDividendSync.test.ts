@@ -8,7 +8,7 @@ import type { KisPeriodRight } from '../brokers/src/kis/kisClient';
 import { KIS_LIVE_FIELDS } from '../brokers/src/kis/kisSpec.gen';
 import { addDividend, listDividends, replaceSyncedDividends } from '../src/db/dividends';
 import { setCredentialFields } from '../src/credentials';
-import { isDividendSyncOwned } from '../brokers/src/rowOwnership';
+import { isDividendSyncOwned } from '../src/rowOwnership';
 import { importDividendsRecords } from '../src/routes/dividends';
 import { cacheStockName } from '../src/db/stockNames';
 

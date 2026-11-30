@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
 import { resolveUsdKrwRate } from '../exchangeRateResolver';
-import { fetchTossMonthlyClosePrices, type MonthlyClosePrice } from '../../brokers/src/toss/tossClient';
+import type { MonthlyClosePrice } from '../../brokers/src/toss/tossClient';
+import { fetchTossMonthlyClosePrices } from '../tossMonthlyClose';
 import { fetchEximbankMonthlyAvgUsdKrwRate } from '../fx/eximbankClient';
 import { getActiveWarnings, getIndexMonthlyCloses, getMarketStatus, getSectorsFor } from '../marketInsights';
 

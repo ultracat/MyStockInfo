@@ -1,7 +1,6 @@
 import { fetchNhAccounts, fetchNhDepositWithdrawals, fetchNhTotalTransactions, type NhRow } from './nhClient';
 import { nhNum, nhYmd } from './nhMappers';
 import { withCache } from '../responseCache';
-import { listAccountLabels } from '../../../src/db/accountLabels';
 import { monthRows, type CashFlowSummary, type CashFlowYear } from '../toss/tossCashFlows';
 import type { FetchOpts } from '../types';
 import { kstToday } from '../util/kstDate';
@@ -70,25 +69,24 @@ export function summarizeNhCashFlows(
   return s;
 }
 
-export interface NhAccountCashFlows extends CashFlowSummary {
+/** 계좌별 요약 — 계좌 별칭(`label`)은 모른다(앱의 cashFlows/nh.ts가 붙인다). */
+export interface NhAccountCashFlowsBase extends CashFlowSummary {
   /** 화면 카드가 계좌를 고르는 키 — 토스의 accountSeq 자리에 NH 계좌번호(어댑터 계좌 id)를 넣는다. */
   accountSeq: string;
   accountNo: string | null;
-  label: string | null;
 }
 
 const FROM = '2000-01-01';
 
 /** 실전 계좌별 원금 요약(모의투자 제외). 1시간 캐시. */
-export function getNhCashFlows(opts: FetchOpts = {}): Promise<NhAccountCashFlows[]> {
+export function fetchNhCashFlows(opts: FetchOpts = {}): Promise<NhAccountCashFlowsBase[]> {
   return withCache(
     'nh:cash-flows',
     3600_000,
     async () => {
       const today = kstToday();
       const accounts = await fetchNhAccounts(opts);
-      const labels = listAccountLabels().filter((l) => l.broker === 'nh');
-      const out: NhAccountCashFlows[] = [];
+      const out: NhAccountCashFlowsBase[] = [];
       for (const a of accounts) {
         const [dw, transfers] = await Promise.all([
           fetchNhDepositWithdrawals(a.accountNo, FROM, today),
@@ -97,7 +95,6 @@ export function getNhCashFlows(opts: FetchOpts = {}): Promise<NhAccountCashFlows
         out.push({
           accountSeq: a.accountNo,
           accountNo: a.accountNo,
-          label: labels.find((l) => l.accountId === a.accountNo)?.label ?? null,
           ...summarizeNhCashFlows(dw, transfers),
         });
       }

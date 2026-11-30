@@ -1,11 +1,11 @@
 // 증권사 모듈이 앱에서 받아야 하는 것(자격증명·토큰 저장소·캐시 저장소)을 한 곳에서 주입받는다 — brokers가 앱 코드를 직접
 // import하지 않게(나중에 따로 떼어낼 수 있게). 앱은 시작할 때 `configureBrokers`를 한 번 부른다(backend/src/brokerSetup.ts).
 // ⚠ `brokerDeps()`는 **함수 안에서** 부른다 — 모듈 로드 시점엔 아직 설정 전이다(import가 먼저 일어난다).
-import type { BrokerId } from './types';
+import type { ApiBrokerId } from './types';
 
 export interface CredentialProvider {
-  get(broker: BrokerId): Promise<Record<string, string> | null>;
-  has(broker: BrokerId): boolean;
+  get(broker: ApiBrokerId): Promise<Record<string, string> | null>;
+  has(broker: ApiBrokerId): boolean;
 }
 
 /** 비동기 비밀 저장소(토큰) — 읽기·쓰기가 OS 키체인을 거친다. `remove`는 파일을 지운다. */

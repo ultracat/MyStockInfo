@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
-import type { BrokerId } from '../../brokers/src/types';
+import type { BrokerId } from '../brokerIds';
 
 export type DividendCurrency = 'KRW' | 'USD';
 

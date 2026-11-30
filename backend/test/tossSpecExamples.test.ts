@@ -11,7 +11,6 @@ import {
   fetchTossHoldings,
   fetchTossIndicatorDailyCandles,
   fetchTossMarketCalendar,
-  fetchTossMonthlyClosePrices,
   fetchTossOrders,
   fetchTossPrices,
   fetchTossSectorEtfs,
@@ -21,6 +20,7 @@ import {
   fetchTossStockWarnings,
   fetchTossTransactions,
 } from '../brokers/src/toss/tossClient';
+import { fetchTossMonthlyClosePrices } from '../src/tossMonthlyClose';
 import { classifyTossTransactions } from '../brokers/src/toss/tossDividendSync';
 import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
 

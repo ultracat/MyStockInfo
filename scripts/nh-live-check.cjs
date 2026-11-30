@@ -250,7 +250,7 @@ async function runChecks() {
 
     // 8-1) 입금 기준 원금(보유 종목 화면 카드) — 화면이 받는 요약을 그대로 만든다
     try {
-      const { getNhCashFlows } = require(path.join(DIST, 'brokers/src/nh/nhCashFlows.js'));
+      const { getNhCashFlows } = require(path.join(DIST, 'src/cashFlows/nh.js'));
       const flows = await getNhCashFlows({ forceRefresh: true });
       const mine = flows.find((f) => f.accountSeq === acct.id);
       if (!mine) log('FAIL', `${label} 입금 기준 원금 요약`, '이 계좌 요약이 없음');

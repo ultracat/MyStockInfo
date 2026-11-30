@@ -3,13 +3,10 @@
 // (원천세) 두 줄을 같은 날·같은 종목끼리 짝지어 세후 = 입금 − 세출금(⚠ 가정, 공식 예시 근거). NH처럼 **원화·달러 모두 동기화 소유**.
 // 해외 조회가 실패하면 동기화를 통째로 실패시킨다(일부만 받은 채 교체하면 달러 배당이 지워진다).
 // ⚠ 실키 미검증 — `npm run check:db`가 판정한다.
-import { replaceSyncedDividends, type NewDividendInput } from '../../../src/db/dividends';
-import type { DividendSyncKind, DividendSyncResult } from '../dividendSyncTypes';
 import { classifyLedgerDividends, xNum, xStr, ymdDash, type LedgerDividend } from '../xingFamily';
 import { kstToday } from '../util/kstDate';
 import type { DbResponses } from './dbSpec.gen';
 import { fetchDbLedger, fetchDbOverseasLedger, getDbAccountId } from './dbClient';
-import { isTaxDeferredAccount } from '../../../src/db/accountTaxTypes';
 
 type Elem<V> = V extends readonly (infer E)[] ? E : V;
 type OverseasLedgerRow = Elem<NonNullable<DbResponses['CAZCQ01600']['Out']>>;
@@ -36,25 +33,15 @@ export function classifyDbOverseasDividends(rows: OverseasLedgerRow[]): LedgerDi
 }
 
 const SYNC_FROM = '2015-01-01';
-let inFlight: Promise<DividendSyncResult> | null = null;
 
-export function syncDbDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => (inFlight = null));
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+/** 계좌번호와 원화(국내 거래내역)·달러(해외 거래내역) 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/db.ts). */
+export async function fetchDbDividendCandidates(isTaxDeferred: (accountId: string) => boolean) {
   const accountId = await getDbAccountId();
   const today = kstToday();
   const [domestic, overseas] = await Promise.all([
     fetchDbLedger(SYNC_FROM, today, '1', { forceRefresh: true }),
     fetchDbOverseasLedger(SYNC_FROM, today, { forceRefresh: true }),
   ]);
-  const byKind: Record<DividendSyncKind, number> = { dividend: 0, etfDistribution: 0, taxRefund: 0 };
-  const inputs: NewDividendInput[] = [...classifyLedgerDividends(domestic, { taxDeferred: isTaxDeferredAccount('db', accountId) }), ...classifyDbOverseasDividends(overseas)].map((c) => {
-    byKind[c.kind]++;
-    return { broker: 'db', accountId, symbol: c.symbol, name: c.name, currency: c.currency, amount: c.amount, tax: c.tax, paidDate: c.paidDate, memo: null };
-  });
-  const r = replaceSyncedDividends('db', (rec) => rec.accountId === null || rec.accountId === accountId, inputs);
-  return { broker: 'db', ...r, total: inputs.length, byKind, skipped: 0 };
+  const candidates: LedgerDividend[] = [...classifyLedgerDividends(domestic, { taxDeferred: isTaxDeferred(accountId) }), ...classifyDbOverseasDividends(overseas)];
+  return { accountId, candidates };
 }

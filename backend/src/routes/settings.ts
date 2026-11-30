@@ -3,11 +3,15 @@ import { clearCredential, getCredentialFields, hasCredential, listInsecureBroker
 import { getSecureStorageState, SECURE_STORAGE_UNAVAILABLE_MESSAGE, SecureStorageUnavailableError } from '../secureStorage';
 import { hasInsecureTokens } from '../google/store';
 import { getSettings, setUsdKrwRate } from '../db/settings';
-import { CREDENTIAL_FIELDS } from '../../brokers/src/credentialFields';
-import { BROKER_IDS } from '../../brokers/src/knownBrokers';
-import type { BrokerId } from '../../brokers/src/types';
+import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, type CredentialFieldSpec } from '../../brokers/src/credentialFields';
+import { BROKER_IDS } from '../knownBrokers';
+import type { BrokerId } from '../brokerIds';
+
 import { clearEximbankAuthKey, hasEximbankAuthKey, setEximbankAuthKey } from '../fx/eximbankKey';
 import { checkEximbankAuthKey } from '../fx/eximbankClient';
+
+// 삼성·미래에셋은 API 연동이 없어(CSV 전용) 자격증명 필드가 없다 — 증권사 모듈은 API 증권사만 알아서 앱이 빈 목록을 채운다(응답 키는 그대로).
+const CREDENTIAL_FIELDS: Record<BrokerId, CredentialFieldSpec[]> = { ...API_CREDENTIAL_FIELDS, samsung: [], mirae: [] };
 
 function isBrokerId(value: string): value is BrokerId {
   return (BROKER_IDS as string[]).includes(value);

@@ -1,6 +1,5 @@
 import { fetchTossAccounts, fetchTossTransactions, type TossTransaction } from './tossClient';
 import { withCache } from '../responseCache';
-import { listAccountLabels } from '../../../src/db/accountLabels';
 
 // 토스증권 계좌의 **실제 투자원금** — 거래내역(`GET /api/v1/transactions`)에서 계좌 밖과 오간 현금만 모은다.
 // 2026-11-09 실데이터 분류(공식 스펙 v1.2.28의 TransactionType + 실측):
@@ -86,27 +85,25 @@ export function summarizeTossCashFlows(txns: TossTransaction[]): CashFlowSummary
   return s;
 }
 
-export interface TossAccountCashFlows extends CashFlowSummary {
+/** 계좌별 요약 — 계좌 별칭(`label`)은 모른다(앱의 cashFlows/toss.ts가 붙인다). */
+export interface TossAccountCashFlowsBase extends CashFlowSummary {
   accountSeq: string;
   accountNo: string | null;
-  label: string | null;
 }
 
 /** 모든 토스 계좌의 입출금 요약 — 거래내역 전체 기간을 받으므로 1시간 캐시. */
-export function getTossCashFlows(opts: { forceRefresh?: boolean } = {}): Promise<TossAccountCashFlows[]> {
+export function fetchTossCashFlows(opts: { forceRefresh?: boolean } = {}): Promise<TossAccountCashFlowsBase[]> {
   return withCache(
     'toss:cash-flows',
     3600_000,
     async () => {
       const accounts = await fetchTossAccounts();
-      const labels = listAccountLabels('toss');
-      const out: TossAccountCashFlows[] = [];
+      const out: TossAccountCashFlowsBase[] = [];
       for (const a of accounts) {
         const txns = await fetchTossTransactions(a.accountSeq, {
           types: ['DEPOSIT', 'WITHDRAWAL', 'SECURITIES_TRANSFER_IN', 'SECURITIES_TRANSFER_OUT'],
         });
-        const seq = String(a.accountSeq);
-        out.push({ accountSeq: seq, accountNo: a.accountNo ?? null, label: labels.find((l) => l.accountId === seq)?.label ?? null, ...summarizeTossCashFlows(txns) });
+        out.push({ accountSeq: String(a.accountSeq), accountNo: a.accountNo ?? null, ...summarizeTossCashFlows(txns) });
       }
       return out;
     },

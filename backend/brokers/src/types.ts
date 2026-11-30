@@ -1,4 +1,9 @@
-export type BrokerId = 'toss' | 'kis' | 'nh' | 'kiwoom' | 'ls' | 'db' | 'kb' | 'samsung' | 'mirae';
+/** 증권사 모듈이 아는 증권사 — API 연동(또는 API 동기화)이 있는 것만. CSV 전용(삼성·미래에셋)은 앱의 `BrokerId`(src/brokerIds.ts)에만 있다. */
+export type ApiBrokerId = 'toss' | 'kis' | 'nh' | 'kiwoom' | 'ls' | 'db' | 'kb';
+export const API_BROKER_IDS: readonly ApiBrokerId[] = ['toss', 'kis', 'nh', 'kiwoom', 'ls', 'db', 'kb'];
+
+/** 동기화로 들어온 배당의 종류 — 화면 안내 문구용 집계. */
+export type DividendSyncKind = 'dividend' | 'etfDistribution' | 'taxRefund';
 
 export interface BrokerAccount {
   /** Adapter-specific identifier to pass into getPortfolio(). */
@@ -28,14 +33,10 @@ export interface HoldingPosition {
   profitLossRate: number;
   commission: number | null;
   tax: number | null;
-  /** CSV 가져오기에서만 쓰인다(예: IRP 계좌의 "개인납입액"/"회사납입액") — 같은
-   *  심볼이 한 계좌에 여러 행으로 존재할 때 구분하기 위한 자유 텍스트. 라이브
-   *  브로커 어댑터는 채우지 않는다. */
-  memo?: string | null;
 }
 
 export interface PortfolioOverview {
-  broker: BrokerId;
+  broker: ApiBrokerId;
   accountId: string;
   totalPurchaseAmountKrw: number;
   totalPurchaseAmountUsd: number | null;
@@ -93,7 +94,7 @@ export interface FetchOpts {
 }
 
 export interface BrokerAdapter {
-  id: BrokerId;
+  id: ApiBrokerId;
   displayName: string;
   isConfigured(): boolean;
   /** `includePaper`: 모의투자 계좌도 포함(지원하는 브로커만 — 지금은 NH). 기본은 실전 계좌만. */

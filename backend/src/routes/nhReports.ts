@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { fetchNhAccounts, fetchNhDomesticTradingPnl, isNhConfigured } from '../../brokers/src/nh/nhClient';
-import { getNhCashFlows } from '../../brokers/src/nh/nhCashFlows';
+import { getNhCashFlows } from '../cashFlows/nh';
 import { nhDomesticSymbol, nhNum } from '../../brokers/src/nh/nhMappers';
 import { withCache } from '../../brokers/src/responseCache';
 import { handleBrokerApiError } from '../../brokers/src/errors';

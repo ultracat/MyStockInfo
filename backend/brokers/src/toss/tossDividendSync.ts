@@ -1,10 +1,7 @@
 import { fetchTossAccounts, fetchTossTransactions, type TossTransaction } from './tossClient';
-import { listDividends, replaceSyncedDividends, type DividendCurrency, type NewDividendInput } from '../../../src/db/dividends';
-import { listAccountLabels } from '../../../src/db/accountLabels';
-import { listHoldings } from '../../../src/db/holdingsStore';
-import { listTrades } from '../../../src/db/tradesStore';
-import { resolveStockNames } from '../../../src/stockNameResolver';
-import type { DividendSyncKind, DividendSyncResult } from '../dividendSyncTypes';
+import type { DividendSyncKind } from '../types';
+
+type TossAccount = Awaited<ReturnType<typeof fetchTossAccounts>>[number];
 
 // 토스증권 배당 동기화 — 공식 거래내역 API(`GET /api/v1/transactions`)의 배당을 **API 우선으로 로컬에 덮어쓴다**:
 // 토스 계좌의 배당 기록은 동기화할 때마다 API 내용으로 통째로 교체된다(2026-11-09 사용자 결정). 그래서
@@ -25,7 +22,7 @@ export const TAX_REFUND_MEMO = '외화세금환급';
 
 export interface TossDividendCandidate {
   symbol: string;
-  currency: DividendCurrency;
+  currency: 'KRW' | 'USD';
   /** 세후(실수령). */
   amount: number;
   tax: number;
@@ -93,90 +90,18 @@ export function toHeldShareClass(
   return apiSymbol;
 }
 
-let inFlight: Promise<DividendSyncResult> | null = null;
-
-/** 모든 토스 계좌의 배당·국내 ETF 분배금·외화세금환급으로 그 계좌의 배당 기록을 통째로 교체한다.
- *  동시 호출은 실제 동기화 하나로 합친다(in-flight 공유). */
-export function syncTossDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => { inFlight = null; });
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+/** 모든 토스 계좌의 배당 후보를 API에서 받는다(계좌마다 거래내역 → `classifyTossTransactions`) — 로컬 저장소는 모른다
+ *  (계좌 별칭·우선주 코드 보정·종목명·교체는 앱의 dividendSync/toss.ts). */
+export async function fetchTossDividendCandidates(): Promise<{
+  accounts: TossAccount[];
+  perAccount: Array<{ account: TossAccount; candidates: TossDividendCandidate[]; skipped: number }>;
+}> {
   const accounts = await fetchTossAccounts({ forceRefresh: true });
-  const labels = listAccountLabels('toss');
-  const result: DividendSyncResult = {
-    broker: 'toss',
-    added: 0,
-    removed: 0,
-    unchanged: 0,
-    total: 0,
-    byKind: { dividend: 0, etfDistribution: 0, taxRefund: 0 },
-    skipped: 0,
-  };
-
-  // 우선주 코드 보정용 — 사용자가 토스에서 실제로 보유·매매한 코드, 그다음 기존 배당 기록의 코드.
-  const allDividends = listDividends();
-  const tossHoldings = listHoldings({ broker: 'toss' });
-  const tossTrades = listTrades({ broker: 'toss' });
-  const positionSymbols = new Set<string>([...tossHoldings.map((h) => h.symbol), ...tossTrades.map((t) => t.symbol)]);
-  const recordedSymbols = new Set<string>(allDividends.filter((d) => d.broker === 'toss').map((d) => d.symbol));
-
-  // 종목명: 이미 아는 이름(배당·보유·매매 기록) → 토스/KIS/KB 자동조회 → 그래도 없으면 심볼.
-  const knownNames = new Map<string, string>();
-  for (const r of [...tossHoldings, ...tossTrades, ...allDividends]) {
-    if (r.name && r.name !== r.symbol && !knownNames.has(r.symbol.toUpperCase())) knownNames.set(r.symbol.toUpperCase(), r.name);
-  }
-
-  const perAccount: Array<{ aliases: Set<string>; rows: Array<NewDividendInput & { kind: DividendSyncKind }> }> = [];
-  for (const acc of accounts) {
-    const seq = String(acc.accountSeq);
-    const label = labels.find((l) => l.accountId === seq);
-    // 배당 기록의 계좌 칸은 토스 accountSeq·API 계좌번호·별칭의 표시용 번호 중 무엇으로든 적혀 있을 수 있다 —
-    // 전부 같은 계좌로 보고 교체한다. 새 기록은 사람이 읽는 번호(표시용 번호 > API 계좌번호)로 쓴다.
-    const aliases = new Set([seq, acc.accountNo, label?.accountNumber].filter((v): v is string => !!v));
-    const accountId = label?.accountNumber || acc.accountNo || seq;
-
-    const txns = await fetchTossTransactions(acc.accountSeq, { types: ['DIVIDEND', 'DEPOSIT'] });
+  const perAccount: Array<{ account: TossAccount; candidates: TossDividendCandidate[]; skipped: number }> = [];
+  for (const account of accounts) {
+    const txns = await fetchTossTransactions(account.accountSeq, { types: ['DIVIDEND', 'DEPOSIT'] });
     const { candidates, skipped } = classifyTossTransactions(txns);
-    result.skipped += skipped.unsettled + skipped.cancellation;
-    perAccount.push({
-      aliases,
-      rows: candidates.map((c) => ({
-        broker: 'toss',
-        accountId,
-        symbol: toHeldShareClass(c.symbol, positionSymbols, recordedSymbols),
-        name: '',
-        currency: c.currency,
-        amount: c.amount,
-        tax: c.tax,
-        paidDate: c.paidDate,
-        memo: c.memo,
-        kind: c.kind,
-      })),
-    });
+    perAccount.push({ account, candidates, skipped: skipped.unsettled + skipped.cancellation });
   }
-
-  const unknown = [
-    ...new Set(perAccount.flatMap((a) => a.rows.map((r) => r.symbol.toUpperCase())).filter((s) => !knownNames.has(s))),
-  ];
-  if (unknown.length > 0) {
-    const { namesBySymbol } = await resolveStockNames(unknown).catch(() => ({ namesBySymbol: {} as Record<string, string> }));
-    for (const [s, n] of Object.entries(namesBySymbol)) knownNames.set(s, n);
-  }
-
-  for (const { aliases, rows } of perAccount) {
-    const r = replaceSyncedDividends(
-      'toss',
-      // 계좌 칸이 빈 토스 기록은 토스 계좌가 하나뿐일 때만 그 계좌 것으로 본다.
-      ({ accountId }) => (accountId ? aliases.has(accountId) : accounts.length === 1),
-      rows.map(({ kind: _kind, ...row }) => ({ ...row, name: knownNames.get(row.symbol.toUpperCase()) ?? row.symbol }))
-    );
-    result.added += r.added;
-    result.removed += r.removed;
-    result.unchanged += r.unchanged;
-    result.total += rows.length;
-    for (const row of rows) result.byKind[row.kind]++;
-  }
-  return result;
+  return { accounts, perAccount };
 }

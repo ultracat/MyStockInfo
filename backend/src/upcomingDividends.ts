@@ -13,7 +13,7 @@ import { usMarketClosedDays } from './usMarketCalendar';
 import { JsonStore } from './jsonStore';
 import { getDataDir } from './paths';
 import { addDays, kstToday } from '../brokers/src/util/kstDate';
-import type { BrokerId } from '../brokers/src/types';
+import type { BrokerId } from './brokerIds';
 import type { KisOverseasIceRight, KisOverseasPeriodRight } from '../brokers/src/kis/kisClient';
 import { krMarketClosedDays } from './krMarketCalendar';
 import { withCache } from '../brokers/src/responseCache';

@@ -1,7 +1,5 @@
 import { fetchKiwoomAccountNo, fetchKiwoomTransactions } from './kiwoomClient';
 import { classifyKiwoomDividends } from './kiwoomMappers';
-import { replaceSyncedDividends, type NewDividendInput } from '../../../src/db/dividends';
-import type { DividendSyncKind, DividendSyncResult } from '../dividendSyncTypes';
 import { kstToday } from '../util/kstDate';
 
 // 키움증권 배당 동기화 — 토스·한투·NH와 같은 원칙(API 우선, 그 계좌 배당 기록을 통째로 교체). 위탁종합거래내역 입금(tp 6)
@@ -12,24 +10,10 @@ import { kstToday } from '../util/kstDate';
  *  필요하면 앞당긴다(빈 해는 빠르게 끝난다). */
 const SYNC_FROM = '2015-01-01';
 
-let inFlight: Promise<DividendSyncResult> | null = null;
-
-export function syncKiwoomDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => (inFlight = null));
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+/** 계좌번호와 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/kiwoom.ts). */
+export async function fetchKiwoomDividendCandidates() {
   const today = kstToday();
   const accountId = await fetchKiwoomAccountNo({ forceRefresh: true });
   const rows = await fetchKiwoomTransactions(SYNC_FROM, today, '6', '0', { forceRefresh: true });
-  const candidates = classifyKiwoomDividends(rows);
-  const byKind: Record<DividendSyncKind, number> = { dividend: 0, etfDistribution: 0, taxRefund: 0 };
-  const inputs: NewDividendInput[] = candidates.map((c) => {
-    byKind[c.kind]++;
-    return { broker: 'kiwoom', accountId, symbol: c.symbol, name: c.name, currency: c.currency, amount: c.amount, tax: c.tax, paidDate: c.paidDate, memo: null };
-  });
-  // 앱키가 계좌 하나라 계좌 칸이 빈 키움 기록도 그 계좌 것으로 본다(KIS와 같음).
-  const r = replaceSyncedDividends('kiwoom', (rec) => rec.accountId === null || rec.accountId === accountId, inputs);
-  return { broker: 'kiwoom', ...r, total: inputs.length, byKind, skipped: 0 };
+  return { accountId, candidates: classifyKiwoomDividends(rows) };
 }

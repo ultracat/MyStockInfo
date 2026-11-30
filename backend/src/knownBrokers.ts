@@ -1,4 +1,4 @@
-import type { BrokerId } from './types';
+import type { BrokerId } from './brokerIds';
 
 export interface KnownBrokerInfo {
   id: BrokerId;

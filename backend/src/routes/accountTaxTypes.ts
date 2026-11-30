@@ -5,8 +5,8 @@ import {
   upsertAccountTaxType,
   type AccountTaxType,
 } from '../db/accountTaxTypes';
-import { BROKER_IDS } from '../../brokers/src/knownBrokers';
-import type { BrokerId } from '../../brokers/src/types';
+import { BROKER_IDS } from '../knownBrokers';
+import type { BrokerId } from '../brokerIds';
 
 export const accountTaxTypesRouter = Router();
 

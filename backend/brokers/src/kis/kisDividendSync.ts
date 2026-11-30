@@ -1,7 +1,5 @@
 import { fetchKisPeriodRights, getKisAccountId, type KisPeriodRight } from './kisClient';
-import { replaceSyncedDividends, type NewDividendInput } from '../../../src/db/dividends';
-import type { DividendSyncKind, DividendSyncResult } from '../dividendSyncTypes';
-import { isTaxDeferredAccount } from '../../../src/db/accountTaxTypes';
+import type { DividendSyncKind } from '../types';
 import { kstToday } from '../util/kstDate';
 
 // 한국투자증권 배당 동기화 — 기간별계좌권리현황조회(`CTRGA011R`)로 계좌의 국내 배당·ETF 분배금을 받아
@@ -60,37 +58,13 @@ export function classifyKisRights(
 }
 
 
-let inFlight: Promise<DividendSyncResult> | null = null;
-
-export function syncKisDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => { inFlight = null; });
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+/** 계좌의 국내 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/kis.ts).
+ *  `isTaxDeferred(accountId)`: 그 계좌가 ISA·연금저축·IRP인가(앱의 계좌 세금 유형). */
+export async function fetchKisDividendCandidates(
+  isTaxDeferred: (accountId: string) => boolean
+): Promise<{ accountId: string; candidates: KisDividendCandidate[]; upcoming: number }> {
   const accountId = await getKisAccountId();
   const rows = await fetchKisPeriodRights();
-  const { candidates, upcoming } = classifyKisRights(rows, kstToday(), { taxDeferred: isTaxDeferredAccount('kis', accountId) });
-
-  const inputs: NewDividendInput[] = candidates.map((c) => ({
-    broker: 'kis',
-    accountId,
-    symbol: c.symbol,
-    name: c.name || c.symbol,
-    currency: 'KRW',
-    amount: c.amount,
-    tax: c.tax,
-    paidDate: c.paidDate,
-    memo: null,
-  }));
-  // 이 앱의 KIS 연동은 계좌 하나(자격증명의 CANO+상품코드)다. 계좌 칸이 빈 KIS 기록도 그 계좌 것으로 본다.
-  // 달러 기록(미국 주식 배당, 직접 입력)은 API가 모르는 것이라 교체 범위에서 뺀다.
-  const r = replaceSyncedDividends(
-    'kis',
-    (rec) => rec.currency !== 'USD' && (rec.accountId === null || rec.accountId === accountId),
-    inputs
-  );
-  const byKind: Record<DividendSyncKind, number> = { dividend: 0, etfDistribution: 0, taxRefund: 0 };
-  for (const c of candidates) byKind[c.kind]++;
-  return { broker: 'kis', ...r, total: inputs.length, byKind, skipped: upcoming };
+  const { candidates, upcoming } = classifyKisRights(rows, kstToday(), { taxDeferred: isTaxDeferred(accountId) });
+  return { accountId, candidates, upcoming };
 }

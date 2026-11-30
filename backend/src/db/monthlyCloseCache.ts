@@ -5,7 +5,7 @@ import { JsonStore } from '../jsonStore';
 
 /**
  * 종목별 "이미 확정된 달"의 월별 종가 영구 캐시(`monthly-close-cache-v2.json` — 실제 가격) —
- * `tossClient.ts`의 `fetchTossMonthlyClosePrices` 전용. 지나간 달의 마지막
+ * `src/tossMonthlyClose.ts`의 `fetchTossMonthlyClosePrices` 전용. 지나간 달의 마지막
  * 거래일 종가는 다시 바뀌지 않으므로(fx/eximbankCache.ts의 과거 날짜 환율과 같은
  * 논리) 한 번 받아두면 앱을 재시작해도 과거 페이지를 다시 페이지네이션하지 않고
  * 최신 일봉 한 페이지만 받으면 된다 — 메모리 캐시(CANDLE_CACHE_TTL_MS)만 있을 땐

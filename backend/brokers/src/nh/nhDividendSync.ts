@@ -1,7 +1,5 @@
 import { fetchNhAccounts, fetchNhOverseasTransactions, fetchNhTotalTransactions } from './nhClient';
 import { classifyNhDomesticDividends, classifyNhOverseasDividends, type NhDividendCandidate } from './nhMappers';
-import { replaceSyncedDividends, type NewDividendInput } from '../../../src/db/dividends';
-import type { DividendSyncKind, DividendSyncResult } from '../dividendSyncTypes';
 import { kstToday } from '../util/kstDate';
 
 // NH투자증권(나무) 배당 동기화 — 토스·한투와 같은 원칙(API 우선으로 그 계좌 배당 기록을 통째로 교체).
@@ -13,51 +11,18 @@ import { kstToday } from '../util/kstDate';
 const SYNC_FROM = '2000-01-01';
 
 
-let inFlight: Promise<DividendSyncResult> | null = null;
-
-export function syncNhDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => (inFlight = null));
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+/** 실전 계좌별 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/nh.ts). */
+export async function fetchNhDividendCandidates(): Promise<Array<{ accountId: string; candidates: NhDividendCandidate[] }>> {
   const today = kstToday();
   const accounts = (await fetchNhAccounts({ forceRefresh: true })).map((a) => a.accountNo);
-  const inputs: NewDividendInput[] = [];
-  const byKind: Record<DividendSyncKind, number> = { dividend: 0, etfDistribution: 0, taxRefund: 0 };
-
+  const out: Array<{ accountId: string; candidates: NhDividendCandidate[] }> = [];
   for (const accountId of accounts) {
     // 해외 조회가 실패하면 그 계좌 동기화 전체를 실패시킨다 — 일부만 받은 채 교체하면 달러 배당이 지워진다.
     const [domesticRows, overseasRows] = await Promise.all([
       fetchNhTotalTransactions(accountId, SYNC_FROM, today, '01', { forceRefresh: true }),
       fetchNhOverseasTransactions(accountId, SYNC_FROM, today, '01', { forceRefresh: true }),
     ]);
-    const candidates: NhDividendCandidate[] = [
-      ...classifyNhDomesticDividends(domesticRows),
-      ...classifyNhOverseasDividends(overseasRows),
-    ];
-    for (const c of candidates) {
-      byKind[c.kind]++;
-      inputs.push({
-        broker: 'nh',
-        accountId,
-        symbol: c.symbol,
-        name: c.name,
-        currency: c.currency,
-        amount: c.amount,
-        tax: c.tax,
-        paidDate: c.paidDate,
-        memo: null,
-      });
-    }
+    out.push({ accountId, candidates: [...classifyNhDomesticDividends(domesticRows), ...classifyNhOverseasDividends(overseasRows)] });
   }
-
-  // 교체 범위: 앱키에 연결된 실전 계좌들 + 계좌 칸이 빈 NH 기록(계좌가 하나뿐일 때만 그 계좌 것으로 본다).
-  const owned = new Set(accounts);
-  const r = replaceSyncedDividends(
-    'nh',
-    (rec) => (rec.accountId === null ? accounts.length === 1 : owned.has(rec.accountId)),
-    inputs
-  );
-  return { broker: 'nh', ...r, total: inputs.length, byKind, skipped: 0 };
+  return out;
 }

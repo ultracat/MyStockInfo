@@ -105,7 +105,7 @@ runLiveCheck('토스증권 Open API 실서버 점검 (조회 API만, 개인 데�
   if (recorder) {
     // 기록 모드 — 점검에 없는 나머지 API를 공개 종목으로(삼성전자·AAPL·코스피) 한 번씩 불러 모양을 남긴다.
     await check.step('시세 /api/v1/prices', () => toss.fetchTossPrices(['005930', 'AAPL'], { forceRefresh: true }));
-    await check.step('일봉 /api/v1/candles', () => toss.fetchTossMonthlyClosePrices('005930', 3, { forceRefresh: true }));
+    await check.step('일봉 /api/v1/candles', () => ctx.require('src/tossMonthlyClose.js').fetchTossMonthlyClosePrices('005930', 3, { forceRefresh: true }));
     await check.step('매수 유의사항 /api/v1/stocks/{symbol}/warnings', () => toss.fetchTossStockWarnings('005930'));
     await check.step('지표 일봉 /api/v1/market-indicators/{symbol}/candles', () => toss.fetchTossIndicatorDailyCandles('KOSPI', 1));
     const sec = (await toss.fetchTossSectors().catch(() => []))[0];

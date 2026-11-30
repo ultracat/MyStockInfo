@@ -6,10 +6,11 @@ import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
 import { lsAdapter } from '../brokers/src/ls/lsAdapter';
 import { LsApiError } from '../brokers/src/ls/lsClient';
-import { syncLsDividends } from '../brokers/src/ls/lsDividendSync';
+import { syncLsDividends } from '../src/dividendSync/ls';
 import { dbAdapter } from '../brokers/src/db/dbAdapter';
 import { DbApiError } from '../brokers/src/db/dbClient';
-import { classifyDbOverseasDividends, syncDbDividends } from '../brokers/src/db/dbDividendSync';
+import { syncDbDividends } from '../src/dividendSync/db';
+import { classifyDbOverseasDividends } from '../brokers/src/db/dbDividendSync';
 import { krSymbol, xNum } from '../brokers/src/xingFamily';
 import { listDividends } from '../src/db/dividends';
 

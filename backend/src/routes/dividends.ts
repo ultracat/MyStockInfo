@@ -17,9 +17,9 @@ import { isKisConfigured } from '../../brokers/src/kis/kisClient';
 import { getUpcomingDividends } from '../upcomingDividends';
 import { syncAllDividends } from '../dividendSyncAll';
 import type { ImportResult } from './importResult';
-import { BROKER_IDS } from '../../brokers/src/knownBrokers';
-import { isDividendSyncOwned } from '../../brokers/src/rowOwnership';
-import type { BrokerId } from '../../brokers/src/types';
+import { BROKER_IDS } from '../knownBrokers';
+import { isDividendSyncOwned } from '../rowOwnership';
+import type { BrokerId } from '../brokerIds';
 
 export const dividendsRouter = Router();
 

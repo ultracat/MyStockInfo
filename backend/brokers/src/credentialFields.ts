@@ -1,4 +1,4 @@
-import type { BrokerId } from './types';
+import type { ApiBrokerId } from './types';
 
 export interface CredentialFieldSpec {
   key: string;
@@ -17,7 +17,7 @@ export interface CredentialFieldSpec {
  * brokers/registry.ts) to wire up a new integration's credential intake
  * without touching the settings route or the Settings page.
  */
-export const CREDENTIAL_FIELDS: Record<BrokerId, CredentialFieldSpec[]> = {
+export const CREDENTIAL_FIELDS: Record<ApiBrokerId, CredentialFieldSpec[]> = {
   toss: [
     { key: 'clientId', label: 'Client ID', secret: false },
     { key: 'clientSecret', label: 'Client Secret', secret: true },
@@ -60,8 +60,4 @@ export const CREDENTIAL_FIELDS: Record<BrokerId, CredentialFieldSpec[]> = {
     // 동기화될지"를 로컬에서만 쓰는 값이다(routes/kb.ts 참고).
     { key: 'accountId', label: '계좌번호 (API 연동된 계좌)', secret: false, placeholder: '123-45-678901', kind: 'account' },
   ],
-  // 삼성증권/미래에셋증권은 API 연동이 없다(CSV로만 데이터 관리, 사용자가
-  // 명시적으로 요청) — 자격증명 필드가 없다.
-  samsung: [],
-  mirae: [],
 };

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
 import { NhApiError, fetchNhDomesticBalance, fetchNhOverseasBalance, setNhMaxPagesForTest } from '../brokers/src/nh/nhClient';
 import { nhAdapter } from '../brokers/src/nh/nhAdapter';
-import { syncNhDividends } from '../brokers/src/nh/nhDividendSync';
+import { syncNhDividends } from '../src/dividendSync/nh';
 import { listDividends } from '../src/db/dividends';
 
 // NH 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.

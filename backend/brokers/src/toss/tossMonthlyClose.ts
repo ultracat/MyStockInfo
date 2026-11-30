@@ -1,7 +1,7 @@
-// 토스증권 월별 종가(일봉 캔들 → 월말 종가, 디스크 캐시). 공통부는 tossCore.ts.
+// 토스증권 일봉 조회(월말 종가용 페이지 모으기·직전 거래일 종가·일봉 차트). 공통부는 tossCore.ts.
+// 확정된 달의 종가를 **디스크에 캐시**하는 쪽은 앱(src/tossMonthlyClose.ts)이다 — 증권사 모듈은 로컬 저장소를 모른다.
 import { shapeForLog } from '../util/logRedact';
 import { withCache } from '../responseCache';
-import { getCachedCloses, setCachedCloses, type CachedSymbolCloses } from '../../../src/db/monthlyCloseCache';
 import type { FetchOpts } from '../types';
 import { toNum, tossFetch } from './tossCore';
 import type { components } from './tossSpec.gen';
@@ -9,7 +9,7 @@ import { isTossConfigured } from './tossAccount';
 
 type RawTossCandlesResponse = components['schemas']['CandlePageResponse'];
 
-interface TossCandle {
+export interface TossCandle {
   timestamp: string;
   closePrice: number;
   currency: string;
@@ -37,7 +37,7 @@ interface TossCandle {
 // 이미 fallback(오늘 현재가)이 있는 값이라 감수할 만하다.
 const CANDLE_CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4시간
 
-async function fetchTossDailyCandlesPage(
+export async function fetchTossDailyCandlesPage(
   symbol: string,
   before: string | undefined,
   opts: FetchOpts = {},
@@ -88,116 +88,76 @@ function yearMonth(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function monthsAgo(n: number): string {
+export function monthsAgo(n: number): string {
   const d = new Date();
   d.setDate(1);
   d.setMonth(d.getMonth() - n);
   return yearMonth(d);
 }
 
-function toMonthlyList(byMonth: Map<string, { closePrice: number; currency: string }>): MonthlyClosePrice[] {
+export function toMonthlyList(byMonth: Map<string, { closePrice: number; currency: string }>): MonthlyClosePrice[] {
   return Array.from(byMonth.entries())
     .map(([month, c]) => ({ month, closePrice: c.closePrice, currency: c.currency }))
     .sort((a, b) => (a.month < b.month ? -1 : 1));
 }
 
+/** 월 → 그 달 마지막 거래일 봉의 종가(`timestamp`는 그 봉의 시각 — 같은 달 안에서 가장 늦은 것을 고른다). */
+export type MonthlyCloseMap = Map<string, { closePrice: number; currency: string; timestamp: string }>;
+
+function mergeCandles(byMonth: MonthlyCloseMap, candles: TossCandle[]): void {
+  for (const c of candles) {
+    const month = c.timestamp.slice(0, 7);
+    const existing = byMonth.get(month);
+    if (!existing || c.timestamp > existing.timestamp) {
+      byMonth.set(month, { closePrice: c.closePrice, currency: c.currency, timestamp: c.timestamp });
+    }
+  }
+}
+
+/** 최신 일봉 한 페이지(이번 달·지난달 포함, 약 9개월치)에서 달마다 마지막 거래일 종가를 뽑는다. 실패하면 던진다(호출부가 캐시로 대체). */
+export async function fetchTossLatestMonthlyCloses(symbol: string, opts: FetchOpts = {}): Promise<MonthlyCloseMap> {
+  const byMonth: MonthlyCloseMap = new Map();
+  const { candles } = await fetchTossDailyCandlesPage(symbol, undefined, opts, false);
+  mergeCandles(byMonth, candles);
+  return byMonth;
+}
+
 /**
- * 종목 하나의 최근 `months`개월치 "월별 종가"(그 달의 마지막 거래일 종가)를
- * 구한다 — 일봉을 과거로 페이지네이션하며 모은 뒤 달마다 가장 최근(=timestamp가
- * 가장 큰) 봉의 종가를 고른다. 달력상 마지막 날이 아니라 "그 달 마지막 거래일"
- * 기준이라 휴장일/공휴일과 무관하게 항상 값이 나온다. 실패해도(토스 미연동,
- * 상장폐지/오타 등으로 종목을 못 찾음, 네트워크 오류) 예외를 던지지 않고 빈
- * 배열을 준다 — 호출부(Overview.tsx)가 그 종목/그 달은 오늘 현재가로 대체하는
- * fallback을 이미 갖고 있어서, 여기서 막을 이유가 없다.
- *
- * **확정된 달은 디스크에 영구 캐시한다**(`db/monthlyCloseCache.ts`) — 캐시가
- * 요청 범위를 이미 덮고 있으면 최신 일봉 한 페이지(이번 달·지난달 포함, 약
- * 9개월치)만 받아 합친다. "확정"은 지난달보다 이전 달만 친다 — 지난달 마지막
- * 거래일 종가는 한국 시간 1일 새벽(미국장 마감)까지 아직 안 나왔을 수 있어서,
- * 한 달 여유를 둬도 최신 페이지 하나에 항상 들어가므로 추가 비용이 없다.
+ * 일봉을 과거로 페이지네이션하며 최근 `months`개월치 월말 종가를 모은다 — 달마다 가장 최근(=timestamp가 가장 큰) 봉의 종가를 고른다.
+ * 달력상 마지막 날이 아니라 "그 달 마지막 거래일" 기준이라 휴장일/공휴일과 무관하게 항상 값이 나온다. `reachedStart`는 상장 시작
+ * 까지 내려갔는지(더 과거 데이터가 없다는 뜻 — 앱 캐시가 `coveredFrom='0000-00'`으로 기록한다). 실패하면 던진다.
  */
-export async function fetchTossMonthlyClosePrices(
+export async function fetchTossMonthlyClosesBack(
   symbol: string,
   months: number,
   opts: FetchOpts = {}
-): Promise<MonthlyClosePrice[]> {
-  if (!isTossConfigured()) return [];
-
-  const finalizedBefore = monthsAgo(1); // 이 달 "미만"만 확정으로 취급
-  const requiredFrom = monthsAgo(months);
-  let cached: CachedSymbolCloses | null = null;
-  try {
-    cached = getCachedCloses(symbol);
-  } catch (err) {
-    console.error(`[toss] 월별 종가 캐시 읽기 실패 (${symbol}):`, err);
+): Promise<{ byMonth: MonthlyCloseMap; reachedStart: boolean }> {
+  const byMonth: MonthlyCloseMap = new Map();
+  let before: string | undefined;
+  let reachedStart = false;
+  // 하루 평균 거래일 ~21일 기준 200봉 ≈ 9~10개월치라, 대부분 1~2페이지면
+  // 충분하다. 상장 시작이 얼마 안 된 종목처럼 nextBefore가 일찍 null이 되는
+  // 경우를 대비해 페이지 수 상한은 요청 기간에 맞춰 넉넉히 둔다(최소 5) —
+  // 관심종목의 "전체 기간"(months=600)은 상장 초기까지 내려가야 해서 수십
+  // 페이지가 필요할 수 있다(AAPL 1980년~ ≈ 60페이지, MARKET_DATA_CHART 20tps라
+  // 몇 초). 한 번 끝까지 받으면 coveredFrom='0000-00'으로 캐시돼 이후엔
+  // 캐시 경로(최신 1페이지)만 탄다.
+  const maxPages = Math.min(80, Math.max(5, Math.ceil(months / 9) + 2));
+  for (let page = 0; page < maxPages; page++) {
+    const { candles, nextBefore } = await fetchTossDailyCandlesPage(symbol, before, opts, false);
+    if (candles.length === 0) {
+      reachedStart = page > 0;
+      break;
+    }
+    mergeCandles(byMonth, candles);
+    if (!nextBefore) {
+      reachedStart = true;
+      break;
+    }
+    if (byMonth.size >= months + 2) break;
+    before = nextBefore;
   }
-
-  const byMonth = new Map<string, { closePrice: number; currency: string; timestamp: string }>();
-  const mergePage = (candles: TossCandle[]) => {
-    for (const c of candles) {
-      const month = c.timestamp.slice(0, 7);
-      const existing = byMonth.get(month);
-      if (!existing || c.timestamp > existing.timestamp) {
-        byMonth.set(month, { closePrice: c.closePrice, currency: c.currency, timestamp: c.timestamp });
-      }
-    }
-  };
-
-  try {
-    if (cached && cached.coveredFrom <= requiredFrom) {
-      const { candles } = await fetchTossDailyCandlesPage(symbol, undefined, opts, false);
-      mergePage(candles);
-      const merged = new Map<string, { closePrice: number; currency: string }>(Object.entries(cached.months));
-      for (const [month, c] of byMonth) merged.set(month, c);
-      return toMonthlyList(merged);
-    }
-
-    let before: string | undefined;
-    let reachedStart = false;
-    // 하루 평균 거래일 ~21일 기준 200봉 ≈ 9~10개월치라, 대부분 1~2페이지면
-    // 충분하다. 상장 시작이 얼마 안 된 종목처럼 nextBefore가 일찍 null이 되는
-    // 경우를 대비해 페이지 수 상한은 요청 기간에 맞춰 넉넉히 둔다(최소 5) —
-    // 관심종목의 "전체 기간"(months=600)은 상장 초기까지 내려가야 해서 수십
-    // 페이지가 필요할 수 있다(AAPL 1980년~ ≈ 60페이지, MARKET_DATA_CHART 20tps라
-    // 몇 초). 한 번 끝까지 받으면 coveredFrom='0000-00'으로 캐시돼 이후엔 위
-    // 캐시 경로(최신 1페이지)만 탄다.
-    const maxPages = Math.min(80, Math.max(5, Math.ceil(months / 9) + 2));
-    for (let page = 0; page < maxPages; page++) {
-      const { candles, nextBefore } = await fetchTossDailyCandlesPage(symbol, before, opts, false);
-      if (candles.length === 0) {
-        reachedStart = page > 0;
-        break;
-      }
-      mergePage(candles);
-      if (!nextBefore) {
-        reachedStart = true;
-        break;
-      }
-      if (byMonth.size >= months + 2) break;
-      before = nextBefore;
-    }
-
-    if (byMonth.size > 0) {
-      const finalized: CachedSymbolCloses['months'] = { ...(cached?.months ?? {}) };
-      for (const [month, c] of byMonth) {
-        if (month < finalizedBefore) finalized[month] = { closePrice: c.closePrice, currency: c.currency };
-      }
-      const earliestFetched = [...byMonth.keys()].sort()[0];
-      const coveredFrom = reachedStart ? '0000-00' : earliestFetched;
-      try {
-        setCachedCloses(symbol, { coveredFrom, months: finalized });
-      } catch (err) {
-        console.error(`[toss] 월별 종가 캐시 저장 실패 (${symbol}):`, err);
-      }
-    }
-
-    return toMonthlyList(byMonth);
-  } catch (err) {
-    console.error(`[toss] 월별 종가 조회 실패 (${symbol}):`, err);
-    // 최신 페이지 조회만 실패했으면 확정된 달이라도 돌려준다 — 그 달들은 어차피
-    // 다시 안 바뀌는 값이라 프론트의 "오늘 현재가로 대체"보다 정확하다.
-    return cached ? toMonthlyList(new Map(Object.entries(cached.months))) : [];
-  }
+  return { byMonth, reachedStart };
 }
 
 /**

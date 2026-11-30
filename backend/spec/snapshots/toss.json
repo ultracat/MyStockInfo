@@ -1535,7 +1535,7 @@
   },
   "info": {
     "title": "Toss Securities Open API (MyStock 사용분)",
-    "version": "1.2.28"
+    "version": "1.2.31"
   },
   "openapi": "3.1.0",
   "paths": {

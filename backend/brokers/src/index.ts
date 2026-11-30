@@ -7,6 +7,7 @@ export {
   configureBrokers,
   isBrokersConfigured,
   BrokersNotConfiguredError,
+  resetBrokersConfigForTest,
   type BrokerDeps,
   type CredentialProvider,
   type AsyncKeyValueStore,

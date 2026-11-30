@@ -1,11 +1,10 @@
-import { resetDataDir } from './setup';
+import { resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { setCredentialFields } from '../src/credentials';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { TossApiError, fetchTossTransactions } from '../brokers/src/toss/tossClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { tossAdapter } from '../brokers/src/toss/tossAdapter';
+import { TossApiError, fetchTossTransactions } from '../src/toss/tossClient';
+import { tossAdapter } from '../src/toss/tossAdapter';
+
+useMemoryBrokers();
 
 // 토스증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양은 developers.tossinvest.com/docs 공식 스펙, 응답은 그 스키마로 지은 가짜 값(금액은 문자열 — 스펙대로).
@@ -70,10 +69,10 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
 process.on('exit', () => (globalThis.fetch = realFetch));
 
 beforeEach(async () => {
-  resetDataDir();
+  resetStores();
   calls = [];
   handlers = defaultHandlers();
-  await setCredentialFields('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
+  setTestCredentials('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
 });
 const pathCalls = (p: string) => calls.filter((c) => c.path === p);
 

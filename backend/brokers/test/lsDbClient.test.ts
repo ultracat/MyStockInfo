@@ -1,24 +1,16 @@
-import { readSecretJson, resetDataDir } from './setup';
+import { readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setCredentialFields } from '../src/credentials';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { lsAdapter } from '../brokers/src/ls/lsAdapter';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { LsApiError } from '../brokers/src/ls/lsClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { dbAdapter } from '../brokers/src/db/dbAdapter';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { DbApiError } from '../brokers/src/db/dbClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { classifyDbOverseasDividends } from '../brokers/src/db/dbDividendSync';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { krSymbol, xNum } from '../brokers/src/xingFamily';
-import { syncLsDividends } from '../src/dividendSync/ls';
-import { syncDbDividends } from '../src/dividendSync/db';
-import { listDividends } from '../src/db/dividends';
+import { lsAdapter } from '../src/ls/lsAdapter';
+import { LsApiError } from '../src/ls/lsClient';
+import { dbAdapter } from '../src/db/dbAdapter';
+import { DbApiError } from '../src/db/dbClient';
+import { classifyDbOverseasDividends } from '../src/db/dbDividendSync';
+import { krSymbol, xNum } from '../src/xingFamily';
+
+useMemoryBrokers();
 
 // LS증권·DB증권 — 실키 없이 도는 테스트(2026-11-17, 두 회사 모두 실키 미확인). LS 응답은 **공식 TR 가이드의 응답 예시**
 // (fixtures/ls-spec-examples.json — 계좌번호·계좌명은 가짜로 바꿈), 거래내역 줄은 예시가 비어 있어 명세 필드명으로 지어낸 값.
@@ -58,11 +50,11 @@ const ledgerRow = (o: Record<string, unknown>) => ({ TrdDt: '20260310', TrdNo: 1
 
 let keySeq = 0;
 beforeEach(async () => {
-  resetDataDir();
+  resetStores();
   calls = [];
   keySeq++;
-  await setCredentialFields('ls', { appKey: `ls-key-${keySeq}`, appSecret: 'ls-secret' });
-  await setCredentialFields('db', { appKey: `db-key-${keySeq}`, appSecret: 'db-secret', accountNumber: '123-45-678901' });
+  setTestCredentials('ls', { appKey: `ls-key-${keySeq}`, appSecret: 'ls-secret' });
+  setTestCredentials('db', { appKey: `db-key-${keySeq}`, appSecret: 'db-secret', accountNumber: '123-45-678901' });
   handlers = {
     // LS — 경로가 같은 TR이 많아 tr_cd 헤더로 가른다.
     '/oauth2/token': token,
@@ -117,7 +109,7 @@ test('LS: 토큰은 form(appkey·appsecretkey·scope=oob)으로 한 번만, 계�
   assert.equal(tsla!.currency, 'USD');
   assert.ok(Math.abs(tsla!.profitLossRate - 951 / 3300) < 1e-9, '수익률은 평가손익 ÷ 매입금액');
   assert.equal(typeof p.cashBalanceKrw, 'number');
-  const stored = await readSecretJson<{ accessToken: string; keyHash: string }>('ls-token.json');
+  const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('ls-token.json')!;
   assert.ok(stored.accessToken && !JSON.stringify(stored).includes('ls-key'), '토큰은 봉투 저장, 앱키 원문 없음');
 });
 
@@ -156,22 +148,6 @@ test('LS: rsp_cd가 0으로 시작하지 않으면 메시지를 담아 던지고
     assert.ok(!e.message.includes('12345678901'), '메시지의 계좌번호는 가린다');
     return true;
   });
-});
-
-test('LS: 배당 동기화 — 입출금 중 배당 줄(원화)만, 세후 = 정산금액, 달러 기록은 건드리지 않는다', async () => {
-  const rows = [
-    ledgerRow({ SmryNm: '배당금입금', IsuNo: 'KR7005930003', IsuNm: '가짜전자', MnyDvdAmt: 1000, TrdAmt: 1000, TaxSumAmt: 154, AdjstAmt: 846 }),
-    ledgerRow({ SmryNm: '이체입금', TrdAmt: 500000 }),
-  ];
-  handlers['/stock/accno#CDPCQ04700'] = (c) => {
-    const i = c.body.CDPCQ04700InBlock1;
-    return { body: { ...LS_EX.CDPCQ04700, CDPCQ04700OutBlock3: inRange(rows, i.QrySrtDt, i.QryEndDt) } };
-  };
-  const r = await syncLsDividends();
-  assert.equal(r.total, 1);
-  const recs = listDividends().filter((d) => d.broker === 'ls');
-  assert.deepEqual(recs.map((d) => [d.symbol, d.amount, d.tax, d.currency, d.accountId]), [['005930', 846, 154, 'KRW', '12345678901']]);
-  assert.equal(at('/stock/accno', 'CDPCQ04700')[0].body.CDPCQ04700InBlock1.QryTp, '1');
 });
 
 test('DB: 계좌는 설정의 계좌번호, 봉투 {"In":…}, 국내·해외 보유·예수금 해석(수익률은 평가손익 ÷ 매입금액)', async () => {
@@ -222,18 +198,11 @@ test('DB: 매매 — 국내는 계좌 거래내역(cont_key 연속조회), 미�
   ]);
 });
 
-test('DB: 해외 배당은 입금(세전)·세출금(원천세) 두 줄을 같은 날·종목끼리 짝지어 세후로, 국내·해외 모두 동기화', async () => {
+test('DB: 해외 배당 분류 — 입금(세전)·세출금(원천세) 두 줄을 같은 날·종목끼리 짝지어 세후로', () => {
   const ovrs = [
     { TrdDt: '20260401', SmryNm: '배당금입금(외화)', SymCode: 'T', AstkIsuNo: 'T.US', CrcyCode: 'USD', FcurrTrdAmt: '10.0000' },
     { TrdDt: '20260401', SmryNm: '배당세출금(외화)', SymCode: 'T', AstkIsuNo: 'T.US', CrcyCode: 'USD', FcurrTrdAmt: '1.5000' },
     { TrdDt: '20260402', SmryNm: '외화입금', CrcyCode: 'USD', FcurrTrdAmt: '100.0000' },
   ];
   assert.deepEqual(classifyDbOverseasDividends(ovrs).map((d) => [d.symbol, d.amount, d.tax, d.paidDate]), [['T', 8.5, 1.5, '2026-04-01']]);
-  handlers['/api/v1/trading/overseas-stock/inquiry/trade-history'] = (c) => ({ body: { rsp_cd: '00000', Out: inRange(ovrs, c.body.In.QrySrtDt, c.body.In.QryEndDt) } });
-  const kr = [ledgerRow({ SmryNm: '배당금입금', IsuNo: 'A005930', IsuNm: '가짜전자', TrdAmt: 2000, AdjstAmt: 2000, MnyDvdAmt: 2000 })];
-  handlers['/api/v1/trading/kr-stock/inquiry/trading-history'] = (c) => ({ body: { rsp_cd: '00000', Out1: inRange(kr, c.body.In.QrySrtDt, c.body.In.QryEndDt) } });
-  const r = await syncDbDividends();
-  assert.equal(r.total, 2);
-  const recs = listDividends().filter((d) => d.broker === 'db').map((d) => [d.symbol, d.currency, d.amount, d.accountId]).sort();
-  assert.deepEqual(recs, [['005930', 'KRW', 2000, '123-45-678901'], ['T', 'USD', 8.5, '123-45-678901']]);
 });

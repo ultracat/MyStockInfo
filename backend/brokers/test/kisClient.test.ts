@@ -1,14 +1,11 @@
-import { DATA_DIR, readJson, readSecretJson, resetDataDir } from './setup';
+import { readStoredCache, readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers, writeStoredSecret } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { setCredentialFields } from '../src/credentials';
-import { fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../brokers/src';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { KisApiError } from '../brokers/src/kis/kisClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { kisAdapter } from '../brokers/src/kis/kisAdapter';
+import { fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../src';
+import { KisApiError } from '../src/kis/kisClient';
+import { kisAdapter } from '../src/kis/kisAdapter';
+
+useMemoryBrokers();
 
 // 한국투자증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(TR ID·헤더·쿼리)은 koreainvestment/open-trading-api 공식 예제 기준, 응답은 그 필드명으로 지은 가짜 값.
@@ -74,24 +71,24 @@ process.on('exit', () => (globalThis.fetch = realFetch));
 
 let keySeq = 0;
 beforeEach(async () => {
-  resetDataDir();
+  resetStores();
   calls = [];
   handlers = defaultHandlers();
-  await setCredentialFields('kis', { appKey: `kis-app-${++keySeq}`, appSecret: 'kis-secret', accountNumber: '12345678', accountProductCode: '01' });
+  setTestCredentials('kis', { appKey: `kis-app-${++keySeq}`, appSecret: 'kis-secret', accountNumber: '12345678', accountProductCode: '01' });
 });
 const pathCalls = (p: string) => calls.filter((c) => c.path === p);
 
 test('KIS 토큰: 파일(kis-token.json)에 저장된 유효 토큰이 있으면 발급하지 않는다(하루 1회 제한 보호)', async () => {
   // 앱 재시작 직후 상황 — 메모리 캐시는 비었고 파일만 있다. 다른 테스트가 메모리에 토큰을 남겼을 수 있어
   // 파일 토큰을 그보다 늦게 만료되게 써서, 어느 쪽이든 "새 발급 0회"를 확인한다.
-  fs.writeFileSync(path.join(DATA_DIR, 'kis-token.json'), JSON.stringify({ accessToken: 'from-file', expiresAt: Date.now() + 3600_000 }));
+  writeStoredSecret('kis-token.json', { accessToken: 'from-file', expiresAt: Date.now() + 3600_000 });
   await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
   assert.equal(pathCalls('/oauth2/tokenP').length, 0, '토큰을 새로 받지 않는다');
   assert.match(pathCalls(BALANCE)[0].headers.authorization, /^Bearer /);
 });
 
 test('KIS 토큰: 만료됐으면 한 번 발급해 파일에 저장, 동시에 들어온 호출들도 발급은 한 번만 한다', async () => {
-  fs.writeFileSync(path.join(DATA_DIR, 'kis-token.json'), JSON.stringify({ accessToken: 'expired', expiresAt: Date.now() - 1000 }));
+  writeStoredSecret('kis-token.json', { accessToken: 'expired', expiresAt: Date.now() - 1000 });
   // 테스트마다 앱키가 달라 이전 테스트의 메모리 토큰은 키 해시로 걸러진다(tokenManager.ts) — 예전엔 그걸 401로 억지로 무효화했다.
   await Promise.all([
     kisAdapter.getPortfolio('12345678-01', { forceRefresh: true }),
@@ -103,7 +100,7 @@ test('KIS 토큰: 만료됐으면 한 번 발급해 파일에 저장, 동시에 
     { grant: tokenCalls[0].body?.grant_type, key: tokenCalls[0].body?.appkey, secret: tokenCalls[0].body?.appsecret },
     { grant: 'client_credentials', key: `kis-app-${keySeq}`, secret: 'kis-secret' }
   );
-  const stored = await readSecretJson<{ accessToken: string; expiresAt: number }>('kis-token.json');
+  const stored = readStoredSecret<{ accessToken: string; expiresAt: number }>('kis-token.json')!;
   assert.equal(stored.accessToken, `kis-tok-${tokenSeq}`);
   assert.ok(stored.expiresAt > Date.now() + 23 * 3600_000);
 });
@@ -230,7 +227,7 @@ test('KIS 해외 기간별권리: 상품유형코드를 512→513→529로 찾�
   const first = pathCalls(OVERSEAS_RIGHTS)[0];
   assert.equal(first.headers.tr_id, 'CTRGT011R');
   assert.deepEqual([first.query.get('PDNO'), first.query.get('INQR_DVSN_CD'), first.query.get('INQR_STRT_DT')], ['NVDY', '02', '20251012']);
-  assert.equal(readJson<Record<string, { code: string }>>('kis-overseas-product-types.json').NVDY.code, '529');
+  assert.equal(readStoredCache<Record<string, { code: string }>>('kis-overseas-product-types.json')!.NVDY.code, '529');
 
   calls = [];
   await fetchKisOverseasDividendRights('NVDY', '2025-10-12', '2027-03-16');

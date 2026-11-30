@@ -1,15 +1,10 @@
-import { DATA_DIR, readJson, readSecretJson, resetDataDir } from './setup';
+import { readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { setCredentialFields } from '../src/credentials';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { NhApiError, fetchNhDomesticBalance, fetchNhOverseasBalance, setNhMaxPagesForTest } from '../brokers/src/nh/nhClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { nhAdapter } from '../brokers/src/nh/nhAdapter';
-import { syncNhDividends } from '../src/dividendSync/nh';
-import { listDividends } from '../src/db/dividends';
+import { NhApiError, fetchNhDomesticBalance, fetchNhOverseasBalance } from '../src/nh/nhClient';
+import { nhAdapter } from '../src/nh/nhAdapter';
+
+useMemoryBrokers();
 
 // NH 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(경로·헤더·Input_0)은 www.nhplug.com 명세, 응답은 명세 필드명으로 지은 가짜 값이다.
@@ -79,11 +74,11 @@ process.on('exit', () => (globalThis.fetch = realFetch));
 
 let keySeq = 0;
 beforeEach(async () => {
-  resetDataDir();
+  resetStores();
   calls = [];
   handlers = defaultHandlers();
   // 테스트마다 앱키를 바꿔 메모리·파일 토큰 캐시가 이전 테스트 토큰을 재사용하지 않게 한다(키 해시가 달라짐).
-  await setCredentialFields('nh', { appKey: `app-key-${++keySeq}`, appSecret: 'app-secret' });
+  setTestCredentials('nh', { appKey: `app-key-${++keySeq}`, appSecret: 'app-secret' });
 });
 
 const apiCalls = (p: string) => calls.filter((c) => c.path === p);
@@ -107,7 +102,7 @@ test('토큰: 명세 형식으로 한 번만 발급하고, 파일에 저장해 �
     assert.match(c.headers['content-type'], /^application\/json/);
     assert.ok(c.input, `${c.path} Input_0 봉투`);
   }
-  const stored = await readSecretJson<{ accessToken: string; keyHash: string; expiresAt: number }>('nh-token.json');
+  const stored = readStoredSecret<{ accessToken: string; keyHash: string; expiresAt: number }>('nh-token.json')!;
   assert.equal(stored.accessToken, `tok-${tokenSeq}`);
   assert.ok(!JSON.stringify(stored).includes('app-key'), '앱키 원문은 저장하지 않는다');
   assert.ok(stored.expiresAt > Date.now() + 23 * 3600_000);
@@ -115,7 +110,7 @@ test('토큰: 명세 형식으로 한 번만 발급하고, 파일에 저장해 �
 
 test('토큰: 앱키를 바꾸면 저장된 토큰을 쓰지 않고 새로 받는다', async () => {
   await nhAdapter.listAccounts({ forceRefresh: true });
-  await setCredentialFields('nh', { appKey: 'another-key', appSecret: 'app-secret' });
+  setTestCredentials('nh', { appKey: 'another-key', appSecret: 'app-secret' });
   await nhAdapter.listAccounts({ forceRefresh: true });
   assert.equal(apiCalls('/oauth2/token').length, 2);
 });
@@ -266,47 +261,6 @@ test('매매내역: 국내(종합거래내역 매매)와 미국(일별거래내�
   assert.deepEqual(t.map((x) => [x.side, x.symbol, x.currency]), [['BUY', '005930', 'KRW'], ['SELL', 'AAPL', 'USD']]);
 });
 
-test('배당 동기화: 실전 계좌만 조회하고(모의투자는 moapi도 부르지 않음) 그 계좌 NH 배당을 API 내용으로 교체한다', async () => {
-  handlers['/common/inquiry/v1/totalTransaction'] = (call) => ({
-    body: {
-      Output_0:
-        call.input?.act_no === LIVE
-          ? [{ trd_dt: '20260415', iem_cd: 'A005930', iem_nm: '가짜전자', sps_cd_krl_anm: '배당금입금', cur_cd: 'KRW', trd_amt: 846, tax_sum: 154 }]
-          : [],
-    },
-  });
-  handlers['/gbstock/inquiry/v1/dailyTransaction'] = () => ({
-    body: { Output_0: [{ trd_dt: '20260512', iem_cd: 'AAPL', sps_cd_nm: '해외배당금입금', cur_cd_nm: 'USD', fc_trd_amt: 2.55, fc_tax_sum: 0.45 }] },
-  });
-  // 이전에 있던 NH 기록(다음 동기화에서 API에 없으면 지워져야 함)과 다른 증권사 기록(그대로 남아야 함)
-  fs.writeFileSync(
-    path.join(DATA_DIR, 'dividends.json'),
-    JSON.stringify([
-      { id: 'old-nh', broker: 'nh', accountId: LIVE, symbol: '000660', name: '옛기록', currency: 'KRW', amount: 1, tax: 0, paidDate: '2025-01-01', memo: null },
-      { id: 'keep', broker: 'samsung', accountId: 'X', symbol: '005930', name: '삼성', currency: 'KRW', amount: 1, tax: 0, paidDate: '2025-01-01', memo: null },
-    ])
-  );
-
-  const r = await syncNhDividends();
-  assert.equal(r.broker, 'nh');
-  assert.deepEqual([r.added, r.removed, r.total], [3, 1, 3], '일반 계좌 국내 1·해외 1 + 주문대리인 계좌 해외 1');
-  assert.ok(calls.every((c) => c.host === 'api.nhplug.com:8443'), '모의투자 도메인은 부르지 않는다');
-  assert.ok(!calls.some((c) => c.input?.act_no === MOCK), '모의투자 계좌는 조회하지 않는다');
-
-  const all = listDividends();
-  assert.ok(all.some((d) => d.id === 'keep'));
-  assert.ok(!all.some((d) => d.id === 'old-nh'));
-  const nh = all.filter((d) => d.broker === 'nh');
-  assert.deepEqual(
-    nh.map((d) => [d.accountId, d.symbol, d.currency, d.amount, d.tax]).sort(),
-    [
-      [AGENT, 'AAPL', 'USD', 2.55, 0.45],
-      [LIVE, '005930', 'KRW', 846, 154],
-      [LIVE, 'AAPL', 'USD', 2.55, 0.45],
-    ].sort()
-  );
-});
-
 // ── 2026-11-17 공식 SDK(nhplug-sdk) 대조로 맞춘 동작 ─────────────────────────────
 
 test('연속조회: A→B→A처럼 이미 받은 cts로 되돌아와도 끝낸다', async () => {
@@ -318,23 +272,6 @@ test('연속조회: A→B→A처럼 이미 받은 cts로 되돌아와도 끝낸�
   await nhAdapter.listAccounts({ forceRefresh: true });
   await nhAdapter.getTradeHistory!(LIVE, { from: '2026-02-01', to: '2026-02-28' }, { forceRefresh: true });
   assert.equal(apiCalls('/common/inquiry/v1/totalTransaction').length, 3);
-});
-
-test('연속조회 상한에 닿으면 조용히 끊지 않고 던진다 — 배당 동기화가 잘린 목록으로 기존 기록을 지우지 않게', async () => {
-  setNhMaxPagesForTest(3);
-  try {
-    handlers['/common/inquiry/v1/totalTransaction'] = (_c, nth) => ({
-      body: { rsp_cd: '00000', Output_0: [] },
-      headers: { cts: `C${nth}`, cts_flag: 'Y' },
-    });
-    const before = listDividends().length;
-    const result = await syncNhDividends().catch((e: unknown) => e);
-    assert.ok(result instanceof Error, '동기화가 실패로 끝난다');
-    assert.match((result as Error).message, /3페이지를 넘어/);
-    assert.equal(listDividends().length, before, '배당 기록은 그대로');
-  } finally {
-    setNhMaxPagesForTest(200);
-  }
 });
 
 test('토큰 무효: 401이 아니어도 본문이 "유효하지 않은 token"이면 재발급한다(SDK와 같은 판정)', async () => {

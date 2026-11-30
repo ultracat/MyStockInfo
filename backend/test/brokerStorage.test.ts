@@ -3,24 +3,19 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { resetBrokersConfigForTest } from '../brokers/src/config';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { credentialKeyHash } from '../brokers/src/tokenManager';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { kisGet } from '../brokers/src/kis/kisCore';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { kbPost } from '../brokers/src/kb/kbClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { nhPost } from '../brokers/src/nh/nhClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { kiwoomPost } from '../brokers/src/kiwoom/kiwoomClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { lsPost } from '../brokers/src/ls/lsClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { dbPost } from '../brokers/src/db/dbClient';
+import crypto from 'node:crypto';
+import { fetchKbPortfolio, getAdapter, resetBrokersConfigForTest, type ApiBrokerId } from '../brokers/src';
 import { setCredentialFields } from '../src/credentials';
 import { SecretJsonStore } from '../src/secretJsonStore';
+
+const keyHash = (key: string) => crypto.createHash('sha256').update(key).digest('hex').slice(0, 16); // 토큰 파일의 앱키 해시 형식(앱키 원문은 저장하지 않는다)
+/** 그 증권사 어댑터로 요청 하나를 보낸다 — 토큰을 받고 저장하는 데까지가 목적이라 뒤의 응답 해석 실패는 무시한다. */
+const touch = async (b: ApiBrokerId) => {
+  if (b === 'kb') return void (await fetchKbPortfolio().catch(() => undefined)); // KB는 어댑터가 없다(CSV 전용 + 자동 동기화)
+  const adapter = getAdapter(b);
+  await adapter.listAccounts({ forceRefresh: true }).catch(() => undefined);
+  await adapter.getPortfolio('123-45-678901', { forceRefresh: true }).catch(() => undefined);
+};
 
 // 증권사 모듈에 주입한 저장소(brokerSetup.ts)가 예전과 같은 파일 이름·봉투 형식으로 토큰을 읽고 쓰는지 고정한다.
 
@@ -58,28 +53,20 @@ const issued = (p: string) => calls.filter((c) => c.path === p).length;
 test('옛 버전이 남긴 kis-token.json(keyHash 없음)을 재발급 없이 쓴다', async () => {
   await new SecretJsonStore('kis-token.json', DATA_DIR).write({ accessToken: 'old-tok', expiresAt: Date.now() + 3_600_000 });
   await setCredentialFields('kis', { appKey: 'kis-app-1', appSecret: 'kis-secret', accountNumber: '12345678', accountProductCode: '01' });
-  await kisGet('/uapi/domestic-stock/v1/trading/inquire-balance', 'TTTC8434R', {} as never);
+  await getAdapter('kis').getPortfolio('12345678-01', { forceRefresh: true }).catch(() => undefined);
   assert.equal(issued('/oauth2/tokenP'), 0, '토큰 재발급 없음');
   const api = calls.find((c) => c.path.includes('inquire-balance'));
   assert.equal(api?.headers.authorization, 'Bearer old-tok');
   const stored = await readSecretJson<{ accessToken: string; keyHash?: string }>('kis-token.json');
   assert.equal(stored.accessToken, 'old-tok');
-  assert.equal(stored.keyHash, credentialKeyHash('kis-app-1'), '지금 키 해시가 붙는다');
+  assert.equal(stored.keyHash, keyHash('kis-app-1'), '지금 키 해시가 붙는다');
 });
 
 test('영속 토큰 파일 이름은 <broker>-token.json', async () => {
   const cred = { appKey: 'k-app', appSecret: 'k-secret', accountId: '123-45-678901', accountNumber: '123-45-678901' };
   for (const b of ['kis', 'kb', 'nh', 'kiwoom', 'ls', 'db'] as const) await setCredentialFields(b, cred);
-  const attempts: Record<string, () => Promise<unknown>> = {
-    kis: () => kisGet('/x', 'TTTC8434R', {} as never),
-    kb: () => kbPost('SSQM2952' as never, {} as never),
-    nh: () => nhPost('/n2/acctinfo' as never, {} as never),
-    kiwoom: () => kiwoomPost('/api/dostk/acnt', 'kt00018' as never, {} as never),
-    ls: () => lsPost('t0424' as never, {} as never),
-    db: () => dbPost('CSPAQ03420' as never, {} as never),
-  };
-  for (const [b, run] of Object.entries(attempts)) {
-    await run().catch(() => undefined); // 토큰 뒤 응답 해석은 이 테스트의 관심사가 아니다
+  for (const b of ['kis', 'kb', 'nh', 'kiwoom', 'ls', 'db'] as const) {
+    await touch(b); // 토큰 뒤 응답 해석은 이 테스트의 관심사가 아니다
     const file = path.join(DATA_DIR, `${b}-token.json`);
     assert.ok(fs.existsSync(file), `${b}-token.json이 있어야 한다`);
     const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as { data?: unknown; encrypted?: unknown };

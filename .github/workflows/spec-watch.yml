@@ -112,7 +112,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B "$BRANCH"
-          git add backend/brokers/spec backend/brokers/src backend/test/fixtures/toss-spec-examples.json
+          git add backend/brokers/spec backend/brokers/src backend/brokers/test/fixtures/toss-spec-examples.json
           git commit -q -m "chore(spec): 증권사 공식 명세 변경 반영 — 스냅샷·카탈로그·생성 타입 자동 갱신"
           git push -q -f origin "$BRANCH"
 

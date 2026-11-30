@@ -1,18 +1,14 @@
-import { DATA_DIR, readJson, readSecretJson, resetDataDir } from './setup';
+import { readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setCredentialFields } from '../src/credentials';
-import { mapKiwoomDomesticRealized, summarizeKiwoomCashFlows } from '../brokers/src';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../brokers/src/kiwoom/kiwoomClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { kiwoomAdapter } from '../brokers/src/kiwoom/kiwoomAdapter';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { classifyKiwoomDividends, kiwoomFlowDirection, kwNum, kwSymbol, mapKiwoomDomesticPositions, mapKiwoomTrades, mapKiwoomUsPositions } from '../brokers/src/kiwoom/kiwoomMappers';
-import { syncKiwoomDividends } from '../src/dividendSync/kiwoom';
-import { listDividends } from '../src/db/dividends';
+import { mapKiwoomDomesticRealized, summarizeKiwoomCashFlows } from '../src';
+import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../src/kiwoom/kiwoomClient';
+import { kiwoomAdapter } from '../src/kiwoom/kiwoomAdapter';
+import { classifyKiwoomDividends, kiwoomFlowDirection, kwNum, kwSymbol, mapKiwoomDomesticPositions, mapKiwoomTrades, mapKiwoomUsPositions } from '../src/kiwoom/kiwoomMappers';
+
+useMemoryBrokers();
 
 // 키움증권 — 실키 없이 도는 테스트. 응답은 **공식 명세(kiwoom_api_spec.json)의 응답 예시**를 그대로 쓴다
 // (fixtures/kiwoom-spec-examples.json — 명세 예시의 빠진 쉼표만 보정, 예시 계좌 표기는 가짜로 바꿈). 배당·입출금 줄은
@@ -74,10 +70,10 @@ process.on('exit', () => (globalThis.fetch = realFetch));
 
 let keySeq = 0;
 beforeEach(async () => {
-  resetDataDir();
+  resetStores();
   calls = [];
   reset();
-  await setCredentialFields('kiwoom', { appKey: `kw-app-${++keySeq}`, appSecret: 'kw-secret' });
+  setTestCredentials('kiwoom', { appKey: `kw-app-${++keySeq}`, appSecret: 'kw-secret' });
 });
 const apiCalls = (id: string) => calls.filter((c) => c.headers['api-id'] === id);
 
@@ -182,7 +178,7 @@ test('키움 토큰: JSON 본문(grant_type·appkey·secretkey)으로 한 번 �
     assert.ok(c.headers['api-id'], 'api-id 헤더');
     assert.match(c.headers['content-type'], /^application\/json/);
   }
-  const stored = await readSecretJson<{ accessToken: string; expiresAt: number }>('kiwoom-token.json');
+  const stored = readStoredSecret<{ accessToken: string; expiresAt: number }>('kiwoom-token.json')!;
   assert.equal(stored.accessToken, `kw-tok-${tokenSeq}`);
   assert.ok(!JSON.stringify(stored).includes('kw-app'));
 });
@@ -249,30 +245,4 @@ test('키움 매매내역: kt00015 매수(4)·매도(5)를 1년 단위로, 연�
   const cont = reqs.find((c) => c.headers['next-key'] === 'K2');
   assert.equal(cont?.headers['cont-yn'], 'Y');
   assert.equal(t.length, 8);
-});
-
-test('키움 배당 동기화: 그 계좌 키움 배당을 API 내용으로 교체, 다른 증권사 기록은 그대로', async () => {
-  api.kt00015 = (call) => ({
-    body: {
-      trst_ovrl_trde_prps_array:
-        call.body?.tp === '6' && call.body?.strt_dt === '20260101'
-          ? [{ trde_dt: '20260415', stk_cd: 'A005930', stk_nm: '가짜전자', rmrk_nm: '배당금입금', crnc_cd: 'KRW', exct_amt: '000000000000846', incm_resi_tax: '000000000000154' }]
-          : [],
-      return_code: 0,
-    },
-  });
-  fs.writeFileSync(
-    path.join(DATA_DIR, 'dividends.json'),
-    JSON.stringify([
-      { id: 'old', broker: 'kiwoom', accountId: null, symbol: '000660', name: '옛기록', currency: 'KRW', amount: 1, tax: 0, paidDate: '2025-01-01', memo: null },
-      { id: 'keep', broker: 'samsung', accountId: 'X', symbol: '005930', name: '삼성', currency: 'KRW', amount: 1, tax: 0, paidDate: '2025-01-01', memo: null },
-    ])
-  );
-  const r = await syncKiwoomDividends();
-  assert.deepEqual([r.broker, r.added, r.removed, r.total], ['kiwoom', 1, 1, 1]);
-  const all = listDividends();
-  assert.ok(all.some((d) => d.id === 'keep') && !all.some((d) => d.id === 'old'));
-  const kw = all.filter((d) => d.broker === 'kiwoom');
-  assert.deepEqual(kw.map((d) => [d.accountId, d.symbol, d.amount, d.tax]), [[EX.ka00001.acctNo, '005930', 846, 154]]);
-  assert.ok(apiCalls('kt00015').every((c) => c.body?.tp === '6'));
 });

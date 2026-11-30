@@ -612,7 +612,7 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 - **입금 기준 원금**(`GET /api/kiwoom/cash-flows`): 입출금(1)의 입금/출금(입출구분명·적요), 배당·이자·환전 등 제외, 원화만. 입고 건수는 입출고(2).
 - **타입·연속조회**: 요청 본문과 응답 목록 줄은 공식 명세에서 생성한 `kiwoomSpec.gen.ts`(`KiwoomRequests`·`KiwoomListRow<TR, 필드>`) —
   명세상 전부 문자열·선택. 연속조회는 이미 받은 next-key면 멈추고 200페이지 상한에 닿으면 던진다(NH와 같은 이유).
-- 테스트: `test/kiwoomClient.test.ts` — 응답은 **명세의 공식 응답 예시**(`test/fixtures/kiwoom-spec-examples.json`, 예시 JSON의 빠진
+- 테스트: `brokers/test/kiwoomClient.test.ts` — 응답은 **명세의 공식 응답 예시**(`brokers/test/fixtures/kiwoom-spec-examples.json`, 예시 JSON의 빠진
   쉼표만 보정)로 돈다. 배당·입출금 줄은 명세에 예시가 없어 지어낸 값.
 
 ## NH투자증권(나무) Open API (`brokers/nh/`, `routes/nhReports.ts`)
@@ -690,7 +690,7 @@ PASS/WARN으로 판정하고 응답 모양을 `<증권사>-live.json`에 남긴�
   있어 저장소에 두지 않는다 — 명세 감시는 구조만(`db.json`), 테스트는 지어낸 값.
 - 명세 감시: LS `tr-guides.json`(공식 다운로드), DB 포털 TR 필드 명세 JSON(`guide/tr/property/{trId}` — 공개 API로 문서화된 것은 아님) →
   `snapshots/ls.json`·`db.json` → `ls/lsSpec.gen.ts`·`db/dbSpec.gen.ts`(공용 생성기 `genBlockTypes`). 테스트 `test/lsDbClient.test.ts`(LS는 공식
-  TR 가이드 응답 예시 `fixtures/ls-spec-examples.json` — 계좌번호·계좌명은 가짜로 바꿈).
+  TR 가이드 응답 예시 `brokers/test/fixtures/ls-spec-examples.json` — 계좌번호·계좌명은 가짜로 바꿈).
 - 부가 기능(공식 실현손익 비교·입금 기준 원금 카드)은 아직 없다 — 두 회사 모두 API는 있다(LS `FOCCQ33600`, DB `CSPAQ07800`·`CAZCQ00300`·`FOCCQ10800`).
 
 ## 토스 시장 정보 보조 기능 (`src/marketInsights.ts`, `routes/marketInfo.ts`)
@@ -1338,7 +1338,7 @@ KB는 테스트 화면)이라 Electron 메인 프로세스(Node) 안에 넣으�
     던졌을 것이다(공식 예시·실측에선 아직 빠진 적 없음) → `== null`.
   - NH·키움: 위 각 절의 "타입".
 - 생성 타입 `kis/kisSpec.gen.ts`는 KIS 검증 묶음이 만든다(`spec:types`·`spec:update`가 같이 부름).
-- `test/fixtures/toss-spec-examples.json` — `spec:update`가 토스 명세의 **공식 응답 예시**(쓰는 operation 17개, 예시 40여 개)를 뽑아 둔다.
+- `brokers/test/fixtures/toss-spec-examples.json` — `spec:update`가 토스 명세의 **공식 응답 예시**(쓰는 operation 17개, 예시 40여 개)를 뽑아 둔다.
   `test/tossSpecExamples.test.ts`가 예시 전부를 가짜 서버로 돌려 예외 없이 숫자로 바뀌는지 본다 — 이 테스트가 **같은 커서 반복 시 거래내역
   200페이지를 다 돌던 문제**를 잡았다(지금은 같은 커서가 반복돼도 상한에 닿아도 **던진다** — 잘린 목록으로 배당을 통째 교체하지 않게). NH·KIS 명세엔 응답 예시가 없다.
 

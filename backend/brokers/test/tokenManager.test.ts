@@ -1,16 +1,12 @@
-import { DATA_DIR, readSecretJson, resetDataDir } from './setup';
+import { clearTestCredentials, hasStoredSecret, readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers, writeStoredSecret } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { clearCredential, setCredentialFields } from '../src/credentials';
-import { invalidateBrokerTokens } from '../brokers/src';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { createTokenManager, credentialKeyHash } from '../brokers/src/tokenManager';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { tossFetch } from '../brokers/src/toss/tossClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { kisGet } from '../brokers/src/kis/kisClient';
+import { invalidateBrokerTokens } from '../src';
+import { createTokenManager, credentialKeyHash } from '../src/tokenManager';
+import { tossFetch } from '../src/toss/tossClient';
+import { kisGet } from '../src/kis/kisClient';
+
+useMemoryBrokers();
 
 // 공용 토큰 관리자(brokers/tokenManager.ts) — 2026-11-26 리뷰에서 나온 세 가지를 고정한다:
 // ① 동시에 401을 받은 요청들은 재발급을 한 번만 한다(토스는 재발급하면 이전 토큰이 죽고, KIS는 발급 빈도 제한이 있다)
@@ -67,7 +63,7 @@ process.on('exit', () => (globalThis.fetch = realFetch));
 const at = (p: string) => calls.filter((c) => c.path === p);
 
 beforeEach(() => {
-  resetDataDir();
+  resetStores();
   calls = [];
 });
 
@@ -112,7 +108,7 @@ test('관리자: 앱키가 바뀌면 이전 키의 토큰(메모리·파일)을 
   let key = 'app-A';
   const { m, issuedCount } = fakeManager({ persist: true, key: () => key });
   assert.equal(await m.getToken(), 't1');
-  const stored = await readSecretJson<{ accessToken: string; keyHash: string }>('kb-token.json');
+  const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('kb-token.json')!;
   assert.equal(stored.keyHash, credentialKeyHash('app-A'));
   assert.ok(!JSON.stringify(stored).includes('app-A'), '앱키 원문은 저장하지 않는다');
   key = 'app-B';
@@ -122,20 +118,17 @@ test('관리자: 앱키가 바뀌면 이전 키의 토큰(메모리·파일)을 
 
 test('관리자: 해시 없는 예전 토큰 파일은 한 번 받아들이고 지금 키 해시를 붙여 다시 쓴다', async () => {
   const { m, issuedCount } = fakeManager({ persist: true });
-  fs.writeFileSync(path.join(DATA_DIR, 'kb-token.json'), JSON.stringify({ accessToken: 'legacy', expiresAt: Date.now() + 3600_000 }));
+  writeStoredSecret('kb-token.json', { accessToken: 'legacy', expiresAt: Date.now() + 3600_000 });
   // 메모리는 비어 있고 파일만 있다 — 업그레이드 직후 재시작 상황
   assert.equal(await m.getToken(), 'legacy');
   assert.equal(issuedCount(), 0);
-  const stored = await readSecretJson<{ accessToken: string; keyHash: string }>('kb-token.json');
+  const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('kb-token.json')!;
   assert.equal(stored.keyHash, credentialKeyHash('app-1'));
 });
 
 test('관리자: 다른 키 해시가 붙은 파일은 쓰지 않는다', async () => {
   const { m, issuedCount } = fakeManager({ persist: true });
-  fs.writeFileSync(
-    path.join(DATA_DIR, 'kb-token.json'),
-    JSON.stringify({ accessToken: 'other-key', expiresAt: Date.now() + 3600_000, keyHash: credentialKeyHash('someone-else') })
-  );
+  writeStoredSecret('kb-token.json', { accessToken: 'other-key', expiresAt: Date.now() + 3600_000, keyHash: credentialKeyHash('someone-else') });
   assert.equal(await m.getToken(), 't1');
   assert.equal(issuedCount(), 1);
 });
@@ -146,14 +139,14 @@ test('관리자: 발급 도중 무효화되면 그 결과를 캐시·파일에 �
   await sleep(20);
   invalidateBrokerTokens('kb'); // 자격증명 저장/삭제 — 진행 중인 발급은 이전 키로 시작한 것
   assert.equal(await pending, 't1', '기다리던 호출은 결과를 받는다');
-  assert.equal(fs.existsSync(path.join(DATA_DIR, 'kb-token.json')), false, '파일에 쓰지 않는다');
+  assert.equal(hasStoredSecret('kb-token.json'), false, '파일에 쓰지 않는다');
   assert.equal(await m.getToken(), 't2', '다음 호출은 새로 받는다');
   assert.equal(issuedCount(), 2);
 });
 
 // ── 토스: 동시에 401 → 재발급 한 번 ────────────────────────────────────────────
 test('토스: 동시에 401을 받은 두 요청은 토큰을 한 번만 다시 받는다(서로의 새 토큰을 죽이지 않는다)', async () => {
-  await setCredentialFields('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
+  setTestCredentials('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
   await tossFetch('/api/v1/accounts', 'ACCOUNT'); // 토큰 하나 받아 둔다
   const firstIssue = at('/oauth2/token').length;
   // 앱 밖에서 같은 키로 토큰을 받은 상황 — 서버 쪽에서 지금 토큰이 죽었다.
@@ -166,13 +159,13 @@ test('토스: 동시에 401을 받은 두 요청은 토큰을 한 번만 다시 
 });
 
 test('토스: Client ID/Secret을 바꾸면 메모리의 이전 토큰을 쓰지 않는다', async () => {
-  await setCredentialFields('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
+  setTestCredentials('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
   await tossFetch('/api/v1/accounts', 'ACCOUNT');
   const before = at('/oauth2/token').length;
-  await setCredentialFields('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' }); // 같은 값 다시 저장 — 그대로
+  setTestCredentials('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' }); // 같은 값 다시 저장 — 그대로
   await tossFetch('/api/v1/accounts', 'ACCOUNT');
   assert.equal(at('/oauth2/token').length, before, '같은 값이면 재발급하지 않는다');
-  await setCredentialFields('toss', { clientId: 'toss-client-2', clientSecret: 'toss-secret-2' });
+  setTestCredentials('toss', { clientId: 'toss-client-2', clientSecret: 'toss-secret-2' });
   await tossFetch('/api/v1/accounts', 'ACCOUNT');
   const tokenCalls = at('/oauth2/token');
   assert.equal(tokenCalls.length, before + 1);
@@ -185,22 +178,21 @@ const KIS_CREDS = { appKey: 'kis-app', appSecret: 'kis-secret-1', accountNumber:
 const kisCall = () => kisGet('/uapi/domestic-stock/v1/quotations/inquire-price', 'FHKST01010100', { FID_COND_MRKT_DIV_CODE: 'J', FID_INPUT_ISCD: '005930' });
 
 test('KIS: 앱시크릿만 바꿔도 이전 토큰(메모리·kis-token.json)을 버리고 새로 받는다, 지우면 파일도 지운다', async () => {
-  await setCredentialFields('kis', KIS_CREDS);
+  setTestCredentials('kis', KIS_CREDS);
   await kisCall();
-  const tokenFile = path.join(DATA_DIR, 'kis-token.json');
-  const first = await readSecretJson<{ accessToken: string }>('kis-token.json');
+  const first = readStoredSecret<{ accessToken: string }>('kis-token.json')!;
   const issuedBefore = at('/oauth2/tokenP').length;
 
-  await setCredentialFields('kis', { ...KIS_CREDS, appSecret: 'kis-secret-2' });
-  assert.equal(fs.existsSync(tokenFile), false, '바꾸는 즉시 토큰 파일을 지운다');
+  setTestCredentials('kis', { ...KIS_CREDS, appSecret: 'kis-secret-2' });
+  assert.equal(hasStoredSecret('kis-token.json'), false, '바꾸는 즉시 토큰 파일을 지운다');
   await kisCall();
   assert.equal(at('/oauth2/tokenP').length, issuedBefore + 1, '새로 한 번 받는다');
   assert.equal(at('/oauth2/tokenP').at(-1)!.json?.appsecret, 'kis-secret-2');
-  const second = await readSecretJson<{ accessToken: string }>('kis-token.json');
+  const second = readStoredSecret<{ accessToken: string }>('kis-token.json')!;
   assert.notEqual(second.accessToken, first.accessToken);
   assert.equal(calls.at(-1)!.headers.authorization, `Bearer ${second.accessToken}`);
 
-  clearCredential('kis');
-  assert.equal(fs.existsSync(tokenFile), false, '키를 지우면 디스크에 토큰이 남지 않는다');
+  clearTestCredentials('kis');
+  assert.equal(hasStoredSecret('kis-token.json'), false, '키를 지우면 디스크에 토큰이 남지 않는다');
   await assert.rejects(kisCall, /API 키가 설정되지 않았습니다/);
 });

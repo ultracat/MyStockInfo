@@ -8,7 +8,7 @@
 //
 // 왜 명세 전체를 저장소에 두지 않나: 토스·NH 명세엔 라이선스 표기가 없고, 키움 저장소 라이선스는 복제·배포를 금지한다.
 // 그래서 **우리가 쓰는 엔드포인트의 구조(필드 이름·형식·필수 여부)만** 남기고 설명문·예시는 버린다. 예외는 토스 응답 예시 —
-// 자동 테스트의 입력으로 쓴다(backend/test/fixtures/toss-spec-examples.json, 키움 예시 픽스처와 같은 방식).
+// 자동 테스트의 입력으로 쓴다(backend/brokers/test/fixtures/toss-spec-examples.json, 키움 예시 픽스처와 같은 방식).
 //
 // 출처별:
 // - 토스: OpenAPI 3.1 → snapshots/toss.json → backend/brokers/src/toss/tossSpec.gen.ts (openapi-typescript)
@@ -34,7 +34,7 @@ const GEN = {
   live: path.join(root, 'backend/brokers/src/liveFields.gen.ts'),
 };
 const BROKERS_WITH_LIVE = ['kis', 'toss', 'nh', 'kiwoom', 'kb', 'ls', 'db'];
-const TOSS_EXAMPLES = path.join(root, 'backend/test/fixtures/toss-spec-examples.json');
+const TOSS_EXAMPLES = path.join(root, 'backend/brokers/test/fixtures/toss-spec-examples.json');
 const GEN_HEADER = (src) =>
   `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 backend/brokers/spec/snapshots/${src}에서 만든다.\n` +
   `// 증권사 공식 명세 중 MyStock이 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).\n/* eslint-disable */\n`;

@@ -1,17 +1,14 @@
-import { resetDataDir } from './setup';
+import { resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setCredentialFields } from '../src/credentials';
-import { fetchTossExchangeRate, fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossPrices, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockInfo, fetchTossStockWarnings } from '../brokers/src';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { fetchTossAccounts, fetchTossBuyingPower, fetchTossHoldings, fetchTossOrders, fetchTossTransactions } from '../brokers/src/toss/tossClient';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { classifyTossTransactions } from '../brokers/src/toss/tossDividendSync';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
-import { fetchTossMonthlyClosePrices } from '../src/tossMonthlyClose';
+import { fetchTossExchangeRate, fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossPrices, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockInfo, fetchTossMonthlyClosesBack, fetchTossStockWarnings } from '../src';
+import { fetchTossAccounts, fetchTossBuyingPower, fetchTossHoldings, fetchTossOrders, fetchTossTransactions } from '../src/toss/tossClient';
+import { classifyTossTransactions } from '../src/toss/tossDividendSync';
+import { summarizeTossCashFlows } from '../src/toss/tossCashFlows';
+
+useMemoryBrokers();
 
 // 토스증권 — **공식 명세(openapi.json)의 응답 예시**를 그대로 가짜 서버 응답으로 써서, 클라이언트가 명세가 보여 주는 모든
 // 경우(빈 목록·미국 종목만·다음 페이지 있음 등)를 예외 없이 읽고 숫자로 바꾸는지 본다. 예시는 `npm run spec:update`가
@@ -61,11 +58,11 @@ globalThis.fetch = (async (url: string | URL) => {
 process.on('exit', () => (globalThis.fetch = realFetch));
 
 beforeEach(async () => {
-  resetDataDir();
+  resetStores();
   pick = {};
   sequence = {};
   // 응답 캐시(withCache)가 테스트 사이에 남지 않게 키를 바꾸고 forceRefresh로 부른다.
-  await setCredentialFields('toss', { clientId: `toss-client-${++keySeq}`, clientSecret: 'toss-secret' });
+  setTestCredentials('toss', { clientId: `toss-client-${++keySeq}`, clientSecret: 'toss-secret' });
 });
 
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
@@ -179,9 +176,9 @@ test('명세 예시: 시장 정보 — 장 캘린더·매수 유의사항·지�
 
 test('명세 예시: 일봉 → 월말 종가(다음 페이지 → 마지막 페이지)', async () => {
   sequence.getCandles = ['dailyCandles', 'lastPage'];
-  const closes = await fetchTossMonthlyClosePrices('005930', 24, { forceRefresh: true });
-  assert.ok(closes.length > 0);
-  assert.ok(closes.every((c) => isNum(c.closePrice)));
+  const { byMonth } = await fetchTossMonthlyClosesBack('005930', 24, { forceRefresh: true });
+  assert.ok(byMonth.size > 0);
+  assert.ok([...byMonth.values()].every((c) => isNum(c.closePrice)));
 });
 
 test('거래내역: 같은 커서가 다시 오면 같은 페이지를 반복해 받지 않고 던진다(잘린 목록으로 배당을 교체하지 않게)', async () => {

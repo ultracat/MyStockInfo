@@ -1,10 +1,10 @@
-import './setup';
+import { useMemoryBrokers } from './helpers';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { summarizeTossCashFlows } from '../brokers/src/toss/tossCashFlows';
-// eslint-disable-next-line no-restricted-imports -- 증권사 내부 테스트, Task 5에서 brokers/test로 이동
-import { type TossTransaction } from '../brokers/src/toss/tossClient';
+import { summarizeTossCashFlows } from '../src/toss/tossCashFlows';
+import { type TossTransaction } from '../src/toss/tossClient';
+
+useMemoryBrokers();
 
 const tx = (o: Partial<TossTransaction>): TossTransaction => ({
   transactionType: 'DEPOSIT', marketCountry: 'KR', currency: 'KRW', symbol: null, assetClass: null, isinCode: null,

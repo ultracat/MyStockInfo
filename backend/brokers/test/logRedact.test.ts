@@ -1,7 +1,9 @@
-import './setup';
+import { useMemoryBrokers } from './helpers';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeShape, maskDigitRuns, redactText, shapeForLog } from '../brokers/src/util';
+import { describeShape, maskDigitRuns, redactText, shapeForLog } from '../src/util';
+
+useMemoryBrokers();
 
 test('describeShape: 값은 버리고 키·타입·길이만 남긴다', () => {
   const shape = shapeForLog({ accountNo: '12345678-01', qty: 10, items: [{ name: '삼성전자', price: 70000 }], ok: true, x: null });

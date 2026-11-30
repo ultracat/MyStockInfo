@@ -56,6 +56,11 @@ const APP_ICON_PATH = path.join(__dirname, '../assets/icon.png');
 // path segment — hence the nested "@mystock/electron" folder) so existing
 // local data keeps working without migration.
 app.setName('@mystock/electron');
+// Linux 독·Alt+Tab 아이콘(2026-11-30): GNOME(Wayland)은 BrowserWindow `icon`이 아니라 창의 app_id → 같은 이름의 `.desktop` →
+// 아이콘 테마 순으로 찾는다. 배포본은 루트 package.json `desktopName`(mystock.desktop — .deb가 깔고 Electron이 읽는다)이 정하지만,
+// 소스 실행(`electron ./src/index.cjs`)은 package.json을 안 읽어서 app_id가 앱 이름 슬러그가 되고 톱니바퀴가 보였다.
+// 소스 실행은 배포본과 겹치지 않게 따로 `mystock-dev` — 그 .desktop·아이콘은 start.sh가 scripts/setup-linux-desktop.sh로 깐다.
+if (process.platform === 'linux' && !app.isPackaged) app.setDesktopName('mystock-dev.desktop');
 // 로그 파일과 처리 안 된 오류 기록 — 이름을 정한 직후(로그 폴더가 이름을 따른다), 실행 차단 판단보다 먼저(차단 사유도 남게).
 setupFileLogging();
 

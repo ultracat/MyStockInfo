@@ -7,6 +7,8 @@ MyStock의 버전별 변경 사항입니다. 설치 파일은 [GitHub Releases](
 
 - **Linux `.deb` 설치 파일 추가**: Ubuntu 23.10 이후(24.04 포함)에서 AppImage가 샌드박스 오류("SUID sandbox helper ...")로 바로 꺼지던 것 —
   `.deb`는 설치할 때 필요한 AppArmor 설정까지 자동으로 해서 그대로 실행됩니다. Ubuntu·Debian 계열은 `.deb`를 권장합니다([매뉴얼](doc/user-manual.md#linux)).
+- **Linux 독·Alt+Tab의 앱 로고**: GNOME(Wayland)에서 MyStock 창이 기본 톱니바퀴 아이콘으로 보이던 것 — `.deb`는 설치하면,
+  소스 실행은 `./start.sh`가 사용자 폴더에 아이콘을 깔아 로고가 보입니다(처음 한 번은 로그아웃 후 다시 로그인해야 할 수 있음).
 - **소스에서 실행(`./start.sh`)**: 같은 오류가 날 Linux에선 실행 전에 알려 주고, 한 번만 설정하는 `scripts/setup-linux-sandbox.sh`를 실행할지 묻습니다.
 - **토스·NH 투자원금 카드의 계좌 이름**: 계좌 별칭을 고치면 바로 반영됩니다(예전엔 최대 1시간 늦게 보임).
 - 개발: 증권사 연동 코드를 `backend/brokers/`로 옮겨 앱 코드와 경계를 나눴습니다(빌드·린트가 강제, 나중에 독립 패키지로 뗄 준비 — `backend/brokers/CLAUDE.md`).

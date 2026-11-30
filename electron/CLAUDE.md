@@ -223,6 +223,15 @@ Express 서버를 구동하고(별도 프로세스 아님), 렌더러 창을 띄
   준다. 단일 PNG를 주면 electron-builder가 그 크기 하나만 hicolor에 설치해서(실측:
   `1024x1024/apps/` 하나뿐) 데스크톱 메뉴/작업표시줄이 매번 축소해 쓴다. 디렉터리를
   주면 `16~1024` 8개가 전부 설치된다(`usr/share/icons/hicolor/<N>x<N>/apps/`에서 확인).
+- **독·Alt+Tab 아이콘 = app_id ↔ `.desktop`**(2026-11-30, HEV Log Analyzer와 같은 방식): GNOME(Wayland)은 `BrowserWindow` `icon`을
+  쓰지 않고 창의 app_id → 같은 이름의 `.desktop` → 아이콘 테마 순으로 찾는다. 예전엔 앞의 `app.setName('@mystock/electron')` 때문에
+  app_id가 그 이름의 슬러그가 돼 `.deb`를 깔아도, 소스 실행이어도 **톱니바퀴**였다.
+  - 배포본: 루트 `package.json` `desktopName: "mystock.desktop"`(Electron이 시작할 때 읽어 app_id로) + `linux.syncDesktopName: true`
+    (electron-builder가 `.desktop`의 `StartupWMClass`를 `mystock`으로 맞춤). 둘 중 하나만 있으면 어긋난다.
+  - 소스 실행: package.json을 안 읽으므로 `main.ts`가 `app.setDesktopName('mystock-dev.desktop')`(패키징본이 아닐 때만 — 배포본과
+    이름을 나눠 `~/.local`의 dev 항목이 설치본 `/usr/share/applications/mystock.desktop`을 가리지 않게). 그 `.desktop`(NoDisplay)과
+    아이콘(16~512 — hicolor엔 1024 디렉터리가 없다)은 `start.sh`가 매번 `scripts/setup-linux-desktop.sh`로 `~/.local/share`에 깐다
+    (sudo 불필요, 바뀐 게 없으면 아무것도 안 함, `--remove`). GNOME이 예전 판단을 기억하면 로그아웃 → 로그인.
 - `category: "Office"` — `.desktop` 항목의 프리데스크톱 분류. 앱 성격상 "Finance"도
   가능하지만(Mac의 `public.app-category.finance`와 대응) 리눅스 데스크톱 환경에서
   메뉴 노출이 더 안정적인 표준 카테고리인 `Office`를 우선 썼다.

@@ -107,6 +107,7 @@ npm run kis:verify       # 한국투자증권: 공식 예제·실제 응답 기�
 
 - 더블클릭 실행: macOS `start-mac.command`, Windows `start-windows.bat`, Linux `./start.sh`.
   Ubuntu 23.10 이후는 처음 한 번 Electron 샌드박스용 AppArmor 설정(`scripts/setup-linux-sandbox.sh`, sudo)을 묻습니다.
+  Linux에선 독·Alt+Tab에 로고가 보이게 사용자 폴더에 아이콘도 깝니다(`scripts/setup-linux-desktop.sh`, sudo 불필요).
 - `npm run dev` 중엔 백엔드를 고치면 저절로 다시 빌드하고 Electron을 다시 띄우고, 프론트엔드는 바로 반영됩니다.
 - push·PR마다 GitHub Actions가 빌드 → 린트 → 테스트를 돌리고, 매주 증권사 공식 명세(토스·NH·키움·KB·LS·DB·한국투자증권 예제)를 점검해
   바뀌었으면 갱신본과 확인 결과를 담은 PR을 자동으로 엽니다.

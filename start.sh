@@ -56,5 +56,11 @@ if [ "$(uname -s)" = "Linux" ] && ! ./scripts/setup-linux-sandbox.sh --check; th
   fi
 fi
 
+# Linux 독·Alt+Tab에 앱 로고가 보이게 사용자 폴더(~/.local/share)에 .desktop·아이콘을 깐다(sudo 불필요, 바뀐 게 없으면 아무것도 안 함).
+# 실패해도 실행은 계속한다 — 아이콘이 톱니바퀴로 보일 뿐이다.
+if [ "$(uname -s)" = "Linux" ]; then
+  ./scripts/setup-linux-desktop.sh || echo "[MyStock] 아이콘 설치에 실패했습니다(실행은 계속) — ./scripts/setup-linux-desktop.sh" >&2
+fi
+
 echo "[MyStock] 앱을 실행합니다 (npm run dev). 종료하려면 앱 창을 닫거나 Ctrl+C."
 exec npm run dev

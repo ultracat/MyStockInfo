@@ -113,6 +113,8 @@ GitHub 릴리스에 올라간 그 파일이 맞습니다(받는 도중 바뀌거
 - **Ubuntu 23.10 이후(24.04 포함)**는 AppArmor 정책 때문에 설정 없이는 앱이 "SUID sandbox helper ..." 오류로 바로 꺼집니다.
   `./start.sh`가 이를 미리 알아채고 `scripts/setup-linux-sandbox.sh`를 실행할지 묻습니다(관리자 비밀번호 필요, 한 번만).
   이 저장소의 Electron에만 허용하는 AppArmor 프로필을 설치하며, 보안 샌드박스는 켜진 채로 둡니다. 지우려면 `./scripts/setup-linux-sandbox.sh --remove`.
+- **Linux 독·Alt+Tab 아이콘**: `./start.sh`가 실행할 때마다 앱 로고가 보이도록 사용자 폴더(`~/.local/share`)에 아이콘을 깝니다(관리자 권한 불필요).
+  처음엔 톱니바퀴로 보일 수 있으니 로그아웃 후 다시 로그인하세요. 지우려면 `./scripts/setup-linux-desktop.sh --remove`.
 
 ### 지원 증권사
 

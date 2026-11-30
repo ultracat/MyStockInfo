@@ -5,7 +5,7 @@
 //   - 숫자: 정수 금액은 JSON 숫자, 소수(가격·비율·외화)는 소수 문자열로 온다(두 회사 공식 응답 예시) → xNum이 둘 다 읽는다.
 //   - 계좌 거래내역 CDPCQ04700(양쪽 같은 TR·필드): 매매·입출금·배당이 한 표 — 매매·배당 해석을 여기서 같이 한다.
 // ⚠⚠ 두 회사 모두 **실제 키로 한 번도 호출하지 않았다**(2026-11-17, 개발자에게 계좌가 없음). 키를 받으면 `npm run check:ls`/`check:db`부터.
-import { getCredentialFields } from '../../src/credentials';
+import { brokerDeps } from './config';
 import { fetchWithTimeout } from './util/fetchWithTimeout';
 import { createTokenManager, type IssuedToken } from './tokenManager';
 import type { RateLimiter } from './rateLimiter';
@@ -67,7 +67,7 @@ export class XingTokenError extends Error {
  */
 export function createXingTokenCache(opts: { broker: BrokerId; label: string; tokenUrl: string; limiter: RateLimiter }) {
   async function creds() {
-    const c = await getCredentialFields(opts.broker);
+    const c = await brokerDeps().credentials.get(opts.broker);
     if (!c?.appKey || !c?.appSecret) throw new Error(`${opts.label} API 키가 설정되지 않았습니다. 설정 화면에서 앱키/시크릿키를 입력해주세요.`);
     return c;
   }

@@ -18,10 +18,7 @@
 // 브로커별 차이는 호출부가 넘긴다: 발급 요청 모양·만료 계산(버퍼 포함)·리미터는 `issue`, 파일 저장 여부는 `persist`
 // (토스는 메모리만 — 실행마다 새로 받는다, KIS·KB·NH·키움·LS·DB는 파일), 어떤 응답을 "토큰 무효"로 볼지는 각 요청 함수.
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { getDataDir } from '../../src/paths';
-import { SecretJsonStore } from '../../src/secretJsonStore';
+import { brokerDeps } from './config';
 import { invalidateCacheByPrefix } from './responseCache';
 import type { BrokerId } from './types';
 
@@ -68,13 +65,13 @@ const resetters = new Map<BrokerId, Set<() => void>>();
 /** 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과를 버리고 토큰 파일을 지운다. */
 export function invalidateBrokerTokens(broker: BrokerId): void {
   for (const reset of resetters.get(broker) ?? []) reset();
-  fs.rmSync(path.join(getDataDir(), tokenFileName(broker)), { force: true });
+  brokerDeps().secretStore(tokenFileName(broker)).remove();
   // 이전 키로 받은 응답 캐시도 버린다(보유·잔고 30초 등) — 키 이름이 전부 '<브로커>:'로 시작한다.
   invalidateCacheByPrefix(`${broker}:`);
 }
 
 export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManager<C> {
-  const store = () => new SecretJsonStore<StoredToken>(tokenFileName(opts.broker), getDataDir());
+  const store = () => brokerDeps().secretStore<StoredToken>(tokenFileName(opts.broker));
   let cached: (IssuedToken & { keyHash: string }) | null = null;
   let inFlight: { hash: string; gen: number; promise: Promise<string> } | null = null;
   let generation = 0;

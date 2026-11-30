@@ -20,7 +20,7 @@ import { noteResponse } from '../responseShape';
 import type { FetchOpts } from '../types';
 import { compactDate, createXingTokenCache, xStr, yearWindows } from '../xingFamily';
 import { kstToday } from '../util/kstDate';
-import { hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import type { LsRequests, LsResponses } from './lsSpec.gen';
 
 const BASE_URL = 'https://openapi.ls-sec.co.kr:8080';
@@ -50,7 +50,7 @@ export class LsApiError extends Error {
 }
 
 export function isLsConfigured(): boolean {
-  return hasCredential('ls');
+  return brokerDeps().credentials.has('ls');
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

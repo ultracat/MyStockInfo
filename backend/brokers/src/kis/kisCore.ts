@@ -1,6 +1,6 @@
 // 한국투자증권 Open API 공통부 — 기본 URL·속도 제한·토큰(파일 캐시, 하루 발급 제한 보호)·요청 함수(kisGet).
 // kisClient.ts를 2026-11-17 네 파일로 나눴다(kisCore·kisDomestic·kisStockDetail·kisOverseas). 다른 코드는 계속 kisClient.ts에서 import한다.
-import { getCredentialFields, hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
@@ -92,7 +92,7 @@ export class KisApiError extends Error {
 }
 
 export async function requireCredentials() {
-  const creds = await getCredentialFields('kis');
+  const creds = await brokerDeps().credentials.get('kis');
   if (!creds) {
     throw new Error('한국투자증권 API 키가 설정되지 않았습니다. 설정 화면에서 앱키/앱시크릿/계좌번호를 입력해주세요.');
   }
@@ -252,5 +252,5 @@ export async function kisGet<T extends KisTrId>(
 
 export function isKisConfigured(): boolean {
   // Existence check only — see the matching comment in tossClient.ts.
-  return hasCredential('kis');
+  return brokerDeps().credentials.has('kis');
 }

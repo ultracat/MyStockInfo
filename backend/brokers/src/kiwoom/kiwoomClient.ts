@@ -1,4 +1,4 @@
-import { getCredentialFields, hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
@@ -41,11 +41,11 @@ function sleep(ms: number) {
 }
 
 export function isKiwoomConfigured(): boolean {
-  return hasCredential('kiwoom');
+  return brokerDeps().credentials.has('kiwoom');
 }
 
 async function requireCredentials() {
-  const creds = await getCredentialFields('kiwoom');
+  const creds = await brokerDeps().credentials.get('kiwoom');
   if (!creds) throw new Error('키움증권 API 키가 설정되지 않았습니다. 설정 화면에서 앱키/시크릿키를 입력해주세요.');
   return creds;
 }

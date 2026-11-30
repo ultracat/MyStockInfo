@@ -1,4 +1,4 @@
-import { getCredentialFields, hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
@@ -67,11 +67,11 @@ function sleep(ms: number) {
 }
 
 export function isNhConfigured(): boolean {
-  return hasCredential('nh');
+  return brokerDeps().credentials.has('nh');
 }
 
 async function requireCredentials() {
-  const creds = await getCredentialFields('nh');
+  const creds = await brokerDeps().credentials.get('nh');
   if (!creds) {
     throw new Error('NH투자증권(나무) API 키가 설정되지 않았습니다. 설정 화면에서 앱키/앱시크릿을 입력해주세요.');
   }

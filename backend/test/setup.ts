@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { SecretJsonStore } from '../src/secretJsonStore';
+import { ensureBrokersConfigured } from '../src/brokerSetup';
 
 // 각 테스트 파일은 node --test가 별도 프로세스로 돌린다 — 파일마다 임시 데이터 폴더를
 // 하나 잡는다. 다른 모듈보다 **먼저** import해야 한다(paths.ts의 getDataDir()가
@@ -13,6 +14,7 @@ const TEST_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'mystock-test-'));
 export const DATA_DIR = path.join(TEST_ROOT, 'data');
 fs.mkdirSync(DATA_DIR);
 process.env.MYSTOCK_DATA_DIR = DATA_DIR;
+ensureBrokersConfigured();
 
 process.on('exit', () => fs.rmSync(TEST_ROOT, { recursive: true, force: true }));
 

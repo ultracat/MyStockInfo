@@ -16,7 +16,7 @@
 import { RateLimiter } from '../rateLimiter';
 import { redactText } from '../util/logRedact';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
-import { getCredentialFields, hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import { noteResponse } from '../responseShape';
 import type { FetchOpts } from '../types';
@@ -54,12 +54,12 @@ export class DbApiError extends Error {
 }
 
 export function isDbConfigured(): boolean {
-  return hasCredential('db');
+  return brokerDeps().credentials.has('db');
 }
 
 /** 이 키가 묶인 계좌 — API가 알려주지 않아 사용자가 설정에 적은 값(KB와 같은 방식). 비어 있으면 'DB' 하나로. */
 export async function getDbAccountId(): Promise<string> {
-  const c = await getCredentialFields('db');
+  const c = await brokerDeps().credentials.get('db');
   return xStr(c?.accountNumber) || 'DB';
 }
 

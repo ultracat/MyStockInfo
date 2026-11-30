@@ -10,5 +10,5 @@
     "module": "Preserve",
     "moduleResolution": "Bundler"
   },
-  "include": ["src", "brokers/src", "test"]
+  "include": ["src", "brokers/src", "test", "brokers/test"]
 }

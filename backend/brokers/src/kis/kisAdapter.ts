@@ -6,7 +6,7 @@ import type {
   PortfolioOverview,
   TradeRecord,
 } from '../types';
-import { getCredentialFields } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { shapeForLog } from '../util/logRedact';
 import {
   fetchKisBalance,
@@ -103,7 +103,7 @@ export const kisAdapter: BrokerAdapter = {
     // koreainvestment/open-trading-api) — the account number is entered
     // directly in Settings, so we just echo it back as a single account to
     // keep the shape the rest of the app (and frontend) already expects.
-    const creds = await getCredentialFields('kis');
+    const creds = await brokerDeps().credentials.get('kis');
     if (!creds) return [];
     return [
       {

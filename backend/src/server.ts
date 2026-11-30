@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { redactText } from '../brokers/src/util/logRedact';
 import express from 'express';
+import { ensureBrokersConfigured } from './brokerSetup';
 import cors from 'cors';
 import { settingsRouter } from './routes/settings';
 import { accountsRouter } from './routes/accounts';
@@ -52,6 +53,7 @@ function tokenMatches(header: string | undefined, token: string): boolean {
 }
 
 export function createApp(options: { apiToken: string; requestRestart?: () => void; extraOrigins?: string[] }) {
+  ensureBrokersConfigured();
   const app = express();
 
   app.use(cors({ origin: [...DEFAULT_ALLOWED_ORIGINS, ...(options.extraOrigins ?? [])] }));

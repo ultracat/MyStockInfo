@@ -133,6 +133,7 @@ function runLiveCheck(title, run) {
     console.log(`${title}\n`);
     try {
       const requireDist = (p) => require(path.join(DIST, p));
+      requireDist('src/brokerSetup.js').ensureBrokersConfigured(); // 증권사 모듈에 자격증명·저장소 주입(브로커 모듈 require 전)
       const ctx = { ...reporter, check: makeChecks(reporter.log), DIST, num, tally, todayKst, daysAgo, require: requireDist, RECORD };
       ctx.startRecording = (broker) => (RECORD ? shapeRecorder(broker, requireDist, reporter.log, todayKst) : null);
       await run(ctx);

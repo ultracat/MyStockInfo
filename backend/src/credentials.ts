@@ -1,6 +1,7 @@
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import type { BrokerId } from '../brokers/src/types';
+import { ensureBrokersConfigured } from './brokerSetup';
 import { invalidateBrokerTokens } from '../brokers/src/tokenManager';
 import { getSecureStorageState, openJson, sealJson, type StoredEnvelope } from './secureStorage';
 
@@ -27,7 +28,10 @@ export async function setCredentialFields(broker: BrokerId, fields: Record<strin
   // 같은 값을 다시 저장한 것뿐이면 그대로 둔다(NH는 재발급마다 계좌주에게 보안 알림, KIS·DB는 발급 빈도 제한).
   // 저장된 값이 없던 경우(처음 입력)도 그대로 둔다 — 지울 때(clearCredential) 이미 무효화했고, 남은 토큰이 있어도
   // 토큰 관리자가 앱키 해시로 다른 키의 토큰을 거른다.
-  if (changed) invalidateBrokerTokens(broker);
+  if (changed) {
+    ensureBrokersConfigured();
+    invalidateBrokerTokens(broker);
+  }
 }
 
 async function changedFromStored(broker: BrokerId, fields: Record<string, string>): Promise<boolean> {
@@ -101,6 +105,7 @@ export function clearCredential(broker: BrokerId): void {
     return next;
   });
   // 키를 지우면 그 키로 받은 접속 토큰도 메모리·디스크에서 지운다(brokers/tokenManager.ts).
+  ensureBrokersConfigured();
   invalidateBrokerTokens(broker);
 }
 

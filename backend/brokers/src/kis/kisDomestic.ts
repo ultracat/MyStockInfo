@@ -1,8 +1,7 @@
 // 한국투자증권 국내 주식(계좌) — 잔고·기간별 권리·기간 실현손익·휴장일·배당 일정·체결 내역·현재가·종목명. 공통부는 kisCore.ts.
 import { shapeForLog } from '../util/logRedact';
 import { addDays, compactYmd, kstToday } from '../util/kstDate';
-import { getDataDir } from '../../../src/paths';
-import { JsonStore } from '../../../src/jsonStore';
+import { brokerDeps } from '../config';
 import { DEFAULT_TTL_MS, PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import { KisAccountSummary, KisDailyCcldItem, KisHoldingItem, KisRow, MAX_PAGES, kisDailyCcldLimiter, kisGet, requireCredentials } from './kisCore';
@@ -153,7 +152,7 @@ interface StoredKisHolidays {
   /** YYYY-MM-DD → 영업일(`bzdy_yn === 'Y'`) 여부. */
   days: Record<string, boolean>;
 }
-const holidayStore = () => new JsonStore<StoredKisHolidays | null>('kis-holidays.json', getDataDir(), null, { onCorrupt: 'reset' }) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
+const holidayStore = () => brokerDeps().cacheStore<StoredKisHolidays | null>('kis-holidays.json', null) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
 
 /**
  * 국내휴장일조회(`CTCA0903R`, `quotations/chk-holiday`) — `from`부터 `to`까지 날짜별 영업일 여부.

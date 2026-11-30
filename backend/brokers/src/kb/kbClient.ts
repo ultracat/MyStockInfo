@@ -1,4 +1,4 @@
-import { getCredentialFields, hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
@@ -31,7 +31,7 @@ export class KbApiError extends Error {
 }
 
 async function requireCredentials() {
-  const creds = await getCredentialFields('kb');
+  const creds = await brokerDeps().credentials.get('kb');
   if (!creds) {
     throw new Error('KB증권 API 키가 설정되지 않았습니다. 설정 화면에서 appKey/appSecret을 입력해주세요.');
   }
@@ -39,14 +39,14 @@ async function requireCredentials() {
 }
 
 export function isKbConfigured(): boolean {
-  return hasCredential('kb');
+  return brokerDeps().credentials.has('kb');
 }
 
 // accountId는 KB API로 보내는 값이 아니라(KB가 계좌번호를 요청 파라미터로 안
 // 받음) routes/kb.ts가 "동기화 결과를 어느 로컬 accountId에 쓸지" 정하는 데만
 // 쓰는 로컬 설정값이다 — credentialFields.ts에 세 번째 필드로 등록해뒀다.
 export async function getKbLinkedAccountId(): Promise<string | null> {
-  const creds = await getCredentialFields('kb');
+  const creds = await brokerDeps().credentials.get('kb');
   const accountId = creds?.accountId?.trim();
   return accountId ? accountId : null;
 }

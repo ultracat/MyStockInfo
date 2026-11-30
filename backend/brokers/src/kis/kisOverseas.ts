@@ -1,7 +1,6 @@
 // 한국투자증권 해외 주식(미국, 계좌) — 잔고·체결·기간 손익·배당 일정(ICE·기간별 권리). 공통부는 kisCore.ts.
 import { RateLimiter } from '../rateLimiter';
-import { getDataDir } from '../../../src/paths';
-import { JsonStore } from '../../../src/jsonStore';
+import { brokerDeps } from '../config';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import { KisEnvelope, KisParams, KisRow, MAX_PAGES, kisDailyCcldLimiter, kisGet, kisLimiter, requireCredentials } from './kisCore';
@@ -247,7 +246,7 @@ interface StoredOverseasProductTypes {
   [symbol: string]: { code: string | null; checkedOn: string };
 }
 const productTypeStore = () =>
-  new JsonStore<StoredOverseasProductTypes>('kis-overseas-product-types.json', getDataDir(), {}, { onCorrupt: 'reset' }) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
+  brokerDeps().cacheStore<StoredOverseasProductTypes>('kis-overseas-product-types.json', {}) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
 /** 못 찾은 종목은 이 기간 동안 다시 찾지 않는다(배당이 없는 종목마다 3번씩 부르지 않게). */
 const PRODUCT_TYPE_MISS_RETRY_DAYS = 7;
 
@@ -258,8 +257,10 @@ const PRODUCT_TYPE_MISS_RETRY_DAYS = 7;
 export async function fetchKisOverseasDividendRights(symbol: string, from: string, to: string): Promise<KisOverseasPeriodRight[]> {
   const today = kstToday();
   const saved = productTypeStore().read()[symbol];
-  const remember = (code: string | null) =>
-    productTypeStore().update((m) => ({ ...m, [symbol]: { code, checkedOn: today } }));
+  const remember = (code: string | null) => {
+    const store = productTypeStore();
+    store.write({ ...store.read(), [symbol]: { code, checkedOn: today } });
+  };
 
   if (saved?.code) {
     const rows = await fetchKisOverseasPeriodRightsFor(symbol, saved.code, from, to);

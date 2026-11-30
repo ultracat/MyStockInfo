@@ -1,15 +1,15 @@
 // 토스증권 계좌 — 계좌 목록·보유 종목·거래내역. 공통부는 tossCore.ts.
 import { shapeForLog } from '../util/logRedact';
-import { hasCredential } from '../../../src/credentials';
+import { brokerDeps } from '../config';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import type { components } from './tossSpec.gen';
 import { RawTossHoldingsOverviewResponse, TossAccountsResponse, TossHoldingsOverviewResponse, parseHoldingsItem, parsePrice, toNum, tossFetch } from './tossCore';
 export function isTossConfigured(): boolean {
-  // Existence check only — decrypting (getCredentialFields) isn't needed
+  // Existence check only — decrypting (credentials.get) isn't needed
   // just to answer "is this set up", and doing it here meant every
   // GET /api/accounts call risked throwing on a decrypt failure.
-  return hasCredential('toss');
+  return brokerDeps().credentials.has('toss');
 }
 
 export async function fetchTossAccounts(opts: FetchOpts = {}): Promise<TossAccountsResponse['result']> {

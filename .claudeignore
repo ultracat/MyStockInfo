@@ -1,0 +1,41 @@
+# Files and folders Claude does not need to read or search.
+# Syntax follows .gitignore.
+
+# Dependencies
+node_modules/
+
+# Build output (npm run build / package:* / release:*)
+dist/
+release/
+*.tsbuildinfo
+frontend/node_modules/.vite/
+
+# Generated every build by scripts/generate-app-info.cjs (version + OSS list)
+backend/src/generated/
+
+# Local user data — encrypted credentials, holdings, trades (never read)
+backend/data/
+electron/userData/
+*.env
+.env.*
+
+# Old agent worktrees (copies of the source tree)
+.claude/worktrees/
+
+# Local-only review / agent output (untracked)
+egm-review/
+.superpowers/
+
+# Generated binaries — edit the source instead
+#   build/icon.svg → npm run generate:icons
+build/icons/
+build/icon.icns
+build/icon.ico
+build/icon.png
+electron/assets/icon.png
+# Manual screenshots (masked captures, not text)
+doc/images/
+
+# Logs and OS clutter
+*.log
+.DS_Store

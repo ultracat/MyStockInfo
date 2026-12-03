@@ -452,7 +452,7 @@ export function TradeListCard({
                     </td>
                     <td>
                       {formatAmount(netTradeAmount(t.amount, t.commission, t.tax), t.currency)}
-                      {/* 화면 금액 = 수량×단가 + 수수료 + 세금(저장값은 수량×단가 그대로 — frontend/CLAUDE.md 매매내역 절) */}
+                      {/* 화면 금액 = 수량×단가 + 수수료 + 세금(저장값은 수량×단가 그대로 — frontend/notes/페이지-배당-매매.md 매매내역 절) */}
                       {fees.length > 0 && <span className="cell-sub">{fees.join(' · ')} 포함</span>}
                     </td>
                     <td>

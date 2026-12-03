@@ -10,7 +10,7 @@ import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { anyMarketOpen, useMarketStatus } from '../../marketInsights';
 
 // 1분마다 자동 새로고침 — 보유종목 조회(ASSET/kisLimiter)는 초당 4~5건 한도라 분당
-// 한 번은 여유가 매우 크다(backend/CLAUDE.md 참고). 수동 새로고침 버튼은 이 자동
+// 한 번은 여유가 매우 크다(backend/notes/증권사-어댑터.md 참고). 수동 새로고침 버튼은 이 자동
 // 갱신과 별개로 그때그때 강제 조회할 수 있게 하되, 너무 잦은 클릭이 레이트리밋을
 // 건드리지 않도록 쿨다운을 둔다.
 const AUTO_REFRESH_MS = 60_000;
@@ -263,7 +263,7 @@ export function useHoldings() {
   // 저장소로 즉시 그려져 있으므로(위 CSV 전용 브로커 분기), 이건 그 위에
   // "최신 데이터가 도착하면 조용히 갱신"만 얹는다(로딩 스피너로 막지 않음).
   // Toss/KIS처럼 60초 폴링은 안 한다 — KB rate limit이 공식 문서에 없어
-  // 보수적으로 잡아둔 상태라(backend/CLAUDE.md), 그 계좌가 화면에 보일 때
+  // 보수적으로 잡아둔 상태라(backend/notes/KB증권.md), 그 계좌가 화면에 보일 때
   // 한 번만 부르고 나머지는 수동 새로고침 버튼에 맡긴다.
   async function triggerKbSync() {
     if (!kbLink.linkedAccountId) return;

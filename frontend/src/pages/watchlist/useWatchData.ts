@@ -4,7 +4,7 @@ import type { PricePoint } from '../../components/PriceChart';
 import type { DailyCandle, OverseasStockDetail, StoredTrade, SymbolDividends, WatchlistEntry } from '../../types';
 
 // 관심종목 상세의 데이터 받기 — 2026-11-26 WatchDetail.tsx에서 옮겼다(동작 그대로). 화면 본체엔 보기 상태·배치만 남긴다
-// (frontend/CLAUDE.md "큰 화면 파일 분할"). 종목이 바뀌면 Watchlist.tsx가 key로 상세를 새로 만들어 여기 상태도 처음부터다.
+// (frontend/notes/화면-파일-분할.md "큰 화면 파일 분할"). 종목이 바뀌면 Watchlist.tsx가 key로 상세를 새로 만들어 여기 상태도 처음부터다.
 
 /** 일봉을 받는 기간 — 1년 보기 + 120일 이동평균 + 1년 수익률이 다 되게(약 2년, 토스 3페이지 안). */
 const CANDLE_DAYS = 800;

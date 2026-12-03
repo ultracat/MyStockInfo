@@ -241,7 +241,7 @@ export default function Dashboard() {
             ) : (
               // KB/삼성/미래에셋(CSV·Google Sheets로 관리하는 브로커)은 예수금을 알
               // 방법이 없다(KB는 SWQM2302 TR 권한 미부여, 삼성/미래에셋은 API 자체가
-              // 없음, backend/CLAUDE.md의 "계좌별 예수금" 절 참고) — 값을 추정하거나
+              // 없음, backend/notes/KB증권.md의 "계좌별 예수금" 절 참고) — 값을 추정하거나
               // 수동 입력을 받는 대신 "미지원"으로 고정 표시한다.
               <div className="stat-tile">
                 <div className="label">예수금</div>

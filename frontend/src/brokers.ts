@@ -3,7 +3,7 @@ import type { BrokerId } from './types';
 // 브로커 표시 이름/순서의 단일 소스 — Dividends.tsx/Settings.tsx/Dashboard.tsx/
 // Trades.tsx가 전부 여기서 가져다 쓴다. 백엔드 backend/src/knownBrokers.ts와 짝을
 // 이룬다(값은 프론트/백엔드 양쪽에 각각 존재 — 공유 패키지가 없는 이 프로젝트의
-// 기존 관례를 그대로 따름, frontend/CLAUDE.md의 "백엔드 응답 타입 미러링" 참고).
+// 기존 관례를 그대로 따름, frontend/notes/구조.md의 "백엔드 응답 타입 미러링" 참고).
 export const BROKER_LABELS: Record<BrokerId, string> = {
   toss: '토스증권',
   kis: '한국투자증권',

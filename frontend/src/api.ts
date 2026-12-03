@@ -124,14 +124,14 @@ export const api = {
       body: JSON.stringify({ usdKrwRate }),
     }),
   // 브로커 무관 USD/KRW 환율 — 백엔드가 토스→한국수출입은행 순으로 시도한다
-  // (backend/CLAUDE.md의 "환율 조회" 절 참고). 실패해도 예외를 안 던지고
+  // (backend/notes/환율.md의 "환율 조회" 절 참고). 실패해도 예외를 안 던지고
   // `{rate: null}`을 응답하므로 호출부는 .catch() 없이 `live?.rate`만 확인하면 된다.
   getUsdKrwRate: (opts?: { forceRefresh?: boolean }) =>
     request<{ rate: number | null; midRate?: number | null; asOf?: string | null; source?: 'toss' | 'eximbank' }>(
       `/market-info/exchange-rate/usd-krw${opts?.forceRefresh ? '?refresh=true' : ''}`
     ),
   // 종목별 월별 종가(토스 일봉 기반) — 토스 미연동이거나 그 종목/달을 못 찾으면
-  // 그 심볼의 배열이 비어있거나 일부 달만 채워진다(backend/CLAUDE.md의
+  // 그 심볼의 배열이 비어있거나 일부 달만 채워진다(backend/notes/시장정보-부가기능.md의
   // "월별 종가 조회" 절 참고). 호출부가 오늘 현재가로 대체하는 fallback을 갖고
   // 있어서 이 호출 자체는 절대 던지지 않는다.
   // months: 'all'이면 상장 초기까지(백엔드 최대 50년) — 관심종목 "전체 기간" 보기.
@@ -142,7 +142,7 @@ export const api = {
   // 월별 USD/KRW 평균 환율(한국수출입은행 영업일 매매기준율 평균) — 토스는
   // 과거 환율을 지원하지 않아 이 조회의 유일한 소스다. 배당금처럼 특정 날짜에
   // 귀속되는 달러 금액을 "오늘 환율"이 아니라 "그 달 평균 환율"로 환산하는 데
-  // 쓴다(backend/CLAUDE.md의 "월별 종가 조회" 절 인근 참고). 그 달을 못 구했으면
+  // 쓴다(backend/notes/시장정보-부가기능.md의 "월별 종가 조회" 절 인근 참고). 그 달을 못 구했으면
   // 해당 키가 null이고, 호출부가 effectiveFxRate(오늘/수동 환율)로 대체한다.
   getMonthlyAvgUsdKrwRates: (months: string[]) =>
     request<Record<string, { rate: number; sampleCount: number } | null>>(
@@ -260,7 +260,7 @@ export const api = {
     request<void>(`/account-labels/${broker}/${encodeURIComponent(accountId)}`, { method: 'DELETE' }),
 
   // KB증권 Open API는 appKey/appSecret 자체가 계좌 하나에 이미 묶여 있어(계좌
-  // 목록 조회 API가 없음, backend/CLAUDE.md 참고) 다른 브로커처럼 별도 실시간
+  // 목록 조회 API가 없음, backend/notes/KB증권.md 참고) 다른 브로커처럼 별도 실시간
   // 조회 화면 경로가 없다 — "지금 연결된 계좌"를 로컬 저장소(holdings-store/
   // trades-store)로 동기화하는 액션만 제공한다. accountId는 보통 안 넘긴다 —
   // Settings의 KB 자격증명 세 번째 필드(계좌번호)로 미리 등록해둔 값을 백엔드가
@@ -407,7 +407,7 @@ export const api = {
     request<WatchlistEntry>(`/watchlist/${encodeURIComponent(symbol)}/memo`, { method: 'PUT', body: JSON.stringify({ memo }) }),
 
   // 하루 한 번(Overview.tsx 진입 시) 이미 계산된 합산 총액을 그대로 저장 —
-  // 서버는 집계를 다시 하지 않고 upsert만 한다(backend/CLAUDE.md의
+  // 서버는 집계를 다시 하지 않고 upsert만 한다(backend/notes/시장정보-부가기능.md의
   // "일별 자산 스냅샷" 절 참고). 실패해도 화면에 영향 없게 호출부가 await 없이 부른다.
   capturePortfolioSnapshot: (record: SnapshotRecord) =>
     request<SnapshotRecord>('/portfolio-snapshots', { method: 'POST', body: JSON.stringify(record) }),
@@ -416,7 +416,7 @@ export const api = {
   // 데이터 폴더를 묶은 zip — 응답이 JSON이 아니라 바이너리라 request<T>
   // 헬퍼(항상 .json()을 기대)를 거치지 않고 직접 fetch해서 Blob으로 받는다.
   // password를 주면 API 키·Google 연결을 그 비밀번호로 암호화해 함께 넣는다
-  // (backend/CLAUDE.md의 "백업/복원" 절). URL에 남지 않게 body로 보낸다.
+  // (backend/notes/백업.md의 "백업/복원" 절). URL에 남지 않게 body로 보낸다.
   downloadBackup: async (password?: string): Promise<Blob> => {
     const res = await fetch(`${BASE_URL}/backup`, {
       method: 'POST',
@@ -430,7 +430,7 @@ export const api = {
     return res.blob();
   },
   // zip을 base64로 감싸 보통 JSON body로 보낸다(이 앱이 전부 JSON body만 쓰는
-  // 관례 유지 — backend/CLAUDE.md의 "백업/복원" 절 참고).
+  // 관례 유지 — backend/notes/백업.md의 "백업/복원" 절 참고).
   // 자동 로컬 백업(백엔드 autoBackup.ts) — 비밀 정보 없는 하루 한 벌 + 복원 직전 한 벌, 최근 7개.
   listAutoBackups: () =>
     request<{ name: string; createdAt: string; size: number; beforeRestore: boolean }[]>('/backup/auto'),
@@ -444,7 +444,7 @@ export const api = {
       body: JSON.stringify({ zipBase64, password: password ?? '' }),
     }),
 
-  // ISA/연금저축/IRP 계좌 분류 — RealizedGains.tsx 전용(backend/CLAUDE.md의
+  // ISA/연금저축/IRP 계좌 분류 — RealizedGains.tsx 전용(backend/notes/계좌-별칭-세금유형.md의
   // "계좌별 세금 유형" 절 참고).
   listAccountTaxTypes: () => request<AccountTaxTypeEntry[]>('/account-tax-types'),
   upsertAccountTaxType: (broker: BrokerId, accountId: string, taxType: AccountTaxType) =>

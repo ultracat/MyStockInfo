@@ -192,7 +192,7 @@ export default function Rebalance() {
                           aria-label={`${r.symbol} 목표 비중`}
                         />
                       </td>
-                      {/* 매수·매도는 좋고 나쁨이 아니라 상태 색(--good/--critical)을 쓰지 않는다(frontend/CLAUDE.md TradesChart와 같은 규칙). */}
+                      {/* 매수·매도는 좋고 나쁨이 아니라 상태 색(--good/--critical)을 쓰지 않는다(frontend/notes/차트.md TradesChart와 같은 규칙). */}
                       <td style={{ color: r.targetPct === null ? 'var(--text-muted)' : undefined }}>
                         {r.targetPct === null ? '유지' : Math.abs(r.diffKrw) < 1 ? '맞음' : `${r.diffKrw > 0 ? '매수' : '매도'} ${signedWon(r.diffKrw)}`}
                         {r.targetPct !== null && r.diffShares !== null && Math.abs(r.diffKrw) >= 1 && (

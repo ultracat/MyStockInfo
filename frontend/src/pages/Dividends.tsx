@@ -51,7 +51,7 @@ export default function Dividends() {
 
   // 배당금은 오늘 환율이 아니라 그 배당금이 지급된 달의 평균 환율로 환산한다
   // (한국수출입은행 영업일 매매기준율 평균 — Overview.tsx와 같은 이유/방식,
-  // backend/CLAUDE.md의 "월별 종가 조회" 절 인근 참고). 그 달을 못 구했으면
+  // backend/notes/시장정보-부가기능.md의 "월별 종가 조회" 절 인근 참고). 그 달을 못 구했으면
   // effectiveFxRate(오늘/수동 환율)로 대체한다.
   const [monthlyAvgFxRates, setMonthlyAvgFxRates] = useState<
     Record<string, { rate: number; sampleCount: number } | null>

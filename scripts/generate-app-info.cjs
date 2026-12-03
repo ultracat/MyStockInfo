@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 앱 버전(루트 version.json)과 실제 사용 중인 오픈소스 패키지 목록을 빌드
 // 시점에 스캔해 backend/src/generated/appInfo.ts로 굽는다("설정 > 정보" 화면이
-// 이걸 API로 내려받아 보여준다, backend/CLAUDE.md의 "앱 정보(About)" 절 참고).
+// 이걸 API로 내려받아 보여준다, backend/notes/계획-알림-앱정보.md의 "앱 정보(About)" 절 참고).
 // `npm run build`/`npm run dev` 둘 다 backend 빌드 전에 이 스크립트를 먼저
 // 돌린다(package.json의 build:backend) — 패키징(package:mac/linux/win)도
 // 항상 `npm run build`를 먼저 거치므로 각 플랫폼 산출물에 자동으로 반영된다.

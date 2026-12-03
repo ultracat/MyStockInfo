@@ -4,7 +4,7 @@
  * 표시한다(예전엔 일반 글자처럼 보여 눌러 정렬할 수 있다는 걸 몰랐다, 2026-11-20).
  *
  * `small`은 한 칸에 금액(위)·비율(아래)이 같이 있는 열의 두 번째 기준 — 칸 모양과 맞춰 제목 아래 작은 글씨로 둔다.
- * `title` 툴팁은 Electron에서 안 뜨므로 쓰지 않는다(frontend/CLAUDE.md 관심종목 절).
+ * `title` 툴팁은 Electron에서 안 뜨므로 쓰지 않는다(frontend/notes/페이지-실현손익-관심종목.md 관심종목 절).
  */
 export default function SortButton<K extends string>({
   sortKey,

@@ -41,7 +41,7 @@ export const kisLimiter = new RateLimiter({ tps: 4 }, 'KIS');
 
 // 주식일별주문체결조회(inquire-daily-ccld)는 실측 결과 inquire-balance와 같은 4건/초
 // 페이싱으로도 EGW00201(초당 거래건수 초과)에 훨씬 잘 걸린다(위 kisLimiter 주석,
-// backend/CLAUDE.md 참고) — 토큰/잔고조회와 한 페이싱을 공유하면 이 TR 하나 때문에
+// backend/notes/증권사-어댑터.md 참고) — 토큰/잔고조회와 한 페이싱을 공유하면 이 TR 하나 때문에
 // 계정 전체가 더 자주 걸리므로, 토스 클라이언트가 TR/엔드포인트 그룹별로 별도
 // RateLimiter를 두는 것(rateLimitGroups.ts)과 같은 방식으로 이 TR 전용 인스턴스를
 // 분리해 더 보수적으로(1건/초) 페이싱한다. 페이지네이션(최대 50페이지) + "3개월

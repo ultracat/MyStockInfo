@@ -64,11 +64,11 @@ export default function StockReturns() {
 
   const effectiveFxRate = effectiveRate(manualFxRate, liveFxRate);
 
-  // 환율 규칙은 fx.ts — 메모가 부르는 헬퍼라 useCallback으로 만들고 의존성에 헬퍼 자체를 넣는다(frontend/CLAUDE.md).
+  // 환율 규칙은 fx.ts — 메모가 부르는 헬퍼라 useCallback으로 만들고 의존성에 헬퍼 자체를 넣는다(frontend/notes/공용-패턴.md).
   const toKrw = useCallback((amount: number, currency: string | null) => fxToKrw(amount, currency, effectiveFxRate), [effectiveFxRate]);
 
   // 배당금만 "오늘 환율"이 아니라 지급월 평균 환율로 환산한다 — Dividends.tsx/
-  // Overview.tsx와 같은 규칙(backend/CLAUDE.md의 "배당금 월평균 환율" 절 참고).
+  // Overview.tsx와 같은 규칙(backend/notes/환율.md의 "배당금 월평균 환율" 절 참고).
   // 그 달을 못 구했으면 오늘/수동 환율로 대체한다.
   const dividendFxRateFor = useCallback(
     (month: string) => monthlyRateOr(monthlyAvgFxRates, month, effectiveFxRate),

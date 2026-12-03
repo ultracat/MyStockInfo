@@ -1,6 +1,6 @@
 // ESLint — 스타일이 아니라 **타입 검사가 못 잡는 비동기 실수**를 잡으려고 둔다(2026-11-16).
 // safeStorage 비동기 전환 때 `await` 누락이 실제로 버그를 만들었다(routes/kisReports.ts의 accountId가 Promise로
-// 응답됨 — backend/CLAUDE.md "secureStorage.ts" 항목). 그래서 규칙은 일부러 좁게:
+// 응답됨 — backend/notes/기반-진입점.md "secureStorage.ts" 항목). 그래서 규칙은 일부러 좁게:
 //   - no-floating-promises: 결과를 안 쓰는 Promise 호출(저장이 끝나기 전에 넘어가거나 거부가 묻힘). 일부러 기다리지
 //     않을 땐 `void`를 붙여 의도를 드러낸다.
 //   - no-misused-promises(checksConditionals): `if (getX())`, `getX() ? …`처럼 Promise를 조건에 쓰는 것(항상 참).

@@ -219,7 +219,7 @@ export default function DailyPriceChart({
           height={height}
           fill="transparent"
           onMouseMove={(e) => {
-            // 비율로 계산 — 화면 줌(transform)과 무관(frontend/CLAUDE.md "화면 줌")
+            // 비율로 계산 — 화면 줌(transform)과 무관(frontend/notes/화면-줌.md "화면 줌")
             const r = (e.currentTarget as SVGRectElement).getBoundingClientRect();
             const i = Math.floor(((e.clientX - r.left) / r.width) * candles.length);
             setHover(Math.min(candles.length - 1, Math.max(0, i)));

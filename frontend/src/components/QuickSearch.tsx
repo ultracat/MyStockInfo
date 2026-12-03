@@ -11,7 +11,7 @@ const money = (v: number, currency: string | null) => (currency === 'USD' ? usdF
 /**
  * 빠른 종목 검색(⌘K / Ctrl+K, 앱 어디서나) — 보유·관심·배당·매매에 나온 종목을 코드·이름으로 찾고(calc/stockSearch.ts), 고르면 그 종목의 요약
  * (계좌별 보유·손익, 최근 12개월 배당, 최근 매매, 목표가)을 보여 준 뒤 관련 화면으로 이동한다. 열 때마다 로컬 저장소를 다시 읽는다(API 호출 없음 —
- * API 계좌의 보유·매매는 마지막으로 조회한 시점 값). `position: fixed`라 줌 바깥(document.body)으로 포털한다(frontend/CLAUDE.md 화면 줌).
+ * API 계좌의 보유·매매는 마지막으로 조회한 시점 값). `position: fixed`라 줌 바깥(document.body)으로 포털한다(frontend/notes/화면-줌.md 화면 줌).
  */
 export function QuickSearch({ open, onClose, onNavigate }: { open: boolean; onClose: () => void; onNavigate: (page: Target) => void }) {
   const [index, setIndex] = useState<StockIndexEntry[] | null>(null);

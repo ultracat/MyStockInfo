@@ -1,0 +1,128 @@
+# backend — Google Sheets 연동
+
+> backend/CLAUDE.md에서 옮긴 상세. 요약·함정은 [../CLAUDE.md](../CLAUDE.md).
+
+## Google Sheets 연동 (`src/google/`, `src/routes/google.ts`)
+
+CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트에 "MyStock"
+스프레드시트를 하나 두고, Holdings/Trades/Dividends 세 탭에 보유종목/매매내역/
+배당금을 내보내거나 가져온다. googleapis 같은 SDK 없이 순수 `fetch`로 REST를
+직접 호출한다(Toss/KIS 클라이언트와 같은 이 프로젝트 관례).
+
+- **`clientCredentials.ts`** — **사용자가 자기 Google Cloud 프로젝트에서 만든 OAuth 클라이언트**(데스크톱 앱 유형의 Client ID/Secret)를
+  설정에서 넣는다(2026-11-16 사용자 결정 — 수출입은행 키와 같은 이유, 루트 CLAUDE.md "API 자격증명" 줄). `google-client.json`에
+  키체인 봉투로 저장, 키링 없는 Linux면 거부(409). **Secret은 응답하지 않는다** — `GET /status`의 `clientId`만 알아보기용으로 준다.
+  `validateGoogleClientInput`은 형식만 본다(`<숫자>-<영숫자>.apps.googleusercontent.com`, Secret 영숫자·`_-`) — Google에 미리 맞는지
+  물어볼 API가 없어 실제 확인은 로그인 때 된다. 백업은 비밀번호 백업의 `secrets.enc.json`(`googleClient`)에만, 예전 백업엔 이 필드가
+  없어 복원해도 지금 값을 둔다.
+  - **클라이언트를 바꾸면 연결을 끊는다**(`POST /client`에서 이전 Client ID와 다르면 `clearAccount()`) — 이전 클라이언트로 받은
+    refresh_token은 새 클라이언트로 갱신되지 않는다. 같은 Client ID로 Secret만 다시 넣으면 연결을 둔다. `DELETE /client`는 연결까지 지운다.
+  - 사용자 클라이언트가 **테스트 게시 상태면 refresh_token이 7일 뒤 만료**된다(Google 정책) — 그때 `invalid_grant` → 아래
+    `reconnectAndGetAccessToken()`이 다시 로그인 창을 연다. 매뉴얼은 "프로덕션으로 게시하면 안 만료되고 '확인하지 않은 앱' 경고만"이라고 안내.
+  - 이력: 예전엔 gitignore된 `google/clientConfig.ts`에 개발자 클라이언트를 박아 빌드했다 — 그런데 CI Secret(`GOOGLE_CLIENT_ID`/`SECRET`)을
+    등록한 적이 없어 **v1.0.0~v1.2.2 배포본엔 들어간 적이 없고**(run 로그 템플릿 경고 3건씩, 2026-11-16 확인) 배포본 설정 화면은 "지금은
+    사용할 수 없습니다"였다. 개발자 PC의 로컬 빌드만 동작했다. 그 Client ID/Secret도 git 이력·reflog에 없다(2026-11-16 확인). 파일이 남아
+    있어도 `backend/tsconfig.json`의 `exclude`로 컴파일·배포에서 빠진다.
+- **`oauth.ts`** — 루프백 리디렉션 + PKCE(`crypto`로 code_verifier/code_challenge
+  생성, SDK 불필요) + **`state`**(로그인 시도마다 무작위 — 콜백의 `state`가 다르면 400으로 무시하고 서버는 닫지 않은 채
+  진짜 콜백을 기다린다. 다른 페이지가 루프백 콜백에 남의 code를 밀어 넣는 로그인 CSRF 대비, 2026-11-16). `startConnectFlow()`가 임시 로컬 서버를 임의 포트(`listen(0)`)에
+  띄우고 `shell.openExternal`로 시스템 브라우저를 연다(Electron 밖 dev 실행이면
+  콘솔에 URL만 출력). 진행 상태(`idle`/`waiting`/`connected`/`error`)는 모듈
+  전역 변수로 관리 — 프론트가 `GET /status`를 폴링해서 확인한다(별도 push
+  메커니즘 불필요, 이 앱 전체가 폴링 기반). `getValidAccessToken()`이 만료
+  임박이면 refresh_token으로 자동 갱신 — Sheets API 호출 전에 항상 이걸 거친다.
+  **범위는 `spreadsheets` + `drive.file` + `userinfo.email` 세 개다** —
+  `drive.file`은 오직 `sheetsApi.findSpreadsheetByName()`(아래)에서 이름으로
+  기존 "MyStock" 파일을 찾는 용도로만 쓴다, 업로드/삭제/공유 등 그 외 Drive
+  조작은 안 함. `drive.file`은 **이 앱이 만들었거나 이 앱으로 연 파일만** 보인다 —
+  찾는 파일이 이 앱이 만든 "MyStock"이라 충분하다(사용자가 Drive에서 직접 만든
+  같은 이름 파일은 안 찾아진다). 예전엔 `drive.readonly`였는데 Google 공식 분류상
+  `drive.readonly`는 **restricted**, `drive.file`은 **non-sensitive(권장)**,
+  `spreadsheets`는 sensitive라 2026-10-30에 바꿨다. 이미 `drive.readonly`로
+  연결해 둔 사용자는 재연결 전까지 옛 토큰(옛 범위)을 그대로 쓰며 문제없이 동작한다.
+  **Drive 범위는 중간에 추가돼서 그 전에 이미
+  연결한 사용자의 refresh_token엔 없다** — "연결 해제" 후 재연결(재동의)해야
+  Drive 검색이 실제로 동작한다, 안 그러면 `findSpreadsheetByName`이 403을 조용히
+  삼키고 `null`을 반환해 기존 동작(새 파일 생성)으로 자연스럽게 넘어간다.
+  **refresh_token 자체가 만료/취소됐을 때(Google이 `invalid_grant`로 응답 —
+  가장 흔한 원인은 사용자가 Google 계정 설정에서 이 앱 접근 권한을 직접
+  취소한 경우) `getValidAccessToken()`이 에러를 던지는 대신 자동으로 재로그인한다** —
+  내부적으로 `reconnectAndGetAccessToken()`이 `store.clearAccount()`로 죽은
+  토큰을 지우고 `startConnectFlow()`를 다시 실행해(시스템 브라우저가 자동으로
+  뜬다) `currentStatus`가 `connected`/`error`가 될 때까지 1초 간격으로 폴링한
+  뒤(최대 `CONNECT_TIMEOUT_MS`=5분, 정상 로그인 플로우와 같은 타임아웃) 새
+  액세스 토큰을 돌려준다. Sheets/Trades/Dividends 화면의 "Google Sheets로
+  내보내기/가져오기" 버튼이 그대로 이 함수 위에 얹혀 있어서(`sheetsApi.ts`가
+  전부 `getValidAccessToken()`을 거침) 사용자 입장에선 버튼을 눌렀을 때
+  시스템 브라우저가 저절로 뜨고, 그 브라우저에서 로그인을 마치면 원래 누른
+  내보내기/가져오기가 그대로 이어서 완료된다 — 설정 화면에서 수동으로
+  "연결 해제 → 재연결"을 할 필요가 없다. **캐시된 accessToken이 로컬 만료
+  시각상으로는 아직 안 지났는데 실제로는 이미 죽은 경우**(같은 원인 —
+  refresh 시도 자체를 안 타는 시점에 권한이 취소된 경우)를 위해
+  `invalidateAccessToken()`(로컬 accessToken만 지움, refreshToken은 유지)도
+  같이 뒀다 — `sheetsApi.ts`의 각 호출이 401을 받으면 이걸로 캐시를 지우고
+  `getValidAccessToken()`을 한 번 더 불러 재시도한다(정상 만료면 조용히
+  refresh_token 갱신으로 끝나고, refresh_token도 죽었으면 위 자동 재로그인으로
+  이어진다). **403 "insufficient authentication scopes"도 같은 자동 재로그인으로
+  이어진다** — `sheetsApi.ts`가 이 정확한 Google 오류 메시지를 401과 구분해서
+  잡는다(`sheetsFetch`의 `isInsufficientScopeError`). 원인은 위 `SCOPES`가 코드에
+  추가/변경되기 *전에* 이미 연결해둔 오래된 refresh_token을 그대로 쓰고 있는
+  경우다 — access token을 새로 받는 401 경로(`invalidateAccessToken`)로는
+  refresh_token 자체에 없는 스코프가 생기지 않으므로(access token은 발급 시
+  refresh_token이 가진 스코프의 부분집합만 받을 수 있음), 이 경우엔 처음부터
+  `reconnectAndGetAccessToken()`으로 바로 건너뛰어 전체 재동의 화면을 다시
+  띄운다. `findSpreadsheetByName()`의 Drive 검색 요청 하나만 이 처리에서 제외돼
+  있다 — 그쪽은 원래부터(위 "이 범위는 중간에 추가돼서" 문단) 403을 "검색 실패
+  → 새로 생성"으로 조용히 넘기는 게 의도된 동작이라, 이걸 재로그인으로 승격시키면
+  이름 검색 실패만으로도 매번 브라우저가 뜨게 돼 오히려 불편해진다.
+- **`sheetsApi.ts`** — `createSpreadsheet`/`spreadsheetExists`/`ensureTab`/
+  `writeValues`/`readValues`/`findSpreadsheetByName`. 스프레드시트 생성·읽기·쓰기는
+  전부 Sheets API만으로 되고(`spreadsheets.create`가 파일을 Drive 루트에 직접
+  만들어줌), **`findSpreadsheetByName`만 예외적으로 Drive API v3
+  (`files.list`, `name = '...' and mimeType = '...spreadsheet' and trashed = false`)를
+  직접 호출한다** — Sheets API엔 "이름으로 검색" 기능이 없어서 불가피함, 이 앱이
+  만든 파일을 찾는 것이라 `drive.file` 범위로 충분하다. `writeValues`는 범위를 탭 이름만으로
+  줘서(Sheets API가 이걸 "그 탭 전체"로 해석) 쓰기 전에 항상 전체를 지운다(clear)
+  — 이전 내보내기보다 행이 줄었을 때 마지막 행들이 stale하게 안 남게.
+- **`sheetsSync.ts`** — `ensureSpreadsheet()`가 먼저 로컬에 캐시해둔
+  `spreadsheetId`를 재사용하고(`spreadsheetExists()`로 확인), 없거나 404면
+  `sheetsApi.findSpreadsheetByName('MyStock')`으로 Drive에서 같은 이름의 기존
+  파일을 찾아 재사용을 시도한 뒤, 그마저 없으면(진짜 최초 연결, 또는
+  Drive 범위 동의가 없는 옛 토큰) 새로 만든다. 이 순서(캐시 → 이름 검색 →
+  생성)를 둔 이유는 **`store.ts`의 `clearAccount()`(연결 해제 버튼)가 옛날엔
+  `spreadsheetId`/`spreadsheetUrl`까지 지워서** 재연결할 때마다 "MyStock" 파일이
+  중복 생성된 실제 사례가 있었기 때문 — 지금은 `clearAccount()`가 그 두 필드를
+  보존해 1차로 캐시 재사용이 되지만, 캐시가 어떤 이유로든 유실되는 경우(수동으로
+  데이터 폴더를 지웠다거나)에도 이름 검색이 2차 안전망으로 중복 생성을 막는다.
+  여러 개 찾으면 가장 최근에 수정된 파일을 쓴다(사용자가 최근 편집 중이던 파일일
+  가능성이 가장 높음). 다른 계정으로 연결하면 그 계정엔 저장된 spreadsheetId
+  접근 권한이 없어 `spreadsheetExists()`가 자연히 404를 반환하고, 그 계정
+  소유의 "MyStock" 파일이 따로 있다면 이름 검색으로 찾아 재사용하며 없으면 그
+  계정용으로 새로 만든다. `exportDataType`은 로컬 저장소 전체를 헤더+행으로
+  바꿔 그 탭에 덮어쓴다(`HOLDINGS_SHEET_HEADER` 등 `sheetSchemas.ts` — 프론트
+  `HOLDINGS_CSV_HEADER`와 컬럼 이름/순서를 동일하게 맞춰야 한다, 워크스페이스가
+  갈려 있어 상수 공유는 못 함). **`importDataType`은 CSV 가져오기와 다르게
+  "전체 교체"다** — 시트에서 읽은 데이터로 수동 행 전체를 대체하고, 시트에
+  없는 기존 수동 행(다른 계좌/기록 포함)은 지운다. API·동기화 계좌 행은 시트에서
+  건너뛰고 로컬 것을 그대로 둔다("CSV 가져오기"(notes/로컬저장소-CSV.md)의 행 소유권 — `replaceAllHoldings`/
+  `replaceAllTrades`의 `preserve` 인자). `routes/holdingsStore.ts`/
+  `tradesStore.ts`/`dividends.ts`의 `importXxxRecords(records, {fullReplace})`가
+  이 옵션을 받아 `db/*.ts`의 `replaceAllHoldings`/`replaceAllTrades`/
+  `replaceAllDividends`(전체 교체, CSV의 부분 병합/업서트/추가와는 다른 함수)로
+  분기한다 — CSV 가져오기 쪽(`fullReplace` 생략, 기본 `false`)은 기존 동작 그대로다.
+  **안전장치**: 시트에 실패한 행이 **하나라도** 있으면 아무것도 바꾸지 않고
+  `aborted: true`로 응답한다(예전엔 "전부 실패"만 막아서, 100행 중 5행이 일시적인
+  이름 조회 실패로 떨어지면 그 5행이 경고 없이 로컬에서 지워졌다). 옮길 수동 행이
+  하나도 없을 때(시트 행이 전부 API·동기화 계좌 것)도 건드리지 않는다
+  (`toUpsert.length===0 && records.length>0` 가드). 시트가 완전히
+  비어 있으면(`records.length===0`, 아직 한 번도 내보낸 적 없는 새 스프레드시트 등)
+  아예 가져오기 자체를 건너뛴다. **토스 accountId 표시 변환**: 토스만
+  내부 accountId가 Toss Open API가 요구하는 `accountSeq`(예: `"1"`)라 사람이
+  못 알아본다(KIS/KB/삼성은 accountId 자체가 이미 실제 계좌번호). Local DB는
+  건드리지 않고(바꾸면 다음 라이브 동기화가 깨짐 — `accountSeq`가 Toss API
+  호출에 그대로 필요), 시트로 내보낼 때만 `buildTossAccountNumberMap()`으로
+  `accountNo`(실제 계좌번호)로 바꿔 보여주고, 가져올 때 역맵으로 다시
+  `accountSeq`로 되돌린다.
+- **`routes/google.ts`** — `GET /status`(`hasClientCredentials`, `clientId`, 연결 상태), `POST /client`·`DELETE /client`(사용자 OAuth
+  클라이언트, 위 `clientCredentials.ts`), `POST /connect`(클라이언트 없으면 400), `POST /disconnect`,
+  `POST /sync/:dataType/export`, `POST /sync/:dataType/import` (`dataType`은 `holdings`|`trades`|`dividends`).

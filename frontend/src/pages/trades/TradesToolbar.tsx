@@ -9,7 +9,7 @@ import { localToday } from '../../format';
 
 // id는 브로커 고유 체결번호라 CSV 입력행엔 없고 없으면 서버가 새로 발급한다.
 // name(종목명)은 선택 컬럼 — 비워두면 백엔드가 토스→KIS→KB 순으로 자동조회해서
-// 채운다(backend/CLAUDE.md 참고), 값을 채우면 그 값을 그대로 쓴다(API 연동이
+// 채운다(backend/notes/종목-관심종목-종목명.md 참고), 값을 채우면 그 값을 그대로 쓴다(API 연동이
 // 전혀 없을 때의 유일한 채움 경로).
 const TRADES_CSV_HEADER = [
   'broker',
@@ -44,7 +44,7 @@ export function TradesToolbar({ data }: { data: ReturnType<typeof useTradesData>
   // 로컬 저장소(trades-store)에 이미 쌓인 행 중 종목명이 없는 것만 채운다 —
   // name 필드가 생기기 전에 저장됐던 행(당시엔 write-through가 이름을 버렸음)이나,
   // 그때는 API 연동이 없어서 못 채웠던 행을 위한 일괄 백필. Dividends.tsx의
-  // "종목명 일괄 갱신"과 같은 패턴(backend/CLAUDE.md의 "매매내역 종목명" 절 참고).
+  // "종목명 일괄 갱신"과 같은 패턴(backend/notes/종목-관심종목-종목명.md의 "매매내역 종목명" 절 참고).
   async function onRefreshNames() {
     setRefreshingNames(true);
     setRefreshNamesResult(null);

@@ -3,7 +3,7 @@
 #
 # npm은 두 갈래다(2026-11-26):
 # - **Electron** — 매주, 따로. Electron(Chromium·V8·Node)은 보안 패치가 잦고 앱의 공격 면 대부분이라 패치 버전을 놓치지 않게.
-#   메이저도 올라오지만 직접 확인해서 머지한다(최소 OS·breaking changes — electron/CLAUDE.md "Mac" 절, 내장 Node가 바뀌면 .nvmrc도).
+#   메이저도 올라오지만 직접 확인해서 머지한다(최소 OS·breaking changes — electron/notes/배포-빌드.md "Mac" 절, 내장 Node가 바뀌면 .nvmrc도).
 # - **나머지 npm 의존성** — 매주, minor·patch를 **한 PR로 묶어서**(groups). 하나씩 오면 PR이 넘쳐 묵힌다.
 #   메이저(react 19·express 5·electron-builder 등)는 따로 **한 PR로 묶어** 온다 — 대개 코드 수정이 필요해 바로 머지하지 않고,
 #   올릴 때 직접 확인한다(닫아 두면 더 새 메이저가 나올 때까지 다시 열리지 않는다).

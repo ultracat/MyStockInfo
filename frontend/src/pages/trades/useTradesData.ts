@@ -92,7 +92,7 @@ export function useTradesData(year: number) {
   // 배당금 화면과 같은 방식: 달러 거래를 원화로 환산해 보여주기 위한 환율.
   // 선택된 브로커와 무관하게 한 번만 가져온다(KIS만 보고 있어도 나중에
   // 토스로 전환할 수 있으므로) — getUsdKrwRate가 토스→한국수출입은행 순으로
-  // 처리해준다(backend/CLAUDE.md의 "환율 조회" 절 참고).
+  // 처리해준다(backend/notes/환율.md의 "환율 조회" 절 참고).
   const [manualFxRate, setManualFxRate] = useState<number | null>(null);
   const [liveFxRate, setLiveFxRate] = useState<number | null>(null);
   const effectiveFxRate = effectiveRate(manualFxRate, liveFxRate);

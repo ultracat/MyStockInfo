@@ -20,7 +20,7 @@ import { getDataDir } from '../paths';
  * Node 24.22.3, re-checked 2026-11-26 — works with zero flags; the same is true of the system
  * `node` used for the standalone dev fallback, v24.17.0) — which matters
  * because a native module here would have undone the packaging work in
- * electron/CLAUDE.md (`asar: true` + `npmRebuild: false` are only safe
+ * electron/notes/배포-빌드.md (`asar: true` + `npmRebuild: false` are only safe
  * because this project has zero native dependencies).
  */
 export interface StockNameEntry {

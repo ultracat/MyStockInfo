@@ -441,7 +441,7 @@ export default function App() {
         )}
       </nav>
       {/* 래퍼 3겹: viewport(스크롤) → sizer(확대된 크기를 레이아웃에 알림) →
-          main(뷰포트 크기로 배치된 뒤 scale). 상세는 frontend/CLAUDE.md의 "화면 줌" 절. */}
+          main(뷰포트 크기로 배치된 뒤 scale). 상세는 frontend/notes/화면-줌.md의 "화면 줌" 절. */}
       <div className="zoom-viewport" ref={viewportRef}>
         <div
           className="zoom-sizer"

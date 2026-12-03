@@ -7,7 +7,7 @@
   - allow-jit, allow-unsigned-executable-memory: V8(JS 엔진)이 런타임에 기계어를 만든다 — 없으면 Electron이 못 돈다.
   - disable-library-validation: ad-hoc 서명엔 Team ID가 없어서 켜 두면 "different Team IDs"로
     Electron Framework부터 로드가 거부된다(실측). 인증서로 진짜 서명하게 되면 이 줄은 지운다.
-  여기 항목을 더하기 전에 electron/CLAUDE.md "보안 하드닝" 절을 볼 것.
+  여기 항목을 더하기 전에 electron/notes/보안-하드닝.md "보안 하드닝" 절을 볼 것.
 -->
 <plist version="1.0">
 <dict>

@@ -21,7 +21,7 @@ backend/src/google/clientConfig.ts
 backend/src/fx/eximbankConfig.ts
 
 # scripts/generate-app-info.cjs가 매 빌드마다 새로 만든다(버전 + OSS 패키지
-# 목록) — backend/CLAUDE.md의 "앱 정보(About)" 절 참고.
+# 목록) — backend/notes/계획-알림-앱정보.md의 "앱 정보(About)" 절 참고.
 backend/src/generated/
 
 # Per-machine Claude Code settings (not shared across machines)

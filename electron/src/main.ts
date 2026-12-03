@@ -193,7 +193,7 @@ function createWindow() {
     mainWindow?.show();
   });
 
-  // 화면 줌은 렌더러가 CSS `transform: scale`로 직접 한다(frontend/CLAUDE.md의
+  // 화면 줌은 렌더러가 CSS `transform: scale`로 직접 한다(frontend/notes/화면-줌.md의
   // "화면 줌" 절). 여기선 **Chromium이 같은 제스처에 자기 줌을 겹쳐 걸지 않도록**
   // 두 경로를 막는다 — 이게 없으면 핀치 한 번에 두 줌이 곱해진다.
   //

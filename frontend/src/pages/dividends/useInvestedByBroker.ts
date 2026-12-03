@@ -22,7 +22,7 @@ export function useInvestedByBroker() {
   useEffect(() => {
     // 투자금(총 매입금액)은 배당 DB에는 없어 증권사 API에서 직접 계좌별로
     // 조회해 합산한다. 브로커 하나가 실패해도(미연동/레이트리밋 등) 나머지는
-    // 계속 보여야 하므로 개별 try/catch로 감싼다 — backend/CLAUDE.md의 목록형
+    // 계속 보여야 하므로 개별 try/catch로 감싼다 — backend/notes/증권사-어댑터.md의 목록형
     // 엔드포인트 방침과 동일한 이유. 같은 조회에서 종목별 평단가와 매매내역도
     // 같이 받아둔다(avgCostByBroker/tradesByBroker) — "연도별 투자금 재구성"이
     // 연도를 바꿀 때마다 서버를 다시 안 묻고 클라이언트에서 즉시 계산하기 위함.

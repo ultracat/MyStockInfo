@@ -86,7 +86,7 @@ doc/        사용자 매뉴얼과 스크린샷
   백엔드는 `127.0.0.1`에서만, 실행마다 다른 API 토큰으로만 받습니다.
 - **새 증권사 추가**: `BrokerAdapter`(`backend/brokers/src/types.ts`) 구현 → `registry.ts` 등록 → `credentialFields.ts`에 키 필드 선언. 증권사 코드는 앱 코드를 import하지 않는 독립 폴더 — 절차·경계 규칙은 `backend/brokers/CLAUDE.md`.
   CSV로만 지원하려면 `knownBrokers.ts`에 `hasApiIntegration: false` 한 줄.
-- 설계 이유·함정·증권사 API 세부(TR 코드 등)는 각 폴더의 `CLAUDE.md`(= `AGENTS.md`)에 있습니다.
+- 설계 이유·함정·증권사 API 세부(TR 코드 등)는 각 폴더의 `CLAUDE.md`(= `AGENTS.md`, 지도와 함정)와 같은 폴더 `notes/`(상세)에 있습니다.
 
 ### 실행·검사
 
@@ -119,7 +119,7 @@ npm run kis:verify       # 한국투자증권: 공식 예제·실제 응답 기�
 
 - 로컬 빌드: `npm run package:mac` / `package:linux` / `package:win` → `release/`. Apple Silicon 맥에선 Windows·Linux를 못 만들어 정식 배포는 GitHub Actions로 합니다.
 - 릴리스: `version.json` 버전 올리기 + `CHANGELOG.md` 새 절 → main push → `npm run release:tag` → `npm run release:build`(초안 릴리스) →
-  확인 후 `gh release edit vX.Y.Z --draft=false --latest`. 자세한 절차는 `electron/CLAUDE.md`.
+  확인 후 `gh release edit vX.Y.Z --draft=false --latest`. 자세한 절차는 `electron/notes/릴리스.md`.
 - 빌드에 넣는 비밀값은 없습니다(외부 서비스 키는 사용자가 설정에서 입력).
 - 로고 원본은 `build/icon.svg` 하나 — `npm run generate:icons`로 OS별 아이콘을 만듭니다.
   (흰 **M**은 My Stock이자 오르내리는 주가 선, 초록 점은 정보를 뜻하는 **i**.)

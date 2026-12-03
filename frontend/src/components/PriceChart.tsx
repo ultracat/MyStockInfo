@@ -18,7 +18,7 @@ function formatPrice(v: number, currency: string): string {
 /** 관심종목 상세 보기(Watchlist.tsx)의 월별 종가 단일 시리즈 line chart —
  *  `MonthlyInvestmentChart`/`NetWorthChart`와 같은 그리기 방식이지만 계열이
  *  하나뿐이라(비교 대상이 없음) 그만큼 더 단순하다. 데이터는 토스 일봉 기반
- *  `GET /market-info/monthly-close-prices`(backend/CLAUDE.md의 "월별 종가 조회"
+ *  `GET /market-info/monthly-close-prices`(backend/notes/시장정보-부가기능.md의 "월별 종가 조회"
  *  절 참고) — 토스 미연동이거나 그 종목을 못 찾으면 빈 배열이 온다. */
 export default function PriceChart({ points }: { points: PricePoint[] }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);

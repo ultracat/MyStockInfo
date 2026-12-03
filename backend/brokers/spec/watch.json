@@ -1,5 +1,5 @@
 {
-  "$comment": "증권사 공식 명세 중 MyStock이 실제로 쓰는 부분 목록 — scripts/spec-watch.cjs가 이 목록만 뽑아 snapshots/에 고정하고 최신본과 비교한다. 새 API를 쓰기 시작하면 여기에 한 줄 추가하고 `npm run spec:update`. backend/CLAUDE.md 「공식 명세 감시」 절.",
+  "$comment": "증권사 공식 명세 중 MyStock이 실제로 쓰는 부분 목록 — scripts/spec-watch.cjs가 이 목록만 뽑아 snapshots/에 고정하고 최신본과 비교한다. 새 API를 쓰기 시작하면 여기에 한 줄 추가하고 `npm run spec:update`. backend/notes/검증-명세감시-테스트.md 「공식 명세 감시」 절.",
   "toss": {
     "url": "https://openapi.tossinvest.com/openapi-docs/latest/openapi.json",
     "operations": [

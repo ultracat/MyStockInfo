@@ -217,6 +217,7 @@ export async function nhPost<P extends NhPath>(
         });
         text = await res.text();
       } catch (err) {
+        if (isFetchTimeoutError(err)) throw err; // 시간 초과는 그대로 — 쓰는 쪽이 isFetchTimeoutError로 가른다
         throw new NhApiError(`NH투자증권 API 연결 오류: ${path} (${(err as Error).message})`, 0, '');
       }
 

@@ -12,10 +12,11 @@ const PKG = path.join(__dirname, '..');
 const AMBIENT = 'declare const url: string;\ndeclare const response: unknown;\n';
 
 for (const lang of ['', '.en']) {
-  test(`docs의 예시 코드(usage${lang}.md TypeScript·try${lang}.md JavaScript)가 타입 검사를 통과한다`, () => {
+  test(`docs의 예시 코드(README${lang}.md·usage${lang}.md TypeScript·try${lang}.md JavaScript)가 타입 검사를 통과한다`, () => {
     const usage = fs.readFileSync(path.join(PKG, 'docs', `usage${lang}.md`), 'utf8');
     const tryMd = fs.readFileSync(path.join(PKG, 'docs', `try${lang}.md`), 'utf8');
-    const blocks = [...usage.matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]);
+    const readme = fs.readFileSync(path.join(PKG, `README${lang}.md`), 'utf8');
+    const blocks = [...usage.matchAll(/```ts\n([\s\S]*?)```/g), ...readme.matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]);
     const jsBlocks = [...tryMd.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
     assert.ok(blocks.length >= 5, `usage${lang}.md 예시 ${blocks.length}개`);
     assert.equal(jsBlocks.length, 1, `try${lang}.md에 npm 패키지로 바로 시험하는 스크립트(try.mjs)가 하나 있다`);

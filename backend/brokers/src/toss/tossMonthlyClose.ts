@@ -1,6 +1,7 @@
 // 토스증권 일봉 조회(월말 종가용 페이지 모으기·직전 거래일 종가·일봉 차트). 공통부는 tossCore.ts.
 // 확정된 달의 종가를 **디스크에 캐시**하는 일은 쓰는 쪽이 한다 — 이 패키지는 로컬 저장소를 모른다.
 import { shapeForLog } from '../util/logRedact';
+import { addDays, kstToday } from '../util/kstDate';
 import { withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import { toNum, tossFetch } from './tossCore';
@@ -208,7 +209,7 @@ export function candleTradingDate(timestamp: string): string | null {
  * 날짜 오름차순, 종가 0인 봉은 뺀다. 토스 미연동·실패면 예외(호출부가 409/502로 알린다).
  */
 export async function fetchTossDailyCandles(symbol: string, days: number): Promise<DailyCandle[]> {
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const since = addDays(kstToday(), -days); // 한국 날짜 기준(UTC로 자르면 한국 0~9시에 하루 이른 날이 된다)
   const byDate = new Map<string, DailyCandle>();
   let before: string | undefined;
   for (let page = 0; page < 3; page++) {

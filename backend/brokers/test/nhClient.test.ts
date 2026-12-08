@@ -317,3 +317,9 @@ test('계좌 목록: 모르는 계좌구분은 버리되 경고를 남긴다', a
   }
   assert.ok(warned.some((w) => /알 수 없는 계좌구분.*09/.test(w)));
 });
+
+test('NH 조회가 시간 초과면 연결 오류로 감싸지 않고 FetchTimeoutError 그대로', async () => {
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  handlers['/krstock/inquiry/v1/balance'] = () => { throw new FetchTimeoutError('NH투자증권', 15_000); };
+  await assert.rejects(nhAdapter.getPortfolio(LIVE, { forceRefresh: true }), FetchTimeoutError);
+});

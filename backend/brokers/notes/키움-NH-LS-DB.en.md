@@ -4,6 +4,16 @@
 
 > Broker knowledge notes for this package. For the map and a summary of pitfalls, see [../CLAUDE.md](../CLAUDE.md).
 
+## Common to the four brokers: continuation, partial results, error shapes
+
+- **When the same continuation key comes back, they stop instead of throwing** (Toss and KIS throw) — deliberately. NH's official SDK does the same, and at NH `cts` was observed
+  on the last page too, so a repeated key may be the normal end signal. Kiwoom, LS and DB haven't been checked with real keys — if real keys show that a repeat really means truncation, switch to throwing.
+  All four throw at the 200-page cap (the broker error class, `body` ''). NH, LS and DB wrap connection failures of data requests as `status` 0 errors (timeouts are not wrapped — they pass through as `FetchTimeoutError`, 2026-12-08);
+  at Kiwoom and in LS/DB token issuance (`xingFamily.ts`), Node `fetch`'s `TypeError` and `FetchTimeoutError` pass through (NH token issuance wraps connection errors as `status` 0 but lets timeouts through).
+- **Partial results when only overseas fails**: `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (Kiwoom, NH, LS and DB). `getTradeHistory` returns a `TradeRecord[]`,
+  which can't flag a partial result, so NH and DB return domestic trades only and just `console.warn` when the overseas history fails (KIS too). Kiwoom gets domestic and US from one TR (`kt00015`),
+  so it doesn't apply; LS only ignores a failed overseas balance (used for ISIN → ticker mapping).
+
 ## Kiwoom Securities REST API (`src/kiwoom/`)
 
 **⚠⚠ Never called with a real key** (2026-11-09 — the developer has no Kiwoom account, so it was implemented from the spec and GitHub alone). **When you get a key,
@@ -25,7 +35,8 @@ request/response examples) + the official SDK `kiwoom/core/client.py` and `auth.
   "A005930" (prefix A stock / J ELW / Q ETN) → 6 digits via `kwSymbol`. Price fields may carry a sign relative to the previous day, so take the absolute value.
 - **Holdings**: `kt00018` (`qry_tp=1` aggregated, `dmst_stex_tp=KRX`) — the summary is at the top level of the body, per-stock rows in `acnt_evlt_remn_indv_tot`. **Even the official example
   has the same stock on two rows** (cash, credit, etc.), so rows are merged per stock and average price and return are recomputed. Cash is `kt00001.entr`, US is `ust21070`
-  `result_list` (USD only), dollar cash is `fc_entra` in the USD row of `ust21110`. Cash and US are isolated from domestic even if they fail.
+  `result_list` (USD only), dollar cash is `fc_entra` in the USD row of `ust21110`. Cash and US are isolated from domestic even if they fail (a failed US balance sets `failedMarkets: ['US']`).
+  `return_msg` in error messages goes through `redactText` (the raw text stays in `body`).
 - **Consolidated brokerage transaction history `kt00015` is the source for trades, dividends and deposits/withdrawals**: `tp` 4 buy, 5 sell (direction comes from the request code — no description parsing needed), 6 deposit, 1 deposits/withdrawals,
   2 securities in/out, `gds_tp=0` all. Unique transaction number `trde_no` → id `kw-{trde_dt}-{trde_no}`. KRW rows = domestic, USD rows = US. The spec states no query period limit,
   so it is called **in 1-year chunks** (`yearWindows`, ⚠ confirm the limit with a real key). For US rows the unit price `trde_unit` ("거래단가/환율" (trade unit price/exchange rate)) is ambiguous, so

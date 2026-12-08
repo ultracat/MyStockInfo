@@ -20,7 +20,9 @@ export async function fetchTossOrders(
       // actually-filled quantity by the caller (kis and toss both report
       // execution.filledQuantity/tot_ccld_qty separately from the requested
       // order quantity, since a CLOSED order can be a cancel with 0 fills).
-      for (let page = 0; page < 50; page++) {
+      for (let page = 0; ; page++) {
+        // 상한·커서 반복에서 조용히 끊으면 잘린 목록이 "다 받은 것"처럼 돌아간다(거래내역 fetchTossTransactions와 같은 원칙).
+        if (page >= 200) throw new Error('토스증권 매매내역이 너무 많아(2만 건 초과) 끝까지 받지 못했습니다 — 조회 기간을 줄여 주세요.');
         const params = new URLSearchParams({ status: 'CLOSED', from, to, limit: '100' });
         if (cursor) params.set('cursor', cursor);
 
@@ -36,6 +38,7 @@ export async function fetchTossOrders(
 
         orders.push(...data.orders.map(parseOrder));
         if (!data.hasNext || !data.nextCursor) break;
+        if (data.nextCursor === cursor) throw new Error('토스증권 매매내역 커서가 반복돼 끝까지 받지 못했습니다.');
         cursor = data.nextCursor;
       }
 

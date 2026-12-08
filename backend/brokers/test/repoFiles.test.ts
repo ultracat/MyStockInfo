@@ -13,6 +13,7 @@ const REQUIRED = [
   'README.md',
   'CHANGELOG.md',
   'CONTRIBUTING.md',
+  'SECURITY.md',
   '.gitignore',
   '.gitleaks.toml',
   'eslint.config.mjs',

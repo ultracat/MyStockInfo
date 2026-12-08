@@ -1,7 +1,7 @@
 import { resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { TossApiError, fetchTossTransactions } from '../src/toss/tossClient';
+import { TossApiError, fetchTossOrders, fetchTossTransactions } from '../src/toss/tossClient';
 import { tossAdapter } from '../src/toss/tossAdapter';
 import { invalidateBrokerTokens } from '../src/tokenManager';
 
@@ -198,4 +198,9 @@ test('토스 토큰 응답에 access_token이 없으면 TossApiError로 멈춘�
   invalidateBrokerTokens('toss'); // 앞 테스트가 받아 둔 메모리 토큰을 버린다
   handlers['/oauth2/token'] = () => ({ body: { token_type: 'Bearer' } });
   await assert.rejects(tossAdapter.listAccounts({ forceRefresh: true }), (err: unknown) => err instanceof TossApiError && /access_token/.test(err.message));
+});
+
+test('토스 주문 내역: 커서가 반복되면 잘린 목록 대신 던진다', async () => {
+  handlers['/api/v1/orders'] = () => ({ body: { result: { orders: [], nextCursor: 'SAME', hasNext: true } } });
+  await assert.rejects(fetchTossOrders(1, '2026-01-01', '2026-01-31', { forceRefresh: true }), /끝까지 받지 못했습니다/);
 });

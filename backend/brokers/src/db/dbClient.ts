@@ -15,7 +15,7 @@
 // - 연속조회: 응답 헤더 `cont_yn=Y`면 받은 `cont_key`로 다시(끝나면 N·""). 속도: 앱 10TPS(공지, SDK는 20 — 낮은 쪽) + TR별 TPS.
 import { RateLimiter } from '../rateLimiter';
 import { redactText } from '../util/logRedact';
-import { fetchWithTimeout } from '../util/fetchWithTimeout';
+import { fetchWithTimeout, isFetchTimeoutError } from '../util/fetchWithTimeout';
 import { brokerDeps } from '../config';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import { noteResponse } from '../responseShape';
@@ -95,6 +95,7 @@ export async function dbPost<T extends DbTr>(tr: T, input: DbRequests[T]['In'], 
           });
           text = await res.text();
         } catch (err) {
+          if (isFetchTimeoutError(err)) throw err; // 시간 초과는 그대로 — 쓰는 쪽이 isFetchTimeoutError로 가른다
           throw new DbApiError(`DB증권 API 연결 오류: ${tr} (${(err as Error).message})`, 0, '');
         }
         let body: Record<string, unknown> = {};

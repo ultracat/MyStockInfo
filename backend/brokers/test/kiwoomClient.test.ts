@@ -199,6 +199,18 @@ test('키움 포트폴리오: 요청 본문(kt00018 qry_tp·거래소), 원화·
   assert.deepEqual([...new Set(p.positions.map((x) => x.currency))], ['KRW', 'USD']);
 });
 
+test('키움 미국 잔고가 실패하면 failedMarkets=[US] — 저장하는 쪽이 미국 행을 지우지 않게', async () => {
+  api.ust21070 = () => ({ body: { return_code: 1, return_msg: '일시 오류' } });
+  const p = await kiwoomAdapter.getPortfolio('0123456789', { forceRefresh: true });
+  assert.deepEqual(p.failedMarkets, ['US']);
+  assert.deepEqual([...new Set(p.positions.map((x) => x.currency))], ['KRW']);
+});
+
+test('키움 미국 잔고가 성공하면 failedMarkets가 없다', async () => {
+  const p = await kiwoomAdapter.getPortfolio('0123456789', { forceRefresh: true });
+  assert.equal(p.failedMarkets, undefined);
+});
+
 test('키움 업무 오류는 HTTP 200이어도 return_code로 KiwoomApiError', async () => {
   api.kt00018 = () => ({ body: { return_code: 1511, return_msg: '필수 입력 값에 값이 존재하지 않습니다' } });
   await assert.rejects(kiwoomAdapter.getPortfolio('0123456789', { forceRefresh: true }), (err: unknown) => {
@@ -245,4 +257,13 @@ test('키움 매매내역: kt00015 매수(4)·매도(5)를 1년 단위로, 연�
   const cont = reqs.find((c) => c.headers['next-key'] === 'K2');
   assert.equal(cont?.headers['cont-yn'], 'Y');
   assert.equal(t.length, 8);
+});
+
+test('키움 업무 오류 메시지(return_msg)에 섞인 긴 숫자열은 가려서 message에 담는다', async () => {
+  api.kt00018 = () => ({ body: { return_code: 1511, return_msg: '계좌 1234567890123 확인' } });
+  await assert.rejects(kiwoomAdapter.getPortfolio('0123456789', { forceRefresh: true }), (err: unknown) => {
+    assert.ok(err instanceof KiwoomApiError);
+    assert.doesNotMatch(err.message, /1234567890123/);
+    return true;
+  });
 });

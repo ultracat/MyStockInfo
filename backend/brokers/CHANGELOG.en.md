@@ -16,6 +16,12 @@ First public release.
 - Docs: `docs/usage.en.md` (developer guide) and `docs/try.en.md` (test your keys with `npm run try` in the repository, or with a single script after installing the npm package)
 - Type declarations (`.d.ts`) include JSDoc descriptions, so editors show function and field docs (the JS output has no comments)
 - `kstMonthsAgo(n, now?)` in `/util` — the `YYYY-MM` n months ago by the Korean date
-- Public naming rule: broker functions and helpers carry the broker name (e.g. `tossDisplayName`, `tossHeldShareClass`, `tossMonthlyCloseList`); generic date helpers live in `/util`
-- Missing credentials raise `BrokerCredentialsMissingError` (`broker`, `label`, `fields`) — its message does not assume any particular UI on the consumer's side, so build user-facing guidance from these values
+- Broker function names carry the broker name (e.g. `tossDisplayName`, `fetchKisDomesticPrice`), so plain imports never collide without a namespace; date helpers are in `/util`
+- Missing credentials raise `BrokerCredentialsMissingError` (`broker`, `label`, `fields`) — use these values to write your own message for users
+- Truncated lists are never returned as complete results: pagination throws when it hits the page cap (Toss, KIS, NH, Kiwoom, LS, DB) or when the same cursor comes back (Toss, KIS).
+  The KIS domestic balance is paged through to the end as well
+- KB Securities trade history throws `KbHasMorePagesError` (`from`, `to`) when a next page exists — split the period and call again. A KB response without a result (`dataBody`) throws instead of returning an empty list
+- If only the overseas balance fails, `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (KIS, NH, Kiwoom, LS, DB)
+- If saving a token file fails, the call still succeeds — a warning is logged and the in-memory token is used for the rest of the run (no reissue)
+- Security policy `SECURITY.md` in the repository (private vulnerability reporting)
 - Zero runtime dependencies, Node 22 or later

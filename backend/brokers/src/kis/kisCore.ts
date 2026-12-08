@@ -1,6 +1,7 @@
 // 한국투자증권 Open API 공통부 — 기본 URL·속도 제한·토큰(파일 캐시, 하루 발급 제한 보호)·요청 함수(kisGet).
 // kisClient.ts를 2026-11-17 네 파일로 나눴다(kisCore·kisDomestic·kisStockDetail·kisOverseas). 다른 코드는 계속 kisClient.ts에서 import한다.
 import { brokerDeps } from '../config';
+import { redactText } from '../util/logRedact';
 import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
@@ -247,7 +248,7 @@ export async function kisGet<T extends KisTrId>(
           await sleep(backoffMs);
           continue;
         }
-        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${json.msg1}`, res.status, text);
+        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${redactText(String(json.msg1 ?? ''))}`, res.status, text);
       }
 
       if (!res.ok) {
@@ -257,7 +258,7 @@ export async function kisGet<T extends KisTrId>(
         throw new KisApiError(`한국투자증권 API 응답 파싱 실패: ${path}`, res.status, text);
       }
       if (json.rt_cd !== '0') {
-        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${json.msg1}`, res.status, text);
+        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${redactText(String(json.msg1 ?? ''))}`, res.status, text);
       }
 
       // 응답 모양 관찰(값 없이) — 기록(kis-live.json)과 필드가 달라졌으면 로그 파일에 한 번 경고, kis:record면 모양을 모은다.

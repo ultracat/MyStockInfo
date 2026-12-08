@@ -13,6 +13,17 @@ const STEPS = [
   { name: 'lint', cmd: npm, args: ['run', 'lint'] },
   { name: 'typecheck:test', cmd: npm, args: ['run', 'typecheck:test'] },
   { name: 'test', cmd: npm, args: ['test'] },
+  // CI(.github/workflows/ci.yml)와 같게: 명세 스냅샷·응답 기록에서 다시 만든 타입이 커밋된 것과 같은지, KIS 묶음 오프라인 대조.
+  {
+    name: 'spec:types(생성 파일 최신)',
+    cmd: process.execPath,
+    args: [
+      '-e',
+      "const {execSync:x}=require('child_process');x('npm run spec:types',{stdio:'inherit'});" +
+        "x('git diff --exit-code -- src/*/*.gen.ts src/*.gen.ts',{stdio:'inherit'})",
+    ],
+  },
+  { name: 'kis:verify(오프라인)', cmd: npm, args: ['run', 'kis:verify', '--', '--offline'] },
   { name: 'audit:public(자동)', cmd: process.execPath, args: [path.join(__dirname, 'audit-public.cjs'), '--auto-only'] },
   { name: 'smoke:pack', cmd: process.execPath, args: [path.join(__dirname, 'smoke-pack.cjs'), '--no-build'] },
 ];

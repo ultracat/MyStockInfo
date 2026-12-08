@@ -3,6 +3,7 @@ import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
+import { redactText } from '../util/logRedact';
 import type { HoldingPosition, TradeRecord } from '../types';
 import { noteResponse } from '../responseShape';
 import type { KbRequests, KbResponses } from './kbSpec.gen';
@@ -28,6 +29,14 @@ export class KbApiError extends Error {
   ) {
     super(message);
     this.name = 'KbApiError';
+  }
+}
+
+/** 매매내역 응답에 다음 페이지(`nxt_key`)가 있어 끝까지 받지 못했다 — 연속조회가 아직 없으므로, 쓰는 쪽이 기간을 나눠 다시 부르면 된다. */
+export class KbHasMorePagesError extends KbApiError {
+  constructor(readonly from: string, readonly to: string) {
+    super(`KB증권 매매내역(${from}~${to})에 다음 페이지가 있어 끝까지 받지 못했습니다(연속조회 미구현) — 조회 기간을 줄여 다시 시도하세요`, 200, '');
+    this.name = 'KbHasMorePagesError';
   }
 }
 
@@ -178,6 +187,13 @@ export async function kbPost<T extends KbTr>(
     } catch {
       throw new KbApiError(`KB증권 API 응답이 JSON이 아닙니다 (${endpoint})`, res.status, text);
     }
+    // 성공 응답엔 늘 dataBody가 있다(2026-11-17 실측 기록). 없으면 업무 오류 봉투로 본다 — `?? []`로 넘기면 "보유 0건·거래 0건"이
+    // 되어 저장하는 쪽이 기존 기록을 지운다. 결과 코드(dataHeader.resultCode)의 성공 값은 공식 자료에 없어 코드로 가르지 않는다.
+    if (!parsed || typeof parsed.dataBody !== 'object' || parsed.dataBody === null) {
+      const h = (parsed?.dataHeader ?? {}) as Record<string, unknown>;
+      const detail = [h.resultCode, h.resultMessage ?? h.processMessage].filter((v) => v !== undefined && v !== '').join(' ');
+      throw new KbApiError(`KB증권 API 응답에 결과(dataBody)가 없습니다 (${endpoint})${detail ? `: ${redactText(String(detail))}` : ''}`, res.status, '');
+    }
     noteResponse('kb', tr, parsed); // 응답 모양 관찰(값 없이) — kb-live.json과 비교·--record 기록
     return parsed;
   });
@@ -284,7 +300,7 @@ export async function fetchKbTradeHistory(from: string, to: string): Promise<Tra
   });
   // 다음 페이지가 있다고 오면 잘린 목록을 정상 결과처럼 돌려주지 않는다(다른 증권사의 연속조회 상한과 같은 원칙).
   if (strFromKb(res.dataBody?.nxt_key)) {
-    throw new KbApiError('KB증권 매매내역에 다음 페이지가 있어 끝까지 받지 못했습니다(연속조회 미구현) — 조회 기간을 줄여 다시 시도하세요', 200, '');
+    throw new KbHasMorePagesError(from, to);
   }
   // 계좌원장이라 입출금·이자 같은 줄이 섞일 수 있다 — 적요가 매수·매도이고 종목이 있는 줄만 거래로 본다.
   const rows = (res.dataBody?.Record1 ?? []).filter((r) => {

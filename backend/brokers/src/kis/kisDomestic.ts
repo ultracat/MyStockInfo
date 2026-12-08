@@ -8,26 +8,45 @@ import { KisAccountSummary, KisDailyCcldItem, KisHoldingItem, KisRow, MAX_PAGES,
 import { asRows } from './kisStockDetail';
 async function fetchKisBalanceUncached(): Promise<{ items: KisHoldingItem[]; summary: KisAccountSummary }> {
   const creds = await requireCredentials();
-
-  const data = await kisGet('/uapi/domestic-stock/v1/trading/inquire-balance', 'TTTC8434R', {
-    CANO: creds.accountNumber,
-    ACNT_PRDT_CD: creds.accountProductCode,
-    AFHR_FLPR_YN: 'N',
-    OFL_YN: '',
-    INQR_DVSN: '01',
-    UNPR_DVSN: '01',
-    FUND_STTL_ICLD_YN: 'N',
-    FNCG_AMT_AUTO_RDPT_YN: 'N',
-    PRCS_DVSN: '00',
-    CTX_AREA_FK100: '',
-    CTX_AREA_NK100: '',
-  });
-
-  const items: KisHoldingItem[] = asRows(data.output1);
-  const summary: KisAccountSummary | undefined = asRows(data.output2)[0];
+  // 주식잔고조회도 연속조회(`CTX_AREA_FK100/NK100` + `tr_cont` M/F → N)가 있다(공식 명세·예제). 첫 페이지만 받으면 종목이 많은 계좌에서
+  // 빠진 종목이 "매도"로 보인다 — 끝까지 받고, 상한·키 반복이면 잘린 목록 대신 던진다. 요약(output2)은 첫 페이지 것을 쓴다.
+  const items: KisHoldingItem[] = [];
+  let summary: KisAccountSummary | undefined;
+  let firstData: unknown;
+  let fk100 = '';
+  let nk100 = '';
+  let trCont = '';
+  const seen = new Set<string>();
+  for (let page = 0; ; page++) {
+    if (page >= MAX_PAGES) throw new Error(`한국투자증권 국내 잔고가 ${MAX_PAGES}페이지를 넘어 끝까지 받지 못했습니다`);
+    const data = await kisGet('/uapi/domestic-stock/v1/trading/inquire-balance', 'TTTC8434R', {
+      CANO: creds.accountNumber,
+      ACNT_PRDT_CD: creds.accountProductCode,
+      AFHR_FLPR_YN: 'N',
+      OFL_YN: '',
+      INQR_DVSN: '01',
+      UNPR_DVSN: '01',
+      FUND_STTL_ICLD_YN: 'N',
+      FNCG_AMT_AUTO_RDPT_YN: 'N',
+      PRCS_DVSN: '00',
+      CTX_AREA_FK100: fk100,
+      CTX_AREA_NK100: nk100,
+    }, trCont);
+    if (page === 0) {
+      firstData = data;
+      summary = asRows(data.output2)[0];
+    }
+    items.push(...asRows(data.output1));
+    if (data.trCont !== 'M' && data.trCont !== 'F') break;
+    fk100 = String(data.ctx_area_fk100 ?? '');
+    nk100 = String(data.ctx_area_nk100 ?? '');
+    if (seen.has(nk100)) throw new Error('한국투자증권 국내 잔고 연속조회 키가 반복돼 끝까지 받지 못했습니다');
+    seen.add(nk100);
+    trCont = 'N';
+  }
 
   if (!summary || typeof summary !== 'object') {
-    console.error('[kis] Unexpected inquire-balance response shape:', shapeForLog(data));
+    console.error('[kis] Unexpected inquire-balance response shape:', shapeForLog(firstData));
     throw new Error(
       '한국투자증권 잔고 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
     );
@@ -168,7 +187,10 @@ export async function fetchKisBusinessDays(from: string, to: string): Promise<Re
   let fk = '';
   let nk = '';
   let trCont = '';
-  for (let page = 0; page < 10; page++) {
+  const seen = new Set<string>();
+  for (let page = 0; ; page++) {
+    // 덜 받은 범위를 오늘 것으로 저장하면 하루 동안 그 날짜들이 "모름"이 된다 — 상한·키 반복이면 저장하지 않고 던진다.
+    if (page >= MAX_PAGES) throw new Error(`한국투자증권 휴장일이 ${MAX_PAGES}페이지를 넘어 끝까지 받지 못했습니다`);
     const res = await kisGet(
       '/uapi/domestic-stock/v1/quotations/chk-holiday',
       'CTCA0903R',
@@ -184,6 +206,8 @@ export async function fetchKisBusinessDays(from: string, to: string): Promise<Re
     if ((last && last >= to) || (res.trCont !== 'M' && res.trCont !== 'F')) break;
     fk = String(res.ctx_area_fk ?? '');
     nk = String(res.ctx_area_nk ?? '');
+    if (seen.has(nk)) throw new Error('한국투자증권 휴장일 연속조회 키가 반복돼 끝까지 받지 못했습니다');
+    seen.add(nk);
     trCont = 'N';
   }
   holidayStore().write({ fetchedOn: today, days });
@@ -200,7 +224,9 @@ export type KisDividendScheduleRow = KisRow<'HHKDB669102C0', 'output1'>;
 export async function fetchKisDividendSchedule(from: string, to: string, symbol = ''): Promise<KisDividendScheduleRow[]> {
   const rows: KisDividendScheduleRow[] = [];
   let trCont = '';
-  for (let page = 0; page < 10; page++) {
+  for (let page = 0; ; page++) {
+    // 이 TR은 응답에 연속조회 키가 없어(요청 CTS만 있음) 반복을 가릴 수 없다 — 10페이지 상한에서 잘린 일정을 돌려주지 않고 던진다.
+    if (page >= 10) throw new Error('한국투자증권 배당일정이 10페이지를 넘어 끝까지 받지 못했습니다 — 기간을 줄이거나 종목을 지정해 주세요');
     const res = await kisGet(
       '/uapi/domestic-stock/v1/ksdinfo/dividend',
       'HHKDB669102C0',

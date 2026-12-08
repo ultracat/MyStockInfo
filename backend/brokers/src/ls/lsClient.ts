@@ -14,7 +14,7 @@
 // - 속도: TR별 `transactionPerSec`(t0424 2, C계열 1) — TR마다 리미터.
 import { RateLimiter } from '../rateLimiter';
 import { redactText } from '../util/logRedact';
-import { fetchWithTimeout } from '../util/fetchWithTimeout';
+import { fetchWithTimeout, isFetchTimeoutError } from '../util/fetchWithTimeout';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import { noteResponse } from '../responseShape';
 import type { FetchOpts } from '../types';
@@ -85,6 +85,7 @@ export async function lsPost<T extends LsTr>(tr: T, input: LsRequests[T], cont?:
         });
         text = await res.text();
       } catch (err) {
+        if (isFetchTimeoutError(err)) throw err; // 시간 초과는 그대로 — 쓰는 쪽이 isFetchTimeoutError로 가른다
         throw new LsApiError(`LS증권 API 연결 오류: ${tr} (${(err as Error).message})`, 0, '');
       }
       if (res.status === 401 && stale === undefined) {

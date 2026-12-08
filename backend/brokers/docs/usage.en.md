@@ -76,11 +76,13 @@ The list of values per broker is also in [the table in try.en.md](try.en.md#3-ru
 
 ### Token store
 
-- `createEncryptedFileStore({ dir, key })` — AES-256-GCM, files 0600 / folder 0700, atomic writes. The key is 32 bytes (a Buffer or a base64 string).
+- `createEncryptedFileStore({ dir, key })` — AES-256-GCM, files 0600, atomic writes. The folder is created 0700 only if it doesn't exist (an existing folder's permissions are left alone).
+  The key is 32 bytes (a Buffer or a **standard base64** string) — if you read it from a file, trim the trailing newline (`.trim()`).
   If the key has changed or a file is corrupted or tampered with, it is treated as "no token" and a new one is issued (a warning is logged; values are never printed).
   To create a key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` — **do not keep the key next to the token files** (use an environment variable, the OS keychain, or a secrets manager).
 - `createPlainFileStore({ dir })` — plain text. A `secretStore` for tests and development, and a `cacheStore` for caches.
-- You can also write your own (a database, a keychain, etc.). Token file names are `<broker>-token.json` — changing the storage location means fetching new tokens (see constraints below), so pick one and keep it.
+- You can also write your own (a database, a keychain, etc.). If saving (`write`) fails, the library logs a warning and keeps using the in-memory token for the rest of the run (no reissue — at most one extra issuance on the next run).
+  Token file names are `<broker>-token.json` — changing the storage location means fetching new tokens (see constraints below), so pick one and keep it.
   Toss Securities tokens are not stored (a new one is fetched each time the process starts — see constraints below).
 
 When credentials change, discard that broker's tokens and caches: `invalidateBrokerTokens(broker)`.
@@ -93,7 +95,7 @@ The `ApiBrokerId` type also includes `'kb'`, but KB Securities has no adapter, s
 | Method | Returns |
 |---|---|
 | `isConfigured()` | Whether credentials exist (sync) |
-| `listAccounts({ includePaper? })` | `BrokerAccount[]` — `id` (pass to other methods), `accountNumber`, `accountType`, `paper` |
+| `listAccounts({ includePaper? })` | `BrokerAccount[]` — `id` (pass to other methods), `accountNumber`, `accountType` (the broker's display text, in Korean), `paper` |
 | `getPortfolio(accountId)` | `PortfolioOverview` — totals (KRW and USD), cash balance, `positions: HoldingPosition[]`, and `failedMarkets` if some markets failed |
 | `getTradeHistory?(accountId, { from, to })` | `TradeRecord[]` — dates are `YYYY-MM-DD` (inclusive range). The method is absent for brokers that don't support it |
 | `getExchangeRate?(base, quote)` | `ExchangeRate` — only brokers that provide it |
@@ -104,7 +106,11 @@ Values to know:
 - `profitLossRate` is a ratio — `0.1077` = 10.77%.
 - **If `failedMarkets` is present, the result is partial** (e.g. domestic succeeded, overseas holdings failed → `['US']`). If you store results, do not delete existing records for that market —
   it must not be read as "all US stocks were sold".
-- Paper-trading accounts (NH) are only returned with `listAccounts({ includePaper: true })` and have `paper: true`. Exclude them from real asset totals.
+- Paper-trading accounts (NH) are only returned with `listAccounts({ includePaper: true })` and have `paper: true`. Exclude them from real asset totals. Detect paper trading with `paper`, not the `accountType` text.
+- For KIS and DB, `listAccounts` **does not call the broker** — it echoes the account from the credentials (KIS returns `[]` without credentials; DB returns its single account even without them).
+  Check that the keys work with `getPortfolio`.
+- If only the overseas query fails, `getPortfolio` adds `failedMarkets: ['US']` (KIS, NH, Kiwoom, LS, DB). For KIS, NH and DB, `getTradeHistory` returns domestic trades only
+  when the overseas part fails and just logs a warning (a `TradeRecord[]` can't flag a partial result).
 
 ## KB Securities
 
@@ -118,6 +124,26 @@ if (kb.isKbConfigured()) {
   const accountId = await kb.getKbLinkedAccountId();                   // accountId from the credentials (for display)
 }
 ```
+
+Trade history fetches one page at a time (continuation is not implemented). If a next page exists, it throws `KbHasMorePagesError` (`from`, `to`) instead of returning a truncated list — split the period and call again.
+
+```ts
+import { fetchKbTradeHistory, KbHasMorePagesError, type TradeRecord } from '@ultracat/korea-broker-api';
+import { addDays } from '@ultracat/korea-broker-api/util';
+
+async function kbTrades(from: string, to: string): Promise<TradeRecord[]> {
+  try {
+    return await fetchKbTradeHistory(from, to);
+  } catch (err) {
+    if (!(err instanceof KbHasMorePagesError) || from === to) throw err;
+    const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
+    const mid = new Date((ms(from) + ms(to)) / 2).toISOString().slice(0, 10); // halve the period
+    return [...(await kbTrades(from, mid)), ...(await kbTrades(addDays(mid, 1), to))];
+  }
+}
+```
+
+The KB functions are not cached and take no `forceRefresh`. If a response has no result (`dataBody`) — an error envelope — they throw instead of returning an empty list.
 
 ## Broker-specific functions
 
@@ -134,7 +160,7 @@ To see which functions exist, use editor autocompletion (`toss.`, `kis.`, …) o
 ## Returned text is in Korean
 
 Strings the library returns are in Korean: the adapter's `displayName`, `CREDENTIAL_FIELDS[].label`, `BrokerCredentialsMissingError.label`/`fields`,
-error messages, and log lines. For an English UI, build your own text from the `broker` ids (`'toss'`, `'kis'`, …) and the field `key`s in `CREDENTIAL_FIELDS`
+`BrokerAccount.accountType` (use `paper` to detect paper trading), error messages, and log lines. The JSDoc in the `.d.ts` files (what your editor shows on hover) is Korean too. For an English UI, build your own text from the `broker` ids (`'toss'`, `'kis'`, …) and the field `key`s in `CREDENTIAL_FIELDS`
 (for example, map `'kis'` to "Korea Investment & Securities" and `appKey` to "App key" in your own code) — as the example below does.
 
 ## Error handling
@@ -145,6 +171,11 @@ error messages, and log lines. For an English UI, build your own text from the `
 | `BrokerCredentialsMissingError` | No credentials for that broker — `broker`, `label`, `fields` | Ask the user to enter keys — build the message yourself (`label` and `fields` are Korean; for English use `broker` and the `CREDENTIAL_FIELDS` keys) |
 | `FetchTimeoutError` (`/util`) | No response within the time limit — `status` is 0 | Retry later. It also matches `isBrokerApiError`, so check `isFetchTimeoutError(err)` **first** |
 | Broker API error | The broker returned an error response — `status`, `body` (the class is not exported) | Detect with `isBrokerApiError(err)` |
+| Broker API error with `status` 0 | Connection failure of an NH, LS or DB data request (timeouts arrive as `FetchTimeoutError`, as with the other brokers) | Check the network or broker maintenance hours, then retry |
+| Broker API error with an empty `body` | A failure decided by the library — NH/Kiwoom/LS/DB page cap, KB next page or missing `dataBody` | Read `err.message` |
+| `KbHasMorePagesError` | KB Securities trade history has a next page — `from`, `to` (it is also a broker API error) | Split the period and retry ([KB Securities](#kb-securities)) |
+| `TypeError` (`fetch failed`) | Connection failure at Toss, KIS, Kiwoom or KB, or during LS/DB token issuance — Node's `fetch` error comes through as is | Check the network, then retry |
+| Plain `Error` | Toss/KIS page cap or repeated cursor, unexpected response shape | Read `err.message` (a shorter period often helps) |
 
 ```ts
 import { CREDENTIAL_FIELDS, getAdapter, isBrokerApiError, BrokerCredentialsMissingError } from '@ultracat/korea-broker-api';
@@ -169,7 +200,8 @@ When logging broker response bodies, **redact them with `redactText` / `shapeFor
 
 ## Caching and refetching
 
-Query results are cached briefly — 5 seconds by default; 30 seconds for holdings, cash balance and exchange rates; account lists 30 seconds to 1 hour depending on the broker (NH 10 minutes, Kiwoom 1 hour). Some quote and extra lookups use their own durations.
+Query results are cached briefly — 5 seconds by default; 30 seconds for holdings, cash balance, exchange rates and most trade histories (Toss and KIS domestic trade history: 5 seconds); 1 hour for cash-flow summaries (Toss, NH);
+account lists 30 seconds to 1 hour depending on the broker (NH 10 minutes, Kiwoom 1 hour). Some quote and extra lookups use their own durations. The KB functions are not cached.
 Even if several screens make the same query, the broker is called only once.
 To fetch fresh data, pass `{ forceRefresh: true }` (`getPortfolio(id, { forceRefresh: true })`).
 
@@ -180,12 +212,16 @@ To fetch fresh data, pass `{ forceRefresh: true }` (`getPortfolio(id, { forceRef
   - Toss Securities: one valid token per account — using the same account concurrently with another program makes the two revoke each other's tokens. Toss tokens are not stored, so a new one is fetched each time the process starts.
   - Korea Investment & Securities: token issuance is limited to once per minute (`EGW00133`), and tokens are valid for about 24 hours — KIS asks you not to reissue often, so don't clear the store or change its location.
   - NH Investment & Securities: the account holder gets a security notification every time a new token is issued.
-  - Kiwoom Securities: tokens are issued and requests accepted only from IPs registered in the portal.
+  - Kiwoom Securities: tokens are issued and requests accepted only from IPs registered in the portal. If the token-issuing IP differs from the request IP (error 8010), the token is reissued once automatically;
+    if it keeps failing, check the IP registration in the portal.
   - DB Securities: token issuance is limited to once per minute (per its official guide — not yet confirmed with real keys), and reissuing within the validity period returns the same token.
 - **Rate limits** are queued internally by the library, which backs off and retries on rate-limit responses. Using the same key from multiple processes splits this throttling, so avoid it.
-- If continuation queries hit the page limit (200), the library **throws** (Toss, KIS, NH, Kiwoom, LS, DB) — it never returns a truncated list as if it were a normal result.
-  If the same cursor comes back, Toss and KIS throw, while NH, Kiwoom, LS and DB stop there.
-  **KB Securities trade history fetches a single page and throws if a next page exists** (continuation not implemented — query a shorter period). Ledger rows that aren't trades (deposits, withdrawals, etc.) are skipped.
+- If continuation queries hit the page limit (200), the library **throws** (Toss, KIS, NH, Kiwoom, LS, DB, including the KIS domestic balance) — it never returns a truncated list as if it were a normal result.
+  If the same cursor comes back, Toss and KIS throw, while NH, Kiwoom, LS and DB stop there (the same as NH's official SDK — it may be the normal end signal; not yet confirmed with real keys).
+  The KIS dividend schedule (`fetchKisDividendSchedule`) has no continuation key in its responses, so it throws at 10 pages — shorten the period or pass a symbol.
+  **KB Securities trade history fetches a single page and throws `KbHasMorePagesError` if a next page exists** ([KB Securities](#kb-securities)). Ledger rows that aren't trades (deposits, withdrawals, etc.) are skipped.
+- **Logging**: the library writes `console.warn`, `console.error` and `console.debug` itself (prefixed like `[kis]` or `[toss]`; responses are logged only as shapes without values, and long digit runs in error text are masked).
+  There is no logger injection yet. A broker error's `body` is the raw response — redact it with `redactText` before logging it yourself.
 - Dividend source amounts are **after tax**; `tax` is the withheld tax.
 - During 0.x, a minor version may mean breaking changes — check [CHANGELOG.en.md](../CHANGELOG.en.md) when upgrading.
 
@@ -210,6 +246,13 @@ configureBrokers({
 ```
 
 `resetBrokersConfigForTest`, `setNhMaxPagesForTest` and `setDefaultFetchTimeoutForTest` (`/util`, changes the default request time limit) are for tests only and are **outside the semver guarantee**.
+
+### Other exports (advanced — may change during 0.x)
+
+- `isBrokersConfigured()` — whether `configureBrokers` has been called.
+- `API_BROKER_IDS` — the list of `ApiBrokerId` values (includes `'kb'`, which has no adapter).
+- `withCache(key, ttlMs, fetcher, opts)` — the short cache plus in-flight sharing the library uses. Keys start with `'<broker>:'`. Closer to internal.
+- `invalidateCacheByPrefix(prefix)` — drops cached entries whose keys start with the prefix. When credentials change, use `invalidateBrokerTokens(broker)` instead (tokens and caches).
 
 ## /util — dates, log redaction, timed requests
 

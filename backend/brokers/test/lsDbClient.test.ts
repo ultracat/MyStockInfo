@@ -8,6 +8,7 @@ import { LsApiError } from '../src/ls/lsClient';
 import { dbAdapter } from '../src/db/dbAdapter';
 import { DbApiError } from '../src/db/dbClient';
 import { classifyDbOverseasDividends } from '../src/db/dbDividendSync';
+import { FetchTimeoutError } from '../src/util/fetchWithTimeout';
 import { krSymbol, xNum } from '../src/xingFamily';
 
 useMemoryBrokers();
@@ -205,4 +206,13 @@ test('DB: 해외 배당 분류 — 입금(세전)·세출금(원천세) 두 줄�
     { TrdDt: '20260402', SmryNm: '외화입금', CrcyCode: 'USD', FcurrTrdAmt: '100.0000' },
   ];
   assert.deepEqual(classifyDbOverseasDividends(ovrs).map((d) => [d.symbol, d.amount, d.tax, d.paidDate]), [['T', 8.5, 1.5, '2026-04-01']]);
+});
+
+test('LS·DB 조회가 시간 초과면 연결 오류로 감싸지 않고 FetchTimeoutError 그대로 — isFetchTimeoutError로 가를 수 있게', async () => {
+  const [lsAccount] = await lsAdapter.listAccounts({ forceRefresh: true });
+  handlers['/stock/accno#CSPAQ12200'] = () => { throw new FetchTimeoutError('LS증권', 15_000); };
+  handlers['/stock/accno#t0424'] = () => { throw new FetchTimeoutError('LS증권', 15_000); };
+  await assert.rejects(lsAdapter.getPortfolio(lsAccount.id, { forceRefresh: true }), FetchTimeoutError);
+  handlers['/api/v1/trading/kr-stock/inquiry/balance'] = () => { throw new FetchTimeoutError('DB증권', 15_000); };
+  await assert.rejects(dbAdapter.getPortfolio('DB', { forceRefresh: true }), FetchTimeoutError);
 });

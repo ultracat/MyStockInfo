@@ -215,7 +215,10 @@ async function fetchKisOverseasPeriodRightsFor(
   let fk = '';
   let nk = '';
   let trCont = '';
-  for (let page = 0; page < 10; page++) {
+  const seen = new Set<string>();
+  for (let page = 0; ; page++) {
+    // 배당 기록 동기화가 쓰는 목록 — 상한·키 반복에서 잘린 목록을 돌려주지 않고 던진다.
+    if (page >= MAX_PAGES) throw new Error(`한국투자증권 해외 권리가 ${MAX_PAGES}페이지를 넘어 끝까지 받지 못했습니다`);
     const res = await kisGet(
       '/uapi/overseas-price/v1/quotations/period-rights',
       'CTRGT011R',
@@ -236,6 +239,8 @@ async function fetchKisOverseasPeriodRightsFor(
     const ctx = res as unknown as Record<string, unknown>;
     fk = String(ctx.ctx_area_fk50 ?? '').trim();
     nk = String(ctx.ctx_area_nk50 ?? '').trim();
+    if (seen.has(nk)) throw new Error('한국투자증권 해외 권리 연속조회 키가 반복돼 끝까지 받지 못했습니다');
+    seen.add(nk);
     trCont = 'N';
   }
   return rows;

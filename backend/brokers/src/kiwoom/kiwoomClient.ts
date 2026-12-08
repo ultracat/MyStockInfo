@@ -1,4 +1,5 @@
 import { brokerDeps } from '../config';
+import { redactText } from '../util/logRedact';
 import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
@@ -87,7 +88,7 @@ const tokens = createTokenManager({
     }
     const code = returnCodeOf(data);
     if (!res.ok || (code !== null && code !== 0) || typeof data.token !== 'string') {
-      throw new KiwoomApiError(`키움증권 토큰 발급 실패${code ? ` (${code})` : ''}: ${data.return_msg ?? res.status}`, res.status, text, code);
+      throw new KiwoomApiError(`키움증권 토큰 발급 실패${code ? ` (${code})` : ''}: ${data.return_msg != null ? redactText(String(data.return_msg)) : res.status}`, res.status, text, code);
     }
     // 만료 1분 전부터는 새로 받는다.
     return { accessToken: data.token, expiresAt: parseKiwoomExpiry(data.expires_dt) - 60_000 };
@@ -178,7 +179,7 @@ export async function kiwoomPost<A extends KiwoomApiId>(
       const code = returnCodeOf(json);
       if (!res.ok || (code !== null && code !== 0)) {
         throw new KiwoomApiError(
-          `키움증권 API 오류 ${apiId}${code !== null ? ` (${code})` : ''}: ${json.return_msg ?? res.status}`,
+          `키움증권 API 오류 ${apiId}${code !== null ? ` (${code})` : ''}: ${json.return_msg != null ? redactText(String(json.return_msg)) : res.status}`,
           res.ok ? 502 : res.status,
           text,
           code

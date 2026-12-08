@@ -104,7 +104,15 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
       const t = await opts.issue(creds);
       if (gen === generation) {
         cached = { accessToken: t.accessToken, expiresAt: t.expiresAt, keyHash: hash };
-        if (opts.persist) await store().write(cached);
+        // 저장 실패로 호출을 실패시키면 받은 토큰을 버리고 다시 발급하게 된다(토스는 이전 토큰 무효, NH는 발급마다 보안 알림).
+        // 메모리 토큰으로 계속 쓰고 경고만 남긴다 — 다음 실행 때 한 번 더 발급될 뿐이다.
+        if (opts.persist) {
+          try {
+            await store().write(cached);
+          } catch (err) {
+            console.warn(`[${opts.broker}] 토큰 파일 저장 실패 — 이번 실행 동안은 메모리 토큰을 씁니다:`, (err as Error).message);
+          }
+        }
       }
       return t.accessToken;
     })();

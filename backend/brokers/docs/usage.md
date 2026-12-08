@@ -75,11 +75,13 @@ for (const f of CREDENTIAL_FIELDS.toss) console.log(f.key, f.label, f.secret ? '
 
 ### 토큰 저장소
 
-- `createEncryptedFileStore({ dir, key })` — AES-256-GCM, 파일 0600·폴더 0700, 원자적 쓰기. 키는 32바이트(Buffer 또는 base64 문자열).
+- `createEncryptedFileStore({ dir, key })` — AES-256-GCM, 파일 0600, 원자적 쓰기. 폴더는 없을 때만 0700으로 만듭니다(이미 있는 폴더의 권한은 바꾸지 않음).
+  키는 32바이트(Buffer 또는 **표준 base64** 문자열) — 파일에서 읽는다면 끝 줄바꿈을 지우세요(`.trim()`).
   키가 바뀌었거나 파일이 손상·변조되면 "토큰 없음"으로 보고 새로 발급합니다(경고 로그, 값은 찍지 않음).
   키 만들기: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` — **키는 토큰 파일 옆에 두지 마세요**(환경변수·OS 키체인·비밀 관리 서비스).
 - `createPlainFileStore({ dir })` — 평문. 테스트·개발용 `secretStore`와 캐시용 `cacheStore`.
-- 직접 만들어도 됩니다(DB·키체인 등). 토큰 파일 이름은 `<증권사>-token.json`입니다 — 저장 위치를 바꾸면 토큰을 새로 받게 되니(아래 제약) 한번 정하면 유지하세요.
+- 직접 만들어도 됩니다(DB·키체인 등). 저장(`write`)이 실패하면 경고 로그만 남기고 그 실행 동안은 메모리의 토큰을 씁니다(다시 발급하지 않음 — 다음 실행 때 한 번 더 발급될 뿐).
+  토큰 파일 이름은 `<증권사>-token.json`입니다 — 저장 위치를 바꾸면 토큰을 새로 받게 되니(아래 제약) 한번 정하면 유지하세요.
   토스증권 토큰은 저장하지 않습니다(프로세스를 시작할 때마다 새로 받음 — 아래 제약).
 
 자격증명이 바뀌면 그 증권사의 토큰·캐시를 버려야 합니다: `invalidateBrokerTokens(broker)`.
@@ -92,7 +94,7 @@ for (const f of CREDENTIAL_FIELDS.toss) console.log(f.key, f.label, f.secret ? '
 | 메서드 | 돌려주는 것 |
 |---|---|
 | `isConfigured()` | 자격증명이 있는지(동기) |
-| `listAccounts({ includePaper? })` | `BrokerAccount[]` — `id`(다른 메서드에 넘김)·`accountNumber`·`accountType`·`paper` |
+| `listAccounts({ includePaper? })` | `BrokerAccount[]` — `id`(다른 메서드에 넘김)·`accountNumber`·`accountType`(증권사가 주는 표시용 문구)·`paper` |
 | `getPortfolio(accountId)` | `PortfolioOverview` — 합계(원화·달러), 예수금, `positions: HoldingPosition[]`, 일부 시장 실패 시 `failedMarkets` |
 | `getTradeHistory?(accountId, { from, to })` | `TradeRecord[]` — 날짜는 `YYYY-MM-DD`(포함 범위). 없는 증권사는 메서드가 없음 |
 | `getExchangeRate?(base, quote)` | `ExchangeRate` — 제공하는 증권사만 |
@@ -103,7 +105,11 @@ for (const f of CREDENTIAL_FIELDS.toss) console.log(f.key, f.label, f.secret ? '
 - `profitLossRate`는 비율입니다 — `0.1077` = 10.77%.
 - **`failedMarkets`가 있으면 부분 결과**입니다(예: 국내는 성공, 해외 잔고는 실패 → `['US']`). 결과를 저장한다면 그 시장의 기존 기록은 지우지 마세요 —
   "미국 종목을 다 팔았다"로 읽으면 안 됩니다.
-- 모의투자 계좌(NH)는 `listAccounts({ includePaper: true })`일 때만 오고 `paper: true`입니다. 실제 자산 합계에서는 빼세요.
+- 모의투자 계좌(NH)는 `listAccounts({ includePaper: true })`일 때만 오고 `paper: true`입니다. 실제 자산 합계에서는 빼세요. 모의투자 판정은 `accountType` 문구가 아니라 `paper`로 하세요.
+- 한국투자·DB증권의 `listAccounts`는 **증권사를 부르지 않고** 자격증명의 계좌를 그대로 돌려줍니다(한국투자는 자격증명이 없으면 `[]`, DB는 자격증명이 없어도 계좌 하나).
+  키가 맞는지는 `getPortfolio`로 확인하세요.
+- 해외 조회만 실패하면 `getPortfolio`는 `failedMarkets: ['US']`를 붙입니다(한국투자·NH·키움·LS·DB). 한국투자·NH·DB증권의 `getTradeHistory`는 해외 매매내역이 실패하면
+  국내만 돌려주고 경고 로그만 남깁니다(`TradeRecord[]`로는 부분 결과를 표시할 수 없습니다).
 
 ## KB증권
 
@@ -117,6 +123,26 @@ if (kb.isKbConfigured()) {
   const accountId = await kb.getKbLinkedAccountId();                   // 자격증명의 accountId(표시용)
 }
 ```
+
+매매내역은 한 번에 한 페이지만 받습니다(연속조회 미구현). 다음 페이지가 있으면 잘린 목록 대신 `KbHasMorePagesError`(`from`·`to`)를 던지니, 기간을 나눠 다시 부르세요.
+
+```ts
+import { fetchKbTradeHistory, KbHasMorePagesError, type TradeRecord } from '@ultracat/korea-broker-api';
+import { addDays } from '@ultracat/korea-broker-api/util';
+
+async function kbTrades(from: string, to: string): Promise<TradeRecord[]> {
+  try {
+    return await fetchKbTradeHistory(from, to);
+  } catch (err) {
+    if (!(err instanceof KbHasMorePagesError) || from === to) throw err;
+    const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
+    const mid = new Date((ms(from) + ms(to)) / 2).toISOString().slice(0, 10); // 기간을 반으로
+    return [...(await kbTrades(from, mid)), ...(await kbTrades(addDays(mid, 1), to))];
+  }
+}
+```
+
+KB 함수는 캐시하지 않고 `forceRefresh`도 받지 않습니다. 응답에 결과(`dataBody`)가 없으면(오류 응답) 빈 목록 대신 오류를 던집니다.
 
 ## 증권사별 함수
 
@@ -138,6 +164,11 @@ const b = await fetchKisDomesticPrice('005930');      // 이름 그대로(증권
 | `BrokerCredentialsMissingError` | 그 증권사 자격증명이 없음 — `broker`·`label`·`fields` | 사용자에게 키 입력 안내(문구는 이 값으로 직접 만드세요) |
 | `FetchTimeoutError`(`/util`) | 응답이 제한 시간 안에 안 옴 — `status`가 0 | 잠시 뒤 다시. `isBrokerApiError`에도 걸리니 **먼저** `isFetchTimeoutError(err)`로 가르세요 |
 | 증권사 API 오류 | 증권사가 오류 응답 — `status`·`body`(클래스는 내보내지 않습니다) | `isBrokerApiError(err)`로 구분 |
+| 증권사 API 오류, `status` 0 | NH·LS·DB증권 조회 요청의 연결 실패(시간 초과는 다른 증권사처럼 `FetchTimeoutError`로 옵니다) | 네트워크·증권사 점검 시간 확인 후 다시 |
+| 증권사 API 오류, `body`가 빈 문자열 | 라이브러리가 판단한 실패 — NH·키움·LS·DB 연속조회 상한, KB 다음 페이지·`dataBody` 없음 | `err.message`를 보세요 |
+| `KbHasMorePagesError` | KB증권 매매내역에 다음 페이지가 있음 — `from`·`to`(증권사 API 오류이기도 함) | 기간을 나눠 다시([KB증권](#kb증권)) |
+| `TypeError`(`fetch failed`) | 토스·한국투자·키움·KB증권의 연결 실패, LS·DB증권 토큰 발급의 연결 실패 — Node `fetch` 오류가 그대로 옵니다 | 네트워크 확인 후 다시 |
+| 일반 `Error` | 토스·한국투자증권 연속조회 상한·커서 반복, 응답 형식이 예상과 다름 | `err.message`를 보세요(기간을 줄이면 풀리는 경우가 많음) |
 
 ```ts
 import { getAdapter, isBrokerApiError, BrokerCredentialsMissingError } from '@ultracat/korea-broker-api';
@@ -159,7 +190,8 @@ try {
 
 ## 캐시와 다시 받기
 
-조회 결과는 짧게 캐시됩니다 — 기본 5초, 보유·예수금·환율 30초, 계좌 목록은 증권사에 따라 30초~1시간(NH 10분, 키움 1시간). 일부 시세·부가 조회는 따로 정한 시간을 씁니다.
+조회 결과는 짧게 캐시됩니다 — 기본 5초, 보유·예수금·환율과 대부분의 매매내역 30초(토스·한국투자 국내 매매내역은 5초), 입출금 요약(토스·NH) 1시간,
+계좌 목록은 증권사에 따라 30초~1시간(NH 10분, 키움 1시간). 일부 시세·부가 조회는 따로 정한 시간을 씁니다. KB증권 함수는 캐시하지 않습니다.
 화면 여러 곳에서 같은 조회를 해도 증권사에 한 번만 갑니다.
 새로 받으려면 `{ forceRefresh: true }`를 넘기세요(`getPortfolio(id, { forceRefresh: true })`).
 
@@ -170,12 +202,16 @@ try {
   - 토스증권: 계정당 유효 토큰 하나 — 같은 계정을 다른 프로그램과 동시에 쓰면 서로 끊습니다. 토스 토큰은 저장하지 않아 프로세스를 시작할 때마다 새로 받습니다.
   - 한국투자증권: 발급은 1분에 1회(`EGW00133`), 토큰은 약 24시간 유효 — 자주 다시 받지 말라고 안내하니 저장소를 비우거나 위치를 바꾸지 마세요.
   - NH투자증권: 새로 받을 때마다 계좌주에게 보안 알림.
-  - 키움증권: 포털에 등록한 IP에서만 토큰이 발급되고 요청이 받아들여집니다.
+  - 키움증권: 포털에 등록한 IP에서만 토큰이 발급되고 요청이 받아들여집니다. 토큰을 받은 IP와 요청 IP가 다르면(오류 8010) 토큰을 한 번 자동으로 다시 받고,
+    그래도 실패하면 포털의 IP 등록을 확인하세요.
   - DB증권: 발급은 1분에 1회(공식 안내 — 실키로는 아직 미확인), 유효기간 안에 다시 받으면 같은 토큰.
 - **속도 제한**은 라이브러리가 안에서 줄 세우고, 제한 응답이면 물러났다 다시 시도합니다. 여러 프로세스에서 같은 키를 쓰면 이 조절이 나뉘니 피하세요.
-- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자·NH·키움·LS·DB증권) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
-  같은 커서가 되돌아오면 토스·한국투자증권은 오류를 던지고, NH·키움·LS·DB증권은 거기서 멈춥니다.
-  **KB증권 매매내역은 한 페이지만 받고, 다음 페이지가 있으면 오류를 던집니다**(연속조회 미구현 — 기간을 줄여 다시 조회). 입출금 같은 매매 아닌 원장 줄은 뺍니다.
+- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자·NH·키움·LS·DB증권, 한국투자 국내 잔고 포함) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+  같은 커서가 되돌아오면 토스·한국투자증권은 오류를 던지고, NH·키움·LS·DB증권은 거기서 멈춥니다(NH 공식 SDK와 같은 처리 — 정상적인 끝 신호일 수 있어서. 실키로는 아직 확인하지 못함).
+  한국투자 배당일정(`fetchKisDividendSchedule`)은 응답에 연속조회 키가 없어 10페이지에서 던집니다 — 기간을 줄이거나 종목을 지정하세요.
+  **KB증권 매매내역은 한 페이지만 받고, 다음 페이지가 있으면 `KbHasMorePagesError`를 던집니다**([KB증권](#kb증권)). 입출금 같은 매매 아닌 원장 줄은 뺍니다.
+- **로그**: 라이브러리가 직접 `console.warn`·`console.error`·`console.debug`를 씁니다(앞에 `[kis]`·`[toss]` 같은 표시, 응답은 값 없이 모양만, 오류 문구의 긴 숫자열은 가림).
+  로거를 넣는 기능은 아직 없습니다. 증권사 오류의 `body`는 원문이니 직접 로그에 남길 때는 `redactText`로 가리세요.
 - 배당 원천 금액은 **세후**, `tax`는 원천징수액입니다.
 - 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다 — 올릴 때 [CHANGELOG.md](../CHANGELOG.md)를 보세요.
 
@@ -200,6 +236,13 @@ configureBrokers({
 ```
 
 `resetBrokersConfigForTest`·`setNhMaxPagesForTest`·`setDefaultFetchTimeoutForTest`(`/util`, 요청 제한 시간 기본값 바꾸기)는 테스트 전용이며 **semver 보장 밖**입니다.
+
+### 그 밖의 export(고급 — 0.x 동안 바뀔 수 있음)
+
+- `isBrokersConfigured()` — `configureBrokers`를 이미 불렀는지.
+- `API_BROKER_IDS` — `ApiBrokerId` 값 목록(`'kb'` 포함 — 어댑터가 없는 KB도 들어 있습니다).
+- `withCache(key, ttlMs, fetcher, opts)` — 라이브러리가 쓰는 짧은 캐시 + 진행 중 요청 공유. 키는 `'<증권사>:'`로 시작합니다. 내부용에 가깝습니다.
+- `invalidateCacheByPrefix(prefix)` — 그 접두로 시작하는 캐시를 버립니다. 자격증명이 바뀌었을 때는 이것 대신 `invalidateBrokerTokens(broker)`(토큰·캐시 둘 다)를 쓰세요.
 
 ## /util — 날짜·로그 가림·시간 제한 요청
 

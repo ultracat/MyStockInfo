@@ -20,6 +20,18 @@ Both only query the account list and a balance summary — **they never place or
 - Node.js 22 or later, git
 - The app key and secret from the broker's Open API portal (the names differ per broker — see the table below). For most brokers you must also complete the **API usage application** in the portal before calls work.
 - If possible, use **an app key that no other program is using** (see "Token caveats" below).
+- It must be a **real (production) app key** — paper-trading app keys don't work (KIS and Kiwoom use separate paper-trading servers that this library doesn't call; LS and DB haven't been checked).
+  NH paper-trading accounts are queried with a real app key (`listAccounts({ includePaper: true })`; the trial tool shows real accounts only).
+
+| Broker | Official developer portal | Notes |
+|---|---|---|
+| Toss Securities | https://developers.tossinvest.com | Keys are issued in the Toss Securities web trading system (WTS) under settings > Open API; allowed IPs are registered on the same screen |
+| KIS | https://apiportal.koreainvestment.com | |
+| NH Investment & Securities | https://www.nhplug.com | |
+| Kiwoom Securities | https://openapi.kiwoom.com | Register the IPs of the machines you'll call from |
+| LS Securities | https://openapi.ls-sec.co.kr | |
+| DB Securities | https://openapi.dbsec.co.kr | |
+| KB Securities | https://openapi.kbsec.com | |
 
 ### 2. Get the code
 
@@ -99,7 +111,9 @@ Keeping the key next to the tokens is a convenience for trying things out — in
 - **Toss Securities: one valid token per account.** Toss tokens are not stored, so a new one is fetched **on every run**, and each time other connections to the same account (other programs) are disconnected — which is why the tool asks for confirmation before starting.
 - **Korea Investment & Securities: token issuance is limited to once per minute** (`EGW00133`). Tokens are valid for about 24 hours and KIS asks you not to reissue often, so don't delete the stored token — reuse it.
 - **NH Investment & Securities: the account holder gets a security notification every time a new token is issued.**
-- **Kiwoom Securities**: tokens are issued only from IPs registered in the portal.
+- **Kiwoom Securities**: tokens are issued and requests accepted only from IPs registered in the portal. If the token-issuing IP differs from the request IP (error 8010), the token is reissued once automatically;
+  if it keeps failing, check the IP registration in the portal.
+- **DB Securities: token issuance is limited to once per minute** (per its official guide — not yet confirmed with real keys). Reissuing within the validity period returns the same token.
 
 ### 5. Troubleshooting
 
@@ -107,6 +121,7 @@ Keeping the key next to the tokens is a convenience for trying things out — in
 |---|---|
 | `HTTP 401` / `403` | Typos in the app key or secret, the API usage application/approval in the portal, real vs. paper-trading keys |
 | `EGW00133` (KIS) | You requested a token again within one minute — run again after a minute (don't delete the stored token) |
+| `8010` (Kiwoom) | The token-issuing IP differs from the request IP — it is reissued once automatically. If it persists, check the IP registration in the portal |
 | 0 accounts | Accounts linked to this key, account number and product code |
 | Timeout | Network/firewall, broker maintenance hours |
 

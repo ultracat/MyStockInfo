@@ -1,6 +1,7 @@
 import type { Response } from 'express';
 import { isBrokerApiError } from '@ultracat/korea-broker-api';
 import { redactText } from '@ultracat/korea-broker-api/util';
+import { userErrorMessage } from '../userErrorMessage';
 
 /** 증권사 어댑터 라우트 공용: 오류를 HTTP 응답으로 바꾼다. 증권사 모듈(brokers)은 Express를 모르게 두려고 앱 쪽에 있다(2026-12-08). */
 export function handleBrokerApiError(err: unknown, res: Response): void {
@@ -11,5 +12,5 @@ export function handleBrokerApiError(err: unknown, res: Response): void {
     res.status(502).json({ error: redactText(err.message), detail: redactText(err.body) });
     return;
   }
-  res.status(500).json({ error: err instanceof Error ? redactText(err.message) : '알 수 없는 서버 오류가 발생했습니다.' });
+  res.status(500).json({ error: redactText(userErrorMessage(err)) });
 }

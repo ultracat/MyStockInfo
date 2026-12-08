@@ -5,7 +5,7 @@
 // 예전엔 `npm run build:backend` 후 앱을 손으로 껐다 켜야 했다.
 //
 // 동작:
-// - 백엔드: `tsc -w`(backend/tsconfig.json)를 띄우고, 출력의 "Found N errors" 줄로 컴파일이 끝났음을 안다.
+// - 증권사 패키지·백엔드: `tsc -w` 두 개(backend/brokers/tsconfig.json·backend/tsconfig.json)를 띄우고, 출력의 "Found N errors" 줄로 컴파일이 끝났음을 안다.
 //   첫 컴파일이 끝나면 Electron을 띄우고, 그 뒤 **오류 0건**으로 끝난 컴파일마다 Electron을 다시 띄운다(오류가 있으면 안 띄우고 알림만 —
 //   반쯤 깨진 dist로 앱이 뜨지 않게).
 // - Electron 메인(`electron/src/*.ts`, tsx로 바로 실행): 파일이 바뀌면 다시 띄운다.
@@ -72,37 +72,51 @@ async function restart(reason) {
   startElectron();
 }
 
-// ---- 백엔드 tsc -w
-const tsc = spawn(process.execPath, [tscBin, '-w', '-p', 'tsconfig.json', '--preserveWatchOutput'], {
-  cwd: path.join(root, 'backend'),
-  stdio: ['ignore', 'pipe', 'inherit'],
-});
-let buf = '';
-tsc.stdout.on('data', (chunk) => {
-  buf += chunk.toString();
-  let i;
-  while ((i = buf.indexOf('\n')) >= 0) {
-    const line = buf.slice(0, i).replace(/\x1b\[[0-9;]*m/g, '');
-    buf = buf.slice(i + 1);
-    if (line.trim()) console.log(`[backend] ${line}`);
-    const m = /Found (\d+) errors?/.exec(line);
-    if (!m) continue;
-    const errors = Number(m[1]);
-    if (!started) {
-      // 첫 컴파일 — 오류가 있어도 띄운다(npm run dev가 이미 build:backend를 거쳤다)
-      started = true;
-      startElectron();
-    } else if (errors === 0) {
-      void restart('백엔드가 다시 빌드됐습니다');
-    } else {
-      log(`백엔드 컴파일 오류 ${errors}건 — 고칠 때까지 지금 앱을 그대로 둡니다.`);
+// ---- tsc -w 두 개: 증권사 패키지(backend/brokers → brokers/dist)와 백엔드(backend → backend/dist).
+// 백엔드는 증권사 패키지를 dist(.d.ts·.js)로 보므로 증권사 소스를 고치면 brokers가 먼저 다시 빌드되고, 그 .d.ts 변화로 백엔드도 다시 돈다.
+// 둘 다 첫 컴파일을 마치면 Electron을 띄우고, 그 뒤엔 한쪽이 오류 0건으로 끝났고 다른 쪽도 마지막 결과가 0건일 때만 다시 띄운다.
+const watchers = [];
+function watchTsc(name, cwd) {
+  const w = { name, started: false, errors: 0 };
+  watchers.push(w);
+  const proc = spawn(process.execPath, [tscBin, '-w', '-p', 'tsconfig.json', '--preserveWatchOutput'], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  w.proc = proc;
+  let buf = '';
+  proc.stdout.on('data', (chunk) => {
+    buf += chunk.toString();
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).replace(/\x1b\[[0-9;]*m/g, '');
+      buf = buf.slice(i + 1);
+      if (line.trim()) console.log(`[${name}] ${line}`);
+      const m = /Found (\d+) errors?/.exec(line);
+      if (!m) continue;
+      w.errors = Number(m[1]);
+      w.started = true;
+      if (!started) {
+        // 첫 컴파일 — 둘 다 끝나면 띄운다. 오류가 있어도 띄운다(npm run dev가 이미 build:backend를 거쳤다)
+        if (watchers.every((x) => x.started)) {
+          started = true;
+          startElectron();
+        }
+      } else if (watchers.every((x) => x.errors === 0)) {
+        void restart(`${name}이(가) 다시 빌드됐습니다`);
+      } else {
+        const bad = watchers.filter((x) => x.errors > 0).map((x) => `${x.name} ${x.errors}건`).join(', ');
+        log(`컴파일 오류(${bad}) — 고칠 때까지 지금 앱을 그대로 둡니다.`);
+      }
     }
-  }
-});
-tsc.on('exit', (code) => {
-  log(`tsc -w가 끝났습니다(${code}).`);
-  shutdown(code ?? 1);
-});
+  });
+  proc.on('exit', (code) => {
+    log(`${name} tsc -w가 끝났습니다(${code}).`);
+    shutdown(code ?? 1);
+  });
+}
+watchTsc('brokers', path.join(root, 'backend', 'brokers'));
+watchTsc('backend', path.join(root, 'backend'));
 
 // ---- Electron 메인 소스(tsx로 바로 실행)
 let mainTimer = null;
@@ -114,7 +128,7 @@ fs.watch(path.join(electronDir, 'src'), { recursive: true }, (_event, file) => {
 
 function shutdown(code) {
   if (child) child.kill('SIGTERM');
-  tsc.kill('SIGTERM');
+  for (const w of watchers) w.proc.kill('SIGTERM');
   process.exit(code);
 }
 process.on('SIGINT', () => shutdown(0));

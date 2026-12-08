@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
 import type { BrokerId } from '../brokerIds';
-import { type TradeRecord } from '../../brokers/src';
+import { type TradeRecord } from '@ultracat/korea-broker-api';
 
 export interface StoredTrade {
   broker: BrokerId;

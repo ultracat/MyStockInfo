@@ -6,6 +6,16 @@ const path = require('node:path');
 const { execSync } = require('node:child_process');
 
 const DIST = path.join(__dirname, '..', '..', 'backend', 'dist');
+const BROKERS_DIST = path.join(__dirname, '..', '..', 'backend', 'brokers', 'dist');
+
+/**
+ * 점검 스크립트의 dist 경로 해석 — 'brokers/src/x.js'는 증권사 패키지 dist(backend/brokers/dist/x.js), 'src/x.js'는 backend/dist/src/x.js.
+ * ⚠ 백엔드는 @ultracat/korea-broker-api(= backend/brokers/dist)를 쓴다 — 다른 사본을 부르면 모듈이 두 벌 생겨 configureBrokers 설정이 갈린다.
+ */
+function resolveBrokersDist(rel) {
+  const prefix = 'brokers/src/';
+  return rel.startsWith(prefix) ? path.join(BROKERS_DIST, rel.slice(prefix.length)) : path.join(DIST, rel);
+}
 const SNAPSHOTS = path.join(__dirname, '..', '..', 'backend', 'brokers', 'spec', 'snapshots');
 /** `-- --record`: 점검하면서 실제 응답의 모양(블록별 필드 이름·값 형태 — 값 자체는 버림)을 <증권사>-live.json에 남긴다. */
 const RECORD = process.argv.includes('--record');
@@ -132,7 +142,7 @@ function runLiveCheck(title, run) {
   app.whenReady().then(async () => {
     console.log(`${title}\n`);
     try {
-      const requireDist = (p) => require(path.join(DIST, p));
+      const requireDist = (p) => require(resolveBrokersDist(p));
       requireDist('src/brokerSetup.js').ensureBrokersConfigured(); // 증권사 모듈에 자격증명·저장소 주입(브로커 모듈 require 전)
       const ctx = { ...reporter, check: makeChecks(reporter.log), DIST, num, tally, todayKst, daysAgo, require: requireDist, RECORD };
       ctx.startRecording = (broker) => (RECORD ? shapeRecorder(broker, requireDist, reporter.log, todayKst) : null);
@@ -144,4 +154,4 @@ function runLiveCheck(title, run) {
   });
 }
 
-module.exports = { runLiveCheck, isAppRunning, shapeRecorder, DIST, RECORD };
+module.exports = { runLiveCheck, isAppRunning, shapeRecorder, resolveBrokersDist, DIST, RECORD };

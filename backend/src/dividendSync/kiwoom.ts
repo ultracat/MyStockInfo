@@ -1,4 +1,4 @@
-import { fetchKiwoomDividendCandidates, type DividendSyncKind } from '../../brokers/src';
+import { fetchKiwoomDividendCandidates, type DividendSyncKind } from '@ultracat/korea-broker-api';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 

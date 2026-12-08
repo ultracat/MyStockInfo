@@ -30,9 +30,10 @@ export default tseslint.config(
     },
   },
   {
-    // 증권사 모듈 경계(2026-11-30) — 앱은 `brokers/src`(index)와 `brokers/src/util`로만 가져온다. 내부 파일을 직접 가져오면 오류.
-    // electron은 `@mystock/backend/dist/brokers/src/util`로 util 입구를 쓴다. scripts/**는 dist 경로 require라 린트 밖(예외).
-    files: ['backend/src/**/*.ts', 'backend/test/**/*.ts', 'electron/src/**/*.ts'],
+    // 증권사 모듈 경계 — 앱은 패키지 이름 `@ultracat/korea-broker-api`와 `@ultracat/korea-broker-api/util`로만 가져온다.
+    // 상대 경로(brokers/src·brokers/dist)나 패키지의 깊은 경로는 오류(exports가 실행 때도 막지만 여기서 먼저 알려 준다).
+    // scripts/**는 dist 경로 require라 린트 밖(개발 도구 예외).
+    files: ['backend/src/**/*.ts', 'backend/test/**/*.ts', 'electron/src/**/*.ts', 'electron/test/**/*.ts'],
     languageOptions: { parser: tseslint.parser },
     rules: {
       'no-restricted-imports': [
@@ -40,8 +41,12 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/brokers/src/*', '!**/brokers/src/util', '!**/brokers/src/index', '!**/brokers/src/index.js', '**/brokers/src/*/**'],
-              message: '증권사 코드는 brokers/src(index)나 brokers/src/util로만 가져온다 — backend/brokers/CLAUDE.md',
+              group: ['**/brokers/src', '**/brokers/src/**', '**/brokers/dist', '**/brokers/dist/**', '@mystock/backend/dist/brokers/**'],
+              message: '증권사 코드는 @ultracat/korea-broker-api(또는 /util)로 가져온다 — backend/brokers/CLAUDE.md',
+            },
+            {
+              group: ['@ultracat/korea-broker-api/*', '!@ultracat/korea-broker-api/util'],
+              message: '증권사 패키지의 공개 입구는 패키지 이름과 /util뿐이다 — backend/brokers/CLAUDE.md',
             },
           ],
         },

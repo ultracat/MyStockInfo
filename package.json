@@ -47,7 +47,7 @@
     "check:ls": "npm run build:backend && electron scripts/ls-live-check.cjs",
     "check:db": "npm run build:backend && electron scripts/db-live-check.cjs",
     "typecheck:test": "tsc -p backend/tsconfig.test.json && tsc -p frontend/tsconfig.test.json && tsc -p electron/tsconfig.test.json",
-    "test:electron": "tsx --test \"electron/test/*.test.ts\""
+    "test:electron": "tsx --conditions=@ultracat/source --test \"electron/test/*.test.ts\""
   },
   "dependencies": {
     "adm-zip": "^0.6.1",

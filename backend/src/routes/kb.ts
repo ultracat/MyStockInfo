@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { fetchKbPortfolio, fetchKbTradeHistory, getKbLinkedAccountId, isKbConfigured } from '../../brokers/src';
+import { fetchKbPortfolio, fetchKbTradeHistory, getKbLinkedAccountId, isKbConfigured } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 import { replaceSnapshot } from '../db/holdingsStore';
 import { upsertTrades } from '../db/tradesStore';

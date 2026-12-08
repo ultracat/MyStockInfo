@@ -9,13 +9,11 @@
 // - 토큰은 앱과 같은 nh-token.json을 쓴다 — 유효한 토큰이 있으면 재사용하고, 없을 때만 새로 받는다
 //   (NH는 발급마다 보안 알림을 보낸다). 앱이 켜져 있어도 된다.
 // - backend/dist를 쓰므로 `npm run build:backend` 뒤에 돈다(check:nh 스크립트가 같이 한다).
-const path = require('node:path');
 const fs = require('node:fs');
 const { app } = require('electron');
 
 app.setName('@mystock/electron'); // electron/src/main.ts와 같은 이름 — 같은 userData·키체인 항목
-const DIST = path.join(__dirname, '..', 'backend', 'dist');
-const { RECORD, shapeRecorder } = require('./lib/live-check.cjs');
+const { RECORD, shapeRecorder, resolveBrokersDist } = require('./lib/live-check.cjs');
 
 const results = [];
 const log = (status, name, detail = '') => {
@@ -63,7 +61,7 @@ function reconcile(name, total, sum) {
 
 async function run() {
   // -- --record면 응답 모양(값 없음)을 nh-live.json에(scripts/lib/live-check.cjs shapeRecorder).
-  const recorder = RECORD ? shapeRecorder('nh', (p) => require(path.join(DIST, p)), log, today) : null;
+  const recorder = RECORD ? shapeRecorder('nh', (p) => require(resolveBrokersDist(p)), log, today) : null;
   try {
     await runChecks();
   } finally {
@@ -72,11 +70,11 @@ async function run() {
 }
 
 async function runChecks() {
-  require(path.join(DIST, 'src/brokerSetup.js')).ensureBrokersConfigured(); // 증권사 모듈에 자격증명·저장소 주입(브로커 모듈 require 전)
-  const c = require(path.join(DIST, 'brokers/src/nh/nhClient.js'));
-  const m = require(path.join(DIST, 'brokers/src/nh/nhMappers.js'));
-  const { nhAdapter } = require(path.join(DIST, 'brokers/src/nh/nhAdapter.js'));
-  const { getDataDir } = require(path.join(DIST, 'src/paths.js'));
+  require(resolveBrokersDist('src/brokerSetup.js')).ensureBrokersConfigured(); // 증권사 모듈에 자격증명·저장소 주입(브로커 모듈 require 전)
+  const c = require(resolveBrokersDist('brokers/src/nh/nhClient.js'));
+  const m = require(resolveBrokersDist('brokers/src/nh/nhMappers.js'));
+  const { nhAdapter } = require(resolveBrokersDist('brokers/src/nh/nhAdapter.js'));
+  const { getDataDir } = require(resolveBrokersDist('src/paths.js'));
 
   console.log('NH투자증권 Open API 실서버 점검 (조회 API만, 개인 데이터 미출력)\n');
 
@@ -87,7 +85,7 @@ async function runChecks() {
   }
   log('PASS', '자격증명', '저장돼 있음');
   // 토큰 파일은 키체인 봉투라(SecretJsonStore) 직접 JSON.parse하지 않는다.
-  const { SecretJsonStore } = require(path.join(DIST, 'src/secretJsonStore.js'));
+  const { SecretJsonStore } = require(resolveBrokersDist('src/secretJsonStore.js'));
   const readToken = () => new SecretJsonStore('nh-token.json', getDataDir()).read();
   const before = await readToken();
 
@@ -251,7 +249,7 @@ async function runChecks() {
 
     // 8-1) 입금 기준 원금(보유 종목 화면 카드) — 화면이 받는 요약을 그대로 만든다
     try {
-      const { getNhCashFlows } = require(path.join(DIST, 'src/cashFlows/nh.js'));
+      const { getNhCashFlows } = require(resolveBrokersDist('src/cashFlows/nh.js'));
       const flows = await getNhCashFlows({ forceRefresh: true });
       const mine = flows.find((f) => f.accountSeq === acct.id);
       if (!mine) log('FAIL', `${label} 입금 기준 원금 요약`, '이 계좌 요약이 없음');

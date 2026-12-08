@@ -1,7 +1,7 @@
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
 import type { BrokerId } from '../brokerIds';
-import { type HoldingPosition as BrokerHoldingPosition } from '../../brokers/src';
+import { type HoldingPosition as BrokerHoldingPosition } from '@ultracat/korea-broker-api';
 
 /** 저장소에 넣는 포지션 — 증권사 포지션에 CSV 가져오기 전용 `memo`를 더한 것(예: IRP 계좌의 "개인납입액"/"회사납입액" —
  *  같은 심볼이 한 계좌에 여러 행일 때 구분하는 자유 텍스트). 라이브 증권사 어댑터는 채우지 않는다. */

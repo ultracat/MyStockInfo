@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { redactText } from '../brokers/src/util';
+import { redactText } from '@ultracat/korea-broker-api/util';
 import express from 'express';
 import { ensureBrokersConfigured } from './brokerSetup';
 import cors from 'cors';

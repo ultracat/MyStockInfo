@@ -6,8 +6,8 @@
   "types": "dist/src/index.d.ts",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "test": "tsx --test \"test/*.test.ts\" \"brokers/test/*.test.ts\"",
-    "build": "tsc -p brokers/tsconfig.json && tsc -p tsconfig.json",
+    "test": "tsx --conditions=@ultracat/source --test \"test/*.test.ts\" \"brokers/test/*.test.ts\"",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build --workspace @ultracat/korea-broker-api && tsc -p tsconfig.json",
     "start": "node dist/src/index.js"
   },
   "dependencies": {

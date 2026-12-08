@@ -1,5 +1,5 @@
 import { getCachedStockName, cacheStockName } from './db/stockNames';
-import { displayNameOf, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '../brokers/src';
+import { displayNameOf, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
 
 const KR_SYMBOL_RE = /^\d{6}$/;
 

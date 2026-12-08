@@ -17,6 +17,7 @@ function distRequires(): Array<{ file: string; ref: string }> {
     const text = fs.readFileSync(path.join(SCRIPTS, f), 'utf8');
     for (const m of text.matchAll(/(?:requireDist|ctx\.require)\(\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
     for (const m of text.matchAll(/require\(\s*path\.join\(\s*DIST\s*,\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
+    for (const m of text.matchAll(/resolveBrokersDist\(\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
   }
   return out;
 }
@@ -41,4 +42,12 @@ test('모든 *-live-check.cjs가 증권사 모듈 설정(runLiveCheck 또는 bro
     return !text.includes('runLiveCheck(') && !text.includes('src/brokerSetup.js');
   });
   assert.deepEqual(bad, []);
+});
+
+test('점검 스크립트의 brokers/src/… 경로는 백엔드가 쓰는 패키지 사본(backend/brokers/dist)으로 해석된다', () => {
+  // 백엔드는 @ultracat/korea-broker-api(= backend/brokers/dist)를 쓴다. 점검 스크립트가 다른 사본을 부르면 모듈이 두 벌 생겨
+  // configureBrokers 설정이 갈린다(설정 안 된 사본에서 BrokersNotConfiguredError).
+  const { resolveBrokersDist } = require(path.join(SCRIPTS, 'lib', 'live-check.cjs')) as { resolveBrokersDist(rel: string): string };
+  assert.equal(resolveBrokersDist('brokers/src/kis/kisClient.js'), path.join(ROOT, 'backend', 'brokers', 'dist', 'kis', 'kisClient.js'));
+  assert.equal(resolveBrokersDist('src/brokerSetup.js'), path.join(ROOT, 'backend', 'dist', 'src', 'brokerSetup.js'));
 });

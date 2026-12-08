@@ -1,4 +1,4 @@
-import { fetchTossCashFlows, type TossAccountCashFlowsBase } from '../../brokers/src';
+import { fetchTossCashFlows, type TossAccountCashFlowsBase } from '@ultracat/korea-broker-api';
 import { listAccountLabels } from '../db/accountLabels';
 
 export interface TossAccountCashFlows extends TossAccountCashFlowsBase {

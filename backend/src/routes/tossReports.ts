@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { isTossConfigured } from '../../brokers/src';
+import { isTossConfigured } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 import { getTossCashFlows } from '../cashFlows/toss';
 

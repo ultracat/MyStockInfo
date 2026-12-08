@@ -1,4 +1,4 @@
-import { fetchTossDividendCandidates, toHeldShareClass, type DividendSyncKind } from '../../brokers/src';
+import { fetchTossDividendCandidates, toHeldShareClass, type DividendSyncKind } from '@ultracat/korea-broker-api';
 import { listDividends, replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import { listAccountLabels } from '../db/accountLabels';
 import { listHoldings } from '../db/holdingsStore';

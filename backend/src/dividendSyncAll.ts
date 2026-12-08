@@ -1,7 +1,7 @@
 // 배당 동기화 한 번(키가 있는 증권사 전부) — 배당금 화면(`POST /api/dividends/sync`)과 배당 입금 알림의 백그라운드 동기화(alerts.ts)가 같이 쓴다.
 // 증권사별로 따로 돌아 한쪽이 실패해도 나머지는 반영된다. 동기화 전후 기록을 비교해 **새로 생긴 배당 기록**을 돌려준다(알림용) —
 // 같은 내용의 기록은 id를 이어받으므로(replaceSyncedDividends) id가 처음 보이는 것만 새 기록이다.
-import { isTossConfigured, isKisConfigured, isNhConfigured, isKiwoomConfigured, isLsConfigured, isDbConfigured } from '../brokers/src';
+import { isTossConfigured, isKisConfigured, isNhConfigured, isKiwoomConfigured, isLsConfigured, isDbConfigured } from '@ultracat/korea-broker-api';
 import { syncTossDividends } from './dividendSync/toss';
 import { syncKisDividends } from './dividendSync/kis';
 import { syncNhDividends } from './dividendSync/nh';

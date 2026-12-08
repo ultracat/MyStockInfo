@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
 import { resolveUsdKrwRate } from '../exchangeRateResolver';
-import { type MonthlyClosePrice } from '../../brokers/src';
+import { type MonthlyClosePrice } from '@ultracat/korea-broker-api';
 import { fetchTossMonthlyClosePrices } from '../tossMonthlyClose';
 import { fetchEximbankMonthlyAvgUsdKrwRate } from '../fx/eximbankClient';
 import { getActiveWarnings, getIndexMonthlyCloses, getMarketStatus, getSectorsFor } from '../marketInsights';

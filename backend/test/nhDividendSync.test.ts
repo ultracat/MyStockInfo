@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
-import { setNhMaxPagesForTest } from '../brokers/src';
+import { setNhMaxPagesForTest } from '@ultracat/korea-broker-api';
 import { syncNhDividends } from '../src/dividendSync/nh';
 import { listDividends } from '../src/db/dividends';
 

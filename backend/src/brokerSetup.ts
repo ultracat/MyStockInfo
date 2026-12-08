@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { configureBrokers, isBrokersConfigured } from '../brokers/src';
+import { configureBrokers, isBrokersConfigured } from '@ultracat/korea-broker-api';
 import { getCredentialFields, hasCredential } from './credentials';
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';

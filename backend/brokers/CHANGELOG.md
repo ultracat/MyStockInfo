@@ -1,0 +1,13 @@
+# 변경 기록
+
+이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
+
+## 0.1.0
+
+첫 공개 배포.
+
+- 토스증권·한국투자증권(국내·미국)·NH투자증권·키움증권·LS증권·DB증권·KB증권 Open API 클라이언트와 공통 어댑터(`BrokerAdapter`)·`configureBrokers` 주입
+- 두 입구 `@ultracat/korea-broker-api`·`@ultracat/korea-broker-api/util`
+- 토큰 저장소 `createEncryptedFileStore`(AES-256-GCM)·`createPlainFileStore`(평문, 테스트·개발용)
+- 실서버 점검 도구 `npm run check:<증권사>`(저장소 안 개발 도구, npm 패키지에는 없음)
+- 런타임 의존성 0개, Node 22 이상

@@ -1,4 +1,4 @@
-import { fetchNhDividendCandidates, type DividendSyncKind } from '../../brokers/src';
+import { fetchNhDividendCandidates, type DividendSyncKind } from '@ultracat/korea-broker-api';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 

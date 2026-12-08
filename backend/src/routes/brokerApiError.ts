@@ -1,6 +1,6 @@
 import type { Response } from 'express';
-import { isBrokerApiError } from '../../brokers/src';
-import { redactText } from '../../brokers/src/util';
+import { isBrokerApiError } from '@ultracat/korea-broker-api';
+import { redactText } from '@ultracat/korea-broker-api/util';
 
 /** 증권사 어댑터 라우트 공용: 오류를 HTTP 응답으로 바꾼다. 증권사 모듈(brokers)은 Express를 모르게 두려고 앱 쪽에 있다(2026-12-08). */
 export function handleBrokerApiError(err: unknown, res: Response): void {

@@ -1,0 +1,87 @@
+# 푸시·PR마다 빌드(타입 검사 포함)·린트·테스트 타입 검사·테스트·의존성 취약점·비밀값 검사.
+# - 외부 기여자 PR은 저장소 설정상 Actions 실행 전에 소유자 승인이 필요하다(비밀값은 이 워크플로에 없다).
+# - Node는 지원 범위(package.json engines `>=22`)의 두 LTS(22·24).
+# - 외부 액션은 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다).
+# ※ 이 저장소를 다른 저장소 안에 하위 폴더로 넣으면(.github가 루트가 아니라서) GitHub이 이 워크플로를 실행하지 않는다.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: 빌드(타입 검사 포함)
+        run: npm run build
+
+      # 비동기 실수(await 누락·Promise를 조건에 쓰기) — eslint.config.mjs.
+      - name: 린트
+        run: npm run lint
+
+      # 테스트 파일 타입 검사 — 빌드는 src만 보고 tsx --test는 타입을 지우기만 한다.
+      - name: 테스트 타입 검사
+        run: npm run typecheck:test
+
+      # 가짜 서버로 도는 자동 테스트(실키 없음).
+      - name: 테스트
+        run: npm test
+
+      # 런타임 의존성은 0개지만, 생기면 바로 걸리게 둔다.
+      - name: 의존성 취약점(npm audit)
+        run: npm audit --omit=dev --audit-level=high
+
+      # 명세 타입(*.gen.ts)이 저장된 스냅샷(spec/snapshots)과 맞는지 — 손으로 고쳤거나 다시 만들지 않았으면 실패. 네트워크 없음.
+      # 최신 공식 명세와의 비교는 spec-watch.yml(주 1회).
+      - name: 명세 타입 생성물 확인
+        run: |
+          npm run spec:types
+          git diff --exit-code -- 'src/*/*.gen.ts' 'src/*.gen.ts'
+
+      # KIS API 검증 묶음(네트워크 없이) — 쓰는 TR이 감시 목록·공식 예제에 다 있는지, 실제 응답 기록과 공식 예제 대조, 생성 타입이 최신인지.
+      - name: KIS API 검증 묶음
+        run: npm run kis:verify -- --offline
+
+  # 비밀값(API 키·토큰 모양) 검사 — 이력 전체. 설정·허용 목록은 .gitleaks.toml(가짜 값만 허용).
+  # 바이너리는 공식 릴리스를 버전·SHA-256으로 고정해 받는다.
+  # ⚠ gitleaks는 실제 계좌번호·보유 종목 같은 개인 정보는 못 찾는다 — 예시값은 항상 가짜로.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 이력 전체를 검사한다
+      - name: gitleaks 설치(버전·체크섬 고정)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: 비밀값 검사(이력 전체)
+        run: ./gitleaks git --no-banner --redact --exit-code 1 .

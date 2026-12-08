@@ -77,6 +77,7 @@
 
 ```
 backend/    Express 서버 — 증권사 API 호출, 자격증명 암호화 저장, 로컬 저장소
+  brokers/  증권사 Open API 연동 — 공개 npm 패키지 @ultracat/korea-broker-api(MIT, git subtree로 동기화)
 frontend/   React + Vite 화면 (pages/ 화면, pages/<화면>/ 카드·훅, calc/ 계산 + test/)
 electron/   Electron 메인 프로세스 — backend를 같은 프로세스에서 구동
 doc/        사용자 매뉴얼과 스크린샷
@@ -86,6 +87,7 @@ doc/        사용자 매뉴얼과 스크린샷
   백엔드는 `127.0.0.1`에서만, 실행마다 다른 API 토큰으로만 받습니다.
 - **새 증권사 추가**: `BrokerAdapter`(`backend/brokers/src/types.ts`) 구현 → `registry.ts` 등록 → `credentialFields.ts`에 키 필드 선언. 증권사 코드는 앱 코드를 import하지 않는 독립 폴더 — 절차·경계 규칙은 `backend/brokers/CLAUDE.md`.
   CSV로만 지원하려면 `knownBrokers.ts`에 `hasApiIntegration: false` 한 줄.
+  증권사 코드를 고친 커밋은 머지 후 `npm run brokers:push`로 라이브러리 저장소에도 보냅니다(커밋 메시지도 공개되니 실데이터를 쓰지 마세요). 라이브러리 쪽 변경은 `npm run brokers:pull`.
 - 설계 이유·함정·증권사 API 세부(TR 코드 등)는 각 폴더의 `CLAUDE.md`(= `AGENTS.md`, 지도와 함정)와 같은 폴더 `notes/`(상세)에 있습니다.
 
 ### 실행·검사
@@ -109,8 +111,8 @@ npm run kis:verify       # 한국투자증권: 공식 예제·실제 응답 기�
   Ubuntu 23.10 이후는 처음 한 번 Electron 샌드박스용 AppArmor 설정(`scripts/setup-linux-sandbox.sh`, sudo)을 묻습니다.
   Linux에선 독·Alt+Tab에 로고가 보이게 사용자 폴더에 아이콘도 깝니다(`scripts/setup-linux-desktop.sh`, sudo 불필요).
 - `npm run dev` 중엔 백엔드를 고치면 저절로 다시 빌드하고 Electron을 다시 띄우고, 프론트엔드는 바로 반영됩니다.
-- push·PR마다 GitHub Actions가 빌드 → 린트 → 테스트를 돌리고, 매주 증권사 공식 명세(토스·NH·키움·KB·LS·DB·한국투자증권 예제)를 점검해
-  바뀌었으면 갱신본과 확인 결과를 담은 PR을 자동으로 엽니다.
+- push·PR마다 GitHub Actions가 빌드 → 린트 → 테스트를 돌립니다. 증권사 공식 명세(토스·NH·키움·KB·LS·DB·한국투자증권 예제)는 라이브러리 저장소가
+  매주 점검해 바뀌었으면 갱신 PR을 열고, MyStock은 `npm run brokers:pull`로 받습니다.
 - `check:toss`는 앱의 토큰을 끊으므로 **앱을 닫고** 실행하세요. 점검 결과에 계좌번호·금액은 나오지 않습니다.
 - 데이터는 설치본과 dev가 같은 폴더를 씁니다: macOS `~/Library/Application Support/@mystock/electron/data/`,
   Windows `%APPDATA%\@mystock\electron\data\`, Linux `~/.config/@mystock/electron/data/`.
@@ -119,7 +121,7 @@ npm run kis:verify       # 한국투자증권: 공식 예제·실제 응답 기�
 
 - 로컬 빌드: `npm run package:mac` / `package:linux` / `package:win` → `release/`. Apple Silicon 맥에선 Windows·Linux를 못 만들어 정식 배포는 GitHub Actions로 합니다.
 - 릴리스: `version.json` 버전 올리기 + `CHANGELOG.md` 새 절 → main push → `npm run release:tag` → `npm run release:build`(초안 릴리스) →
-  확인 후 `gh release edit vX.Y.Z --draft=false --latest`. 자세한 절차는 `electron/notes/릴리스.md`.
+  확인 후 `gh release edit vX.Y.Z --draft=false --latest`. 자세한 절차는 `electron/notes/릴리스.md`. `release:tag` 전에 증권사 패키지 관문(`brokers:release-check`)이 돌아, `backend/brokers`가 라이브러리 main·npm 배포본과 다르면 멈춥니다.
 - 빌드에 넣는 비밀값은 없습니다(외부 서비스 키는 사용자가 설정에서 입력).
 - 로고 원본은 `build/icon.svg` 하나 — `npm run generate:icons`로 OS별 아이콘을 만듭니다.
   (흰 **M**은 My Stock이자 오르내리는 주가 선, 초록 점은 정보를 뜻하는 **i**.)
@@ -140,5 +142,7 @@ MyStock은 **이중 라이선스**로 배포됩니다.
 
 기여는 fork → Pull Request로 받으며, 기여 코드도 두 라이선스로 배포할 수 있도록
 [기여자 라이선스 동의서(CLA)](CLA.md)에 동의해 주셔야 합니다 — [CONTRIBUTING.md](CONTRIBUTING.md) 참고.
+
+단, `backend/brokers/`(증권사 연동 라이브러리 [@ultracat/korea-broker-api](https://github.com/ultracat/korea-broker-api))는 **MIT 라이선스**입니다([backend/brokers/LICENSE](backend/brokers/LICENSE)). 그 폴더의 증권사 공식 명세 사본은 MIT 대상이 아니며 권리는 각 증권사에 있습니다([NOTICE](backend/brokers/NOTICE)). 이 폴더에 대한 기여는 라이브러리 저장소로 보내 주세요.
 
 Copyright © 2026 ChangWoo Lee

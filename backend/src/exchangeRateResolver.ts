@@ -1,4 +1,4 @@
-import { fetchTossExchangeRate, isTossConfigured, type ExchangeRate } from '../brokers/src';
+import { fetchTossExchangeRate, isTossConfigured, type ExchangeRate } from '@ultracat/korea-broker-api';
 import { fetchEximbankUsdKrwRate, isEximbankConfigured } from './fx/eximbankClient';
 
 export interface ResolvedExchangeRate extends ExchangeRate {

@@ -1,5 +1,21 @@
 {
-  "extends": "../tsconfig.json",
-  "compilerOptions": { "rootDir": "src", "noEmit": true, "types": ["node"] },
+  // 패키지 빌드(dist) — 바깥 tsconfig를 상속하지 않는다(라이브러리 저장소 루트에서도 그대로 돈다).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true,
+    // 배포물(dist)에 주석을 남기지 않는다. 주석은 소스에만, 예시값은 항상 가짜로.
+    "removeComments": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true
+  },
   "include": ["src"]
 }

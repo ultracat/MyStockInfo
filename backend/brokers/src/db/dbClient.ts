@@ -26,7 +26,7 @@ import type { DbRequests, DbResponses } from './dbSpec.gen';
 const BASE_URL = 'https://openapi.dbsec.co.kr:8443';
 const MAX_PAGES = 200;
 
-/** 이 앱이 부르는 TR — 경로·TR별 초당 건수는 포털 명세(watch.json db.trs) 그대로. */
+/** 이 패키지가 부르는 TR — 경로·TR별 초당 건수는 포털 명세(watch.json db.trs) 그대로. */
 const TRS = {
   CSPAQ03420: { path: '/api/v1/trading/kr-stock/inquiry/balance', tps: 2 },
   CDPCQ00100: { path: '/api/v1/trading/kr-stock/inquiry/acnt-deposit', tps: 1 },

@@ -3,6 +3,12 @@
 MyStock의 버전별 변경 사항입니다. 설치 파일은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 받습니다.
 기능별 사용법은 [사용자 매뉴얼](doc/user-manual.md)을 참고하세요.
 
+## 다음 버전 (미배포)
+
+- 개발: 증권사 연동 코드(`backend/brokers/`)를 공개 npm 패키지 **`@ultracat/korea-broker-api`**(MIT, 저장소 ultracat/korea-broker-api)로 분리했습니다 — 앱은 같은 소스를 workspace로 빌드하고, 두 저장소는 `git subtree`로 양방향 동기화합니다(`npm run brokers:sync-status|push|pull`). 앱 동작은 바뀌지 않습니다.
+- 개발: 릴리스 전에 증권사 패키지 관문(`npm run brokers:release-check`)을 거칩니다 — 라이브러리 main과 같은 소스인지, 그 버전이 npm에 배포됐는지, 소스 빌드 결과가 배포본과 같은지.
+- 개발: 실서버 점검 본체가 패키지로 옮겨 가 패키지 저장소에서도 단독으로 돌릴 수 있습니다(`check:*`는 그대로).
+
 ## v1.6.3 — 2026-12-01
 
 - **Linux `.deb` 설치 파일 추가**: Ubuntu 23.10 이후(24.04 포함)에서 AppImage가 샌드박스 오류("SUID sandbox helper ...")로 바로 꺼지던 것 —

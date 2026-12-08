@@ -1,5 +1,5 @@
 import type { BrokerId } from './brokerIds';
-import { type DividendSyncKind } from '../brokers/src';
+import { type DividendSyncKind } from '@ultracat/korea-broker-api';
 
 export type { DividendSyncKind };
 

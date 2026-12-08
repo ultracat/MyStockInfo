@@ -1,5 +1,5 @@
 import { KNOWN_BROKERS } from './knownBrokers';
-import { getKbLinkedAccountId, isKbConfigured, isTossConfigured, isKisConfigured, isNhConfigured, isKiwoomConfigured, isLsConfigured, isDbConfigured } from '../brokers/src';
+import { getKbLinkedAccountId, isKbConfigured, isTossConfigured, isKisConfigured, isNhConfigured, isKiwoomConfigured, isLsConfigured, isDbConfigured } from '@ultracat/korea-broker-api';
 import type { BrokerId } from './brokerIds';
 
 /** holdings.json/trades.json의 행은 두 종류다 — (1) 실시간 조회(write-through)와

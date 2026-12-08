@@ -46,7 +46,7 @@ export async function fetchTossHoldings(
         console.error('[toss] Unexpected /api/v1/holdings response shape:', shapeForLog(raw));
         throw new Error(
           '토스증권 보유 종목 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했으니 ' +
-            '확인 후 backend/brokers/src/toss/tossClient.ts의 TossHoldingsOverviewResponse 매핑을 맞춰주세요.'
+            '확인 후 toss/tossClient.ts의 TossHoldingsOverviewResponse 매핑을 맞춰주세요.'
         );
       }
 

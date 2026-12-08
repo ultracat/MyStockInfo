@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
-import { fetchKisEtfComponents, fetchKisEtfPrice, fetchKisFinancialRatio, fetchKisStockValuation, fetchKisInvestOpinion, fetchKisNewsTitles, fetchKisOverseasPeriodProfit, fetchKisPeriodTradeProfit, getKisAccountId, isKisConfigured, withCache } from '../../brokers/src';
+import { fetchKisEtfComponents, fetchKisEtfPrice, fetchKisFinancialRatio, fetchKisStockValuation, fetchKisInvestOpinion, fetchKisNewsTitles, fetchKisOverseasPeriodProfit, fetchKisPeriodTradeProfit, getKisAccountId, isKisConfigured, withCache } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
-import { kstToday } from '../../brokers/src/util';
+import { kstToday } from '@ultracat/korea-broker-api/util';
 
 export const kisReportsRouter = Router();
 

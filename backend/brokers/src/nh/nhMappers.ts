@@ -1,7 +1,7 @@
 import type { NhRow } from './nhClient';
 import type { HoldingPosition, TradeRecord } from '../types';
 
-// NH 응답 → 앱 공통 모양. 네트워크·자격증명과 무관한 순수 함수라 테스트(backend/test/nhMappers.test.ts)가 직접 부른다.
+// NH 응답 → 패키지 공통 모양. 네트워크·자격증명과 무관한 순수 함수라 테스트(test/nhMappers.test.ts)가 직접 부른다.
 // 필드 뜻은 www.nhplug.com/openapi-docs/{krstock,gbstock,common}/openapi.json 명세 그대로다.
 
 /** 명세 타입은 number지만 문자열(앞자리 0·쉼표·부호 포함)로 와도 읽는다. 못 읽으면 0. */
@@ -34,7 +34,7 @@ export function nhDomesticSymbol(v: unknown): string {
   return /^A[0-9A-Z]{6}$/.test(s) ? s.slice(1) : s;
 }
 
-/** 국내 잔고 `Output_1` 한 줄. 수익률 `pft_rt`는 퍼센트 숫자라 100으로 나눈다(앱 관례: 소수 비율).
+/** 국내 잔고 `Output_1` 한 줄. 수익률 `pft_rt`는 퍼센트 숫자라 100으로 나눈다(이 패키지의 관례: 소수 비율).
  *  매입금액 필드가 따로 없어 평가금액 − 평가손익으로 구한다(증권사가 계산한 두 값의 차라 수수료 처리도 증권사 기준). */
 export function mapNhDomesticPosition(r: NhRow<'/krstock/inquiry/v1/balance', 'Output_1'>): HoldingPosition {
   const quantity = nhNum(r.itg_bnc_qty);
@@ -57,7 +57,7 @@ export function mapNhDomesticPosition(r: NhRow<'/krstock/inquiry/v1/balance', 'O
   };
 }
 
-/** 해외 잔고 `Output_1` 한 줄(미국·USD). 외화(`fc_*`) 필드만 쓴다 — 원화 환산은 앱이 환율로 따로 한다. */
+/** 해외 잔고 `Output_1` 한 줄(미국·USD). 외화(`fc_*`) 필드만 쓴다 — 원화 환산은 쓰는 쪽이 환율로 따로 한다. */
 export function mapNhOverseasPosition(r: NhRow<'/gbstock/inquiry/v1/balance', 'Output_1'>): HoldingPosition {
   const avg = nhNum(r.fc_avg_phs_pr) || nhNum(r.fc_phs_uit_pr);
   return {

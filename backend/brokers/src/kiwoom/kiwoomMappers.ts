@@ -2,7 +2,7 @@ import type { KiwoomListRow, KiwoomTxnRow } from './kiwoomClient';
 import type { HoldingPosition, TradeRecord } from '../types';
 import { monthRows, type CashFlowSummary, type CashFlowYear } from '../toss/tossCashFlows';
 
-// 키움 응답 → 앱 공통 모양. 순수 함수라 테스트(backend/test/kiwoomMappers.test.ts)가 공식 명세의 응답 예시로 직접 부른다.
+// 키움 응답 → 패키지 공통 모양. 순수 함수라 테스트(test/kiwoomClient.test.ts)가 공식 명세의 응답 예시로 직접 부른다.
 // ⚠ 실키 미검증 — 필드 뜻은 kiwoom_api_spec.json 그대로, "⚠ 가정"으로 표시한 곳은 명세에 없는 해석이다.
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());

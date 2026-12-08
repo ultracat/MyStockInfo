@@ -126,7 +126,7 @@ const isCancel = (r: LedgerRow) => /취소|정정/.test(`${xStr(r.SmryNm)} ${xSt
 
 /**
  * 매매(QryTp 3) 줄 → 체결. ⚠ 가정(적요 값 목록이 명세에 없음): 적요(`SmryNm`)에 "매수"/"매도". id = `<브로커>-<거래일>-<거래번호>`.
- * 외화 줄(`CrcyCode` USD)은 외화 거래금액(`FcurrTrdAmt`, 없으면 `FcurrAmt`) ÷ 수량을 단가로. 그 밖의 통화는 뺀다(앱 통화 모델이 KRW/USD).
+ * 외화 줄(`CrcyCode` USD)은 외화 거래금액(`FcurrTrdAmt`, 없으면 `FcurrAmt`) ÷ 수량을 단가로. 그 밖의 통화는 뺀다(이 패키지의 통화 모델이 KRW/USD).
  * 해외 종목번호는 회사마다 형식이 달라(ISIN·심볼) `overseasSymbol`로 바꾼다.
  */
 export function mapLedgerTrades(rows: LedgerRow[], prefix: string, overseasSymbol: (raw: string) => string = (s) => s): TradeRecord[] {

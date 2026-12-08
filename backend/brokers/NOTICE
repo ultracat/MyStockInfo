@@ -1,0 +1,43 @@
+The code in this repository is licensed under the MIT License (see LICENSE).
+However, the materials listed below are excerpts from each broker's official
+documentation and specifications. They are NOT covered by the MIT License,
+and all rights to them belong to the respective brokerage firms:
+
+  - spec/snapshots/ — snapshots excerpted from official OpenAPI specs and
+    documentation (Toss Securities, Korea Investment & Securities, NH
+    Investment & Securities, Kiwoom
+    Securities, LS Securities, DB Securities, KB Securities, etc.) and
+    recordings of response shapes (*-live.json, no values — field names and
+    structure only)
+  - spec/kis-catalog.json — excerpts from examples in the Korea Investment &
+    Securities (KIS) koreainvestment/open-trading-api repository (that
+    repository has no license stated)
+  - test/fixtures/*-spec-examples.json — example response values from official
+    documentation
+
+These materials are used only for specification-change watching and tests;
+they are not included in the npm package (only dist is published).
+
+Generated files src/**/*Spec.gen.ts and liveFields.gen.ts are types produced
+mechanically from the specifications above.
+
+This package is not an official product of any brokerage firm and is not
+affiliated with any brokerage firm.
+
+---
+
+이 저장소의 코드는 MIT 라이선스(LICENSE)를 따릅니다. 단 아래 자료는 각
+증권사의 공식 문서·명세에서 발췌한 것으로 MIT 대상이 아니며, 권리는 각
+증권사에 있습니다:
+
+  - spec/snapshots/ — 증권사 공식 OpenAPI·문서 발췌 스냅샷(토스증권·
+    한국투자증권·NH투자증권·키움증권·LS증권·DB증권·KB증권 등)과 응답 모양 기록
+    (*-live.json — 값 없이 필드 이름·형태만)
+  - spec/kis-catalog.json — 한국투자증권 koreainvestment/open-trading-api
+    저장소 예제에서 발췌(그 저장소에는 라이선스가 명시돼 있지 않음)
+  - test/fixtures/*-spec-examples.json — 공식 문서의 응답 예시값
+
+이 자료는 명세 변경 감시와 테스트에만 쓰이며 npm 패키지( dist만 배포)에는
+들어가지 않습니다. 생성 파일 src/**/*Spec.gen.ts·liveFields.gen.ts는 위
+명세에서 기계적으로 만든 타입입니다. 이 패키지는 각 증권사의 공식 제품이
+아니며 증권사와 제휴 관계가 없습니다.

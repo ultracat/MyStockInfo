@@ -6,16 +6,15 @@ export interface CredentialFieldSpec {
   secret: boolean;
   placeholder?: string;
   /** "이 필드가 계좌 정보다" 표시 — appKey/Client ID 같은 비밀 아닌 다른 필드와
-   *  구분해서, Settings.tsx의 "증권사 연동 상태" 표가 API 키 문자열까지 노출하지
-   *  않고 계좌번호류만 골라 보여주게 한다(routes/settings.ts의 credential-info). */
+   *  구분해서, 쓰는 쪽이 연동 상태를 보여 줄 때 API 키 문자열까지 노출하지 않고
+   *  계좌번호류만 골라 보여 줄 수 있게. */
   kind?: 'account';
 }
 
 /**
- * What Settings needs to ask for, per broker — drives both the dynamic
- * form on the frontend and backend validation. Add a broker here (and to
- * brokers/registry.ts) to wire up a new integration's credential intake
- * without touching the settings route or the Settings page.
+ * The credentials each broker needs — callers can build an input form and
+ * validate input from this alone. Add a broker here (and to registry.ts) and
+ * callers that render these fields need no change.
  */
 export const CREDENTIAL_FIELDS: Record<ApiBrokerId, CredentialFieldSpec[]> = {
   toss: [
@@ -56,8 +55,8 @@ export const CREDENTIAL_FIELDS: Record<ApiBrokerId, CredentialFieldSpec[]> = {
     { key: 'appSecret', label: 'appSecret', secret: true },
     // KB Open API는 appKey/appSecret 자체가 계좌 하나에 이미 고정 바인딩되고
     // (계좌 목록 조회 API가 없음), 그 계좌번호를 API가 알려주지도 않는다 — 그래서
-    // 이건 KB에 실제로 보내는 값이 아니라, "이 자격증명이 어느 로컬 accountId로
-    // 동기화될지"를 로컬에서만 쓰는 값이다(routes/kb.ts 참고).
+    // 이건 KB에 실제로 보내는 값이 아니라, 쓰는 쪽이 "이 자격증명이 어느 계좌인지"
+    // 붙이는 라벨이다(kbClient.ts의 getKbLinkedAccountId).
     { key: 'accountId', label: '계좌번호 (API 연동된 계좌)', secret: false, placeholder: '123-45-678901', kind: 'account' },
   ],
 };

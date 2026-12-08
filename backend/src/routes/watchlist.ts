@@ -3,8 +3,8 @@ import { asyncRoute } from './asyncRoute';
 import { listWatchlist, removeWatchlistEntry, setWatchlistMemo, upsertWatchlistEntry } from '../db/watchlist';
 import { getCachedStockName } from '../db/stockNames';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
-import { fetchTossDailyCandles, fetchTossPreviousClose, fetchTossPrices, isTossConfigured, fetchKisDomesticBasePrice, fetchKisOverseasPriceDetail, isKisConfigured } from '../../brokers/src';
-import { redactText } from '../../brokers/src/util';
+import { fetchTossDailyCandles, fetchTossPreviousClose, fetchTossPrices, isTossConfigured, fetchKisDomesticBasePrice, fetchKisOverseasPriceDetail, isKisConfigured } from '@ultracat/korea-broker-api';
+import { redactText } from '@ultracat/korea-broker-api/util';
 import { getSymbolDividends } from '../upcomingDividends';
 
 export const watchlistRouter = Router();

@@ -1,4 +1,4 @@
-import { fetchTossLatestMonthlyCloses, fetchTossMonthlyClosesBack, monthsAgo, toMonthlyList, type MonthlyClosePrice, type MonthlyCloseMap, isTossConfigured, type FetchOpts } from '../brokers/src';
+import { fetchTossLatestMonthlyCloses, fetchTossMonthlyClosesBack, monthsAgo, toMonthlyList, type MonthlyClosePrice, type MonthlyCloseMap, isTossConfigured, type FetchOpts } from '@ultracat/korea-broker-api';
 import { getCachedCloses, setCachedCloses, type CachedSymbolCloses } from './db/monthlyCloseCache';
 
 export type { MonthlyClosePrice };

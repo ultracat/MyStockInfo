@@ -3,7 +3,7 @@
     "schemas": {}
   },
   "info": {
-    "title": "NH Investment & Securities Open API (MyStock 사용분)",
+    "title": "NH Investment & Securities Open API (used by korea-broker-api)",
     "version": "{\"common\":\"v1\",\"krstock\":\"v1\",\"gbstock\":\"v1\"}"
   },
   "openapi": "3.0.3",

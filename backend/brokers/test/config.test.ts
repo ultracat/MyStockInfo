@@ -10,7 +10,7 @@ import {
 } from '../src/config';
 import { invalidateBrokerTokens } from '../src/tokenManager';
 
-// 앱 코드(backend/src)를 import하지 않는다 — 메모리 deps로만 확인한다.
+// 패키지 밖의 코드를 import하지 않는다 — 메모리 deps로만 확인한다.
 afterEach(() => resetBrokersConfigForTest());
 
 function memoryDeps(removed: string[]): BrokerDeps {

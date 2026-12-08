@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { redactLogLine } from '../src/redact';
 
-// 백엔드 dist(@mystock/backend/dist/brokers/src/util)를 쓰므로 먼저 `npm run build:backend`가 돼 있어야 한다(루트 npm test는 CI에서 build 뒤에 돈다).
+// 증권사 패키지(@ultracat/korea-broker-api/util)를 쓴다 — 테스트는 개발용 조건(@ultracat/source)으로 소스를 본다.
 
 test('redactLogLine: 홈 폴더를 ~로 바꾼다', () => {
   assert.equal(redactLogLine('열기 실패: /Users/someone/Library/x.json', '/Users/someone'), '열기 실패: ~/Library/x.json');

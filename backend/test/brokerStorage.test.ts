@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fetchKbPortfolio, getAdapter, resetBrokersConfigForTest, type ApiBrokerId } from '../brokers/src';
+import { fetchKbPortfolio, getAdapter, resetBrokersConfigForTest, type ApiBrokerId } from '@ultracat/korea-broker-api';
 import { setCredentialFields } from '../src/credentials';
 import { SecretJsonStore } from '../src/secretJsonStore';
 

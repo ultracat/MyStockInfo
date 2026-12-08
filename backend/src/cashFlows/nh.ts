@@ -1,4 +1,4 @@
-import { fetchNhCashFlows, type NhAccountCashFlowsBase, type FetchOpts } from '../../brokers/src';
+import { fetchNhCashFlows, type NhAccountCashFlowsBase, type FetchOpts } from '@ultracat/korea-broker-api';
 import { listAccountLabels } from '../db/accountLabels';
 
 export interface NhAccountCashFlows extends NhAccountCashFlowsBase {

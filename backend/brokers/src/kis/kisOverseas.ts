@@ -9,7 +9,7 @@ import { kstToday } from '../util/kstDate';
 import { asRows } from './kisStockDetail';
 // ---------------------------------------------------------------- 해외주식(미국, 계좌)
 // 공식 예제 examples_llm/overseas_stock/{inquire_present_balance,inquire_ccnl,inquire_period_profit}(2026-11-09 확인).
-// **미국(USD)만** 다룬다 — 이 앱의 통화 모델이 KRW/USD뿐이라 홍콩·중국·일본·베트남은 넣지 않는다.
+// **미국(USD)만** 다룬다 — 이 패키지의 통화 모델이 KRW/USD뿐이라 홍콩·중국·일본·베트남은 넣지 않는다.
 // ⚠ 실데이터 검증 전: 연동 계좌에 해외 보유·거래가 없어(2026-11-09) 요청 형식(rt_cd 0, 빈 결과)까지만 확인했다.
 // 필드 매핑은 공식 예제의 COLUMN_MAPPING 그대로다 — 해외 거래가 생기면 화면 숫자를 증권사 앱과 대조할 것.
 
@@ -153,7 +153,7 @@ export async function fetchKisOverseasTrades(from: string, to: string, opts: Fet
 }
 
 /** 해외주식 기간손익(`TTTS3039R`, 미국 `NASD`, **원화 기준** `WCRC_FRCR_DVSN_CD=02`) — 매도 한 줄씩. 실현손익 화면의
- *  공식 값 비교용(앱 추정치도 원화라 바로 비교된다). `ovrs_rlzt_pfls_amt`는 제비용 차감 손익. */
+ *  공식 값 비교용(쓰는 쪽 추정치도 원화라 바로 비교된다). `ovrs_rlzt_pfls_amt`는 제비용 차감 손익. */
 export async function fetchKisOverseasPeriodProfit(from: string, to: string): Promise<KisRow<'TTTS3039R', 'output1'>[]> {
   const creds = await requireCredentials();
   const { rows } = await fetchAllPages200(
@@ -241,7 +241,7 @@ async function fetchKisOverseasPeriodRightsFor(
   return rows;
 }
 
-/** 종목 → 맞는 상품유형코드(못 찾았으면 null). 앱이 종목의 거래소를 모르므로 512→513→529 순서로 찾아 저장한다. */
+/** 종목 → 맞는 상품유형코드(못 찾았으면 null). 종목의 거래소를 모르므로 512→513→529 순서로 찾아 저장한다. */
 interface StoredOverseasProductTypes {
   [symbol: string]: { code: string | null; checkedOn: string };
 }

@@ -8,7 +8,7 @@ useMemoryBrokers();
 
 // NH 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(경로·헤더·Input_0)은 www.nhplug.com 명세, 응답은 명세 필드명으로 지은 가짜 값이다.
-// 실서버 대상 점검은 scripts/nh-live-check.cjs(`npm run check:nh`).
+// 실서버 대상 점검은 `npm run check:nh`.
 
 const LIVE = '11111111101';
 const AGENT = '22222222202';
@@ -237,7 +237,7 @@ test('해외 잔고가 실패해도 국내 보유는 보여준다', async () => 
   const p = await nhAdapter.getPortfolio(LIVE, { forceRefresh: true });
   assert.equal(p.cashBalanceKrw, 1000);
   assert.equal(p.cashBalanceUsd, null);
-  assert.deepEqual(p.failedMarkets, ['US'], '부분 결과 표시 — write-through가 저장된 미국 행을 지우지 않게');
+  assert.deepEqual(p.failedMarkets, ['US'], '부분 결과 표시 — 저장하는 쪽이 미국 행을 지우지 않게');
 });
 
 test('매매내역: 국내(종합거래내역 매매)와 미국(일별거래내역 매수·매도)을 요청 코드대로 받아 합친다', async () => {

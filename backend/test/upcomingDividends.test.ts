@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends } from '../src/upcomingDividends';
 import type { UpcomingDividend } from '../src/upcomingDividends';
-import { type KisOverseasIceRight, type KisOverseasPeriodRight } from '../brokers/src';
+import { type KisOverseasIceRight, type KisOverseasPeriodRight } from '@ultracat/korea-broker-api';
 
 // 예탁원 배당일정(HHKDB669102C0) 행 — 기준일은 YYYYMMDD, 지급일은 YYYY/MM/DD로 온다(2026-11-10 실측). 값은 지어낸 것.
 const row = (record: string, per: number, pay = '') => ({ record_date: record, per_sto_divi_amt: String(per), divi_pay_dt: pay });

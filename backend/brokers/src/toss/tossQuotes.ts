@@ -53,8 +53,8 @@ type RawTossStockInfo = components['schemas']['StockInfo'];
  * 종목 기본 정보 조회 (`GET /api/v1/stocks`, `STOCK` group) — not
  * account-scoped, works for both KR (e.g. "005930") and US (e.g. "AAPL")
  * symbols in the same call, up to 200 comma-separated per request per docs.
- * Used to auto-resolve a dividend record's 종목명 from its 종목코드 (see
- * routes/stockInfo.ts) instead of asking the user to type it.
+ * Useful for filling in a 종목명 from its 종목코드 instead of asking the user
+ * to type it.
  */
 export async function fetchTossStockInfo(symbols: string[], opts: FetchOpts = {}): Promise<RawTossStockInfo[]> {
   const key = [...symbols].sort().join(',');
@@ -95,8 +95,7 @@ export interface TossPriceItem {
  * 2026-08-17) — `/api/v1/stocks`처럼 계좌와 무관하고 KR/US 심볼을 한 API로
  * 커버하며 최대 200개 콤마 동시조회. `lastPrice`는 다른 토스 금액 필드와
  * 마찬가지로 문자열(`format: decimal`)로 내려와서 여기서 number로 변환해
- * 넘긴다. 보유종목 CSV 가져오기가 사용자가 안 채운 현재가/평가금액/손익을
- * 자동으로 채우는 데 쓴다(routes/holdingsStore.ts).
+ * 넘긴다. 계좌 밖 종목(직접 입력한 보유 등)의 현재가를 채울 때 쓸 수 있다.
  */
 export async function fetchTossPrices(symbols: string[], opts: FetchOpts = {}): Promise<TossPriceItem[]> {
   const key = [...symbols].sort().join(',');

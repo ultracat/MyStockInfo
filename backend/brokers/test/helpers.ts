@@ -1,4 +1,4 @@
-// 증권사 테스트 공용 — 앱(backend/src)·MYSTOCK_DATA_DIR·test/setup.ts에 기대지 않는다. 자격증명·토큰·캐시 저장소를 메모리로 꽂는다.
+// 증권사 테스트 공용 — 패키지 밖의 코드에 기대지 않는다. 자격증명·토큰·캐시 저장소를 메모리로 꽂는다.
 // 테스트 파일은 맨 위에서 `useMemoryBrokers()`를 부른다(각 파일은 별도 프로세스라 저장소도 파일마다 새로 시작).
 import { configureBrokers } from '../src/config';
 import { invalidateBrokerTokens } from '../src/tokenManager';
@@ -32,19 +32,19 @@ export function useMemoryBrokers(): void {
 }
 
 function changed(prev: Record<string, string> | undefined, next: Record<string, string>): boolean {
-  if (!prev) return false; // 처음 입력은 무효화하지 않는다(앱 credentials.ts와 같게)
+  if (!prev) return false; // 처음 입력은 무효화하지 않는다(실제 자격증명 저장소와 같게)
   for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) if (prev[k] !== next[k]) return true;
   return false;
 }
 
-/** 앱의 `setCredentialFields`와 같게 — 값이 달라졌을 때만 그 브로커의 토큰·응답 캐시를 버린다. */
+/** 쓰는 쪽의 자격증명 저장과 같게 — 값이 달라졌을 때만 그 브로커의 토큰·응답 캐시를 버린다. */
 export function setTestCredentials(broker: ApiBrokerId, fields: Record<string, string>): void {
   const didChange = changed(credentials.get(broker), fields);
   credentials.set(broker, { ...fields });
   if (didChange) invalidateBrokerTokens(broker);
 }
 
-/** 앱의 `clearCredential`과 같게 — 지우면 토큰도 버린다. */
+/** 쓰는 쪽의 자격증명 삭제와 같게 — 지우면 토큰도 버린다. */
 export function clearTestCredentials(broker: ApiBrokerId): void {
   credentials.delete(broker);
   invalidateBrokerTokens(broker);

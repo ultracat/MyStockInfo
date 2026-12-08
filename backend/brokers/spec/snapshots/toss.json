@@ -1534,7 +1534,7 @@
     }
   },
   "info": {
-    "title": "Toss Securities Open API (MyStock 사용분)",
+    "title": "Toss Securities Open API (used by korea-broker-api)",
     "version": "1.2.31"
   },
   "openapi": "3.1.0",

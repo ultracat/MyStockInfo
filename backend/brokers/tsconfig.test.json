@@ -1,0 +1,12 @@
+{
+  // 테스트 파일 타입 검사용(빌드 산출물 없음) — tsconfig.json은 src만 보고, tsx --test는 타입을 지우기만 한다. `npm run typecheck:test`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    // 테스트는 tsx가 실행한다 — 테스트 안의 동적 `await import('../src/x')`를 tsx처럼(확장자 없이) 해석하게 한다.
+    "module": "Preserve",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src", "test"]
+}

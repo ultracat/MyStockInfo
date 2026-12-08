@@ -7,6 +7,8 @@
 //   - await-thenable: Promise가 아닌 것을 await.
 // 스타일 규칙(따옴표·세미콜론 등)은 넣지 않는다 — 이 저장소는 포맷터 없이도 일관돼 있고, 소음만 늘린다.
 // 실행: `npm run lint`(CI도 같은 명령, .github/workflows/ci.yml).
+// ⚠ backend/brokers/는 자기 eslint.config.mjs가 있다(라이브러리 저장소와 같은 파일) — ESLint 10은 파일마다 가장 가까운 설정을 쓰므로
+//   그 폴더의 규칙(await 누락·Promise 조건, 테스트가 패키지 밖을 가져오지 않기)은 거기서 고친다.
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
@@ -16,7 +18,7 @@ export default tseslint.config(
   // scripts/*.cjs 등 규칙을 안 거는 파일의 옛 eslint-disable 주석까지 경고하지 않는다.
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   {
-    files: ['backend/src/**/*.ts', 'backend/brokers/src/**/*.ts', 'electron/src/**/*.ts', 'frontend/src/**/*.{ts,tsx}'],
+    files: ['backend/src/**/*.ts', 'electron/src/**/*.ts', 'frontend/src/**/*.{ts,tsx}'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
@@ -30,9 +32,10 @@ export default tseslint.config(
     },
   },
   {
-    // 증권사 모듈 경계(2026-11-30) — 앱은 `brokers/src`(index)와 `brokers/src/util`로만 가져온다. 내부 파일을 직접 가져오면 오류.
-    // electron은 `@mystock/backend/dist/brokers/src/util`로 util 입구를 쓴다. scripts/**는 dist 경로 require라 린트 밖(예외).
-    files: ['backend/src/**/*.ts', 'backend/test/**/*.ts', 'electron/src/**/*.ts'],
+    // 증권사 모듈 경계 — 앱은 패키지 이름 `@ultracat/korea-broker-api`와 `@ultracat/korea-broker-api/util`로만 가져온다.
+    // 상대 경로(brokers/src·brokers/dist)나 패키지의 깊은 경로는 오류(exports가 실행 때도 막지만 여기서 먼저 알려 준다).
+    // scripts/**는 dist 경로 require라 린트 밖(개발 도구 예외).
+    files: ['backend/src/**/*.ts', 'backend/test/**/*.ts', 'electron/src/**/*.ts', 'electron/test/**/*.ts'],
     languageOptions: { parser: tseslint.parser },
     rules: {
       'no-restricted-imports': [
@@ -40,24 +43,13 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/brokers/src/*', '!**/brokers/src/util', '!**/brokers/src/index', '!**/brokers/src/index.js', '**/brokers/src/*/**'],
-              message: '증권사 코드는 brokers/src(index)나 brokers/src/util로만 가져온다 — backend/brokers/CLAUDE.md',
+              group: ['**/brokers/src', '**/brokers/src/**', '**/brokers/dist', '**/brokers/dist/**', '@mystock/backend/dist/brokers/**'],
+              message: '증권사 코드는 @ultracat/korea-broker-api(또는 /util)로 가져온다 — backend/brokers/CLAUDE.md',
             },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // 증권사 자신의 테스트 — 내부 파일은 봐도 되지만 앱 코드(backend/src)는 가져오지 않는다(증권사 모듈이 앱을 모르게).
-    files: ['backend/brokers/test/**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['../../src', '../../src/**', '**/backend/src/**'], message: '증권사 테스트는 앱(backend/src)을 가져오지 않는다 — backend/brokers/CLAUDE.md' },
+            {
+              group: ['@ultracat/korea-broker-api/*', '!@ultracat/korea-broker-api/util'],
+              message: '증권사 패키지의 공개 입구는 패키지 이름과 /util뿐이다 — backend/brokers/CLAUDE.md',
+            },
           ],
         },
       ],

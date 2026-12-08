@@ -149,7 +149,7 @@ test('토스: 동시에 401을 받은 두 요청은 토큰을 한 번만 다시 
   setTestCredentials('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
   await tossFetch('/api/v1/accounts', 'ACCOUNT'); // 토큰 하나 받아 둔다
   const firstIssue = at('/oauth2/token').length;
-  // 앱 밖에서 같은 키로 토큰을 받은 상황 — 서버 쪽에서 지금 토큰이 죽었다.
+  // 이 프로세스 밖에서 같은 키로 토큰을 받은 상황 — 서버 쪽에서 지금 토큰이 죽었다.
   tossValid = 'issued-elsewhere';
   await Promise.all([tossFetch('/api/v1/holdings', 'ASSET', { accountSeq: 1 }), tossFetch('/api/v1/holdings', 'ASSET', { accountSeq: 1 })]);
   assert.equal(at('/oauth2/token').length - firstIssue, 1, '재발급은 한 번');

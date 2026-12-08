@@ -6,7 +6,7 @@
 //
 // 초안이 올라오면 내용을 확인하고 GitHub에서(또는 `gh release edit vX.Y.Z --draft=false --latest`) 공개한다.
 // 커밋 작성자·태그 작성자는 git 설정 그대로(이 저장소는 소유자 한 사람).
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -32,6 +32,10 @@ function changelogHas(t) {
 }
 
 if (command === 'tag') {
+  // 증권사 패키지 관문 — backend/brokers가 라이브러리 main과 같고, 그 버전이 npm에 있고, 소스 빌드 dist가 배포본과 같아야 한다.
+  if (spawnSync(process.execPath, [path.join(__dirname, 'brokers-sync.cjs'), 'release-check'], { stdio: 'inherit' }).status !== 0) {
+    fail('증권사 패키지 릴리스 관문 실패 — 위 안내대로 맞춘 뒤 다시 하세요.');
+  }
   if (tagArg && tagArg !== `v${version}`) fail(`version.json은 ${version}인데 ${tagArg}를 요청했습니다 — version.json을 먼저 올리세요.`);
   const branch = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
   if (branch !== 'main') fail(`main 브랜치에서 하세요(지금: ${branch}).`);

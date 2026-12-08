@@ -20,7 +20,7 @@ npm workspaces 모노레포. 폴더별 `CLAUDE.md`는 **지도 + 여러 작업�
 | 폴더 | 문서 | 담긴 것 |
 |---|---|---|
 | `backend/` | [backend/CLAUDE.md](backend/CLAUDE.md) | Express 서버 — 자격증명 암호화 저장, 로컬 저장소(보유·매매·배당 등), 라우트, 환율·Sheets·백업·검증 |
-| `backend/brokers/` | [backend/brokers/CLAUDE.md](backend/brokers/CLAUDE.md) | 증권사 API 연동 모듈(나중에 독립 패키지 — 앱 코드를 import하지 않음) |
+| `backend/brokers/` | [backend/brokers/CLAUDE.md](backend/brokers/CLAUDE.md) | 증권사 API 연동 = 공개 npm 패키지 `@ultracat/korea-broker-api`(MIT, 저장소 `ultracat/korea-broker-api`와 subtree 동기화 — 아래 "브로커 확장 포인트") |
 | `frontend/` | [frontend/CLAUDE.md](frontend/CLAUDE.md) | React + Vite 렌더러 UI, 화면 줌, 공용 부품 |
 | `electron/` | [electron/CLAUDE.md](electron/CLAUDE.md) | 메인 프로세스 — backend를 같은 프로세스에서 구동, 배포 빌드·릴리스·보안 하드닝 |
 | `doc/` | `doc/user-manual.md` | 사용자 매뉴얼 + 스크린샷(`images/`). 버전별 변경은 루트 `CHANGELOG.md` |
@@ -56,7 +56,8 @@ npm run dev              # frontend(Vite) + electron을 동시에 실행
   **푸시·PR마다 `.github/workflows/ci.yml`이 build → lint → typecheck:test → test → `npm audit --omit=dev`**(+ 이력 전체 gitleaks).
   CI의 Node는 **`.nvmrc`(24 — Electron 번들 Node와 같은 메이저)** 하나로 정한다. Electron 메이저를 올리면 `.nvmrc`·`@types/node`도 같이.
 - **증권사 공식 명세 감시**: `spec:check`/`spec:update`/`spec:types`(쓰는 API 목록 `backend/brokers/spec/watch.json`, 생성 타입 `*Spec.gen.ts`는
-  손으로 안 고침), KIS는 `kis:verify`/`kis:record`, 실서버 점검 `-- --record`, 매주 `spec-watch.yml`이 업데이트 PR.
+  손으로 안 고침), KIS는 `kis:verify`/`kis:record`, 실서버 점검 `-- --record`. 매주 업데이트 PR은 **라이브러리 저장소의 `spec-watch.yml`**이 열고
+  MyStock은 `brokers:pull`로 받는다(양쪽에서 돌면 생성 파일이 충돌).
   명세 감시·자동 테스트 전부 [backend/notes/검증-명세감시-테스트.md](backend/notes/검증-명세감시-테스트.md).
 - **앱 아이콘 원본은 `build/icon.svg` 하나** — 고친 뒤 `npm run generate:icons`, 생성물은 직접 안 고침([electron/notes/앱-아이콘.md](electron/notes/앱-아이콘.md)).
 - **화면 줌은 CSS `transform: scale`(돋보기 줌)** — 페이지 줌이 아니다. 사이드바는 배율 밖, 확대하면 리플로우 없이 스크롤. 배율의 단일 원천은
@@ -71,8 +72,11 @@ npm run dev              # frontend(Vite) + electron을 동시에 실행
 2. `backend/brokers/src/registry.ts`에 등록
 3. `backend/brokers/src/credentialFields.ts`에 자격증명 필드 선언 → 설정 화면 폼이 자동 렌더링(프론트엔드 수정 불필요)
 
-라우트/프론트엔드는 `BrokerAdapter`만 의존하므로 그대로 재사용된다. **`backend/brokers/`는 앱 코드를 import하지 않는 독립 모듈**이고
-앱은 `brokers/src`(공개 입구)·`brokers/src/util`로만 가져온다 — 빌드(TS6059)와 린트가 강제. 주입(`configureBrokers`)·절차는 `backend/brokers/CLAUDE.md`.
+라우트/프론트엔드는 `BrokerAdapter`만 의존하므로 그대로 재사용된다. **`backend/brokers/`는 공개 패키지 `@ultracat/korea-broker-api`(MIT)**이고
+앱은 패키지 이름(`@ultracat/korea-broker-api`·`/util`)으로만 가져온다(workspace — 항상 소스 빌드). 주입(`configureBrokers`)·절차는 `backend/brokers/CLAUDE.md`.
+- ⚠ **그 폴더는 공개 저장소와 같은 내용이다** — 앱 이야기를 쓰지 않고(테스트가 막음), brokers를 건드린 커밋은 **메시지까지 공개**되니 실데이터·앱 내부
+  사정을 쓰지 않는다. 앱 변경과 다른 커밋으로 나눈다. 머지 후 `npm run brokers:push`(→ 라이브러리 PR), 라이브러리 쪽 변경은 `brokers:pull`,
+  상태는 `brokers:sync-status`. **`release:tag` 전 관문**(`brokers:release-check`): 라이브러리 main과 같은 소스·그 버전이 npm에 있음·소스 빌드 dist = 배포본.
 
 ## 알아둘 것
 

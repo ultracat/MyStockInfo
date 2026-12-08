@@ -1,5 +1,5 @@
-// KIS 응답 모양 — 증권사 공통 모듈(backend/brokers/src/responseShape.ts)의 KIS용 이름. 2026-11-17 KIS용으로 먼저 만들었다가 전 증권사로 넓혔다.
-// scripts/kis-live-check.cjs(--record)·test/kisVerification.test.ts가 이 이름을 쓴다.
+// KIS 응답 모양 — 증권사 공통 모듈(src/responseShape.ts)의 KIS용 이름. 2026-11-17 KIS용으로 먼저 만들었다가 전 증권사로 넓혔다.
+// 실서버 점검(--record)·test/kisVerification.test.ts가 이 이름을 쓴다.
 import { checkDrift, describeResponse, mergeShapes, noteResponse, observeResponses, valueKind, type BlockShape, type ResponseShape } from '../responseShape';
 
 export type KisBlockShape = BlockShape;

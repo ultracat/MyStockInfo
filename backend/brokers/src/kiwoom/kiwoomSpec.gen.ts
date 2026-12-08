@@ -1,5 +1,5 @@
-// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run spec:types`가 backend/brokers/spec/snapshots/kiwoom.json에서 만든다.
-// 증권사 공식 명세 중 MyStock이 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).
+// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run spec:types`가 spec/snapshots/kiwoom.json에서 만든다.
+// 증권사 공식 명세 중 이 패키지가 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).
 /* eslint-disable */
 // 키움 명세는 응답 필드를 모두 required "N", 형식 String으로 적는다 — 그래서 전부 선택(?)이고 문자열이다.
 

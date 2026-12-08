@@ -78,7 +78,7 @@ test('toHeldShareClass: API의 보통주 코드를 사용자가 보유·매매�
   assert.equal(toHeldShareClass('123450', new Set()), '123450');
 });
 
-// 기간별권리 한 줄 — 앱이 안 읽는 칸은 실제 응답 기록(KIS_LIVE_FIELDS)의 필드 목록으로 빈 문자열을 채운다(필드가 늘어도 그대로).
+// 기간별권리 한 줄 — 패키지가 안 읽는 칸은 실제 응답 기록(KIS_LIVE_FIELDS)의 필드 목록으로 빈 문자열을 채운다(필드가 늘어도 그대로).
 const BLANK_RIGHT = Object.fromEntries(KIS_LIVE_FIELDS.CTRGA011R.output.map((k) => [k, ''])) as KisPeriodRight;
 function right(over: Partial<KisPeriodRight>): KisPeriodRight {
   return {

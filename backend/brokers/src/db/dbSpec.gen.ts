@@ -1,5 +1,5 @@
-// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run spec:types`가 backend/brokers/spec/snapshots/db.json에서 만든다.
-// 증권사 공식 명세 중 MyStock이 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).
+// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run spec:types`가 spec/snapshots/db.json에서 만든다.
+// 증권사 공식 명세 중 이 패키지가 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).
 /* eslint-disable */
 // 기준: DB증권 포털 TR 필드 명세(openapi.dbsec.co.kr guide/tr/property)
 

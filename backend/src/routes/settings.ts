@@ -3,7 +3,7 @@ import { clearCredential, getCredentialFields, hasCredential, listInsecureBroker
 import { getSecureStorageState, SECURE_STORAGE_UNAVAILABLE_MESSAGE, SecureStorageUnavailableError } from '../secureStorage';
 import { hasInsecureTokens } from '../google/store';
 import { getSettings, setUsdKrwRate } from '../db/settings';
-import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, type CredentialFieldSpec } from '../../brokers/src';
+import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, type CredentialFieldSpec } from '@ultracat/korea-broker-api';
 import { BROKER_IDS } from '../knownBrokers';
 import type { BrokerId } from '../brokerIds';
 

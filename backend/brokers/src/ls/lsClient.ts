@@ -26,7 +26,7 @@ import type { LsRequests, LsResponses } from './lsSpec.gen';
 const BASE_URL = 'https://openapi.ls-sec.co.kr:8080';
 const MAX_PAGES = 200;
 
-/** 이 앱이 부르는 TR — 경로·초당 건수는 명세(snapshots/ls.json) 그대로. */
+/** 이 패키지가 부르는 TR — 경로·초당 건수는 명세(snapshots/ls.json) 그대로. */
 const TRS = {
   t0424: { path: '/stock/accno', tps: 2 },
   CSPAQ12200: { path: '/stock/accno', tps: 1 },

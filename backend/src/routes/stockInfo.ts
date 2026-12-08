@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { cacheStockName, getCachedStockName } from '../db/stockNames';
-import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '../../brokers/src';
+import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 
 export const stockInfoRouter = Router();

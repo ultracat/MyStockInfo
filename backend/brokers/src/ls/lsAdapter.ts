@@ -36,7 +36,7 @@ export function mapLsDomesticPositions(rows: DomesticRow[]): HoldingPosition[] {
     });
 }
 
-/** 해외(COSOQ00201 OutBlock4) — **미국(USD)만**(앱 통화 모델). 종목은 단축코드(`ShtnIsuNo`, "TSLA"). */
+/** 해외(COSOQ00201 OutBlock4) — **미국(USD)만**(이 패키지의 통화 모델). 종목은 단축코드(`ShtnIsuNo`, "TSLA"). */
 export function mapLsUsPositions(rows: OverseasRow[]): HoldingPosition[] {
   return rows
     .filter((r) => xStr(r.CrcyCode).toUpperCase() === 'USD' && xNum(r.AstkBalQty) > 0)
@@ -101,7 +101,7 @@ export const lsAdapter: BrokerAdapter = {
       cashBalanceKrw: account?.summary ? xNum(account.summary.Dps) : null,
       cashBalanceUsd: usd ? xNum(usd.FcurrDps) : null,
       positions: [...mapLsDomesticPositions(domestic.items), ...us],
-      // 해외 잔고 조회 실패 = 미국 종목이 빠진 부분 결과 — write-through가 저장된 미국 행을 지우지 않게(types.ts).
+      // 해외 잔고 조회 실패 = 미국 종목이 빠진 부분 결과 — 저장하는 쪽이 미국 행을 지우지 않게 failedMarkets로 알린다(types.ts).
       ...(overseas === null ? { failedMarkets: ['US'] } : {}),
     };
   },

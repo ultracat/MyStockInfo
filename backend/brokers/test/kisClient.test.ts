@@ -9,7 +9,7 @@ useMemoryBrokers();
 
 // 한국투자증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(TR ID·헤더·쿼리)은 koreainvestment/open-trading-api 공식 예제 기준, 응답은 그 필드명으로 지은 가짜 값.
-// 실서버 대상 점검은 scripts/kis-live-check.cjs(`npm run check:kis`).
+// 실서버 대상 점검은 `npm run check:kis`.
 // ⚠ KIS 토큰은 하루 1회만 발급된다 — 그래서 "파일에 저장한 토큰을 재사용하는지"가 가장 중요한 확인 항목이다.
 
 interface Call {
@@ -79,7 +79,7 @@ beforeEach(async () => {
 const pathCalls = (p: string) => calls.filter((c) => c.path === p);
 
 test('KIS 토큰: 파일(kis-token.json)에 저장된 유효 토큰이 있으면 발급하지 않는다(하루 1회 제한 보호)', async () => {
-  // 앱 재시작 직후 상황 — 메모리 캐시는 비었고 파일만 있다. 다른 테스트가 메모리에 토큰을 남겼을 수 있어
+  // 프로세스 재시작 직후 상황 — 메모리 캐시는 비었고 파일만 있다. 다른 테스트가 메모리에 토큰을 남겼을 수 있어
   // 파일 토큰을 그보다 늦게 만료되게 써서, 어느 쪽이든 "새 발급 0회"를 확인한다.
   writeStoredSecret('kis-token.json', { accessToken: 'from-file', expiresAt: Date.now() + 3600_000 });
   await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
@@ -137,7 +137,7 @@ test('KIS 해외 잔고가 실패해도 국내 보유는 보여준다', async ()
   assert.equal(p.positions.length, 1);
   assert.equal(p.cashBalanceUsd, null);
   assert.equal(p.totalMarketValueUsd, null);
-  assert.deepEqual(p.failedMarkets, ['US'], '부분 결과 표시 — write-through가 저장된 미국 행을 지우지 않게');
+  assert.deepEqual(p.failedMarkets, ['US'], '부분 결과 표시 — 저장하는 쪽이 미국 행을 지우지 않게');
 });
 
 test('KIS 업무 오류(rt_cd≠0)는 msg_cd를 담은 KisApiError — 라우트가 502로 바꾸는 모양', async () => {

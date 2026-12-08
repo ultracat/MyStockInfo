@@ -9,7 +9,7 @@
 //   JSON API 용도라 본문을 메모리에 다 올려도 문제없다 — 큰 파일 내려받기에는 쓰지 않는다.
 // - 호출부가 넘긴 `signal`이 있으면 둘 중 먼저 끝나는 쪽으로 끊는다(AbortSignal.any). 호출부 signal로
 //   끊긴 건 원래 오류(AbortError)를 그대로 던지고, 제한 시간으로 끊긴 것만 FetchTimeoutError로 바꾼다.
-// - FetchTimeoutError는 status 0·body ''를 가진다 — errors.ts의 isBrokerApiError에 걸려, 앱 라우트(handleBrokerApiError)가 다른 증권사 오류처럼
+// - FetchTimeoutError는 status 0·body ''를 가진다 — errors.ts의 isBrokerApiError에 걸려, 쓰는 쪽이 다른 증권사 오류처럼
 //   502 + 메시지로 내보낸다(NH·LS·DB의 "연결 오류"도 status 0을 쓴다). 메시지에 URL을 넣지 않는다
 //   (NH 토큰 발급처럼 쿼리에 앱키가 실리는 요청이 있다).
 // - 매번 globalThis.fetch를 부른다(테스트의 가짜 서버가 fetch를 바꿔 끼운다).
@@ -51,7 +51,11 @@ const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
 export async function fetchWithTimeout(input: string | URL, init: FetchWithTimeoutInit = {}): Promise<Response> {
   const { timeoutMs = defaultTimeoutMs, label = '외부', ...rest } = init;
-  const timeout = AbortSignal.timeout(timeoutMs);
+  // AbortSignal.timeout()은 타이머가 unref라, 응답 없는 요청 하나만 남은 프로세스는 시간 초과 전에 끝나 버린다(오류 없이).
+  // 보통 setTimeout으로 루프를 붙잡고, 끝나면 반드시 지운다(정상 응답 뒤 제한 시간만큼 프로세스를 잡아 두지 않게).
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException('제한 시간 초과', 'TimeoutError')), timeoutMs);
+  const timeout = controller.signal;
   const callerSignal = rest.signal ?? undefined;
   const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
   try {
@@ -65,5 +69,7 @@ export async function fetchWithTimeout(input: string | URL, init: FetchWithTimeo
   } catch (err) {
     if (timeout.aborted && !callerSignal?.aborted) throw new FetchTimeoutError(label, timeoutMs);
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }

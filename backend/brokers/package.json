@@ -1,0 +1,85 @@
+{
+  "name": "@ultracat/korea-broker-api",
+  "version": "0.1.0",
+  "description": "한국 증권사 Open API(토스증권·한국투자증권·NH투자증권·키움·LS·DB·KB증권) TypeScript 클라이언트",
+  "keywords": [
+    "korea",
+    "securities",
+    "broker",
+    "open-api",
+    "toss",
+    "kis",
+    "stock"
+  ],
+  "license": "MIT",
+  "author": "ultracat",
+  "homepage": "https://github.com/ultracat/korea-broker-api#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ultracat/korea-broker-api"
+  },
+  "bugs": {
+    "url": "https://github.com/ultracat/korea-broker-api/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@ultracat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./util": {
+      "@ultracat/source": "./src/util/index.ts",
+      "types": "./dist/util/index.d.ts",
+      "default": "./dist/util/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build",
+    "lint": "eslint .",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "tsx --test \"test/*.test.ts\"",
+    "audit:public": "node scripts/audit-public.cjs",
+    "spec:check": "node scripts/spec-watch.cjs check",
+    "spec:update": "node scripts/spec-watch.cjs update",
+    "spec:types": "node scripts/spec-watch.cjs types",
+    "kis:verify": "node scripts/kis-verify.cjs verify",
+    "kis:catalog": "node scripts/kis-verify.cjs catalog",
+    "kis:types": "node scripts/kis-verify.cjs types",
+    "kis:record": "node scripts/live-check/cli.cjs kis --record",
+    "check:kis": "node scripts/live-check/cli.cjs kis",
+    "check:toss": "node scripts/live-check/cli.cjs toss",
+    "check:nh": "node scripts/live-check/cli.cjs nh",
+    "check:kiwoom": "node scripts/live-check/cli.cjs kiwoom",
+    "check:ls": "node scripts/live-check/cli.cjs ls",
+    "check:db": "node scripts/live-check/cli.cjs db",
+    "check:kb": "node scripts/live-check/cli.cjs kb"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "openapi-typescript": "^7.13.0",
+    "tsx": "^4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
+}

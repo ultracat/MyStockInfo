@@ -8,7 +8,7 @@ useMemoryBrokers();
 
 // 토스증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양은 developers.tossinvest.com/docs 공식 스펙, 응답은 그 스키마로 지은 가짜 값(금액은 문자열 — 스펙대로).
-// 실서버 대상 점검은 scripts/toss-live-check.cjs(`npm run check:toss`).
+// 실서버 대상 점검은 `npm run check:toss`.
 // ⚠ 토스는 클라이언트당 유효 토큰이 하나뿐이라(재발급하면 이전 토큰 무효) 쓸데없는 재발급이 없는지가 핵심이다.
 
 interface Call {

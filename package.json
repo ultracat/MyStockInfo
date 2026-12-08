@@ -10,43 +10,48 @@
   "main": "electron/dist/main.js",
   "workspaces": [
     "backend",
+    "backend/brokers",
     "frontend",
     "electron"
   ],
   "scripts": {
     "dev:frontend": "npm run dev --workspace frontend",
-    "dev:backend": "npm run dev --workspace backend",
+    "dev:backend": "npm run dev --workspace @mystock/backend",
     "dev:electron": "node scripts/dev-electron.cjs",
     "generate:app-info": "node scripts/generate-app-info.cjs",
     "generate:icons": "electron scripts/generate-icons.cjs",
-    "build:backend": "npm run generate:app-info && npm run build --workspace backend",
+    "build:backend": "npm run generate:app-info && npm run build --workspace @mystock/backend",
     "build:frontend": "npm run build --workspace frontend",
     "build:electron": "npm run build --workspace electron",
     "build": "npm run build:backend && npm run build:frontend && npm run build:electron",
-    "test": "npm run test --workspace backend && npm run test --workspace frontend && npm run test:electron",
+    "test": "npm run test --workspace @mystock/backend && npm run test --workspace frontend && npm run test:electron",
     "check:nh": "npm run build:backend && electron scripts/nh-live-check.cjs",
     "check:kiwoom": "npm run build:backend && electron scripts/kiwoom-live-check.cjs",
     "check:kis": "npm run build:backend && electron scripts/kis-live-check.cjs",
     "check:toss": "npm run build:backend && electron scripts/toss-live-check.cjs",
     "release:tag": "node scripts/release.cjs tag",
     "release:build": "node scripts/release.cjs build",
+    "brokers:sync-status": "node scripts/brokers-sync.cjs status",
+    "brokers:push": "node scripts/brokers-sync.cjs push",
+    "brokers:pull": "node scripts/brokers-sync.cjs pull",
+    "brokers:release-check": "node scripts/brokers-sync.cjs release-check",
     "dev": "npm run build:backend && node scripts/dev.cjs",
     "package:mac": "npm run build && electron-builder --mac",
     "package:linux": "npm run build && electron-builder --linux",
     "package:win": "npm run build && electron-builder --win",
     "lint": "eslint .",
-    "spec:check": "node scripts/spec-watch.cjs check",
-    "spec:update": "node scripts/spec-watch.cjs update",
-    "spec:types": "node scripts/spec-watch.cjs types",
-    "kis:verify": "node scripts/kis-verify.cjs verify",
-    "kis:catalog": "node scripts/kis-verify.cjs catalog",
-    "kis:types": "node scripts/kis-verify.cjs types",
+    "spec:check": "npm run spec:check --workspace @ultracat/korea-broker-api --",
+    "spec:update": "npm run spec:update --workspace @ultracat/korea-broker-api --",
+    "spec:types": "npm run spec:types --workspace @ultracat/korea-broker-api --",
+    "kis:verify": "npm run kis:verify --workspace @ultracat/korea-broker-api --",
+    "kis:catalog": "npm run kis:catalog --workspace @ultracat/korea-broker-api --",
+    "kis:types": "npm run kis:types --workspace @ultracat/korea-broker-api --",
     "kis:record": "npm run build:backend && electron scripts/kis-live-check.cjs --record",
     "check:kb": "npm run build:backend && electron scripts/kb-live-check.cjs",
     "check:ls": "npm run build:backend && electron scripts/ls-live-check.cjs",
     "check:db": "npm run build:backend && electron scripts/db-live-check.cjs",
     "typecheck:test": "tsc -p backend/tsconfig.test.json && tsc -p frontend/tsconfig.test.json && tsc -p electron/tsconfig.test.json",
-    "test:electron": "tsx --test \"electron/test/*.test.ts\""
+    "test:electron": "tsx --conditions=@ultracat/source --test \"electron/test/*.test.ts\""
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
@@ -61,7 +66,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "openapi-typescript": "^7.13.0",
-    "typescript": "~6.0.3",
+    "typescript": "6.0.3",
     "typescript-eslint": "^8.74.0"
   },
   "build": {
@@ -91,6 +96,7 @@
       "!node_modules/concurrently/**",
       "!node_modules/.bin/**",
       "!node_modules/@mystock/**",
+      "!node_modules/@ultracat/**",
       "!**/*.map",
       "!**/*.ts",
       "!**/*.tsx",
@@ -100,6 +106,16 @@
       {
         "from": "backend",
         "to": "node_modules/@mystock/backend",
+        "filter": [
+          "package.json",
+          "dist/**/*",
+          "!dist/**/*.d.ts",
+          "!dist/**/*.map"
+        ]
+      },
+      {
+        "from": "backend/brokers",
+        "to": "node_modules/@ultracat/korea-broker-api",
         "filter": [
           "package.json",
           "dist/**/*",

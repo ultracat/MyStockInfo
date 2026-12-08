@@ -88,7 +88,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 
 **Express·TypeScript**
 - **Express 5** (2026-11-26): `server.ts` normalizes an empty `req.body` to `{}`; path syntax changed (`/*splat`, `{/:x}`).
-- **Stay on TypeScript 6.0** (`typescript-eslint` doesn't support 7.0; Dependabot blocks `>=6.1.0`). When upgrading, first resolve peer conflicts with `rm -rf node_modules && npm ci`.
+- **Stay on TypeScript 6.0** (`typescript-eslint` supports only `typescript <6.1.0`, and 7.0 has no JS API for type-aware lint rules; Dependabot blocks `>=6.1.0`). When upgrading, first resolve peer conflicts with `rm -rf node_modules && npm ci`.
 
 **Tests**
 - **Import `test/setup.ts` first in every test file** — otherwise tests write to the real data in `backend/data/`.

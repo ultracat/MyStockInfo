@@ -159,7 +159,8 @@ try {
 
 ## 캐시와 다시 받기
 
-조회 결과는 짧게 캐시됩니다(기본 5초, 계좌 목록·보유·예수금·환율 30초, 자주 바뀌지 않는 종목 정보 등은 더 길게) — 화면 여러 곳에서 같은 조회를 해도 증권사에 한 번만 갑니다.
+조회 결과는 짧게 캐시됩니다 — 기본 5초, 보유·예수금·환율 30초, 계좌 목록은 증권사에 따라 30초~1시간(NH 10분, 키움 1시간). 일부 시세·부가 조회는 따로 정한 시간을 씁니다.
+화면 여러 곳에서 같은 조회를 해도 증권사에 한 번만 갑니다.
 새로 받으려면 `{ forceRefresh: true }`를 넘기세요(`getPortfolio(id, { forceRefresh: true })`).
 
 ## 꼭 알아 둘 제약
@@ -169,10 +170,12 @@ try {
   - 토스증권: 계정당 유효 토큰 하나 — 같은 계정을 다른 프로그램과 동시에 쓰면 서로 끊습니다. 토스 토큰은 저장하지 않아 프로세스를 시작할 때마다 새로 받습니다.
   - 한국투자증권: 발급은 1분에 1회(`EGW00133`), 토큰은 약 24시간 유효 — 자주 다시 받지 말라고 안내하니 저장소를 비우거나 위치를 바꾸지 마세요.
   - NH투자증권: 새로 받을 때마다 계좌주에게 보안 알림.
-  - 키움증권: 포털에 등록한 IP에서만.
+  - 키움증권: 포털에 등록한 IP에서만 토큰이 발급되고 요청이 받아들여집니다.
+  - DB증권: 발급은 1분에 1회(공식 안내 — 실키로는 아직 미확인), 유효기간 안에 다시 받으면 같은 토큰.
 - **속도 제한**은 라이브러리가 안에서 줄 세우고, 제한 응답이면 물러났다 다시 시도합니다. 여러 프로세스에서 같은 키를 쓰면 이 조절이 나뉘니 피하세요.
-- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자증권은 같은 커서가 되돌아와도) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
-  **KB증권 매매내역은 지금 첫 페이지만 받습니다**(연속조회 미구현).
+- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자·NH·키움·LS·DB증권) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+  같은 커서가 되돌아오면 토스·한국투자증권은 오류를 던지고, NH·키움·LS·DB증권은 거기서 멈춥니다.
+  **KB증권 매매내역은 한 페이지만 받고, 다음 페이지가 있으면 오류를 던집니다**(연속조회 미구현 — 기간을 줄여 다시 조회). 입출금 같은 매매 아닌 원장 줄은 뺍니다.
 - 배당 원천 금액은 **세후**, `tax`는 원천징수액입니다.
 - 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다 — 올릴 때 [CHANGELOG.md](../CHANGELOG.md)를 보세요.
 
@@ -196,13 +199,14 @@ configureBrokers({
 // 테스트 사이에 설정을 지우려면: resetBrokersConfigForTest()
 ```
 
-`resetBrokersConfigForTest`·`setNhMaxPagesForTest`는 테스트 전용이며 **semver 보장 밖**입니다.
+`resetBrokersConfigForTest`·`setNhMaxPagesForTest`·`setDefaultFetchTimeoutForTest`(`/util`, 요청 제한 시간 기본값 바꾸기)는 테스트 전용이며 **semver 보장 밖**입니다.
 
 ## /util — 날짜·로그 가림·시간 제한 요청
 
 ```ts
-import { kstToday, redactText, shapeForLog, fetchWithTimeout } from '@ultracat/korea-broker-api/util';
+import { kstToday, kstMonthsAgo, redactText, shapeForLog, fetchWithTimeout } from '@ultracat/korea-broker-api/util';
 kstToday();                 // 'YYYY-MM-DD' — 서버 시간대와 상관없이 한국 날짜
+kstMonthsAgo(3);            // 'YYYY-MM' — 한국 날짜 기준 3달 전(0이면 이번 달)
 redactText('계좌 12345678901'); // 긴 숫자열을 가린 문자열
 shapeForLog(response);      // 값 없이 모양(키·타입)만 — 응답 구조를 로그로 볼 때
 await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // 시간 초과면 FetchTimeoutError

@@ -1,0 +1,10 @@
+{
+  // 타입 선언(.d.ts)만 만든다 — JS(tsconfig.json)와 달리 주석을 남겨 JSDoc이 편집기 도움말로 보이게 한다.
+  // 그래서 src의 JSDoc도 공개 문서다: 실데이터·쓰는 쪽 이야기를 쓰지 않는다(test/publicText.test.ts가 src를 검사).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "removeComments": false
+  }
+}

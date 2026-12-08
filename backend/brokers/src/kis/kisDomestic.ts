@@ -29,7 +29,7 @@ async function fetchKisBalanceUncached(): Promise<{ items: KisHoldingItem[]; sum
   if (!summary || typeof summary !== 'object') {
     console.error('[kis] Unexpected inquire-balance response shape:', shapeForLog(data));
     throw new Error(
-      '한국투자증권 잔고 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
+      '한국투자증권 잔고 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
     );
   }
 
@@ -351,7 +351,7 @@ export async function fetchKisDomesticPrice(symbol: string, opts: FetchOpts = {}
 
 /**
  * 국내 종목의 **기준가**(`stck_sdpr`, 같은 `inquire-price` 응답) — 그날 등락률의 기준(보통 전일 KRX 종가, 배당락·권리락이면 조정된 값).
- * 관심종목 등락률에 쓴다(2026-11-18 실데이터 대조): 토스 일봉 종가는 NXT 시간외까지 포함한 그날 마지막 가격이라 KRX 기준가와
+ * 종목 등락률 계산에 쓴다(2026-11-18 대조): 토스 일봉 종가는 NXT 시간외까지 포함한 그날 마지막 가격이라 KRX 기준가와
  * 다를 수 있다. 기준가는 하루 동안 바뀌지 않아 10분 캐시.
  */
 export async function fetchKisDomesticBasePrice(symbol: string, opts: FetchOpts = {}): Promise<number | null> {

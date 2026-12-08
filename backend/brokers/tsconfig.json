@@ -8,7 +8,8 @@
     "types": ["node"],
     "outDir": "dist",
     "rootDir": "src",
-    "declaration": true,
+    // 타입 선언(.d.ts)은 tsconfig.types.json이 주석(JSDoc)을 살려 따로 만든다 — 편집기 도움말이 보이게.
+    "declaration": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "strict": true,

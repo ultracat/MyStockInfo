@@ -57,6 +57,19 @@ test('release.yml은 OIDC(id-token: write)와 --provenance로 배포한다', () 
   assert.match(text, /--provenance/);
 });
 
+test('release.yml: npm CLI는 고정 버전, main에 있는 커밋만, 이미 배포된 버전이면 건너뛴다(첫 버전은 로컬 배포)', () => {
+  const text = read('.github/workflows/release.yml');
+  assert.doesNotMatch(text, /npm@latest/);
+  assert.match(text, /npm install -g npm@11\.\d+\.\d+/);
+  assert.match(text, /merge-base --is-ancestor/);
+  assert.match(text, /already_published/);
+});
+
+test('.gitignore가 .env·문서 예제의 tokens/·cache/ 폴더를 뺀다', () => {
+  const text = read('.gitignore');
+  for (const p of [/^\.env$/m, /^\/tokens\/$/m, /^\/cache\/$/m]) assert.match(text, p);
+});
+
 test('README가 테스트 전용 export·키 보관·소스 조건을 안내한다', () => {
   const text = read('README.md');
   assert.ok(text.includes('테스트 전용'), '테스트 전용');

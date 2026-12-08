@@ -71,7 +71,7 @@ export function summarizeNhCashFlows(
 
 /** 계좌별 요약 — 계좌 별칭(`label`)은 모른다(쓰는 쪽이 붙인다). */
 export interface NhAccountCashFlowsBase extends CashFlowSummary {
-  /** 화면 카드가 계좌를 고르는 키 — 토스의 accountSeq 자리에 NH 계좌번호(어댑터 계좌 id)를 넣는다. */
+  /** 계좌를 고르는 키 — 토스의 accountSeq 자리에 NH 계좌번호(어댑터 계좌 id)를 넣는다. */
   accountSeq: string;
   accountNo: string | null;
 }

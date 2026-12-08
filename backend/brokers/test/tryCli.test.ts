@@ -177,3 +177,10 @@ test('main: 한국투자증권 안내는 발급 제한을 1분에 1회로 말하
   assert.doesNotMatch(f.text(), /하루 1회/);
   assert.match(f.text(), /새로 받지 않습니다/);
 });
+
+test('runTry: 계좌 목록만 돌려주고 첫 조회가 실패하면 "연결 성공"을 찍지 않는다(KIS·DB의 listAccounts는 네트워크를 안 탄다)', async () => {
+  const f = fakeIo();
+  const target: TryTarget = { ...fakeTarget(), getPortfolio: async () => { throw new Error('토큰 발급 실패'); } };
+  await assert.rejects(runTry(target, { label: '한국투자증권', show: false, out: f.io.out }));
+  assert.doesNotMatch(f.text(), /연결 성공/);
+});

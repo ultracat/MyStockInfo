@@ -2,7 +2,7 @@
 import { withCache } from '../responseCache';
 import { KisRow, kisGet } from './kisCore';
 // ---------------------------------------------------------------- 종목 상세(국내, 계좌 무관 시세 참조)
-// 관심종목 상세가 쓴다 — 전부 공식 예제 examples_llm/domestic_stock/{finance_financial_ratio,invest_opinion,news_title},
+// 종목 상세 정보 — 전부 공식 예제 examples_llm/domestic_stock/{finance_financial_ratio,invest_opinion,news_title},
 // examples_llm/etfetn/{inquire_price,inquire_component_stock_price} 기준(2026-11-09 확인). 국내 6자리 코드만.
 // 자주 안 바뀌는 값이라 길게 캐시한다(재무 1일, 투자의견·ETF 구성 6시간, 뉴스 10분).
 

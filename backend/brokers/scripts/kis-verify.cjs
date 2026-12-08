@@ -114,7 +114,7 @@ function generateTypes() {
     `// 값은 KIS가 전부 문자열로 준다. 실측한 블록의 필드는 필수, 실측 전 블록은 공식 예제 목록이라 선택.\n/* eslint-disable */\n\n` +
     `export interface KisResponses {\n${types.join('\n')}\n}\n\n` +
     `/** TR별 요청 파라미터 이름(공식 예제의 params, 대문자로 맞춤). */\nexport interface KisParamNames {\n${params.join('\n')}\n}\n\n` +
-    `/** 실제 응답 기록의 블록별 필드 — 앱이 응답 모양이 바뀌었는지 볼 때 쓴다(kisResponseShape.ts). */\n` +
+    `/** 실제 응답 기록의 블록별 필드 — 쓰는 쪽이 응답 모양이 바뀌었는지 볼 때 쓴다(kisResponseShape.ts). */\n` +
     `export const KIS_LIVE_FIELDS = {\n${liveFields.join('\n')}\n} as const;\n`
   );
 }
@@ -156,11 +156,11 @@ async function verify({ offline }) {
     return 1;
   }
 
-  // A. 앱이 부르는 TR이 감시 목록·카탈로그에 다 있나
+  // A. 코드가 부르는 TR이 감시 목록·카탈로그에 다 있나
   const inCode = trIdsInCode();
   const notWatched = inCode.filter((t) => !used.includes(t));
   const unused = used.filter((t) => !inCode.includes(t));
-  log(notWatched.length ? 'FAIL' : 'PASS', '앱이 부르는 TR ⊂ 감시 목록(watch.json)', notWatched.length ? `빠짐: ${notWatched.join(', ')}` : `${inCode.length}개`);
+  log(notWatched.length ? 'FAIL' : 'PASS', '코드가 부르는 TR ⊂ 감시 목록(watch.json)', notWatched.length ? `빠짐: ${notWatched.join(', ')}` : `${inCode.length}개`);
   if (unused.length) log('WARN', '감시 목록에만 있는 TR', `코드에서 안 씀: ${unused.join(', ')}`);
   const idx = indexByTr(cat.apis);
   const notInCatalog = used.filter((t) => !idx[t]);
@@ -226,7 +226,7 @@ async function verify({ offline }) {
   const expected = generateTypes();
   const current = fs.existsSync(GEN) ? fs.readFileSync(GEN, 'utf8') : '';
   log(expected === current ? 'PASS' : 'FAIL', '생성 타입(kisSpec.gen.ts) 최신', expected === current ? '' : 'npm run kis:types 후 npm run build');
-  log('INFO', '앱이 읽는 필드', '`npm run build`(타입 검사)가 kisSpec.gen.ts 기준으로 확인한다');
+  log('INFO', '코드가 읽는 필드', '`npm run build`(타입 검사)가 kisSpec.gen.ts 기준으로 확인한다');
 
   const fails = results.filter((s) => s === 'FAIL').length;
   console.log(`\n요약: PASS ${results.filter((s) => s === 'PASS').length} · WARN ${results.filter((s) => s === 'WARN').length} · FAIL ${fails} · SKIP ${results.filter((s) => s === 'SKIP').length}`);
@@ -279,14 +279,14 @@ function catalogReport(d, oldCat, newCat) {
   const out = [];
   out.push(`공식 예제 \`${oldCat.source.commit.slice(0, 7)}\` → \`${newCat.source.commit.slice(0, 7)}\` ([비교](https://github.com/${newCat.source.repo}/compare/${oldCat.source.commit}...${newCat.source.commit}))`);
   out.push('');
-  out.push('### 앱이 쓰는 TR');
+  out.push('### 코드가 쓰는 TR');
   if (!d.used.length) out.push('바뀐 것 없음 — 카탈로그(참고용 목록)만 갱신합니다.');
   for (const u of d.used) {
     out.push(`- **${u.tr}**`);
     for (const l of u.lines) out.push(`  - ${l}`);
   }
   out.push('');
-  out.push('### 그 밖의 KIS API(앱이 안 씀)');
+  out.push('### 그 밖의 KIS API(코드가 안 씀)');
   out.push(`추가 ${d.other.added.length} · 삭제 ${d.other.removed.length} · 변경 ${d.other.changed.length}`);
   const list = (name, xs) => xs.length && out.push(`- ${name}: ${xs.slice(0, 30).map((x) => `\`${x}\``).join(', ')}${xs.length > 30 ? ` 외 ${xs.length - 30}` : ''}`);
   list('추가', d.other.added);

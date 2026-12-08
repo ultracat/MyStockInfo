@@ -5,3 +5,8 @@ dist/
 live-check.credentials.json
 .live-check/
 .docs-check-*/
+# 비밀값·문서 예제가 만드는 토큰·캐시 폴더(README·docs/try.md의 ./tokens·./cache)
+.env
+.env.*
+/tokens/
+/cache/

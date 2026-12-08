@@ -46,12 +46,14 @@ Only those among the 93 confirmed in practice to be callable without an account 
   (`SSQM2341`, for the same purpose, was rejected in practice without `ordr_dt` (a single date), so it doesn't suit period queries).
   `inq_clsf5`/`inq_clsf6` are set to `'1'` so the server filters to buys/sells only, and side is determined from the Korean text "매수" (buy)/"매도" (sell)
   in `smry_nm` (description name) (the exact meaning of the numeric code `dl_typ_cd` couldn't be confirmed in practice — trust the label KB already provides).
-  The continuation key `nxt_key` (input/output) is in the spec, but only the first page is fetched — with 0 rows it couldn't be confirmed, so it is left as is,
-  and `check:kb` warns (WARN) if an `nxt_key` arrives.
+  Because it is an account ledger, rows such as deposits, withdrawals and interest can be mixed in, so **only rows whose `smry_nm` contains "매수"/"매도" and that have a stock code (`stnd_is_cd`)**
+  count as trades. Zero fees or taxes are returned as `null`.
+  The continuation key `nxt_key` (input/output) is in the spec, but continuation isn't implemented (with 0 rows it couldn't be confirmed) — a single page is fetched, and **if the response
+  has an `nxt_key`, it throws `KbApiError` instead of returning a truncated list** (query a shorter period). `check:kb` also warns (WARN) if an `nxt_key` arrives.
 
 ## Account TRs dropped from the public spec (2026-09-14)
 
-An official repository commit "불필요 sample 삭제" (remove unnecessary samples) took it from 97 → 31 TRs, and only "투자정보" (investment information) remains. So spec watching and generated types
+An official repository commit "불필요 sample 삭제" (remove unnecessary samples, `a8ac610`) took it from 93 → 31 TRs (29 after a later "소스 정리" (source cleanup) commit), and only "투자정보" (investment information) remains. So spec watching and generated types
 use the last public version before that, `159480c` (2026-07-29), as a fixed baseline (kb in `spec/watch.json`, `spec/snapshots/kb.json`,
 `src/kb/kbSpec.gen.ts` — `kbPost<TR>` types the request and response). The spec is a flat list, and everything after `grid_cnt1` is the repeated row
 (`dataBody.Record1`).

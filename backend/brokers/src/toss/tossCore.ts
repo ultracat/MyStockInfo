@@ -206,7 +206,16 @@ const tokens = createTokenManager({
       throw new TossApiError('토스증권 토큰 발급 실패', res.status, await res.text());
     }
 
-    const data = (await res.json()) as TossTokenResponse;
+    const text = await res.text();
+    let data: TossTokenResponse;
+    try {
+      data = JSON.parse(text) as TossTokenResponse;
+    } catch {
+      throw new TossApiError('토스증권 토큰 발급 응답이 JSON이 아닙니다', res.status, text);
+    }
+    if (!data?.access_token) {
+      throw new TossApiError('토스증권 토큰 발급 응답에서 access_token을 찾지 못했습니다', res.status, text);
+    }
     // 60s safety buffer before expiry.
     return { accessToken: data.access_token, expiresAt: Date.now() + (data.expires_in - 60) * 1000 };
   },

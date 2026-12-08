@@ -9,7 +9,7 @@
  * stocks or well-known US names (Toss does have a Korean `name` for those,
  * e.g. AAPL → "애플").
  */
-export function displayNameOf(info: { symbol: string; name: string; englishName: string | null }): string {
+export function tossDisplayName(info: { symbol: string; name: string; englishName: string | null }): string {
   if (info.name.toUpperCase() !== info.symbol.toUpperCase()) return info.name;
   return info.englishName?.trim() || info.name;
 }

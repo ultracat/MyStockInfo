@@ -30,7 +30,7 @@ export async function fetchTossOrders(
         if (!data || !Array.isArray(data.orders)) {
           console.error('[toss] Unexpected /api/v1/orders response shape:', shapeForLog(raw));
           throw new Error(
-            '토스증권 매매내역 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
+            '토스증권 매매내역 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
           );
         }
 
@@ -69,7 +69,7 @@ export async function fetchTossBuyingPower(
       if (!data || typeof data !== 'object' || typeof data.cashBuyingPower !== 'string') {
         console.error('[toss] Unexpected /api/v1/buying-power response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 매수 가능 금액(예수금) 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
+          '토스증권 매수 가능 금액(예수금) 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
         );
       }
 

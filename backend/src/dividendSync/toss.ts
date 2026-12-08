@@ -1,4 +1,4 @@
-import { fetchTossDividendCandidates, toHeldShareClass, type DividendSyncKind } from '@ultracat/korea-broker-api';
+import { fetchTossDividendCandidates, tossHeldShareClass, type DividendSyncKind } from '@ultracat/korea-broker-api';
 import { listDividends, replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import { listAccountLabels } from '../db/accountLabels';
 import { listHoldings } from '../db/holdingsStore';
@@ -60,7 +60,7 @@ async function runSync(): Promise<DividendSyncResult> {
       rows: candidates.map((c) => ({
         broker: 'toss',
         accountId,
-        symbol: toHeldShareClass(c.symbol, positionSymbols, recordedSymbols),
+        symbol: tossHeldShareClass(c.symbol, positionSymbols, recordedSymbols),
         name: '',
         currency: c.currency,
         amount: c.amount,

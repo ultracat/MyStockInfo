@@ -66,7 +66,7 @@
     "CHANGELOG.en.md"
   ],
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && tsc -p tsconfig.types.json",
     "prepublishOnly": "npm run build",
     "lint": "eslint .",
     "typecheck:test": "tsc -p tsconfig.test.json",

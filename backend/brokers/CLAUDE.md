@@ -17,9 +17,11 @@ The root of the public repo `ultracat/korea-broker-api` = `backend/brokers/` in 
 (where it is checked with real keys). Therefore:
 - **Don't write about consuming programs (MyStock included) in this folder** — comments and docs say "the consumer". `test/publicText.test.ts` blocks app words and
   `test/pathNeutral.test.ts` blocks the `backend/brokers` path notation. All paths are relative to the package root (`src/…`, `spec/…`).
+  This `CLAUDE.md` itself is exempt from both checks — it is the maintainers' map and names the mirror repo.
 - **It is a public repo** — never put real account numbers, amounts, holdings or real data counts in code, comments, docs, tests or **commit messages** (the sync makes MyStock commit messages public too).
   Examples use fake values (`123-45-678901`). gitleaks (`.gitleaks.toml`) only looks for key shapes.
-- The version (`package.json` version) is decided by the library repo. Publishing: `v*` tag → `release.yml` (trusted publishing, provenance).
+- The version (`package.json` version) is decided by the library repo. Publishing: `v*` tag → `release.yml` (trusted publishing, provenance; the tagged commit must be on `main`,
+  and a version already on npm is skipped — 0.1.0 is published locally by the owner first).
 
 ## Documentation languages
 
@@ -33,7 +35,7 @@ The root of the public repo `ultracat/korea-broker-api` = `backend/brokers/` in 
 src/        index.ts(public entry) util/index.ts(second entry — kstDate, logRedact, fetchWithTimeout) config.ts(injection) registry.ts types.ts errors.ts
             tokenManager.ts responseCache.ts rateLimiter.ts responseShape.ts stores/(encrypted & plain file stores) toss/ kis/ nh/ kiwoom/ ls/ db/ kb/
 test/       node:test + tsx, fake servers (no real keys), helpers.ts(useMemoryBrokers)
-spec/       official spec snapshots, watch.json, kis-catalog.json, <broker>-live.json — not MIT-licensed (NOTICE)
+spec/       watch.json, kis-catalog.json, snapshots/(official spec snapshots + <broker>-live.json response shapes) — not MIT-licensed (NOTICE)
 scripts/    spec-watch.cjs, kis-verify.cjs, lib/kis-catalog.cjs, live-check/(live-server checks — core, per broker, cli), try/(try-it tool), verify.cjs, smoke-pack.cjs
 docs/       usage.md(developer guide — examples type-checked by test/docsExamples.test.ts), try.md(try with your own keys)
 ```
@@ -44,7 +46,7 @@ docs/       usage.md(developer guide — examples type-checked by test/docsExamp
 - Broker names work both ways: `export * as toss from './toss'` (namespace) **and** flat (`fetchTossPrices`). Prefix names with the broker so they don't collide —
   tsc reports collisions as TS2308.
 - Each broker's `index.ts` exports **only the names the consumer needs** (widen when needed).
-- **Two test-only exports** (`resetBrokersConfigForTest`, `setNhMaxPagesForTest`) are outside the semver guarantee (stated in the README).
+- **Test-only exports** (`resetBrokersConfigForTest`, `setNhMaxPagesForTest`, and `setDefaultFetchTimeoutForTest` in `/util`) are outside the semver guarantee (stated in the README).
 - Dev export condition `@ultracat/source` (→ `src/*.ts`): lets tests and type checks in a repo that uses this folder as a workspace see the source instead of dist. The published package has no `src`, so it's irrelevant there.
 - During 0.x a minor may mean a breaking change — record renamed or removed public names in the CHANGELOG.
 
@@ -65,10 +67,14 @@ can't use two accounts at once, and two copies of the package get split config.
 - Korean dates **only via `util/kstDate.ts`** — no `getDate`/`getDay`, no inline `+9*3600_000`.
 - All tokens go through **`createTokenManager`** (shares concurrent issuance, retries once, detects key changes). `withCache` keys **start with `'<broker>:'`**. Don't cache failures or partial successes with a long TTL.
 - Toss amounts, quantities and ratios are **strings** — convert at the client boundary with `toNum()`/`parsePrice()`. For KIS, **check `msg_cd` before `res.ok`** (rate limits can also come as HTTP 500).
-- Continuation queries **throw** at the page cap (200) (Toss, KIS, NH, Kiwoom, LS, DB — Toss and KIS also throw on a repeated cursor; NH, Kiwoom and LS stop on a repeat) — so a truncated list
-  is never returned as if it were complete. KB trade history fetches only the first page (continuation not implemented).
+- Continuation queries **throw** at the page cap (200) (Toss, KIS, NH, Kiwoom, LS, DB — Toss and KIS also throw on a repeated cursor; NH, Kiwoom, LS and DB stop on a repeated key) — so a truncated list
+  is never returned as if it were complete. KB trade history fetches one page and **throws if a next page (`nxt_key`) exists** (continuation not implemented); it skips ledger rows that aren't trades.
+- KIS reports an expired token as HTTP 200 + `msg_cd` `EGW00123` too, not only 401 — treated like a 401 (reissue once, retry). Token responses without `access_token` (or non-JSON) throw (KIS, Toss).
 - Toss daily candles use **`adjusted=false`** (actual traded prices).
-- `removeComments: true` — comments don't ship in the npm output (still never put real data in comments). The build deletes `dist` first (so stale files don't get published).
+- JS is built with `removeComments: true` (`tsconfig.json`), but declarations are built separately **with comments** (`tsconfig.types.json`; `npm run build` runs both) —
+  so **src JSDoc ships in the npm package's `.d.ts` and is public text** (never put real data or consumer-specific wording in it). `smoke:pack` checks that `.d.ts` has JSDoc and JS has none.
+  The build deletes `dist` first (so stale files don't get published).
+- Public names carry the broker prefix (`tossDisplayName`, not `displayNameOf`); generic date helpers live in `/util` (`kstMonthsAgo`) — `test/publicApi.test.ts`.
 - TypeScript is **pinned exactly** (currently 6.0.3) — same source + same version = same `dist` (the consumer can byte-compare against the npm package). 7.0 is not supported by `typescript-eslint`.
 - Don't hand-edit generated files (`*Spec.gen.ts`, `liveFields.gen.ts`) — `npm run spec:types`; CI checks with `git diff`.
 - Confirm broker API fields and endpoints **against the official docs** — never guess. Don't pull in the official Python libraries ([spec watch notes](notes/명세감시.en.md)).
@@ -84,6 +90,6 @@ can't use two accounts at once, and two copies of the package get split config.
 
 ## Commands
 
-`npm run verify` (before a PR — build, lint, typecheck:test, test + `audit:public --auto-only` + `smoke:pack`), `smoke:pack` (installs the published build into an empty project and checks it),
+`npm run verify` (before a PR — build, lint, typecheck:test, test + `audit:public --auto-only` + `smoke:pack`), `smoke:pack` (packs the package locally with `npm pack`, installs that tarball into an empty project and checks it),
 `try -- <broker>` (developers try it with their own keys — `scripts/try/`, not in the npm package, `docs/try.md`), `spec:check|update|types`, `kis:verify|catalog|types|record`,
 `check:<broker>` (live server — mind real keys and tokens, [spec watch notes](notes/명세감시.en.md)), `audit:public` (pre-publication check).

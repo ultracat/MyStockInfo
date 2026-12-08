@@ -2,7 +2,7 @@ import { brokerDeps } from '../config';
 import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
-import { fetchWithTimeout } from '../util/fetchWithTimeout';
+import { fetchWithTimeout, isFetchTimeoutError } from '../util/fetchWithTimeout';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import { redactText } from '../util/logRedact';
@@ -106,6 +106,8 @@ async function issueToken(creds: Record<string, string>): Promise<{ accessToken:
       );
       text = await res.text();
     } catch (err) {
+      // 시간 초과는 요청이 이미 닿았을 수 있다 — 다시 보내면 발급이 겹쳐 계좌주에게 보안 알림이 여러 번 간다. 연결 오류만 재시도.
+      if (isFetchTimeoutError(err)) throw err;
       if (attempt < 2) {
         await sleep(300 + attempt * 500);
         continue;
@@ -348,7 +350,7 @@ export function fetchNhDomesticBalance(accountNo: string, opts: FetchOpts = {}) 
       const summary = typedRows('/krstock/inquiry/v1/balance', [...pages].reverse(), 'Output_0')[0] ?? null;
       if (!summary) {
         const last = pages[pages.length - 1];
-        throw new NhApiError(`NH투자증권 잔고 응답에 요약이 없습니다: ${last?.rsp_msg ?? ''}`, 200, JSON.stringify(last ?? {}));
+        throw new NhApiError(`NH투자증권 잔고 응답에 요약이 없습니다: ${last?.rsp_cd ?? ''} ${last?.rsp_msg ?? ''}`.trim(), 200, ''); // 본문엔 보유 종목이 섞일 수 있다
       }
       return { summary, items: typedRows('/krstock/inquiry/v1/balance', pages, 'Output_1') };
     },

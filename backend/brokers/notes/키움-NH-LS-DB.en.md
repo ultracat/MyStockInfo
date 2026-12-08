@@ -35,7 +35,7 @@ request/response examples) + the official SDK `kiwoom/core/client.py` and `auth.
   `check:kiwoom` judges the after-tax assumption via "trade amount = settlement amount + income/resident tax".
 - **Official realized P&L**: domestic `ka10073` (per sell) — per the official example, `tdy_sel_pl` = sell − buy − fees − taxes
   (158200 − 97602.96 − 500 − 284 = 59813.04, pinned by a test). US `ust21530` (`fc_krw_tp=1` KRW) `pl_amt`.
-- **Deposit-based principal**: only deposits/withdrawals (by deposit/withdrawal type name and description) from deposits/withdrawals (1), excluding dividends, interest, FX conversion etc., KRW only. Securities-in count comes from securities in/out (2).
+- **Deposit-based principal**: only the deposits and withdrawals from `tp` 1 (judged by the deposit/withdrawal type name and description), excluding dividends, interest, FX conversion etc., KRW only. Securities-in count comes from securities in/out (2).
 - **Types and continuation**: request bodies and response list rows come from `kiwoomSpec.gen.ts` generated from the official spec (`KiwoomRequests`, `KiwoomListRow<TR, field>`) —
   per the spec, everything is a string and optional. Continuation stops on an already-received next-key and throws at the 200-page cap (same reason as NH).
 - **Tests**: `test/kiwoomClient.test.ts` — responses run on **the official response examples from the spec** (`test/fixtures/kiwoom-spec-examples.json`, with only the
@@ -57,7 +57,8 @@ Spec sources of truth: portal `llms-full.txt` + `www.nhplug.com/openapi-docs/{co
   reissue happens only on 401, IGW40043 ("유효하지 않은 token" (invalid token)), IGW40044 ("기간이 만료된 token" (expired token), official error code table www.nhplug.com/testbed-howto), or
   body text "유효하지 않은 token" (invalid token) (the SDK's check) (not on 429). **Requests that got 401 at the same time reissue only once** —
   `getToken(staleToken)` uses the cached token if it has already changed (previously the side that got the 401 later issued again, so the security alert went out twice).
-  Issuance retries twice more on network errors and IGW40054 (temporary auth server failure).
+  Issuance retries twice more on connection errors and IGW40054 (temporary auth server failure). **A timeout is not retried** — the request may already have reached
+  the server, and sending it again could issue twice and send the security alert more than once.
 - **Continuation**: response **headers** `cts`/`cts_flag` (not the body). If there's no flag, continue when the response code is `00165`/`00218`/`XA109` (values observed in the SDK).
   **Stops when an already-received cts comes again** (full-string comparison against everything seen — covers cases where only the last 2–3 characters change, and A→B→A cycles). **Throws when it hits the 200-page
   cap** — previously it silently cut off at 50, so a dividend query fetching from 2000 onward could return a truncated list as if it were a normal result

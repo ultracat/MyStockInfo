@@ -7,7 +7,7 @@ import type { HoldingPosition, TradeRecord } from '../types';
 import { noteResponse } from '../responseShape';
 import type { KbRequests, KbResponses } from './kbSpec.gen';
 
-/** 이 앱이 부르는 KB TR — 공식 명세(계좌 TR은 고정 기준 커밋)에서 만든 kbSpec.gen.ts의 키. */
+/** 이 패키지가 부르는 KB TR — 공식 명세(계좌 TR은 고정 기준 커밋)에서 만든 kbSpec.gen.ts의 키. */
 export type KbTr = keyof KbResponses;
 
 // kbsecurities/kb-openapi(공식 레포, example/python/README.md) 확인 — B2C(개인용)
@@ -272,8 +272,8 @@ export async function fetchKbStockName(symbol: string): Promise<string | null> {
 }
 
 export async function fetchKbTradeHistory(from: string, to: string): Promise<TradeRecord[]> {
-  // ⚠ 공식 명세(고정 기준 159480c)엔 연속조회 키 `nxt_key`(입력·출력)가 있다 — 지금은 첫 페이지만 받는다. 연동 계좌가 0건이라 연속조회가
-  //   실제로 어떻게 오는지 확인할 수 없어 그대로 둔다(거래가 생기면 `check:kb`로 nxt_key가 오는지 보고 연속조회를 붙일 것).
+  // ⚠ 공식 명세(고정 기준 159480c)엔 연속조회 키 `nxt_key`(입력·출력)가 있다 — 연속조회는 아직 없다. 실제로 어떻게 오는지 확인하지 못해
+  //   붙이지 않았고, 다음 페이지가 있으면 잘린 목록을 돌려주지 않고 오류를 던진다(`check:kb`로 nxt_key 동작을 보고 연속조회를 붙일 것).
   const res = await kbPost('SWQA2301', {
     inq_clsf: '0',
     inq_clsf5: '1',
@@ -282,7 +282,15 @@ export async function fetchKbTradeHistory(from: string, to: string): Promise<Tra
     end_dt: to.replace(/-/g, ''),
     srt_clsf: '2',
   });
-  const rows = res.dataBody?.Record1 ?? [];
+  // 다음 페이지가 있다고 오면 잘린 목록을 정상 결과처럼 돌려주지 않는다(다른 증권사의 연속조회 상한과 같은 원칙).
+  if (strFromKb(res.dataBody?.nxt_key)) {
+    throw new KbApiError('KB증권 매매내역에 다음 페이지가 있어 끝까지 받지 못했습니다(연속조회 미구현) — 조회 기간을 줄여 다시 시도하세요', 200, '');
+  }
+  // 계좌원장이라 입출금·이자 같은 줄이 섞일 수 있다 — 적요가 매수·매도이고 종목이 있는 줄만 거래로 본다.
+  const rows = (res.dataBody?.Record1 ?? []).filter((r) => {
+    const smry = strFromKb(r.smry_nm);
+    return (smry.includes('매수') || smry.includes('매도')) && strFromKb(r.stnd_is_cd) !== '';
+  });
 
   return rows.map((r) => {
     const dlDt = strFromKb(r.dl_dt);
@@ -299,8 +307,8 @@ export async function fetchKbTradeHistory(from: string, to: string): Promise<Tra
       price: numFromKb(r.dl_uprc),
       amount: numFromKb(r.dl_amt),
       currency: currencyName.includes('원') ? 'KRW' : currencyName.includes('달러') || currencyName.includes('USD') ? 'USD' : currencyName || 'KRW',
-      commission: numFromKb(r.fee),
-      tax: numFromKb(r.dl_tx),
+      commission: numFromKb(r.fee) || null, // 0이면 "정보 없음"과 구분하지 않는다(다른 증권사와 같게)
+      tax: numFromKb(r.dl_tx) || null,
       executedAt,
     } satisfies TradeRecord;
   });

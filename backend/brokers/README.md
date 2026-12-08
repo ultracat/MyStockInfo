@@ -75,7 +75,7 @@ console.log(portfolio.positions.length);
 
 - 필요한 자격증명 필드는 `CREDENTIAL_FIELDS[broker]`에 있습니다(입력 폼을 이걸로 만들 수 있습니다).
 - 증권사별 함수는 두 방식으로 쓸 수 있습니다: 네임스페이스(`import { toss } from …` → `toss.fetchTossPrices`)와 이름 그대로(`fetchTossPrices`).
-- 두 번째 입구 `@ultracat/korea-broker-api/util` — 한국 날짜(`kstToday` 등), 로그 가림(`redactText`·`shapeForLog`), `fetchWithTimeout`.
+- 두 번째 입구 `@ultracat/korea-broker-api/util` — 한국 날짜(`kstToday`·`kstMonthsAgo` 등), 로그 가림(`redactText`·`shapeForLog`), `fetchWithTimeout`.
 - 그 밖의 깊은 경로(`…/dist/…`)는 `exports`가 막습니다.
 
 ### 토큰 저장소
@@ -97,12 +97,15 @@ console.log(portfolio.positions.length);
   - 한국투자증권은 **토큰 발급이 1분에 1회**로 제한되고(`EGW00133`), 토큰(약 24시간 유효)을 자주 다시 받지 말라고 안내합니다 — 토큰 저장소를 꼭 영속으로 두세요.
   - NH투자증권은 **토큰을 새로 받을 때마다 계좌주에게 보안 알림**이 갑니다.
   - 키움은 토큰을 받은 IP와 요청 IP가 다르면 거부합니다(포털에 IP 등록).
+  - DB증권은 **토큰 발급이 1분에 1회**입니다(공식 안내 — 실키로는 아직 확인하지 못했습니다). 유효기간 안에 다시 받으면 같은 토큰이 옵니다.
 - **속도 제한**은 증권사·API마다 다르며(초당 1~20건) 안에서 줄 세우고, 제한 응답이면 물러났다 다시 시도합니다. 응답 헤더로 한도를 알려 주는 증권사(토스)는 그 값을 따릅니다.
-- 조회 결과는 짧게 캐시됩니다(기본 5초, 계좌 목록·보유·예수금·환율 30초 — 자주 바뀌지 않는 종목 정보 등은 더 길게). 새로 받으려면 `{ forceRefresh: true }`.
-- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자증권은 같은 커서가 되돌아와도) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
-  **KB증권 매매내역은 지금 첫 페이지만 받습니다**(연속조회 미구현).
+- 조회 결과는 짧게 캐시됩니다 — 기본 5초, 보유·예수금·환율 30초, 계좌 목록은 증권사에 따라 30초~1시간(NH 10분, 키움 1시간). 일부 시세·부가 조회는 따로 정한 시간을 씁니다.
+  새로 받으려면 `{ forceRefresh: true }`.
+- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자·NH·키움·LS·DB증권) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+  같은 커서가 되돌아오면 토스·한국투자증권은 오류를 던지고, NH·키움·LS·DB증권은 거기서 멈춥니다.
+  **KB증권 매매내역은 한 페이지만 받고, 다음 페이지가 있으면 오류를 던집니다**(연속조회 미구현 — 기간을 줄여 다시 조회). 입출금 같은 매매 아닌 원장 줄은 뺍니다.
 - 토스 금액 필드는 원래 문자열이지만 이 라이브러리는 숫자로 바꿔 돌려줍니다. 배당 금액은 **세후**, `tax`는 원천징수액입니다.
-- **테스트 전용 export**: `resetBrokersConfigForTest`, `setNhMaxPagesForTest` — 테스트에서 쓰라고 둔 것으로 **semver 보장 밖**입니다.
+- **테스트 전용 export**: `resetBrokersConfigForTest`, `setNhMaxPagesForTest`, `setDefaultFetchTimeoutForTest`(`/util`) — 테스트에서 쓰라고 둔 것으로 **semver 보장 밖**입니다.
 - 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다 — [CHANGELOG.md](CHANGELOG.md).
 - `package.json`의 export 조건 **`@ultracat/source`**는 이 저장소를 소스째 workspace로 쓰는 개발 환경용입니다(npm 패키지엔 소스가 없어 쓰이지 않습니다).
   일반 사용자는 신경 쓸 필요가 없습니다.

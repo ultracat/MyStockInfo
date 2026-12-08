@@ -42,7 +42,7 @@ export async function fetchTossDailyCandlesPage(
   before: string | undefined,
   opts: FetchOpts = {},
   /** 수정주가 여부 — 안 주면 토스 기본(**수정주가**, 2026-11-19 실측: 분배금 많은 국내 ETF는 과거 종가가 분배금만큼 낮게 온다. SPY·삼성전자는 같음).
-   *  `false`는 실제 체결 가격(관심종목 상세 — 내 매매가·52주 범위와 맞춰야 해서). */
+   *  `false`는 실제 체결 가격(매매가·52주 범위와 맞춰야 할 때). */
   adjusted?: boolean
 ): Promise<{ candles: TossCandle[]; nextBefore: string | null }> {
   const params = new URLSearchParams({ symbol, interval: '1d', count: '200' });
@@ -84,18 +84,8 @@ export interface MonthlyClosePrice {
   currency: string;
 }
 
-function yearMonth(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-export function monthsAgo(n: number): string {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - n);
-  return yearMonth(d);
-}
-
-export function toMonthlyList(byMonth: Map<string, { closePrice: number; currency: string }>): MonthlyClosePrice[] {
+/** 월 → 종가 맵을 월 오름차순 목록으로. */
+export function tossMonthlyCloseList(byMonth: Map<string, { closePrice: number; currency: string }>): MonthlyClosePrice[] {
   return Array.from(byMonth.entries())
     .map(([month, c]) => ({ month, closePrice: c.closePrice, currency: c.currency }))
     .sort((a, b) => (a.month < b.month ? -1 : 1));
@@ -138,7 +128,7 @@ export async function fetchTossMonthlyClosesBack(
   // 하루 평균 거래일 ~21일 기준 200봉 ≈ 9~10개월치라, 대부분 1~2페이지면
   // 충분하다. 상장 시작이 얼마 안 된 종목처럼 nextBefore가 일찍 null이 되는
   // 경우를 대비해 페이지 수 상한은 요청 기간에 맞춰 넉넉히 둔다(최소 5) —
-  // 관심종목의 "전체 기간"(months=600)은 상장 초기까지 내려가야 해서 수십
+  // "전체 기간"(months=600) 조회는 상장 초기까지 내려가야 해서 수십
   // 페이지가 필요할 수 있다(AAPL 1980년~ ≈ 60페이지, MARKET_DATA_CHART 20tps라
   // 몇 초). 한 번 끝까지 받으면 coveredFrom='0000-00'으로 캐시돼 이후엔
   // 캐시 경로(최신 1페이지)만 탄다.
@@ -161,7 +151,7 @@ export async function fetchTossMonthlyClosesBack(
 }
 
 /**
- * 직전 거래일 종가 고르기(순수 함수, 테스트 있음) — 관심종목 등락률용(2026-11-18). 토스 현재가 API엔 전일 종가가 없어서 일봉으로 구한다.
+ * 직전 거래일 종가 고르기(순수 함수, 테스트 있음) — 등락률 계산용(2026-11-18). 토스 현재가 API엔 전일 종가가 없어서 일봉으로 구한다.
  * 일봉 `timestamp`는 그 거래일의 시작 시각이라, 가격 시각보다 **20시간 넘게 앞선** 봉 중 가장 최근 것을 직전 거래일로 본다 —
  * 오늘 봉은 장 시작(국내 9시·미국 프리마켓 포함)부터 가격 시각까지 길어야 16~17시간이고, 어제 봉은 24시간 이상 앞선다.
  * 주말·휴장일엔 가격 시각이 마지막 거래일이라 그 전 거래일이 고른다(그날의 등락). 못 고르면 null.
@@ -191,7 +181,7 @@ export async function fetchTossPreviousClose(symbol: string, priceTimeIso: strin
   }
 }
 
-/** 일봉 한 줄(관심종목 상세 차트, 2026-11-19). `date`는 그 거래일(YYYY-MM-DD). */
+/** 일봉 한 줄(2026-11-19). `date`는 그 거래일(YYYY-MM-DD). */
 export interface DailyCandle {
   date: string;
   open: number;

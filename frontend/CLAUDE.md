@@ -84,7 +84,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - CSP (`vite.config.ts` `cspMeta()`) ↔ `electron/notes/보안-하드닝.md`, section `보안 하드닝` — package the app to verify any change.
 - Trades `name`: both branches — `mapStoredTrade` in single mode and `displayTrades` in "All" mode.
 - Credential forms update automatically when only backend `credentialFields.ts` changes (no frontend change needed).
-- Vite/React/TypeScript versions: why TypeScript 7 is on hold is in `backend/notes/증권사-어댑터.md`, section `TypeScript 버전`.
+- Vite/React/TypeScript versions: why TypeScript 7 is on hold is in [the library's shared notes](../backend/brokers/notes/공통-토스-KIS.en.md), section "Shared (`src/`)" ("Stays on TypeScript 6.0"); the app-side `overrides` are in `backend/notes/증권사-어댑터.md`, section `TypeScript 버전`.
 
 ## Screen UX cleanup (2026-11-18) — use these first when building a new screen or card
 

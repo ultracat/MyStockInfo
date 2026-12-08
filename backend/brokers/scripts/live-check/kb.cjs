@@ -37,7 +37,7 @@ async function run(ctx) {
     const rows = (raw.dataBody && raw.dataBody.Record1) || [];
     check.rows('거래내역 줄(Record1)', rows, ['q', 'dl_uprc', 'dl_amt'], ['dl_dt', 'dl_sq', 'smry_nm', 'stnd_is_cd', 'crncy_clsf_nm']);
     const next = String((raw.dataBody && raw.dataBody.nxt_key) || '').trim();
-    log(next ? 'WARN' : 'PASS', '거래내역 연속조회 키(nxt_key)', next ? '값이 옴 — 다음 페이지가 있다. 앱이 첫 페이지만 받아 빠지는 거래가 있다(연속조회 구현 필요)' : '비어 있음(한 페이지로 끝)');
+    log(next ? 'WARN' : 'PASS', '거래내역 연속조회 키(nxt_key)', next ? '값이 옴 — 다음 페이지가 있다. 첫 페이지만 받으므로 매매내역 조회가 오류를 던진다(연속조회 구현 필요)' : '비어 있음(한 페이지로 끝)');
   }
 
   // 3) 종목명(투자정보 — 계좌 무관, 공개 종목)

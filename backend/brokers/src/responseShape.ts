@@ -1,7 +1,7 @@
 // 증권사 응답 모양(공통) — **값은 버리고** 블록마다 필드 이름과 값의 형태만 남긴다(2026-11-17, KIS용으로 만든 것을 전 증권사로).
 //   1) 실서버 점검의 `--record`(npm run kis:record / check:toss|nh|kb|kiwoom -- --record)가 실제 응답을 모아
 //      spec/snapshots/<증권사>-live.json에 기록한다(실서버 점검의 --record).
-//   2) 앱이 평소 조회할 때 그 기록(liveFields.gen.ts)과 비교해, 기록에 있던 필드가 빠지면 로그 파일에 한 번 경고한다.
+//   2) 평소 조회할 때 그 기록(liveFields.gen.ts)과 비교해, 기록에 있던 필드가 빠지면 로그 파일에 한 번 경고한다.
 // 블록 이름은 본문 안의 경로다: 최상위 글자 값들은 `$`, `output1`(KIS), `result`·`result.items`(토스), `Output_1`(NH),
 // `acnt_evlt_remn_indv_tot`(키움), `dataBody`·`dataBody.Record1`(KB). 배열은 원소들을 합친 한 블록이다.
 // 계좌번호·금액·종목 같은 값은 어디에도 남지 않는다(test/responseShape.test.ts가 확인).
@@ -124,7 +124,7 @@ export function checkDrift(
     messages.push(msg);
     if (!warned.has(msg)) {
       warned.add(msg);
-      console.warn(`[${broker}] 응답 모양이 실제 응답 기록(${broker}-live.json)과 다릅니다 — ${msg}. 결과 값이 비거나 0일 수 있습니다.`);
+      console.warn(`[${broker}] 응답 모양이 이 버전이 알던 모양과 다릅니다 — ${msg}. 결과 값이 비거나 0일 수 있습니다.`);
     }
   }
   return messages;

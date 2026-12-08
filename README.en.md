@@ -27,8 +27,8 @@ spread across several brokerages on one screen. There is no server — all data 
 - **Installers**: download the file for your OS from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
   - macOS (Apple silicon, macOS 13 or later) `.dmg`, Windows `.exe` (64-bit), Linux `.deb` (Ubuntu/Debian family; use this one on Ubuntu 23.10 and later) · `.AppImage` (x86_64)
   - Every release ships a `SHA256SUMS.txt` — to check that the file you downloaded is genuine, see
-    ["Verifying the downloaded file" in the manual](doc/user-manual.en.md#checking-the-downloaded-file-optional).
-    From the next release on, GitHub build provenance attestations are attached too, so you can check with `gh attestation verify <file> --repo ultracat/MyStockInfo`.
+    ["Checking the downloaded file" in the manual](doc/user-manual.en.md#checking-the-downloaded-file-optional).
+    Since v1.6.2, every release file also comes with a GitHub build provenance attestation, so you can check with `gh attestation verify <file> --repo ultracat/MyStockInfo`.
 - **User manual**: [`doc/user-manual.en.md`](doc/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
 - **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.6.3). Your data and API keys stay when you install a new version over the old one
   (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).

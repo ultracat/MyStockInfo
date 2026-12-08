@@ -31,10 +31,10 @@ export const USAGE = [
   '  --show     계좌번호·금액·수량·종목을 가리지 않고 보여 준다(기본은 가림)',
   '  --yes      토스증권 확인 질문을 건너뛴다(터미널이 아닐 때 필요)',
   '  --dir      토큰을 저장할 폴더(기본 ~/.korea-broker-api, 환경변수 KBA_HOME)',
-  '  forget     저장한 토큰·암호화 키를 지운다',
+  '  forget     저장한 토큰·캐시·암호화 키를 지운다',
   '',
   '키는 환경변수 KBA_<증권사>_<필드>로 주거나(예: KBA_KIS_APPKEY), 터미널에서 실행하면 물어본다.',
-  '자세한 안내: https://github.com/ultracat/korea-broker-api/blob/main/docs/try.md',
+  '자세한 안내: https://github.com/ultracat/korea-broker-api/blob/main/docs/try.md (English: docs/try.en.md)',
 ].join('\n');
 
 export interface TryArgs {
@@ -139,11 +139,14 @@ export async function runTry(target: TryTarget, opts: { label: string; show: boo
     out(`✔ ${opts.label} 연결 성공 — 하지만 조회되는 계좌가 없습니다(이 키에 연결된 계좌를 확인하세요)`);
     return;
   }
+  // 계좌 목록만으로는 연결을 확인했다고 할 수 없다(KIS·DB는 자격증명의 계좌를 그대로 돌려준다) — 잔고까지 받은 뒤에 성공을 찍는다.
+  const portfolios: Awaited<ReturnType<TryTarget['getPortfolio']>>[] = [];
+  for (const a of accounts) portfolios.push(await target.getPortfolio(a.id));
   out(`✔ ${opts.label} 연결 성공 — 계좌 ${accounts.length}개`);
   for (const [i, a] of accounts.entries()) {
     const no = a.accountNumber ? (show ? a.accountNumber : maskAccount(a.accountNumber)) : a.id;
     out(`  [${i + 1}] ${no}${a.accountType ? ` (${a.accountType})` : ''}${a.paper ? ' · 모의투자' : ''}`);
-    const p = await target.getPortfolio(a.id);
+    const p = portfolios[i];
     const parts = [`보유 종목 ${p.positions.length}개`];
     if (p.totalMarketValueKrw != null) parts.push(`평가금액 ${hide(won(p.totalMarketValueKrw))}`);
     if (p.cashBalanceKrw != null) parts.push(`예수금 ${hide(won(p.cashBalanceKrw))}`);
@@ -201,7 +204,7 @@ export async function main(
 
   if (args.command === 'forget') {
     for (const name of ['tokens', 'cache', 'token.key']) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
-    io.out(`✔ 저장한 토큰과 암호화 키를 지웠습니다(${dir})`);
+    io.out(`✔ 저장한 토큰·캐시·암호화 키를 지웠습니다(${dir})`);
     return 0;
   }
 
@@ -260,6 +263,6 @@ export async function main(
   io.out('');
   if (broker === 'toss') io.out('토스증권 토큰은 저장하지 않습니다 — 실행할 때마다 새로 받으므로 그때마다 같은 계정의 다른 연결이 끊깁니다.');
   else io.out(`토큰은 ${path.join(dir, 'tokens')}에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: ${RUN} forget`);
-  io.out('앱에 붙이는 법: https://github.com/ultracat/korea-broker-api/blob/main/docs/usage.md');
+  io.out('앱에 붙이는 법: https://github.com/ultracat/korea-broker-api/blob/main/docs/usage.md (English: docs/usage.en.md)');
   return 0;
 }

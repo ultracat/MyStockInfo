@@ -4,3 +4,4 @@ export { fetchNhCashFlows, type NhAccountCashFlowsBase } from './nhCashFlows';
 export { fetchNhAccounts, fetchNhDomesticTradingPnl, isNhConfigured, setNhMaxPagesForTest } from './nhClient';
 export { fetchNhDividendCandidates } from './nhDividendSync';
 export { nhDomesticSymbol, nhNum } from './nhMappers';
+export type { NhAccount } from './nhClient';

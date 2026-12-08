@@ -26,7 +26,7 @@ export async function fetchTossExchangeRate(
       if (!data || typeof data !== 'object' || typeof data.rate !== 'string') {
         console.error('[toss] Unexpected /api/v1/exchange-rate response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 환율 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
+          '토스증권 환율 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
         );
       }
 
@@ -69,7 +69,7 @@ export async function fetchTossStockInfo(symbols: string[], opts: FetchOpts = {}
       if (!Array.isArray(data)) {
         console.error('[toss] Unexpected /api/v1/stocks response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 종목정보 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
+          '토스증권 종목정보 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
         );
       }
 
@@ -85,7 +85,7 @@ export interface TossPriceItem {
   symbol: string;
   lastPrice: number;
   currency: string;
-  /** 이 가격의 시각(ISO) — 명세상 선택 필드. 관심종목 등락률이 "직전 거래일"을 고르는 데 쓴다(tossMonthlyClose.ts `previousCloseFrom`). */
+  /** 이 가격의 시각(ISO) — 명세상 선택 필드. 등락률 계산에서 "직전 거래일"을 고르는 데 쓴다(tossMonthlyClose.ts `previousCloseFrom`). */
   timestamp: string | null;
 }
 
@@ -110,7 +110,7 @@ export async function fetchTossPrices(symbols: string[], opts: FetchOpts = {}): 
       if (!Array.isArray(data)) {
         console.error('[toss] Unexpected /api/v1/prices response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 현재가 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
+          '토스증권 현재가 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.'
         );
       }
 

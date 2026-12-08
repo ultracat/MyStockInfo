@@ -1,5 +1,7 @@
 # 변경 내역
 
+한국어 | [English](CHANGELOG.en.md)
+
 MyStock의 버전별 변경 사항입니다. 설치 파일은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 받습니다.
 기능별 사용법은 [사용자 매뉴얼](doc/user-manual.md)을 참고하세요.
 

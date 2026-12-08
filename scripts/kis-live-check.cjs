@@ -2,7 +2,7 @@
 // 한국투자증권 Open API 실서버 점검 — `npm run check:kis` (`npm run kis:record` = `-- --record`)
 //
 // 점검 본체는 증권사 패키지(backend/brokers/scripts/live-check/kis.cjs — 라이브러리와 같은 파일)다. 여기서는 앱 자격증명·토큰 저장소로
-// 그 본체를 돌리고(앱과 같은 kis-token.json — 하루 1회 발급 제한이 있어도 재발급 없음, 앱이 켜져 있어도 된다),
+// 그 본체를 돌리고(앱과 같은 kis-token.json — 1분에 1회 발급 제한·잦은 재발급 자제라 재발급 없이, 앱이 켜져 있어도 된다),
 // 앱 모듈까지 보는 점검만 덧붙인다. 계좌번호·금액·종목은 출력하지 않는다.
 const { runBrokerCheck } = require('./lib/live-check.cjs');
 

@@ -1,0 +1,969 @@
+# MyStock User Manual
+
+[한국어](user-manual.md) | English
+
+MyStock is a desktop app that brings together the holdings, profit and loss, dividends and trade history of accounts at several brokerages on one screen.
+
+> The screenshots in this manual are of the real app, but **all amounts, stock names, stock codes, account numbers and email addresses
+> were replaced with fake characters and then blurred**. Use them only to see the layout and where the buttons are.
+> The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
+> label in quotes the first time it appears.
+>
+> This manual covers **v1.6.3**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
+
+## Contents
+
+1. [Getting Started](#1-getting-started)
+2. [Connecting Your Brokerages (Settings)](#2-connecting-your-brokerages-settings)
+3. [Dashboard](#3-dashboard)
+4. [Holdings](#4-holdings)
+5. [Returns by Stock](#5-returns-by-stock)
+6. [Dividends](#6-dividends)
+7. [Trade History](#7-trade-history)
+8. [Realized Gains](#8-realized-gains)
+9. [Analysis](#9-analysis)
+10. [Rebalancing](#10-rebalancing)
+11. [Reports](#11-reports)
+12. [Watchlist](#12-watchlist)
+13. [Stock Links](#13-stock-links)
+14. [Data Backup, Restore, and Google Sheets](#14-data-backup-restore-and-google-sheets)
+15. [Convenience Features and Troubleshooting](#15-convenience-features-and-troubleshooting)
+- [Appendix. Getting API Keys](#appendix-getting-api-keys)
+  - [Brokerage API keys](#brokerage-api-keys)
+  - [Setting up a Google API key (OAuth client)](#setting-up-a-google-api-key-oauth-client) — for the Google Sheets integration
+  - [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key) — for exchange rates on dollar dividends
+- [Appendix. Running an Unsigned App for the First Time](#appendix-running-an-unsigned-app-for-the-first-time) — when macOS, Windows or Linux blocks the app
+
+---
+
+## 1. Getting Started
+
+### Running the installer
+Download the file for your OS from GitHub Releases and install it.
+
+| OS | File | Supported systems |
+|---|---|---|
+| macOS | `MyStock-<버전>-arm64.dmg` | Macs with Apple silicon (M1 or later), **macOS 13 (Ventura) or later**. There is no installer for Intel Macs. |
+| Windows | `MyStock.Setup.<버전>.exe` | 64-bit Windows. Installs for the current user account only. |
+| Linux | `MyStock-<버전>.deb` | 64-bit (x86_64) Ubuntu/Debian-based — **use this on Ubuntu 23.10 and later** |
+| Linux | `MyStock-<버전>.AppImage` | 64-bit (x86_64) other distributions (runs without installing) |
+
+(`<버전>` in file names means the version number.)
+
+> ⚠ **The MyStock installers are not signed with OS code-signing certificates.** So it is expected that macOS and Windows
+> block the app the first time you run it. Follow [Allowing the OS warning on first launch](#allowing-the-os-warning-on-first-launch) below to allow it once.
+> But allow it **only for files you downloaded directly from this repository's GitHub Releases**. Don't run a file with the same name from anywhere else.
+
+### Checking the downloaded file (optional)
+
+Each release includes `SHA256SUMS.txt` alongside the installers. If the SHA-256 of the installer you downloaded matches the value in this file,
+it is the very file uploaded to GitHub Releases (not altered during download and not a file from somewhere else). Since the app isn't signed yet, this is how
+you check that the file is genuine.
+
+| OS | Run in a terminal |
+|---|---|
+| macOS | `shasum -a 256 ~/Downloads/MyStock-<버전>-arm64.dmg` |
+| Windows (PowerShell) | `Get-FileHash $HOME\Downloads\MyStock.Setup.<버전>.exe -Algorithm SHA256` |
+| Linux | `sha256sum MyStock-<버전>.deb` (or `.AppImage`) (if `SHA256SUMS.txt` is in the same folder: `sha256sum -c --ignore-missing SHA256SUMS.txt`) |
+
+Compare the result with the line for the same file in `SHA256SUMS.txt` (upper/lower case doesn't matter). If they differ, don't install it — download it again.
+
+**Checking build provenance (optional)** — From the next release on, each file comes with a GitHub build provenance attestation. If you have the [GitHub CLI](https://cli.github.com/),
+`gh attestation verify <downloaded file> --repo ultracat/MyStockInfo` also confirms that "this file was built by this repository's GitHub Actions"
+(a checksum only tells you the file wasn't changed during download; a provenance attestation also tells you who built it and where).
+
+### Allowing the OS warning on first launch
+
+Because the app isn't signed, the OS blocks it the first time. Allow it as shown below; detailed steps for each case are in
+[Appendix. Running an Unsigned App for the First Time](#appendix-running-an-unsigned-app-for-the-first-time).
+
+| OS | How to allow it |
+|---|---|
+| macOS | Move it to the Applications folder and open it → click **Done** in the "Not Opened" window → **System Settings → Privacy & Security → Open Anyway**. In the keychain access prompt, click **Always Allow** |
+| Windows | In the "Windows protected your PC" window, click **More info → Run anyway** |
+| Linux | For `.deb`, `sudo apt install ./MyStock-<버전>.deb`; for AppImage, `chmod +x MyStock-<버전>.AppImage` and then run it |
+
+### Updating to a new version
+The app does not install updates automatically. When a new version is out, a **new version notice** appears at the bottom of the sidebar (you can turn it off in [About the app](#about-the-app)),
+and you download the installer from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) and install it over the old one yourself. You can see what changed in the release notes or in the repository's
+[changelog (CHANGELOG.en.md)](../CHANGELOG.en.md). Check the version you are using under **About** ("정보") in the sidebar.
+
+1. Quit MyStock completely. On macOS press `⌘Q`; on Windows and Linux close the window.
+2. Install the new file for your OS.
+   - **macOS**: Open the `.dmg`, drag `MyStock` into the Applications folder, and choose **Replace** for the existing app.
+   - **Windows**: Run the new `MyStock.Setup.<버전>.exe`. It installs over the existing installation.
+   - **Linux**: For `.deb`, install the new file with `sudo apt install ./MyStock-<버전>.deb` (it goes on top of the existing installation).
+     For AppImage, make the new file executable (`chmod +x`) and run it. You can delete the old file.
+3. The OS warning may appear again on first launch. Allow it the same way as in [Allowing the OS warning on first launch](#allowing-the-os-warning-on-first-launch).
+   macOS may ask for keychain access again; click **Always Allow** then too.
+
+Your holdings, trade history, dividend records, saved API keys and settings live in a user data folder outside the app, so **they stay as they are when you update.**
+If you'd still like to be safe, download a backup file from **Settings → Data Backup/Restore** before updating.
+
+**Things to know when updating from v1.2.2 or earlier**
+- **macOS 13 (Ventura) or later** is required. If you're on an older version, first update macOS via System Settings → General → Software Update.
+- The monthly average exchange rate for dollar dividends and the Google Sheets integration now work only **after you enter keys you obtained yourself in Settings**
+  (in older installers these two features were turned off). If you need them, follow [Appendix. Getting API Keys](#appendix-getting-api-keys). You don't need to re-enter your brokerage API keys.
+
+### Running from source
+Use the launcher files in the repository root; on first run they also install what's needed automatically.
+
+| OS | How |
+|---|---|
+| macOS | Double-click `start-mac.command` in Finder (or run `./start.sh` in a terminal) |
+| Linux | Run `./start.sh` in a terminal (Ubuntu 23.10 and later asks about sandbox setup once — see below) |
+| Windows | Double-click `start-windows.bat` |
+
+- Only one copy of the app runs at a time. If it's already running, the existing window is brought to the front instead of opening a new one.
+- If another program is using the default ports (4317, 5173), the app automatically moves to a free port.
+- On **Ubuntu 23.10 and later (including 24.04)**, the AppArmor policy makes the app quit immediately with a "SUID sandbox helper ..." error unless it's configured.
+  `./start.sh` detects this in advance and asks whether to run `scripts/setup-linux-sandbox.sh` (needs your administrator password, once).
+  It installs an AppArmor profile that allows only this repository's Electron, and keeps the security sandbox on. To remove it, run `./scripts/setup-linux-sandbox.sh --remove`.
+- **Linux dock / Alt+Tab icon**: each time `./start.sh` runs, it installs an icon into your user folder (`~/.local/share`) so the app logo shows (no administrator rights needed).
+  It may show as a gear at first; log out and back in. To remove it, run `./scripts/setup-linux-desktop.sh --remove`.
+
+### Supported brokerages
+
+| Brokerage | Connection | What you can do |
+|---|---|---|
+| Toss Securities | Open API | Live view of accounts, holdings and trade history; automatic dividend sync (including domestic ETF distributions and foreign tax refunds) |
+| Korea Investment & Securities (KIS) | Open API | Live view of Korean and US stock holdings and trade history; automatic sync of domestic dividends |
+| Kiwoom Securities | REST API | Live view of Korean and US stock holdings and trade history for the one account tied to the app key; automatic sync of Korean and US dividends — ⚠ **not yet confirmed with a real Kiwoom account** |
+| LS Securities | REST API | Live view of Korean and US stock holdings and trade history for the one account tied to the app key; automatic sync of domestic dividends — ⚠ **not yet confirmed with a real LS Securities account** |
+| DB Securities | REST API | Live view of Korean and US stock holdings and trade history for the one account tied to the app key; automatic sync of Korean and US dividends — ⚠ **not yet confirmed with a real DB Securities account** |
+| NH Investment & Securities (Namuh) | Open API | Live view of Korean and US stock holdings and trade history for every account linked to the app key (including paper-trading accounts); automatic sync of Korean and US dividends — **not yet verified with real trading data** |
+| KB Securities | Open API (one account) + CSV | Holdings and trade history of the one account registered for the API sync automatically when you open the screen; other accounts use CSV; dividends are entered by hand |
+| Samsung Securities · Mirae Asset Securities | CSV only | Import and manage holdings and trade history via CSV; dividends are entered by hand |
+
+Dividends are **synced automatically via the API for Toss Securities, KIS, NH, Kiwoom, LS and DB Securities** (except US stock dividends at KIS and LS Securities); for other brokerages you **record them yourself** ([6. Dividends](#6-dividends)).
+
+---
+
+## 2. Connecting Your Brokerages (Settings)
+
+![Settings screen — brokerage connection status and API key registration](images/09-settings.png)
+
+This is done in **Settings** ("설정") in the sidebar.
+
+1. Check whether each brokerage is connected in the **Brokerage connection status** ("증권사 연동 상태") table. CSV-only brokerages show as "CSV only" ("CSV 전용").
+2. In **Register API key** ("API 키 등록"), pick a brokerage and the fields it needs appear automatically. At first a brokerage you haven't connected yet is selected; brokerages already connected show "(Connected)" ("(연결됨)") next to their name.
+   The shortcut buttons at the top of the Settings screen jump straight down to each card (exchange rate, notifications, Google Sheets, account nicknames, backup).
+
+   | Brokerage | What to enter |
+   |---|---|
+   | Toss Securities | Client ID, Client Secret |
+   | KIS | App key, app secret, account number (8 digits), product code (2 digits) |
+   | NH | App key, app secret (account numbers are found automatically through the account list API) |
+   | Kiwoom Securities | App key, secret key (the API tells you the account number — one account per key) |
+   | LS Securities | App key, secret key (the API tells you the account number — one account per key) |
+   | DB Securities | App key, secret, and the account number the key was issued for (the API doesn't return the account number, so you enter it for display — one account per key) |
+   | KB Securities | appKey, appSecret, the account number linked to the API |
+
+3. Click **Save** ("저장") and you're done. Keys are stored only on this computer with OS-keychain-based encryption and are never sent anywhere.
+   - For NH, after saving, the accounts it found appear in the account info column of **Brokerage connection status**, with their type (regular, trading agent, **paper trading**).
+   - For Kiwoom Securities, you must **register the IP of the PC running MyStock** in the Kiwoom portal before queries work. If your internet IP changes, register it again.
+     ⚠ The Kiwoom connection hasn't been confirmed with a real Kiwoom account yet. If the numbers differ from the Kiwoom app, please let us know.
+   - With LS Securities and DB Securities too, one key is tied to one account (DB Securities issues a separate key per account and you reissue it every year).
+     ⚠ Neither connection has been confirmed with a real account yet. If the numbers differ from the brokerage's app, please let us know.
+   - NH sends a **security notification** every time a new access token is issued. The app stores the token for 24 hours and reuses it, so you get about one a day.
+
+![Settings screen — Korea Eximbank exchange rate API key, USD/KRW exchange rate, Google Sheets integration](images/09-settings-b.png)
+
+Further down the same screen you also set the following.
+
+- **Korea Eximbank exchange rate API key** ("한국수출입은행 환율 인증키") (required if you have dollar dividends): used to convert dollar dividends at **the average exchange rate of the month they were received**, and to get
+  a fallback exchange rate from Korea Eximbank when the Toss Securities rate isn't available. **Everyone gets their own key** and enters it (free, for exchange rate lookups only — no account access).
+  See ["Korea Eximbank exchange rate API key" in the appendix](#korea-eximbank-exchange-rate-api-key) for how to get one.
+  1. Paste the key and click **Verify and save** ("확인 후 저장"). The app makes one query to Korea Eximbank to check that the key works, then saves it.
+  2. When the label next to the title changes to **Saved** ("저장됨"), you're done. The key is encrypted with this PC's OS keychain and isn't shown on screen again.
+  - Without a key, **Input needed** ("입력 필요") shows next to the title, and a notice also appears at the top of the Dividends screen. Dollar dividends are then converted at today's rate (or the manual rate below).
+  - If a notice says "today's call limit has been reached", the key was saved and lookups start working the next day.
+- **USD/KRW exchange rate**: enter an exchange rate to use when the live rate can't be fetched. If you enter one, it takes priority over the live rate.
+- **Google Sheets integration** (experimental): first enter your own Google OAuth client (Client ID/Secret) and click **Save client** ("클라이언트 저장") → **Connect Google account** ("Google 계정 연결"). See [chapter 14](#google-sheets-integration) and the [appendix](#setting-up-a-google-api-key-oauth-client).
+- **Account nicknames · tax type** ("계좌 별칭 · 세금 유형"): give each account an easy-to-recognize name (nickname), a display account number, and a tax type (regular/ISA/pension savings/IRP).
+  - The nickname is used in the account picker on every screen and in the account column of tables (small text under the account number).
+  - The tax type is used to calculate [realized gains](#8-realized-gains) (ISA and pension accounts are excluded from the capital gains tax calculation on foreign stocks).
+  - **It's also used for dividends.** ISA, pension savings and IRP accounts don't have tax withheld from dividends right away, so API dividends for accounts set to these types are recorded with **zero tax, as the amount received** (even if the brokerage API reports a calculated tax, it isn't actually withheld). After changing the type, open the Dividends screen and they're re-synced.
+  - Toss Securities accounts show their account number as something like "1", so it helps to enter the real account number here for display.
+  - NH paper-trading accounts are labeled "(Paper trading)" ("(모의투자)") and their tax type is "Not applicable" ("해당 없음") (they aren't included in realized gains). You can still give them a nickname.
+
+---
+
+## 3. Dashboard
+
+![Dashboard — summary cards and holdings weights](images/01-dashboard.png)
+
+This is the first screen you see when you open the app: a summary of **all brokerages and all accounts combined**.
+The shortcuts at the top of the screen (holdings weights, sector weights, dividends, price, currency effect, effective ETF weights, returns, net worth trend) jump straight down to the card you want.
+
+- **Top cards** — every small % under an amount is **relative to the total purchase amount (the money invested in your current holdings)**.
+  - **Total purchase amount / total market value**: shown side by side in one card. Under the market value you see how many % it's up (or down) versus cost.
+  - **Total P&L (excluding dividends)**: market value − purchase amount. The return is shown below.
+  - **Total P&L (including dividends)**: the value above plus the dividends your current holdings received **in that account**. Dividends from stocks you've sold completely aren't included.
+    Below it are the return including dividends and the share of it that comes from dividends.
+  - **Total dividends for year N**: the dividend total for the year selected in the **Monthly dividends** card below (this year by default). The "% of investment" below it is based on your **current** investment,
+    so if you pick a past year it may differ from the return on what you actually had invested that year.
+- **Holdings weights, all accounts**: a donut of the top holdings by market value and the rest ("Other"). Click the **number in the middle** of the donut (total market value) to open a breakdown by stock/account.
+  The dividend weights donut and monthly dividend bars open details the same way when clicked.
+![Dashboard — sector weights (including ETFs)](images/01-dashboard-c.png)
+
+- **Sector weights**: a donut grouping your holdings by Toss Securities' sector classification (top level: semiconductors, automobiles, financials, etc.) (Toss API key required).
+  - A stock that belongs to several sectors has its market value split evenly, and **preferred shares follow the sector of the common share**.
+  - **ETFs are split into sectors too.**
+    - **Domestic ETFs** (KIS API key required) are split by their constituent weights. For example, a KOSPI 200 ETF is split into some % semiconductors, some % financials, and so on.
+      KIS only reports the top 30 constituents by weight, so the remaining weight is "Unclassified".
+    - ETFs that can't be split by constituents (US ETFs, domestic ETFs holding US assets, etc.) go into **the sector Toss Securities assigned** (e.g. a semiconductor ETF → semiconductors).
+    - ETFs not classified anywhere (US index and covered-call ETFs, etc.) and bond/cash weights form a gray **"Unclassified"** ("분류 안 됨") slice.
+  - The classification tables are refreshed once a day. The first time you open it each day, stock sectors take tens of seconds and **ETF sector classification takes about 2 minutes**; once everything is in, the donut redraws on its own.
+
+![Dashboard — dividend weights and monthly return charts](images/01-dashboard-b.png)
+
+Scroll down for yearly **Monthly dividends**, **Dividend weights**, **Cumulative return (month-end, relative to investment)**, **Monthly total investment and total value (market value)**, and **Net worth trend** charts.
+The investment in cumulative return and monthly investment is **each stock's average cost (purchase amount across all accounts ÷ quantity) × the quantity held that month** — if you hold the same stock in several accounts, the average cost combines all of them.
+**Net worth trend** is scaled to the recorded range (lowest to highest), with amount ticks on the left — it doesn't start at 0, so read the ticks to judge the size.
+
+- **Dollar asset P&L: price effect · currency effect** (collapsed card; expand to calculate): splits the won P&L of US stocks into **price effect** (current price − average cost, at today's exchange rate) and
+  **currency effect** (dollar principal × (today's rate − purchase rate)). The purchase rate is calculated from the average rate of the month of each buy in your trade history, so stocks without a complete trade history are left out.
+- **Effective holdings weights including ETFs** (KIS API key required, collapsed card): expands the domestic ETFs you hold into their constituents (top 30 by weight) and combines them with the same stocks you hold directly.
+  For example, if you hold Samsung Electronics 5% directly and 7% through various ETFs, it shows you actually have 12%. US ETFs have no constituent data, so they're treated as a single stock.
+- **Monthly return — compared with indices**: in the table under the "Cumulative return" card, see your holdings' return each month side by side with the **KOSPI and KOSDAQ** returns (Toss API key required).
+  Your holdings' return is an approximation that excludes new money invested that month. The Toss API doesn't provide US indices, so only domestic indices are compared.
+
+- Dollar dividends are converted to won at **the average exchange rate of the month** they were received (when you have a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key) — otherwise today's rate).
+- This screen doesn't refresh automatically while it's open. Click **Refresh** ("새로고침") at the top right. If you go to another menu and come back after more than 30 seconds,
+  the content you see stays while new data is fetched in the background ([Screens stay as you left them when you switch menus](#screens-stay-as-you-left-them-when-you-switch-menus)).
+
+---
+
+## 4. Holdings
+
+![Holdings — brokerage/account picker, summary cards, holdings table](images/02-holdings.png)
+
+Pick one brokerage and account to see that account's holdings in detail.
+
+1. Choose a **brokerage**, then an **account**. Choosing **All accounts** ("전체 계좌") at the bottom of the account list combines all of that brokerage's accounts and adds an "Account" column to the table.
+2. Top cards: cash balance, total purchase amount/total market value, **total P&L (excluding/including dividends)**, return. If you hold dollar assets, these are split into won, dollars and the combined (converted) total.
+   - KIS, NH and Kiwoom Securities show **Korean and US stocks** together (US stocks in dollars, including the dollar cash balance). Overseas markets other than the US aren't supported.
+   - **NH paper-trading accounts** also appear in the account list as "(Paper trading)". Choosing one shows a notice that these are virtual assets, and they appear only on this screen and in trade history —
+     they aren't included in **All accounts** (renamed "All accounts (excluding paper trading)"), the dashboard, returns by stock, dividends, realized gain totals or the net worth record.
+3. Columns of the holdings table
+
+   | Column | Meaning |
+   |---|---|
+   | Stock | Stock code (click for the stock link) with the market in small text beside it, and the full stock name in small text below |
+   | Average price / current price | Current price under the average purchase price — in the stock's currency (won or USD) |
+   | Purchase amount / market value / unrealized P&L (return below) | Values reported by the brokerage |
+   | **P&L including dividends** | Unrealized P&L + dividends received **from this stock in this account** (the dividend part in small text below). Dividends from the same stock in other accounts aren't mixed in. |
+   | Weight | Share of market value within this account (or all accounts) |
+
+   - Click a column header (stock, purchase amount, market value, unrealized P&L, P&L including dividends, and account when viewing all accounts) to sort by it; click the small **return** under "Unrealized P&L" to sort by the percentage.
+     The default is **largest market value first**. Dollar stocks are converted to won so they compare with the rest, and dollar stocks with no available exchange rate go last. Your chosen sort stays when you change brokerage or account.
+
+- Toss, KIS, NH and Kiwoom accounts **refresh automatically every minute**; to update right away, click **Refresh** (once every 10 seconds).
+- If only the US stock balance fails to load, you see "Couldn't load the US balance, so US stocks were left out of this query" — the past records saved on this PC
+  aren't deleted, so refresh again in a moment. In the meantime, the dashboard doesn't record that day's net worth.
+  - The **Korean and US market status** (e.g. "Korea regular session · US day market", "Korea closed") is shown at the top of the screen. **When both markets are closed, automatic refresh pauses** (prices aren't moving). Manual refresh always works.
+- The red badge next to a stock name is a **purchase caution**: liquidation trading, short-term overheating, investment warning, investment risk, VI triggered, stock warrants (Toss API key required). Hover over it to see the period.
+- KB Securities API-linked accounts are updated in the background when you open the screen.
+![Holdings — deposit-based invested principal and return (Toss Securities)](images/02-holdings-b.png)
+
+- **Deposit-based invested principal and return (Toss Securities, NH, Kiwoom Securities)**: in the card above the table, compare the money you moved in from and out to your bank (net deposits) with your current account assets (market value + cash)
+  to see your **actual return and return rate**. Unlike P&L based on purchase amount, this includes gains locked in by selling, dividends and interest, and taxes and fees.
+  Expand it to see deposits and withdrawals by year.
+  - **Annualized return (XIRR)**: an annual return that also accounts for **when** you put money in and took it out. The return above ignores timing, so it looks low if you recently added a lot; this one doesn't.
+  - Currency exchange only changes the currency inside the account, so it isn't counted as principal; deposits tied to a stock, such as ETF distributions and foreign tax refunds, aren't counted either.
+  - **Shares transferred in from another brokerage have no amount, so they aren't counted as principal** — if there are transfers in, the card tells you how many, and your return may look larger by that much.
+  - For NH, deposits and withdrawals in the deposit/withdrawal history count as principal (excluding dividend, interest and tax movements; won only). Paper-trading accounts don't have this card.
+  - KIS has no deposit/withdrawal history API, so it doesn't have this card.
+- Clicking a stock name opens the web page set in [Stock Links](#13-stock-links) (default: the Toss Securities stock page) in your browser.
+
+### Managing holdings with CSV (Samsung, Mirae Asset, KB, etc.)
+The CSV and Google Sheets buttons are in the **Import/Export ▾** ("가져오기·내보내기 ▾") menu at the top right of the screen (the same on the Trade History and Dividends screens).
+- **Export CSV (all)** ("CSV 내보내기 (전체)"): downloads the holdings of every saved brokerage and account in one file. You can edit this file and import it again as is.
+- **Import CSV** ("CSV 가져오기"): for each account in the file, **deletes the existing holdings and replaces them with the file's contents** (overwrite). Importing the same file several times doesn't pile up duplicates.
+- Main columns: `broker, accountId, symbol, quantity, averagePurchasePrice, lastPrice, purchaseAmount, marketValue, profitLossAmount, profitLossRate, commission, tax, currency, market` (+ optional `memo`)
+  - Use `memo` when you split the same stock into "personal contributions/company contributions", as in an IRP.
+  - You don't need to fill in stock names; they're looked up automatically from the stock code.
+- Rows for accounts linked live through an API are skipped on import.
+- In an exported CSV, **text** cells (memo, etc.) that start with `=`, `+`, `-` or `@` get a `'` in front. This keeps Excel and Google Sheets from
+  running those cells as formulas (numbers such as negative values stay as they are). When you import it back into MyStock, the `'` is removed automatically.
+  CSV exports of trade history and dividends work the same way.
+
+---
+
+## 5. Returns by Stock
+
+![Returns by stock — investment, market value and dividends combined per stock](images/03-stock-returns.png)
+
+**Combining all brokerages and accounts per stock**, see on one line for each stock "how much I put in, what it's worth now, and how much in dividends I've received".
+
+- Columns: quantity, purchase amount (investment), market value, unrealized P&L (return below), cumulative dividends (dividend yield below), **total return (unrealized P&L + dividends, total return rate below)** — the same column names as on the Holdings screen.
+- Click a column header (stock, purchase amount, market value, unrealized P&L, cumulative dividends, total return) to sort by it; click the small **return, dividend yield or total return rate** under a header to sort by the percentage.
+  Stocks with no available exchange rate ("Exchange rate not applied", "환율 미적용") and stocks with no investment (so no percentage) always go last, whichever direction you sort.
+- **Include stocks I no longer hold but that have dividend records**: choose whether to include stocks you've sold completely but received dividends from in the totals. Those stocks are collapsed under the table; click **Expand** ("펼치기") to see them.
+- The difference: "P&L including dividends" on the Holdings screen is per account, while this screen is per **stock across everything**.
+- If holdings for some brokerages or accounts fail to load, the whole screen doesn't turn into an error; it shows the rest with a notice at the top saying "Couldn't load …, so it was left out of the totals".
+
+---
+
+## 6. Dividends
+
+![Dividends — yearly summary, monthly chart, totals by brokerage](images/04-dividends.png)
+
+Dividends are recorded as the **after-tax amount actually received**, with the withheld **tax** recorded separately (pre-tax = dividend + tax). Dividend totals on every screen are after tax.
+
+On the **Monthly dividends** chart, upcoming dividends not yet paid (from "Upcoming dividends" below; KIS API key required) appear as **faded bars** in the same color, stacked on top of
+the dividends received. To match the after-tax basis of received dividends, these are **estimates**: confirmed items have their tax subtracted, and expected/estimated items assume 15.4% Korean and 15% US withholding
+(domestic dividends in accounts set to **ISA, pension savings or IRP** in Settings have no withholding, so they stay pre-tax). Months with expected dividends show two numbers — **the one right above the dark bar is dividends received**, and **the one at the very top (faded text) is the total including expected**.
+Hover over a bar to see received, expected, and the total including expected separately.
+
+- **Toss Securities, KIS, NH, Kiwoom, LS and DB Securities (automatic API sync)**: once you register an API key, each time you open this screen that account's dividend records are
+  **matched to what the API reports.** You can also re-sync right away with the **Sync dividends** ("배당 동기화") button above the list.
+  - Since the brokerage API is the source, dividends from these brokerages **can't be added, edited or deleted by hand** (they're marked "API-linked" ("API 연동") in the list),
+    and they're skipped by CSV and Google Sheets imports. Memos you add yourself disappear on sync.
+    The exception is **dollar dividends (US stocks) at KIS and LS Securities**: the API doesn't provide them, so you record and edit them yourself (see below).
+  - **Toss Securities**: regular dividends, **domestic ETF distributions**, and **foreign tax refunds** (tax withheld from US ETF dividends refunded the following year; memo "외화세금환급", foreign tax refund).
+    The date is the deposit date shown in the Toss Securities app. US dividends are already net of local tax, so the tax column is 0.
+  - **KIS**: domestic dividends and ETF distributions. The date is the cash payment date, and **scheduled dividends appear only after the payment date has passed.**
+    There's no API to look up overseas (US stock) dividends by account, so they aren't imported — **record dollar dividends yourself** (in Add dividend record, choose
+    the brokerage "한국투자증권 (달러 배당만)" (KIS, dollar dividends only) and the currency is fixed to dollars). Sync doesn't delete dollar dividends you entered yourself.
+  - **NH**: imports both domestic dividends and ETF distributions (deposits in the consolidated transaction history) and **US stock dividends (dollars, deposits in the overseas transaction history)**.
+    Only real accounts are synced; paper-trading accounts aren't included. ⚠ Not yet verified with real dividend data, so if amounts differ from the brokerage app, please let us know.
+  - **Kiwoom Securities**: imports dividends and distributions (won) and US stock dividends (dollars) from the deposits in the transaction history. ⚠ Not yet confirmed with real Kiwoom data.
+  - **LS Securities**: imports only dividends and distributions (won) from the deposits in the account transaction history. Record US stock dividends yourself (in Add dividend record, choosing
+    "LS증권 (달러 배당만)" (LS Securities, dollar dividends only) fixes the currency to dollars, and sync doesn't delete dollar dividends you entered yourself). ⚠ Not yet confirmed with real data.
+  - **DB Securities**: imports domestic dividends and distributions (won), and US stock dividends (dollars) taken from the dividend deposits in the overseas transaction history net of withholding tax. ⚠ Not yet confirmed with real data.
+  - Brokerages report preferred-share dividends under the common share's code, but if you have buy/sell records for the preferred share, it's saved under the preferred share's code.
+- **KB, Samsung, Mirae Asset**: there's no API for looking up dividends paid in, so you **record the dividends you received yourself** (tax is optional).
+
+![Dividends — upcoming dividends](images/04-dividends-c.png)
+
+- **Upcoming dividends** ("다가오는 배당") (KIS API key required): shows Korean and US dividends. Confirmed dividends are shown for the next 120 days; expected and estimated ones only **if they will be paid this month**.
+  They **stay in the list through the payment date** (on that day, **Paid today** ("오늘 지급") appears next to the date) and **drop off the next day** (some days the deposit comes in late afternoon). Even before then, **if a dividend for the same stock arrives in the same account**
+  (it's recorded in the received list, within 3 days either side of the payment date), it drops off the upcoming list and the chart's expected bar right away.
+  Even if you split the same stock in one account by memo (personal/company contributions, etc.), as in an IRP, **dividends on the same day are combined into one line** with the quantities added. Dividends with different payment dates (weekly-distribution ETFs, etc.) are listed separately by date.
+  The list is **ordered by payment date**, with same-day payments grouped by account (brokerage → account). A **bold blue line** is drawn above the row where the payment date changes, separating the date groups.
+  Without a KIS key, you see "Register a KIS key in Settings → Register API key" instead of the table — even if you don't have a KIS account,
+  the key alone shows holdings from other brokerages too.
+  - **Confirmed** ("확정"): scheduled dividends allocated to your KIS account (tax included exactly). "Quantity × per share" is the per-share dividend derived from the quantity held on the record date and the allocated amount.
+  - **Expected** ("예상"): the per-share dividend from the Korea Securities Depository (KSD) dividend schedule × the quantity you hold now — this **also includes domestic holdings at other brokerages** such as Toss and KB.
+    You must hold the stock through the record date to receive it; if the payment date isn't set yet, it shows "TBD" ("미정").
+  - **Estimated** ("추정"): for stocks that pay regularly (weekly, monthly, quarterly), the next dividend is estimated from the past year's schedule even before KSD posts the next one (monthly-distribution ETFs are posted only a few days before the record date).
+    The per-share amount is the **median** of the last 3 payments (a one-off spike is filtered out, and if the distribution goes up or down, it follows the new amount from the second payment after the change).
+    If the record date falls on a weekend or holiday, it moves to the previous business day; the payment date is calculated as some business days after the record date, as in past schedules (may differ from the actual announcement). Holidays up to several months ahead include Lunar New Year, Chuseok, substitute holidays, Workers' Day and the year-end market closure (based on government-announced holidays — election days and temporary holidays are reflected only once they're set). When KSD posts the schedule, it switches to that value (expected).
+  - **US stocks**: **US holdings at every brokerage**, such as Toss and Kiwoom, are included. The announced dividend schedule (record date, payment date) is multiplied by the per-share dividend (in dollars) registered with KIS
+    and shown as **expected**; dividends announced but whose amount isn't registered yet (usually until a few days before the record date) are **estimated** from the median per-share amount of the last 3 payments. Weekly-distribution ETFs are also estimated continuing at 7-day intervals.
+    They're shown in dollars in a separate **Overseas (US)** ("해외 (미국)") table, with a separate total. Estimated dates account for regular US market holidays (Thanksgiving, Christmas, etc.), but not unscheduled closures such as national days of mourning, so they may be off by a day.
+  - Amounts are pre-tax (US dividends are before the 15% local withholding).
+  - **Updated once a day**: the dividend schedule is fetched and saved once a day, and when you open the screen, the saved schedule is multiplied by **the quantity you hold now** and shown right away
+    (quantities bought or sold that day are reflected immediately). The first time you open it after the date changes, it shows yesterday's schedule first and replaces it with new data fetched in the background — meanwhile the card header
+    shows when the data was fetched, such as "As of 11-16 09:12 · updating…" ("기준 11-16 09:12 · 갱신 중…"). Newly bought stocks are fetched and added on the spot. To fetch again now, click **Refresh**.
+    Only the very first time (when no schedule is saved yet) does it take tens of seconds, depending on how many stocks you hold.
+- **Expected dividends for the next 12 months** (KIS API key required): switch with the **Received / Next 12 months expected** ("받은 배당 / 앞으로 12개월 예상") buttons at the top of the **Monthly dividends** card. This extends upcoming dividends out to a year and shows monthly **after-tax estimates** as bars. For the current month, the remaining expected amount (faded bar)
+  is stacked on top of the dividends received (dark bar). The 12-month total and monthly average are shown, and if you set a **monthly dividend goal** (after tax), it tells you what % of the goal the monthly average is and how much you're short.
+  These are estimates from past schedules, so they change if dividend policies change, and they're based on the quantity you hold now. Domestic dividends in ISA and pension accounts stay pre-tax; others have 15.4% (Korea) or 15% (US) subtracted.
+- **Dividend calendar**: draws a month as a calendar, showing on each date the dividends received (dark dots) and upcoming dividends (faded dots, for the next 12 months — dates several months out are estimates and may be off by a day or two because of holidays, etc.), with their count and amount. Click a date to see that day's details below.
+- **Dividend yield by stock** (collapsed card): for each stock, the dividends received (pre-tax) in the last 12 months divided by the **purchase amount** — **YOC** (yield on your own cost) — and divided by **market value** — yield at market price —
+  plus the **growth rate** compared with the 12 months before. Only stocks you currently hold, across all accounts, are listed; if you increased your quantity, the growth rate goes up with it.
+- Choose a **year** to see that year's total dividends, total investment, dividend yield, monthly chart and totals by brokerage.
+- Dollar dividends are converted to won at **the average exchange rate of the month they were received** (requires a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key); without one, today's rate is used and a notice appears at the top of the screen).
+
+![Dividends — adding a dividend record and the list](images/04-dividends-b.png)
+
+### Adding a dividend record
+Click **+ Add dividend record manually** ("+ 배당 기록 직접 추가") above the list to open the form (collapsed normally; **Close** ("닫기") collapses it again).
+
+1. Choose a brokerage and enter the **account (optional)**. You need to enter the account for the dividend to count toward that account's "P&L including dividends" on the Holdings screen.
+   - If you leave the account empty, it's counted toward an account only when that brokerage has just one account.
+2. Enter the **stock code** and the stock name fills in automatically (if it isn't found, type it yourself).
+3. Enter the currency (KRW/USD), dividend amount, payment date and memo, then add it.
+
+- List columns: payment date, account (brokerage in small text below), stock, **dividend (after tax, with the withheld tax in small text below)**, memo. Click the payment date, stock or dividend header to sort (default is most recent payment date first; dollar dividends are converted at the payment month's rate for comparison).
+- Records you entered yourself can be edited in place with **Edit** ("수정") at the end of the row (records synced via API are marked "API-linked" and can't be edited).
+- **Refresh all stock names** ("종목명 일괄 갱신"): refills the stock names of saved records with their latest names.
+- **CSV export/import**: columns `broker, accountId, symbol, currency, amount, paidDate, memo` (+ optional `tax`). `amount` is after tax. Rows for Toss Securities, NH and Kiwoom Securities and KIS won rows aren't imported (KIS dollar rows are).
+
+---
+
+## 7. Trade History
+
+![Trade history — summary cards and monthly buy/sell chart](images/05-trades.png)
+
+- At the top, choose a **brokerage** (or **All** ("전체")), account, view (yearly/monthly) and year.
+- KIS imports domestic executions together with **US stock executions (in dollars, by local order date)**.
+- NH also imports domestic (trades in the consolidated transaction history) and US stock (buys and sells in the overseas transaction history) together. If you choose a paper-trading account, its executions are shown,
+  but they aren't included in the "All" view or in realized gains.
+- Top cards: total buy amount, total sell amount, number of buys, number of sells
+- The **Monthly buys/sells** chart doesn't mix won and dollars; it draws them separately, one above the other. When bars are thin, as in the monthly view (one bar per day), the amounts above the bars are omitted — hover over a bar to see the amount.
+
+![Trade history — add trade form and trade list](images/05-trades-b.png)
+
+- List columns: date, account (in the All view; brokerage in small text below), stock, type, **quantity × price** (price in small text below), **executed amount**.
+  The executed amount is quantity × price **plus fees and taxes**, with the included fees and taxes in small text below. Click the date, stock or executed amount header to sort (default is most recent first).
+- **Add trade** (CSV-only brokerages only): click **+ Add trade manually** ("+ 매매내역 직접 추가") to open the form. Enter the quantity and price and the executed amount is calculated automatically.
+- Rows of CSV-only brokerages can be **edited/deleted** (deleting asks once more in a confirmation dialog, and if it fails, the reason appears above the table — the same goes for dividend records); rows from Toss, KIS, NH and Kiwoom and from **KB Securities API-linked accounts** are linked live (synced) and can't be edited (those rows have no edit/delete buttons).
+- **Import CSV**: columns `broker, accountId, symbol, name, side, quantity, price, amount, currency, executedAt, commission, tax` (+ optional `id` — prevents duplicates when you import the same trades again)
+- The "All" view is based on the trade history saved on this computer, so for Toss, KIS, NH and Kiwoom, only years you've looked up at least once appear.
+- **If KIS domestic trades look like they're missing**, choose that brokerage and year once more. Up to v1.6.0, trades executed on different days under the same order number could overwrite each other
+  (order numbers restart every day); from v1.6.1 they're also keyed by order date — looking them up again fills in the missing executions.
+
+### Regular investment plans
+
+In the **Regular investment plan** ("적립식 계획") card at the top of the Trade History screen, write down "buy this stock for this much every month" (stock code, monthly amount, start month), and it matches your actual buys across all accounts month by month and shows
+**Met** ("달성") (95% or more of the plan), **Short** ("부족"), **Missed** ("누락") and **In progress** ("진행 중") (this month). It also shows the total and achievement rate through last month, the number of consecutive months met, and the amount left this month.
+It's accurate only when your trade history is collected in the app (for brokerage API accounts, it builds up once you've looked up that period on the Trade History screen). Dollar buys are converted at that month's average exchange rate.
+
+---
+
+## 8. Realized Gains
+
+![Realized gains — realized gains on overseas/domestic listed stocks and estimated tax](images/06-realized-gains.png)
+
+Realized gains on sales are calculated using the **moving average method**. They are **estimates for reference only**; for actual tax filing, check the official documents issued by your brokerage.
+At the top of the screen is the **Year-end tax helper**, and the shortcuts above it (year-end tax, overseas capital gains, domestic sales, dividend income, ISA, pension limits) jump straight down to the card you want.
+
+- Shows **realized gains on overseas-listed stocks (regular accounts)** and **estimated tax** (22% after the ₩2.5 million basic deduction).
+- The exchange rate used is **that month's average rate**, not the rate on the trade date (when you have a Korea Eximbank exchange rate API key).
+- Sales of domestically listed stocks and sales in ISA, pension savings and IRP accounts are excluded from the 22% calculation and shown separately. An account's tax type is set in [Settings](#2-connecting-your-brokerages-settings).
+- Dividend income is shown separately from capital gains, along with its ratio to the comprehensive financial income taxation threshold (₩20 million a year).
+- Sales with no buy record have unknown cost, so they're left out of the calculation.
+- Sales table: the small text under the sale amount is the acquisition cost, and under P&L is the return. Sort by date, stock, sale amount, P&L or return; there's a total row at the bottom.
+- **Year-end tax helper** ("연말 절세 도우미") (for this year): shows this year's realized gains and estimated tax on overseas-listed stocks, **the gain you can still realize tax-free** (what's left of the ₩2.5 million deduction),
+  **how much tax you'd save by selling all** stocks with unrealized losses, candidate stocks with losses and gains, and financial income (dividends) relative to ₩20 million. Only overseas-listed holdings in regular accounts are included, and
+  unrealized P&L is an approximation converted at today's exchange rate. Tax is **based on the settlement date**, so you need to sell a few days before the last trading day of the year for it to count in that year — check your brokerage's notices.
+- **ISA and pension limits**: accounts whose tax type is set to ISA, pension savings or IRP in Settings appear here.
+  - **ISA**: shows how much of the **tax-free limit** (₩2 million for the general type, ₩4 million for the low-income type) is used by the net gain — trading P&L plus dividends (pre-tax) since the opening date — and, if it's exceeded, the estimated tax on the excess × 9.9%.
+    "If you closed it now" also adds unrealized P&L you haven't sold yet. Choose the type (general/low-income) and **opening date** in the table, and if you enter this year's **contributions**, you also see them against the annual contribution limit.
+  - **Pension savings and IRP**: enter this year's **contributions** for each account to see the amount eligible for the tax credit (up to ₩6 million for pension savings, ₩9 million combined with IRP), how much more you can contribute, and the expected tax credit
+    (16.5% if total salary is ₩55 million or less, 13.2% above that). Contributions can't be known through brokerage APIs, so you enter them yourself.
+  - **Changing the limits**: if the tax law changes, edit them yourself. The reform raising ISA limits (₩5 million/₩10 million tax-free, ₩40 million contributions) isn't used as the default because the app can't know whether it has taken effect.
+![Realized gains — comparison with KIS's official realized gains](images/06-realized-gains-b.png)
+
+- **Compare with KIS official realized gains** (KIS API key required): for that year's sales in your KIS accounts, shows the realized gains calculated by the brokerage
+  (net of fees and taxes) side by side with the app's estimate, per stock. If the difference is large, your trade history is incomplete or
+  the cost basis differs, so go by the brokerage's numbers.
+  - The domestic sales card is always shown; the **overseas (US) sales card** appears when you have KIS dollar sales that year (the brokerage's figures are also converted to won).
+- **Compare with NH official realized gains** (NH API key required): the same card compares **domestic** sales in your real NH accounts. NH reports totals per stock over the period.
+  For overseas (US) sales, the NH API doesn't provide per-stock values, so there's no comparison card.
+- **Compare with Kiwoom official realized gains** (Kiwoom API key required): compares domestic sales (per sale) and, if you have Kiwoom dollar sales that year, US sales too (converted to won).
+
+---
+
+## 9. Analysis
+
+![Analysis — performance against benchmarks and risk metrics](images/12-analysis.png)
+
+Check your portfolio by the numbers in **Analysis** ("분석") in the sidebar. It uses the same data as the dashboard (all brokerages and accounts).
+The shortcuts at the top of the screen (performance vs. benchmarks, risk metrics, diversification, cost analysis, retirement/goal simulation) jump straight down to the card you want.
+
+- **Performance vs. benchmarks**: see your 1-, 3- and 6-month and year-to-date returns side by side with **KOSPI, KOSDAQ, S&P 500 (SPY) and Nasdaq-100 (QQQ)**.
+  Your return is the same monthly approximation as the dashboard's "Monthly return — compared with indices" (new money excluded), recalculated for the last 12 months from the trade history of your current holdings, so stocks you've sold completely are left out.
+  S&P 500 and Nasdaq-100 are dollar-based ETF returns (exchange rate not reflected).
+- **Risk metrics**: annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlation** against KOSPI, and the best/worst months. With only 12 months of monthly data, these are for reference.
+  - **Volatility by stock**: compares your top 6 holdings by value over the same period (month-end closing prices for the last 12 months).
+  - **Correlation between stocks**: the cell where a row stock and a column stock meet shows how much the two moved up and down together each month (−1 to 1). 1 means identically (the diagonal is each stock with itself),
+    near 0 means unrelated, and negative means opposite. **0.7 or higher is bold "High"** ("높음") — they move almost together, so holding both doesn't spread your risk much.
+    Hover over a truncated stock name to see its full name and code right away.
+- **Diversification**: weights by currency (won/dollar), **asset class** (stocks, bonds, REITs, infrastructure, covered call, cash-like, commodities — guessed from the stock name), brokerage and account type (regular, ISA, pension),
+  the weight of the largest holding and the top 5, and the **effective number of stocks** (how many stocks your money is spread across, as if the weights were equal).
+- **Cost analysis**: trade amounts, **fees**, trading taxes, **dividend withholding** and cost ratio by year. Trades for which the brokerage doesn't report fees or taxes are counted as 0, and their number is shown separately.
+- **Retirement/goal asset simulation**: enter starting assets (leave empty for your current market value), monthly contribution, annual total return, dividend yield, contribution growth rate, inflation and period, and it calculates your assets and monthly dividends (after tax)
+  year by year. It shows **pessimistic, base and optimistic** cases (return ±2 percentage points), and if you enter a **target asset amount and target monthly dividend** (in today's money), it tells you how many years until you reach them. Click **Save inputs** ("입력 저장") to keep them for next time.
+  It's a simple calculation that ignores trading taxes and fees, and it doesn't guarantee future returns.
+
+---
+
+## 10. Rebalancing
+
+![Rebalancing — targets filled with current weights and the buys/sells needed to match them](images/13-rebalance.png)
+
+In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for each stock and see, compared with your current holdings, how much to buy or sell to match it.
+It's based on the market value of the same stock combined across all brokerages and accounts (dollar stocks converted to won).
+
+- The first time, it's easiest to fill every stock's target with its current weight using **Fill with current weights** ("현재 비중으로 채우기") and then change only the stocks you want. **Clear targets** ("목표 지우기") empties all targets you've entered (takes effect when saved).
+- Stocks with no target and a weight under 1% are collapsed under the table (**Expand**).
+- Type a number in the table's **Target weight (%)** column and it recalculates immediately; click **Save targets** ("목표 저장") to keep them for next time. Add stocks you don't hold with **Add stock code** ("종목코드 추가").
+- **Only stocks with targets are balanced against each other.** Stocks without a target are left as "Hold" ("유지") and untouched. If the targets don't add up to 100%, they're scaled proportionally to 100% for the calculation.
+- **To match**: the difference from the target amount (buy or sell amount), with the approximate quantity at the current price in small text below. The total row at the bottom adds up the amount to buy and the amount to sell separately.
+- If you enter **additional investment**, that money is added to the base amount, and it shows how much to put into each stock to match **by only buying the underweight stocks, without selling**.
+- This is a calculation for reference. Fees, taxes and tick sizes aren't reflected, and the app doesn't place orders.
+
+---
+
+## 11. Reports
+
+![Report — monthly report summary and dividends](images/14-report.png)
+
+In **Reports** ("보고서") in the sidebar, view a **monthly** or **yearly** report and **save it as PDF**.
+
+- What's included: dividends received in the period (after tax, monthly and top 10 by stock — the yearly report also has a monthly bar chart), buy and sell amounts, realized gains (regular accounts, overseas- and domestic-listed separately — the yearly report includes estimated capital gains tax on foreign stocks),
+  change in net worth (based on the net worth the app records once a day), and the top 10 holdings at the time the report is made.
+- Clicking **Save as PDF** ("PDF로 저장") asks where to save it. Only the report part is saved, without the sidebar or buttons, and in light colors even if the screen is in dark mode.
+- Holdings are the values **at the time the report is made** (holdings at the end of last month aren't recalculated). Dollars are converted at that month's average exchange rate (or the rate on the report date if not available).
+- The PDF contains your account amounts and stocks as they are. Be careful when sending it to others.
+
+---
+
+## 12. Watchlist
+
+![Watchlist — list and stock detail summary](images/07-watchlist.png)
+
+Keep an eye on the current price of stocks you don't hold.
+
+1. Enter a **stock code** and click **Add** ("추가") (the stock name fills in automatically).
+2. The **change** column in the list is relative to the previous trading day's close (only with a Toss Securities key; otherwise "-"). For domestic stocks, with a KIS key it's calculated against the exchange's base price, matching the brokerage app; without one it's against the previous day's last price including after-hours trading (NXT), so it may differ slightly. For US stocks, even during day trading and pre-market hours the current price is compared with the last regular-session close.
+3. Click a stock's row in the list to open its **detail** below (see "Stock detail" below).
+4. Set a target price in the detail and it shows in the list's **Target price** column: if the current price has reached the target, it shows bold "Reached" ("도달"); otherwise the % left to the nearest target appears in small text below.
+   Click the stock, change or target price header to sort (target price sorts from the closest; the default is the order you added them). The market is shown in small text under the current price. You can also move between rows with Tab and open one with Enter.
+5. If you write a memo in the detail, its first line appears under the stock name in the list.
+6. Remove a stock from the list with **Delete** ("삭제") on the right.
+
+> The stock detail screenshots below were taken with **sample data** — the buy/sell markers (▲▼), your average buy price, your trade records, target prices and memos on screen
+> are values from fake trades and accounts added for illustration, not real trades (only public information such as prices and dividends is real).
+
+![Watchlist detail — candlestick chart (moving averages, Bollinger Bands, my average buy price, target price, my trades, volume) and indicators (drawdown from peak)](images/07-watchlist-c.png)
+
+**Stock detail** — shown in this order from the top. Prices, charts and comparisons need a Toss Securities key; dividends and US stock info need a KIS key. Without them, a notice appears in that spot.
+- **Summary**: current price (change from the previous day), **52-week range** (where the current price sits between the low and high), **return since added** (vs. the price when you added it to the watchlist — for stocks added before this feature,
+  vs. the close on the day it was added), **dividend yield** (dividends per share in the last 12 months ÷ current price, pre-tax) and dividend frequency.
+- **Period returns**: 1 week, 1 month, 3 months, 6 months, year to date, 1 year (excluding dividends).
+- **Price chart**: **daily candles** by default. Choose the period (1, 3, 6 months, 1 year) and turn the **20-, 60- and 120-day moving averages** (average of closing prices over the last 20/60/120 trading days — lines that show the trend; hover over the name for an explanation) on or off. Target prices appear as dashed lines,
+  days you bought or sold this stock are marked ▲ (buy) and ▼ (sell), and the bars below are volume. Hover to see that day's open, high, low, close and volume.
+  If there are no daily candles in the chosen period (trading halt, etc.), "No data in period" ("기간 내 데이터 없음") appears where the chart would be.
+  - **Line / candles**: switching to candles draws each day's open, high, low and close as a bar (green = closed above the open, red = closed below; the thin line is the high and low).
+  - **Bollinger Bands**: draws a band above and below the 20-day average, 2 times the recent range of movement (standard deviation). Touching the edge of the band is seen as having risen or fallen more than usual.
+  - **My average buy price**: if your trade history has buys of this stock, the average price is drawn as a pink horizontal line (a simple average that doesn't subtract sales).
+  - **Indicators** (below the chart): **drawdown from peak** (how many % below the highest close so far, with the largest drawdown in the period), **RSI** (upward vs. downward strength over 14 days,
+    on a 0–100 scale — above 70 overheated, below 30 oversold), **volatility** (how jumpy daily moves have been over the last 20 days, as an annualized %). Hover over **What's this?** ("이게 뭔가요?") next to each indicator name for an explanation.
+  - Hovering over the names of the moving averages, Bollinger Bands and my average buy price also shows explanations.
+
+  Switch to **Monthly close** ("월별 종가") to see the full period since listing, as before, for the last 12 months, all, or by year.
+  Both daily candles and monthly closes are **actual traded prices**, not prices adjusted for distributions, so you can compare them directly with your own buy prices (the dashboard's monthly market values use the same basis).
+- **Return comparison**: overlay the return over the same period with a benchmark index — KOSPI 200 (KODEX 200) for domestic stocks, S&P 500 (SPY) for US stocks. You can pick up to two more
+  watchlist stocks in the same currency. These are price returns without dividends, so stocks with large distributions look lower.
+- **Return including dividends**: if you had bought one share on the first day of the comparison period, overlay the price-only return (dashed line) with the return including dividends received during that time as cash (solid line).
+  For stocks with large distributions, it's often a gain once you include dividends even if the price alone shows a loss. Calculated from actual traded prices plus dividend records, instead of adjusted prices.
+- **Monthly change**: a year × month table of each month's change (%). Up months are green, down months red, and the bigger the move, the darker the color. Use it to spot patterns such as being weak in certain months (about the last 2 years).
+![Watchlist detail — return including dividends, monthly change table, dividend per share bars](images/07-watchlist-e.png)
+
+- **Dividends**: see whether the dividend is growing or shrinking from the dividend-per-share bars (dark bars = past dividends, faded bars = next dividend), and see past dividends (record date, amount per share, payment date) and next dividends (announced ones and ones estimated from past schedules) in the table below.
+- **My trade records**: this stock's buys and sells collected on the Trade History screen, and how many % it has risen (or fallen) since you last sold.
+- **If I buy now**: enter an amount (won) and click **Calculate** ("계산") to see how many shares you can buy at the current price and what this stock's weight in your total market value would be after buying.
+  US stocks are converted at today's exchange rate (fees and currency exchange costs excluded).
+- **Stock info**: for domestic stocks, "Domestic stock info" below; for US stocks, KIS's PER, PBR, EPS, BPS, market cap and 52-week high/low (for ETFs, PER etc. show "-").
+  The 52-week high/low for US stocks are KIS's values, so they may differ from the summary above (actual traded prices).
+- **Memo**: note why you're interested, or the price and conditions you'd buy at (saved only on this PC, included in backups).
+
+![Watchlist detail (US stock) — dividend history and next dividend, my trade records, if I buy now, stock info, memo](images/07-watchlist-d.png)
+
+![Watchlist — stock info for a domestic ETF (NAV, constituents)](images/07-watchlist-b.png)
+
+**Domestic stock info (KIS API key required)** — a **Stock info** ("종목 정보") section is added below the detail of domestic stocks.
+- **Stocks**: **valuation metrics** at the current price (PER, PBR, EPS, BPS, market cap, 52-week high/low, foreign ownership limit usage), annual financial ratios (revenue, operating profit and net income growth, ROE,
+  EPS, BPS, debt ratio) and **brokerage ratings and target prices** from the last 6 months. If KIS's financial API doesn't respond, financial ratios show "Couldn't load" ("불러오지 못했습니다")
+  (this is the case as of November 2026 — valuation metrics still show).
+  The most recent row may be a cumulative value before the fiscal year closes. Ratings are taken from brokerage reports and are not investment advice.
+- **ETFs**: **NAV**, premium/discount, tracking error, net assets, underlying index, asset manager, distribution frequency and **constituents** (top 30 by weight — that's all KIS provides).
+- Both show recent **news and disclosure headlines** (read the full text in your brokerage app). Overseas stocks aren't covered.
+
+The red badge next to a stock name is the same **purchase caution** as on the Holdings screen.
+
+**Target price alerts**: enter **at or above** ("이상") and **at or below** ("이하") prices at the top of the stock detail and save, and you get a computer notification when the current price reaches them ([Notifications](#notifications)). Each condition alerts once a day and is checked every 5 minutes.
+Clear both and save to delete them.
+
+---
+
+## 13. Stock Links
+
+![Stock links — external links per stock](images/08-stock-links.png)
+
+Set the web page that opens when you click a stock name on other screens. Stocks that appear in holdings, dividends, trade history and the watchlist are collected automatically.
+
+- Stocks with a link show the address as short text; click **Edit** ("수정") to open the input field.
+- Leave the field empty to use the **automatic link** (the Toss Securities web stock page). Domestic stocks get one automatically; for US stocks, only some confirmed ones are automatic.
+- Paste the address you want and save, and it opens that address.
+- Saving an empty value means "No link" ("링크 없음"); the **Automatic** ("자동으로") button clears the input and goes back to the automatic link.
+
+---
+
+## 14. Data Backup, Restore, and Google Sheets
+
+### Backing up and restoring data (bottom of the Settings screen)
+
+This is the **Data Backup/Restore** ("데이터 백업/복원") card at the very bottom of the Settings screen.
+
+MyStock's data is stored only on this computer. Make a backup before you change PCs or reinstall, or before you make
+big changes to your data with CSV or Google Sheets.
+
+![Settings screen — Data Backup/Restore card](images/11-backup.png)
+
+#### What's included in a backup and what isn't
+
+| Item | Without a backup password | With a backup password |
+|---|---|---|
+| Holdings, trade history, dividend records, account nicknames and tax types, watchlist, stock links, asset snapshots, settings (manual exchange rate, etc.), stock name cache | ✅ Included | ✅ Included |
+| Brokerage API keys, Korea Eximbank exchange rate API key, Google OAuth client and account connection | ❌ Not included | ✅ Included, encrypted with that password |
+| Brokerage access tokens (KIS, KB Securities, NH, Kiwoom Securities, LS Securities, DB Securities) | ❌ Never included | ❌ Never included |
+
+- API keys are normally locked with this PC's OS keychain and can't be opened on another PC. If you set a backup password, the keys are
+  re-encrypted with that password (scrypt + AES-256-GCM) and included, so **you can restore them on another PC too, as long as you know the password**.
+- Access tokens expire within about a day and the app fetches new ones when needed, so they aren't included.
+
+#### Making a backup
+
+1. Open **Settings** and go to the **Data Backup/Restore** card at the bottom.
+2. To bring your API keys along too, enter a **backup password** ("백업 비밀번호") (8 characters or more), then enter it once more in the **Confirm password** ("비밀번호 확인") field that appears.
+   To back up only your data, leave it empty.
+3. Click **Download backup** ("백업 다운로드") and a file named `mystock-backup-YYYY-MM-DD.zip` is downloaded.
+
+> ⚠ The backup password isn't stored anywhere. **If you forget it, the API keys in that backup can't be restored.** Your data (holdings, etc.)
+> also needs the password to be restored, so if you've forgotten it, make a new backup without a password.
+> Don't send a password-protected backup file to anyone either. Holdings, trade history and account information are in it unencrypted.
+
+#### Restoring
+
+1. Click **Select backup file to restore** ("복원할 백업 파일 선택") and choose your `mystock-backup-….zip` file. Just choosing the file doesn't restore anything.
+2. A confirmation box appears saying "All currently saved data will be completely replaced with the contents of this backup file".
+   If you set a password when backing up, enter the **backup password**; otherwise leave it empty.
+3. Click **Restore now** ("정말 복원하기"). To stop, click **Cancel** ("취소").
+4. Check the completion message.
+   - The installed app **restarts automatically after a moment**. If you're running from source, restart the app yourself.
+
+Things to know when restoring:
+
+- Your current data is **overwritten** with the data from when the backup was made. If you back up your current state before restoring, you can go back.
+- **Restoring a password-protected backup** also replaces your API keys, Korea Eximbank exchange rate API key, and Google OAuth client and connection with the backup's contents. Keys for brokerages not in the backup are deleted,
+  and access tokens obtained with the previous keys are deleted too, so new ones are fetched with the new keys.
+- **Restoring a backup made without a password** replaces only the data; the API keys, exchange rate API key, and Google client and connection registered on this PC stay as they are.
+  On a new PC, re-enter the keys in **Settings → Register API key** after restoring.
+- If the password is wrong, "The backup password is incorrect." ("백업 비밀번호가 올바르지 않습니다.") appears and **nothing is changed.** If the backup was made with a password and you leave the field empty,
+  you're asked to enter the password.
+- On Linux without a keyring, keys can't be stored safely, so only the data is restored, not the API keys, exchange rate API key, or Google client and connection.
+
+#### Automatic backups (undoing a bad import)
+
+The app automatically keeps a copy of your data on this PC **once a day** and **right before a restore** (only the 7 most recent are kept).
+
+- In the **Automatic backups** ("자동 백업") list under the **Settings → Data Backup/Restore** card, choose a point in time and click **Roll back to this point → Roll back now** ("이 시점으로 되돌리기 → 정말 되돌리기").
+  Your current state right before the rollback is also kept as an automatic backup, so you can undo the rollback.
+- Automatic backups **don't include API keys, the exchange rate API key, the Google connection or access tokens.** Rolling back leaves your currently registered keys as they are.
+  They're meant for undoing mistakes on this PC, not for moving to another PC (to move, make a password backup as described below).
+- The day's first automatic backup is made about a minute after you start the app. To make one right now, click **Make an automatic backup now** ("지금 자동 백업 남기기").
+- **When a data file is corrupted** (e.g. power lost while writing): that screen shows "The data file ○○.json is corrupted and can't be read".
+  The corrupted file isn't deleted; it's moved to `○○.json.corrupt-<시각>` (`<시각>` is a timestamp) in the data folder, and **that data isn't read or overwritten until you restore**
+  (so the contents from before the corruption aren't lost by being overwritten with empty data). Roll back to a point before the corruption in the automatic backup list above. Meanwhile, the once-a-day automatic backup pauses, so
+  backups from before the corruption aren't pushed out by the 7-backup limit. To start fresh without a backup, move that `.corrupt-` file somewhere else.
+  Caches that can just be fetched again (holidays, exchange rates, sectors, etc.) and access tokens are fetched anew on their own if corrupted.
+- Location: the `backups` folder next to the user data folder (readable only by your account).
+
+#### Moving to another PC
+
+1. On your old PC, make a backup **with a backup password**.
+2. Install MyStock on the new PC and run it once (see [Allowing the OS warning on first launch](#allowing-the-os-warning-on-first-launch)).
+3. Restore in **Settings → Data Backup/Restore** with the backup file and password. When the app restarts, your API keys and data are there as before.
+4. On macOS, it may ask for keychain access after restarting. Click **Always Allow**.
+
+### Google Sheets integration
+
+> 🧪 **This is an experimental feature.** To use it, you need to **create an OAuth client in your own Google Cloud project** and
+> enter its Client ID/Secret in Settings (free, once). The steps are in ["Setting up a Google API key (OAuth client)" in the appendix](#setting-up-a-google-api-key-oauth-client).
+> Without a client, you can move the same data with **CSV export/import**.
+
+1. Paste the **Client ID** and **Client Secret** into **Google Sheets integration** ("Google Sheets 연동") in Settings and click **Save client**.
+   - After saving, the Client ID is shown and the Secret isn't shown again. The values are encrypted with this PC's OS keychain.
+   - If you **Change** ("바꾸기") to a different client, the existing Google connection is disconnected (you need to connect again with the new client).
+2. Click **Connect Google account** and a sign-in window opens in your browser. Because it's a client you created yourself, a "Google hasn't verified this app" screen
+   may appear — click **Advanced → Go to (app name)** to continue.
+3. Once connected, a "MyStock" spreadsheet is created in Google Drive, and an **Open MyStock spreadsheet** ("MyStock 스프레드시트 열기") link appears.
+4. Use the **Export to Google Sheets / Import from Google Sheets** ("Google Sheets로 내보내기 / Google Sheets에서 가져오기") buttons on the Holdings, Trade History and Dividends screens.
+
+> ⚠ **Importing from Google Sheets is different from importing CSV.** It **completely replaces** the data of accounts you manage yourself (CSV-only)
+> with the sheet's contents, and if even one row is invalid, the whole import is canceled.
+
+---
+
+## 15. Convenience Features and Troubleshooting
+
+### Using the screens
+- The gray description on a card shows **only one line** at first. Click **More** ("자세히") on the right to expand it fully (PDF reports always print the full text).
+- Screens with many cards (Dashboard, Dividends, Realized Gains, Analysis, Settings) have **shortcut** buttons at the top that jump down to that card.
+- When a table is wider than the window, a **shadow** appears on the overflowing edge — scroll the table sideways to see the remaining columns. Long stock names are shortened; hover to see the full name.
+- On the Holdings and Returns by Stock tables, **click a column header to sort** — sortable columns show ↕; amounts start largest first (▼), stocks and accounts start in alphabetical (Korean ga-na-da) order (▲), and clicking again reverses it.
+  For columns with both an amount and a percentage, click the small text under the header (e.g. return) to sort by the percentage. Your chosen sort stays when you switch menus.
+- The **Stock** column of tables shows the stock code in regular text and the full stock name in small text below it (long names wrap instead of being cut). The dashboard detail popups are the same.
+- The **Account** column of tables shows the account number in regular text and the nickname in small text below it ("Brokerage · Account" columns and dashboard detail popups show the brokerage and nickname on the lower line). Account pickers still show "nickname · account number" on one line, as before.
+- P&L cells show the amount on top and the percentage below (e.g. "P&L" on Holdings, and "Unrealized P&L, Cumulative dividends, Total return" on Returns by Stock).
+- Stock names in tables are normally plain text and get an underline when you hover — click to open the stock link.
+
+### Screens stay as you left them when you switch menus
+- Once you've opened a screen, if you go to another menu and come back, **what you were viewing, the brokerage/account/year you chose and your scroll position are still there**, shown immediately.
+  Only the first visit takes time to load.
+- When you come back, if more than 30 seconds have passed since the last fetch, the content you see stays while **new data is fetched in the background** and only changed values are updated
+  (the brokerage dividend sync on the Dividends screen runs at 10-minute intervals). If you changed data through Settings, CSV import and the like, it's fetched again regardless of time.
+- Screens you can't see pause periodic queries such as the 1-minute auto-refresh. They also pause **when the app window is minimized or completely hidden by other windows**,
+  and fetch once when visible again if 30 seconds have passed.
+
+### Quick stock search (⌘K)
+
+From any screen, press **⌘K** (**Ctrl+K** on Windows and Linux) or click **Stock search** ("종목 검색") at the top of the sidebar to open the search box. Type part of a stock code or name to see stocks that appear in
+your holdings, watchlist, dividends and trades (↑↓ to move, Enter to select, Esc to close); pick one to immediately see that stock's **holdings and P&L by account, dividends in the last 12 months, and recent trades** (and the current price for watchlist stocks). The buttons below take you to the Holdings, Returns by Stock,
+Dividends, Trade History and Watchlist screens. Values for brokerage API accounts are as of the last lookup.
+
+### Notifications
+
+Turn them on and off in the **Notifications** ("알림") card in Settings. They appear in your computer's notification center and work only while the app is running (they still work after closing the window, as long as the app is running). The first time, your OS may ask whether to allow notifications.
+
+- **Dividend deposits**: when dividend sync creates new dividend records (paid in the last 7 days). While the app is running, dividends are synced in the background every 4 hours between 9:00 and 21:00 Korea time
+  (NH fetches a new token when it has expired, which may trigger a security notification — the same as when you open the Dividends screen).
+- **Watchlist target prices**: when a price set in the [Watchlist](#12-watchlist) detail is reached. Checked only at times when that market is likely to be open (domestic on weekday daytime, US on weekday night to early morning).
+- **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day), dividends received, dividends scheduled next week, and plans with contributions still left this month.
+- **Purchase cautions on holdings**: when a new caution such as an investment warning is attached to one of your holdings (Toss Securities key required, checked every 2 hours). Cautions already attached when you first turn it on aren't notified.
+- Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown).
+- The same dividend is notified only once (no repeat notification if the brokerage corrects the tax or amount).
+
+### Zooming in and out
+- Zoom the content area in and out with a trackpad pinch, **⌘ (Ctrl) + scroll wheel**, or **⌘ (Ctrl) + `+` / `-` / `0`** (`0` returns to 100%).
+- The sidebar stays the same size; when you zoom in, the content overflows the screen and scrolls.
+- The **〈** button at the top of the sidebar collapses it to icons only.
+
+### How your data and API keys are protected
+
+- **API keys, brokerage access tokens, the Korea Eximbank exchange rate API key, and the Google OAuth client and connection** are encrypted with the OS keychain (macOS Keychain, Windows Data Protection, Linux keyring).
+  On Linux without a keyring, the app refuses to save keys rather than leave them in plain text, and doesn't write access tokens to disk (they're fetched again when you restart the app).
+- The data folder holding **holdings, trades and dividend records** is set so that only your account on this PC can read and write it.
+- The app's screens load nothing except the app's own files and the MyStock backend on this PC. External links open in your browser.
+- In the installed app, developer tools don't open, and if it's started with remote debugging options (`--remote-debugging-port`, etc.) it quits immediately —
+  this keeps other programs from controlling the app to extract your keys. The macOS installed app also can't have other programs' code injected into it.
+- If environment variables that weaken connection security (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `NODE_EXTRA_CA_CERTS`, `NODE_USE_ENV_PROXY`, `NODE_DEBUG`) are
+  set, the app shows a "MyStock can't run" ("MyStock을 실행할 수 없습니다") window and quits. Remove those variables and run it again.
+- Backup restore rejects files in the wrong format, files that would be excessively large when unpacked, and unencrypted API key files.
+- Even with a password, holdings and the like in a backup file aren't encrypted. Don't send it to anyone ([Data backup/restore](#backing-up-and-restoring-data-bottom-of-the-settings-screen)).
+
+### When a screen shows "An error occurred while displaying this screen"
+The message is "이 화면을 표시하다 오류가 났습니다". Only that screen has a problem, so other menus keep working. Try **Reload** ("다시 불러오기"); if it stays the same, open
+`main.log` via **About → Open log folder** ("정보 → 로그 폴더 열기") and attach it when you contact us (the error details are recorded in a masked form).
+
+### When the app won't start (right after installing)
+
+| Symptom | Fix |
+|---|---|
+| macOS 12 (Monterey) or earlier: the app doesn't open or quits immediately | MyStock requires **macOS 13 or later**. Update macOS via System Settings → General → Software Update. |
+| macOS: "'MyStock' Not Opened" | Done → System Settings → Privacy & Security → **Open Anyway** ([details](#macos)) |
+| macOS: "is damaged and can't be opened" | In a terminal: `xattr -dr com.apple.quarantine "/Applications/MyStock.app"` |
+| Windows: "Windows protected your PC" | **More info → Run anyway**; if there's no button, **Unblock** in the file's properties ([details](#windows)) |
+| Linux: the AppImage doesn't run | `chmod +x`; for FUSE errors install `libfuse2`/`libfuse2t64`; for sandbox errors on Ubuntu 23.10 and later, install the `.deb` ([details](#linux)) |
+| A "environment variables that weaken connection security…" window appears and the app quits | Remove the environment variables named in the window and run it again. If you launched it from a terminal, check that shell's variables (`unset NAME`); on Windows, check the system environment variables. ([details](#how-your-data-and-api-keys-are-protected)) |
+| Brokerage queries suddenly fail (after installing a new version) | You may have denied macOS keychain access. Save your keys again in **Settings → Register API key**. |
+| The screen goes white briefly and comes back | The screen process crashed and the app reopened it automatically (up to 3 times a minute). If it keeps happening, a "MyStock screen error" ("MyStock 화면 오류") window appears; restart the app, and if it repeats, attach `main.log` from **About → Open log folder** and let us know. |
+| A "MyStock failed to start" ("MyStock 시작 실패") window appears and the app quits | Check the reason in the window and run it again. If it repeats, attach `main.log` as above and let us know. |
+
+### When brokerage queries don't work (IP registration, security notifications)
+
+Some brokerages restrict API use to PCs registered by IP, or send a notification when you connect. The error message on screen includes the brokerage's error code. In error messages, runs of 6 or more digits such as account numbers, amounts and dates (counted as one run even with commas, decimal points or hyphens in between, including 6-digit stock codes) are masked with `#` (so they aren't exposed when you send a screenshot with a question). The same rule applies to the log file.
+If a brokerage server **doesn't respond within 15 seconds**, you see "…the server didn't respond within 15 seconds, so the request was stopped" — refresh again in a moment.
+
+| Brokerage | Symptom | Fix |
+|---|---|---|
+| Toss Securities | Holdings and account queries fail (IP not allowed) | Register this PC's public IP in **Settings > Open API > Allowed IP management** in the Toss Securities WTS. If your IP changes, as with home internet, register it again each time it changes. |
+| Kiwoom Securities | Queries fail with error code **8010** (different from the IP the token was issued to) or a message about the IP | Add this PC's IP in **Account APP Key management** in the Kiwoom OpenAPI portal (you can register several). If your IP changes, the app fetches a new token automatically, but it keeps failing if the IP isn't in the portal. Error codes **8001 and 8002** mean the app key or secret key is wrong, so save them again in Settings. ⚠ The Kiwoom connection hasn't been confirmed with a real account yet, so if you get an error not listed here, please let us know. |
+| NH | You receive a **security notification** (access token issued) from NH | This is normal. NH sends a notification every time a new access token is issued. MyStock stores the token for 24 hours and reuses it, so you usually get about one a day. Changing the app key triggers one more as a new token is fetched. If you get a notification when you weren't using the app, reissue your app key in the NH portal. |
+
+> You can find this PC's public IP by searching "what is my IP" in a browser.
+
+### When the dashboard shows "Couldn't load …, so it was left out of the totals"
+- Some holdings queries failed (expired key, unregistered IP, temporary outage, etc.), so that part is missing from the totals. The rest is shown as usual. The message tells you the scope:
+  "Toss Securities" (the whole brokerage), "1 KIS account" (one account), "US balance of 1 KIS account" (only that account's US stocks — domestic is shown).
+- In this case the total is smaller than it really is, so that day's **net worth trend** record isn't saved (the same goes for days when dollar holdings were left out because the exchange rate couldn't be fetched). **Refresh** again in a moment, or if it continues, see "When brokerage queries don't work" above.
+- Even when only the US balance fails, the US holdings records saved on this PC aren't deleted — upcoming dividends and notifications keep working from the last records.
+
+### When "Exchange rate not applied" appears
+The live exchange rate couldn't be fetched, so dollar amounts couldn't be combined into won. Check that you've entered **Settings → Korea Eximbank exchange rate API key** (it's used when the Toss Securities rate isn't available), and if it still doesn't work, enter a rate yourself in **Settings → USD/KRW exchange rate**.
+
+### When "Unclassified" is large in sector weights
+This includes ETFs not in Toss Securities' sector classification, such as US index and covered-call ETFs, plus stocks outside the top 30 by weight in domestic ETFs, bonds and cash.
+To split domestic ETFs into their constituents, you need a KIS API key. If it's the first time you've opened it that day, it may look larger for about 2 minutes while the ETF sector classification is being fetched.
+
+### When dividends aren't included in P&L including dividends
+If a dividend record's **account** is empty and that brokerage has several accounts, the app can't tell which account the dividend belongs to, so it doesn't add it. Fill in the account for that record on the Dividends screen. For Toss Securities, if you enter a **display account number** in the account nicknames in Settings, dividends recorded under that number are recognized too.
+
+### About the app
+
+![About screen — version and open-source packages](images/10-about.png)
+
+In **About** at the very bottom of the sidebar, you can see the app version, Electron/Chromium/Node versions, and the open-source packages in use and their licenses.
+
+**Updates and logs** card:
+- **New version notice** ("새 버전 알림"): when on (the default), it checks GitHub Releases every 6 hours, and when a new version is out, a **⬆ Get new version vX.Y.Z** ("⬆ 새 버전 vX.Y.Z 받기")
+  link appears under the sidebar menu (click it to open the release page in your browser). You install it yourself ([Updating to a new version](#updating-to-a-new-version)).
+  When checking, only this PC's IP is passed to GitHub. If you don't want that, uncheck it. You can also check right away with **Check now** ("지금 확인").
+- **Open log folder** ("로그 폴더 열기"): opens the folder with the app's log file (`main.log`). When you contact us about a problem, please attach this file.
+  Long numbers such as account numbers, amounts and dates, email addresses, values that look like tokens, and your computer account name are masked in the log.
+  Location: macOS `~/Library/Logs/@mystock/electron`, Windows `%APPDATA%\@mystock\electron\logs`, Linux `~/.config/@mystock/electron/logs`.
+
+---
+
+## Appendix. Getting API Keys
+
+MyStock **ships with no keys built in.** You get the keys for the features you want to use yourself and enter them in Settings. Every key you enter is
+encrypted with this PC's OS keychain, and secret values aren't shown on screen again after saving.
+
+| Feature | Key needed | Where to enter it | Guide |
+|---|---|---|---|
+| Brokerage account queries and dividend sync | Brokerage Open API key | Settings → Register API key | [Brokerage API keys](#brokerage-api-keys) |
+| Google Sheets export/import (experimental) | Google OAuth client (Client ID/Secret) | Settings → Google Sheets integration | [Setting up a Google API key](#setting-up-a-google-api-key-oauth-client) |
+| Monthly average exchange rate for dollar dividends, fallback exchange rate | Korea Eximbank exchange rate API key | Settings → Korea Eximbank exchange rate API key | [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key) |
+
+### Brokerage API keys
+
+Brokerages can change their API key application process at any time, so this manual only tells you **where to look**.
+Enter the values you get in [Settings → Register API key](#2-connecting-your-brokerages-settings).
+Brokerages without an API connection, such as Samsung Securities and Mirae Asset Securities, are used via CSV without a key.
+
+| Brokerage | Where to apply | Values to enter in MyStock | Good to know |
+|---|---|---|---|
+| **Toss Securities** | Log in to Toss Securities WTS (web) → **Settings > Open API** | Client ID, Client Secret | You must register the public IP of the PC running MyStock in **Allowed IP management** further down the same screen. Queries from unregistered IPs are blocked. If your IP changes, as with home internet, register it again each time it changes. |
+| **KIS** | **API application** ("API신청") at the top of [KIS Developers](https://apiportal.koreainvestment.com) (Open API service application on the KIS website or app) | App key, app secret, the first 8 digits of the account number, the last 2 digits (product code) | You need to open an account and link your ID first. MyStock supports only **real-trading** app keys (paper trading isn't supported). The product code is usually `01` for a general (comprehensive) account. |
+| **NH (Namuh)** | On the API guide page of the [NHPLUG portal](https://www.nhplug.com) → **Apply for API use** (log in by QR code in the Namuh MTS app or with a joint certificate on the website); after applying, check the app key and secret under **View secret** | App key, app secret | You don't enter an account number (the account list is found through the API). Paper-trading accounts appear too. NH sends a security notification every time a new token is issued (the app reuses it for 24 hours). |
+| **Kiwoom Securities** | Log in to the [Kiwoom OpenAPI portal](https://openapi.kiwoom.com) → **Apply for API use** → register an app and check the App Key and Secret Key; in the same portal's Account APP Key management, **register the IP of the PC you'll use** (up to 10) | App key, secret key | The key is tied to **one account**. Real-trading and paper-trading keys are issued separately; MyStock supports **real-trading keys only**. If your IP changes, add the new IP in the portal. ⚠ MyStock's Kiwoom connection hasn't been confirmed with a real account yet. |
+| **LS Securities** | Log in to the LS Securities website with a certificate → under **Customer Center > Trading Systems > API > Register/Cancel**, **register for xingAPI first**, then choose OPEN API, enter your account and password, and agree to the terms → check the app key and secret key on the same screen | App key, secret key | The key is tied to **the one account you applied with**. Paper-trading keys are applied for separately (MyStock assumes real keys). ⚠ MyStock's LS Securities connection hasn't been confirmed with a real account yet. |
+| **DB Securities** | Log in to the DB Securities website with a joint certificate → **Online Branch > OpenAPI application** → choose accounts (up to 3) → agree to the terms → app key and secret are issued | App key, secret, that account number | You get **a separate key for each account** (MyStock uses one set of keys per brokerage, so only one account is connected). Keys must be reissued **every year**. The API doesn't return the account number, so you enter it for display. ⚠ MyStock's DB Securities connection hasn't been confirmed with a real account yet. |
+| **KB Securities** | Apply after identity verification in the Open API menu of the [KB Securities website](https://www.kbsec.com) (open beta for individual customers in 2026) | appKey, appSecret, the account number linked to the API | The key is issued **tied to one account**. Only that account syncs automatically; other KB accounts are managed with CSV. IRP and pension savings accounts can't be linked via the API, and we've confirmed that only newly opened general accounts can be linked. |
+
+Official guides:
+- Toss Securities: [Toss Securities Open API guide](https://developers.tossinvest.com/docs) — "Getting started" covers registering a client and allowed IPs, in order.
+- KIS: [KIS Developers service guide](https://apiportal.koreainvestment.com/about-howto), [official GitHub repository](https://github.com/koreainvestment/open-trading-api)
+- NH: [NHPLUG portal](https://www.nhplug.com) (API guide, testbed error codes), [official GitHub (PLUG-OpenAPI)](https://github.com/PLUG-OpenAPI)
+- Kiwoom Securities: [Kiwoom REST API guide](https://openapi.kiwoom.com/guide/apiguide), [official GitHub (Kiwoom-REST-API)](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) — the README covers getting a key and setup, in order.
+- LS Securities: [LS Securities OPEN API](https://openapi.ls-sec.co.kr) (user guide, API guide). The portal's "Getting started" examples differ from the per-TR API guides in places, so go by the API guide.
+- DB Securities: [DB Securities Open API](https://openapi.dbsec.co.kr), [official GitHub (dbsec-open-api)](https://github.com/DBsecurities/dbsec-open-api)
+- KB Securities: the Open API information and customer center on the [KB Securities website](https://www.kbsec.com). Menu names may change, so look for "Open API" on the website.
+
+### Setting up a Google API key (OAuth client)
+
+Needed for the [Google Sheets integration](#google-sheets-integration). With Google you don't create an "API key" but an **OAuth client** (a Client ID and Client Secret pair)
+— because the app signs in with your Google account and creates a spreadsheet in your Drive. It's free and you only do it once.
+Google Cloud Console screen names change often, so if you can't find the names below, look for a similar menu.
+
+1. Sign in to [Google Cloud Console](https://console.cloud.google.com) and create a **New project** (name, e.g., MyStock).
+2. In **APIs & Services → Library**, find **Google Sheets API** and **Google Drive API** and click **Enable** on each.
+3. Set up the **OAuth consent screen** (or "Google Auth Platform").
+   - Choose **External** as the user type and enter an app name and support email. You don't need to add scopes (MyStock requests them at sign-in).
+   - Add **your own Google account** that you'll connect in MyStock as a **Test user** (audience).
+4. In **Credentials → Create credentials → OAuth client ID**, choose **Desktop app** as the application type and create it.
+5. Copy the **Client ID** and **Client secret** that appear and enter them in MyStock under **Settings → Google Sheets integration**.
+
+Good to know:
+
+- While the publishing status is **Testing**, Google **expires your sign-in every 7 days**. MyStock then opens the sign-in window again.
+  If that's a hassle, switch to **Publish app (production)** on the OAuth consent screen — it works fine for your own use without verification; you just
+  get an "unverified app" warning at sign-in.
+- The permissions MyStock requests are reading and writing spreadsheets, Drive access to **only the files MyStock created**, and your email address. It doesn't see other files in your Drive.
+- Don't share your client secret with anyone.
+
+### Korea Eximbank exchange rate API key
+
+Used to convert dollar dividends to won at **the average exchange rate of the month they were received**, and to get a fallback rate when the Toss Securities rate isn't available. Unlike brokerage keys,
+it's **a key for public exchange rate lookups, unrelated to your accounts**, and it's free. The app works without it, but dollar dividends are then converted at today's rate (or the manual rate).
+
+1. Open the [Open API current exchange rate page](https://www.koreaexim.go.kr/ir/HPHKIR020M01?apino=2&viewtype=C) on the Korea Eximbank website.
+   (To find it from the homepage: **Open API → Open API list → Current exchange rate**. Menu names may change.)
+2. On the page's **Open API key issuance** tab, follow the instructions to complete a **simple identity verification** and apply for a key.
+3. You can view the issued key (about 32 letters and digits) again under **My key issuance history** in the same place. Copy it.
+4. Paste it into MyStock under **Settings → Korea Eximbank exchange rate API key** and click **Verify and save**. The app makes one query to Korea Eximbank to check that the key
+   works, saves it, and the label next to the title changes to **Saved**.
+
+Good to know:
+
+- **Exchange rates are published around 11 a.m. on business days.** Before that, today's rate isn't available, so the previous day's rate is used. There's no data for weekends and public holidays.
+- Each key has a daily call limit (the known value is 1,000 calls a day). Once MyStock fetches the rate for a past date, it saves it and doesn't
+  ask again, so you usually won't reach the limit. With a very long dividend history, the very first run may make many calls — if a notice says "today's call limit
+  has been reached", the key was saved and lookups start working the next day.
+- **Issued keys may be destroyed once the personal data retention period (2 years) has passed**, and a destroyed key can't be used again (per Korea Eximbank). If one day
+  you see "This API key was rejected" or dollar dividends are only converted at today's rate, **get a new key** and replace it in Settings.
+- A key may not work right after it's issued. If it's rejected, try saving it again a little later.
+- Don't share a key with others. You'd share the limit, and the key is in the name of the person it was issued to.
+
+> ⚠ API keys (Client Secret, app secret, appSecret) are like passwords. Don't send them to anyone or show them while screen sharing.
+> MyStock stores keys only with this PC's OS-keychain-based encryption and never sends them anywhere.
+
+---
+
+## Appendix. Running an Unsigned App for the First Time
+
+Distributed apps are usually signed with an Apple Developer ID certificate and notarized by Apple, or signed with a Windows code-signing
+certificate. MyStock is a personal project and doesn't have these certificates. The macOS build has only a local signature without a certificate (ad-hoc), so
+it isn't blocked as a "damaged app", but it is blocked once at first as an app from an "unidentified developer".
+These instructions are as of November 2026. Button names and locations may change with OS updates; if they differ, check the official guides in each section.
+
+### macOS
+
+1. Open the `.dmg` and drag **MyStock** into the **Applications** folder.
+2. Open MyStock from the Applications folder. If a "'MyStock' Not Opened" window appears, click **Done**.
+   Don't click **Move to Trash**.
+3. Go to **System Settings → Privacy & Security** and look at the **Security** section further down.
+   Click **Open Anyway** next to the message "'MyStock' was blocked to protect your Mac.".
+   - This button is shown **only for about an hour** after you try to open the app. If you don't see it, start again from step 2.
+4. Click **Open** in the window that appears again, and confirm with your Mac password or Touch ID. After that it opens normally.
+
+- **macOS 15 (Sequoia) and later**: the old way — Control-click (right-click) in Finder → **Open** — no longer works. Follow the steps above.
+  On macOS 14 and earlier, Control-click → Open also works.
+- If you see **"'MyStock' is damaged and can't be opened"**, remove the quarantine flag added during download.
+  Run the following in a terminal and open it again.
+
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/MyStock.app"
+  ```
+- **Keychain access prompt**: when you save an API key or when the app first reads a saved key, macOS asks whether to allow keychain access.
+  Click **Always Allow**. This prompt may appear again when you update the app to a new version, because the signature changes with each version.
+  If you click **Deny** here, the app can't read your saved keys and brokerage queries fail. In that case, save your keys again in **Settings → Register API key**.
+- Official guides: [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac),
+  [Safely open apps on your Mac](https://support.apple.com/102445)
+
+### Windows
+
+1. Run `MyStock.Setup.<버전>.exe`. If a **"Windows protected your PC"** (Microsoft Defender SmartScreen) window appears,
+   click **More info**, check that the file name is `MyStock.Setup.<버전>.exe`, and then click **Run anyway**.
+2. Installation proceeds right away without a confirmation screen and installs only for the user account you're logged in with (no administrator rights needed). When it finishes, MyStock starts.
+
+- If there's no **More info** button or it keeps getting blocked, right-click the downloaded file → **Properties** → check **Unblock** at the bottom,
+  click **OK**, and run it again. In PowerShell, it's:
+
+  ```powershell
+  Unblock-File -Path "$env:USERPROFILE\Downloads\MyStock.Setup.<버전>.exe"
+  ```
+- When it's blocked by **Smart App Control, company security policies (AppLocker, Microsoft Defender for Endpoint), or antivirus software**,
+  there's no allow button. On a work PC, ask your IT department for an exception. We recommend not turning off Smart App Control yourself.
+  Recent Windows versions let you turn it back on, but on older versions, once it's off you have to reset the PC to turn it on again.
+- Official guides: [Microsoft Defender SmartScreen overview](https://learn.microsoft.com/windows/security/operating-system-security/virus-and-threat-protection/microsoft-defender-smartscreen/),
+  [Smart App Control FAQ](https://support.microsoft.com/topic/285ea03d-fa88-4d56-882e-6698afdb7003)
+
+### Linux
+
+**On Ubuntu/Debian-based systems, the `.deb` is recommended.** Installing it also sets up the sandbox configuration below automatically, and MyStock appears in your app menu.
+
+```bash
+sudo apt install ./MyStock-<버전>.deb
+```
+
+To remove it, run `sudo apt remove mystock` (the data folder `~/.config/@mystock/electron/` remains).
+
+**AppImage** (other distributions, runs without installing):
+
+1. Make it executable and run it.
+
+   ```bash
+   chmod +x MyStock-<버전>.AppImage
+   ./MyStock-<버전>.AppImage
+   ```
+
+- If you get a **FUSE-related error** ("dlopen(): error loading libfuse.so.2", etc.), install the FUSE 2 library.
+  On Ubuntu 22.04 it's `sudo apt install libfuse2`; on Ubuntu 24.04 and later, `sudo apt install libfuse2t64`.
+  If you can't install it, run it with `./MyStock-<버전>.AppImage --appimage-extract-and-run`.
+- **Sandbox errors on Ubuntu 23.10 and later** ("The SUID sandbox helper binary was found, but is not configured correctly", etc.) are
+  caused by the distribution's AppArmor policy (blocking user namespaces for programs without a profile). An AppImage unpacks to a different path every time it runs, so
+  it can't be allowed in advance — **install the `.deb` instead**; the AppArmor profile for MyStock is installed automatically during installation.
+  The `--no-sandbox` option also lets it run, but it turns off security isolation, so use it only for a quick test.
+- In **environments without a keyring** (GNOME Keyring or KWallet not installed), API keys can't be encrypted safely,
+  so MyStock **refuses to save them** rather than storing them in plain text. A red notice then appears above **Settings → Register API key**.
+  Install and run `gnome-keyring` or KWallet, restart the app, and save your keys. Brokerages managed only with CSV don't need keys, so you can keep using them as they are.
+- Official guide: [AppImage — FUSE-related errors](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)

@@ -1,35 +1,44 @@
-# MyStock에 기여하기
+# Contributing to MyStock
 
-기여해 주셔서 감사합니다. 이 저장소에는 소유자(`@ultracat`)만 직접 쓸 수 있고, 다른 분들의 변경은
-**fork → Pull Request**로만 받습니다. 모든 PR은 소유자가 검토한 뒤 반영합니다.
+Thank you for contributing. Only the owner (`@ultracat`) can write to this repository directly; changes from others are accepted
+**only via fork → Pull Request**. The owner reviews every PR before it is merged.
 
-## 순서
+## Steps
 
-1. 이 저장소를 fork하고, fork한 저장소에서 브랜치를 만들어 작업합니다.
-2. 개발 환경과 구조는 [README](README.md)와 각 폴더의 `CLAUDE.md`와 `notes/`(설계 이유·주의할 점)를 참고하세요.
-3. 보내기 전에 확인합니다.
+1. Fork this repository, create a branch in your fork, and work there.
+2. For the development environment and structure, see the [README](README.en.md) and each folder's `CLAUDE.md` and `notes/`
+   (design reasons and things to watch out for; `notes/` are written in Korean).
+3. Check before you send it:
 
    ```bash
-   npm run build            # backend → frontend → electron 전체 빌드
-   npm run lint             # await 누락·Promise 조건·React 훅 규칙
-   npm run typecheck:test   # 테스트 파일까지 타입 검사
-   npm test                 # 자동 테스트(백엔드·화면·Electron)
+   npm run build            # full build: backend → frontend → electron
+   npm run lint             # missing await, Promise conditions, React hook rules
+   npm run typecheck:test   # type-check including test files
+   npm test                 # automated tests (backend, UI, Electron)
    ```
-   Node는 `.nvmrc`의 버전(24)을 씁니다. PR마다 CI가 같은 검사를 돌립니다.
-4. `main` 브랜치로 Pull Request를 엽니다. PR 본문의 **CLA 동의 항목**에 체크해 주세요.
+   Use the Node version in `.nvmrc` (24). CI runs the same checks on every PR.
+4. Open a Pull Request against the `main` branch. Please check the **CLA agreement item** in the PR description.
 
-## 기여자 라이선스 동의서 (CLA)
+## Contributor License Agreement (CLA)
 
-MyStock은 AGPL-3.0과 상업 라이선스의 이중 라이선스로 배포됩니다. 기여해 주신 코드도 두 라이선스로 배포할 수 있도록
-[CLA.md](CLA.md)에 동의해 주셔야 PR을 반영할 수 있습니다. 저작권은 기여자에게 그대로 남습니다.
+MyStock is distributed under a dual license of AGPL-3.0 and a commercial license. So that the code you contribute can also be
+distributed under both licenses, you must agree to the [CLA (CLA.md)](CLA.md) before your PR can be merged
+(an English reference version is in [CLA.en.md](CLA.en.md)). Your copyright stays with you.
 
-## 주의할 것
+## Things to watch out for
 
-- **실제 계좌번호, 금액, 보유 종목, API 키 같은 개인 정보를 코드·문서·예시값·스크린샷에 넣지 마세요.**
-  예시는 `123-45-678901`처럼 가짜 값을 씁니다.
-- 증권사 API는 공식 문서를 확인하고 반영합니다. 필드명이나 동작을 추측하지 않습니다.
-- 다른 사람의 코드나 자료를 가져왔다면 출처와 라이선스를 PR에 밝혀 주세요. AGPL-3.0과 함께 쓸 수 없는 라이선스는 받을 수 없습니다.
+- **Do not put personal information such as real account numbers, amounts, holdings or API keys in code, docs, example values or screenshots.**
+  Use fake values for examples, such as `123-45-678901`.
+- Brokerage APIs are implemented from their official documentation. Don't guess field names or behavior.
+- If you bring in someone else's code or material, state its source and license in the PR. Licenses that cannot be used together with AGPL-3.0 cannot be accepted.
 
-## 보안 문제
+## Documentation languages
 
-보안 취약점은 공개 Issue로 올리지 말고, 저장소의 **Security → Report a vulnerability**(비공개 신고)로 알려 주세요.
+- Public docs — `README.md`, `CHANGELOG.md`, `CLA.md` and `doc/user-manual.md` — are Korean originals, each with an English version
+  next to it (`<name>.en.md`). If you change one, update its `.en.md` in the same PR.
+- `CONTRIBUTING.md` and the `CLAUDE.md` files are English only.
+- The `notes/` folders are Korean only.
+
+## Security issues
+
+Do not report security vulnerabilities as public Issues; use the repository's **Security → Report a vulnerability** (private report) instead.

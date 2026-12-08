@@ -2,6 +2,8 @@
   <img src="build/wordmark.png" alt="MyStock" width="420">
 </p>
 
+<p align="center">한국어 | <a href="README.en.md">English</a></p>
+
 # MyStock
 
 여러 증권사에 흩어진 계좌의 보유 종목, 매입가, 손익, 비중, 배당금을 한 화면에서 보는 데스크톱 앱입니다

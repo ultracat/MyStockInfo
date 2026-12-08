@@ -1,5 +1,7 @@
 # MyStock 기여자 라이선스 동의서 (Contributor License Agreement)
 
+한국어 | [English](CLA.en.md)
+
 버전 1.0 · 2026-11-09
 
 MyStock은 **AGPL-3.0**과 **상업 라이선스**의 이중 라이선스로 배포됩니다([README의 "라이선스"](README.md#라이선스) 참고).

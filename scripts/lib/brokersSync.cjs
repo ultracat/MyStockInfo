@@ -61,4 +61,32 @@ function compareDist(localDir, tarballDir) {
   return { same: diffs.length === 0, diffs };
 }
 
-module.exports = { BROKERS_PREFIX, BROKERS_REMOTE, BROKERS_PACKAGE, syncState, findBaseTree, compareDist };
+/**
+ * backend/brokers가 subtree로 연결됐는가(`git log --grep='^git-subtree-dir: backend/brokers' --format=%B` 출력).
+ * 연결(subtree add --squash) 전에 subtree push를 하면 그 폴더를 건드린 예전 커밋 전체가 공개 저장소로 간다.
+ */
+function isSubtreeConnected(subtreeLog) {
+  return subtreeLog.split('\n').some((l) => l.trim() === `git-subtree-dir: ${BROKERS_PREFIX}`);
+}
+
+/** `npm view <pkg>@<ver> version` 결과 분류 — E404(정말 없음)는 기다리지 않고 바로 실패, 네트워크 오류 등은 error. */
+function classifyNpmView(r, version) {
+  if (r.status === 0) return r.stdout.trim() === version ? 'published' : 'missing';
+  return /\bE404\b/.test(r.stderr || '') ? 'missing' : 'error';
+}
+
+/** 배포 직후 레지스트리 캐시를 기다리는 건 CI(release.yml)에서만 — 로컬 release:tag는 한 번만 확인한다. */
+function gateAttempts(env) {
+  return env.CI ? 20 : 1;
+}
+
+/** 관문 우회 — 사유를 적은 BROKERS_GATE_OVERRIDE만 인정(로그에 사유를 남긴다). */
+function gateOverride(env) {
+  const v = (env.BROKERS_GATE_OVERRIDE || '').trim();
+  return v || null;
+}
+
+module.exports = {
+  BROKERS_PREFIX, BROKERS_REMOTE, BROKERS_PACKAGE,
+  syncState, findBaseTree, compareDist, isSubtreeConnected, classifyNpmView, gateAttempts, gateOverride,
+};

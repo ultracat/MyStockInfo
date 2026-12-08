@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const lib = require('./lib/brokersSync.cjs');
-const { BROKERS_PREFIX, BROKERS_PACKAGE, syncState, findBaseTree, compareDist } = lib;
+const { BROKERS_PREFIX, BROKERS_PACKAGE, syncState, findBaseTree, compareDist, isSubtreeConnected, classifyNpmView, gateAttempts, gateOverride } = lib;
 // 시험용: 다른 원격(예: 로컬 bare 저장소)으로 판정을 돌려 볼 때만. 평소엔 쓰지 않는다.
 const BROKERS_REMOTE = process.env.BROKERS_SYNC_REMOTE || lib.BROKERS_REMOTE;
 
@@ -71,9 +71,21 @@ function kstDate() {
 }
 
 function push(yes) {
+  // subtree로 연결(add --squash)되기 전에 push하면 이 폴더를 건드린 예전 커밋 전체(메시지 포함)가 공개 저장소로 간다 — 막는다.
+  const subtreeLog = git(['log', `--grep=^git-subtree-dir: ${BROKERS_PREFIX}$`, '--format=%B', 'HEAD']);
+  if (!isSubtreeConnected(subtreeLog)) {
+    fail(`${BROKERS_PREFIX}가 아직 subtree로 연결되지 않았습니다(git subtree add --squash 전) — 지금 push하면 예전 이력 전체가 공개됩니다.`);
+  }
   const branch = `sync/mystock-${kstDate()}`;
-  console.log(`공개 저장소로 갈 수 있는 커밋 메시지(${BROKERS_PREFIX}를 건드린 최근 20개) — 실데이터·앱 내부 사정이 없는지 보세요:`);
-  console.log(git(['log', '-20', '--format=%h %s', '--', BROKERS_PREFIX]).split('\n').map((l) => `  ${l}`).join('\n'));
+  printStatus(status()); // 라이브러리 main을 REMOTE_REF로 가져온다
+  const split = git(['subtree', 'split', `--prefix=${BROKERS_PREFIX}`, 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').pop();
+  const msgs = git(['log', '--format=--- %h%n%B', `${REMOTE_REF}..${split}`]);
+  if (!msgs) {
+    console.log('보낼 커밋이 없습니다(라이브러리 main에 이미 있음).');
+    return;
+  }
+  console.log('공개 저장소로 갈 커밋 메시지 전체 — 실데이터·앱 내부 사정이 없는지 보세요:');
+  console.log(msgs.split('\n').map((l) => `  ${l}`).join('\n'));
   if (!yes) {
     console.log(`\n확인했으면: npm run brokers:push -- --yes  (→ ${BROKERS_REMOTE} ${branch})`);
     return;
@@ -95,25 +107,40 @@ function sleep(ms) {
 }
 
 function releaseCheck() {
+  // 우회 — 사유를 적은 BROKERS_GATE_OVERRIDE가 있을 때만(앱 긴급 릴리스 등). 사유를 남기고 통과시킨다.
+  const override = gateOverride(process.env);
+  if (override) {
+    console.warn(`⚠ 증권사 패키지 릴리스 관문을 건너뜁니다 — 사유: ${override}`);
+    console.warn('  릴리스 노트에 이 사유를 적고, 다음 릴리스 전에 관문을 통과하게 맞추세요.');
+    return;
+  }
   const problems = [];
-  // ① 소스가 같은가
+  // ① 소스가 같은가 — 다르면 ②·③은 볼 필요가 없다
   const s = status();
   printStatus(s);
   if (s.state !== 'same') problems.push(ADVICE[s.state]);
 
-  // ② 이 버전이 npm에 있는가(배포 직후 레지스트리 캐시로 늦을 수 있어 30초 간격 최대 10분)
+  // ② 이 버전이 npm에 있는가 — 배포 직후 레지스트리 캐시를 기다리는 건 CI에서만(30초 간격 최대 10분), 로컬은 한 번
   const pkgDir = path.join(ROOT, BROKERS_PREFIX);
   const version = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).version;
   const spec = `${BROKERS_PACKAGE}@${version}`;
   let published = false;
-  for (let i = 0; i < 20; i++) {
-    const v = run('npm', ['view', spec, 'version']);
-    if (v.ok && v.out === version) { published = true; break; }
-    if (i === 0) console.log(`  ${spec}이 아직 안 보입니다 — 30초마다 다시 확인(최대 10분)…`);
-    sleep(30_000);
+  if (!problems.length) {
+    const attempts = gateAttempts(process.env);
+    let last = 'missing';
+    for (let i = 0; i < attempts; i++) {
+      const r = spawnSync('npm', ['view', spec, 'version'], { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
+      last = classifyNpmView({ status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' }, version);
+      if (last === 'published') { published = true; break; }
+      if (i + 1 < attempts) {
+        if (i === 0) console.log(`  ${spec}이 아직 안 보입니다 — 30초마다 다시 확인(최대 ${Math.round((attempts * 30) / 60)}분)…`);
+        sleep(30_000);
+      }
+    }
+    if (published) console.log(`✔ ${spec}이 npm에 있습니다`);
+    else if (last === 'error') problems.push(`npm 레지스트리를 확인하지 못했습니다(네트워크 등) — 잠시 뒤 다시 하세요`);
+    else problems.push(`${spec}이 npm에 없습니다 → 라이브러리 저장소에서 v${version} 태그로 배포(release.yml)하거나, 버전을 배포된 것으로 맞추세요`);
   }
-  if (published) console.log(`✔ ${spec}이 npm에 있습니다`);
-  else problems.push(`${spec}이 npm에 없습니다 → 라이브러리 저장소에서 v${version} 태그로 배포(release.yml)하거나, 버전을 배포된 것으로 맞추세요`);
 
   // ③ 소스 빌드 dist = 배포본 dist
   if (published) {
@@ -148,6 +175,7 @@ function releaseCheck() {
   if (problems.length) {
     console.error('\n✖ 증권사 패키지 릴리스 관문 실패:');
     for (const p of problems) console.error(`  - ${p}`);
+    console.error('  (앱만 급히 내보내야 하면: BROKERS_GATE_OVERRIDE="사유" npm run release:tag — 사유가 로그에 남는다)');
     process.exit(1);
   }
   console.log('✔ 증권사 패키지 릴리스 관문 통과');

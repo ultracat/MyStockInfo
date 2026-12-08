@@ -148,7 +148,7 @@ This is done in **Settings** ("설정") in the sidebar.
 
 1. Check whether each brokerage is connected in the **Brokerage connection status** ("증권사 연동 상태") table. CSV-only brokerages show as "CSV only" ("CSV 전용").
 2. In **Register API key** ("API 키 등록"), pick a brokerage and the fields it needs appear automatically. At first a brokerage you haven't connected yet is selected; brokerages already connected show "(Connected)" ("(연결됨)") next to their name.
-   The shortcut buttons at the top of the Settings screen jump straight down to each card (exchange rate, notifications, Google Sheets, account nicknames, backup).
+   The shortcut buttons at the top of the Settings screen jump straight down to each card (brokerage connections, API keys, exchange rate, notifications, Google Sheets, account nicknames & tax types, backup).
 
    | Brokerage | What to enter |
    |---|---|
@@ -693,7 +693,7 @@ The app automatically keeps a copy of your data on this PC **once a day** and **
 ### Using the screens
 - The gray description on a card shows **only one line** at first. Click **More** ("자세히") on the right to expand it fully (PDF reports always print the full text).
 - Screens with many cards (Dashboard, Dividends, Realized Gains, Analysis, Settings) have **shortcut** buttons at the top that jump down to that card.
-- When a table is wider than the window, a **shadow** appears on the overflowing edge — scroll the table sideways to see the remaining columns. Long stock names are shortened; hover to see the full name.
+- When a table is wider than the window, a **shadow** appears on the overflowing edge — scroll the table sideways to see the remaining columns. In narrow cells such as Upcoming dividends, long stock names are shortened; hover to see the full name.
 - On the Holdings and Returns by Stock tables, **click a column header to sort** — sortable columns show ↕; amounts start largest first (▼), stocks and accounts start in alphabetical (Korean ga-na-da) order (▲), and clicking again reverses it.
   For columns with both an amount and a percentage, click the small text under the header (e.g. return) to sort by the percentage. Your chosen sort stays when you switch menus.
 - The **Stock** column of tables shows the stock code in regular text and the full stock name in small text below it (long names wrap instead of being cut). The dashboard detail popups are the same.

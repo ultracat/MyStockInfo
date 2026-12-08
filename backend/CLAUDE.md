@@ -97,7 +97,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 
 ## Don't touch / decided against
 
-- **Don't register KB Securities in `registry.ts`** — its app key is bound to one account so it doesn't fit `BrokerAdapter`; `routes/kb.ts` only syncs, using `kbClient.ts` directly. KB cash·dividends are not integrated.
+- **Don't register KB Securities in `registry.ts`** — its app key is bound to one account so it doesn't fit `BrokerAdapter`; `routes/kb.ts` only syncs, calling the package's KB functions (`fetchKbPortfolio`·`fetchKbTradeHistory`) directly; trade history is split by month when KB reports a next page (`src/kbTradeHistory.ts`). KB cash·dividends are not integrated.
 - Per-account cash is for API brokerages only — don't build a separate store·import for CSV-only brokerages (user decision, 2026-08-19).
 - No KIS overseas current-price fallback (don't guess exchange codes). KIS overseas dividends are manual since there's no per-account API.
 - No automatic update installation (no code signing) — **notify only** about new versions.

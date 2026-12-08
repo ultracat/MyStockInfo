@@ -44,7 +44,7 @@ Full text: [Main process](notes/메인-프로세스.md).
 - **Distributed builds carry no comments** (2026-11-26, `removeComments`) — an "e.g." value in a comment was real data and shipped inside app.asar. Use only fake example values.
 - **The View zoom items in the Mac menu are removed on purpose**, and `setZoomFactor(1)` runs on every `did-finish-load` — page zoom and the CSS scale **multiply** (page zoom is remembered on disk per origin).
 - **No `new Notification` in the renderer** — `denyAllPermissions()` rejects it. Notifications and PDF are done by the backend via `require('electron')` (no separate IPC).
-- **The digit-run rule for log redaction is changed only in the backend's `maskDigitRuns`** — the backend must be built before `redact.test.ts`.
+- **The digit-run rule for log redaction is changed only in the library's `maskDigitRuns`** (`backend/brokers/src/util/logRedact.ts`, imported via `@ultracat/korea-broker-api/util`; after changing it, `npm run brokers:push`). `test:electron` reads the source (`@ultracat/source`), so no build is needed.
 - **No secrets are baked into builds** — v1.0.0–v1.2.2 were template builds because Secrets weren't registered, and nobody noticed because it only left a `::warning::`. If secrets are ever added again, check the run log warnings too.
 - **Pushing a tag doesn't run the build** (2026-11-09) — run `npm run release:build` separately. A manual run uses the workflow file **of that ref**.
 - **No Windows/Linux cross-builds on Apple Silicon** (`rcedit` and `mksquashfs` are x86_64) — build on CI runners.

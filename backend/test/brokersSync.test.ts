@@ -13,6 +13,10 @@ const sync = require(path.join(__dirname, '..', '..', 'scripts', 'lib', 'brokers
   syncState(local: string, remote: string, base: string | null): 'same' | 'local-ahead' | 'remote-ahead' | 'diverged';
   findBaseTree(localTrees: string[], remoteTrees: string[]): string | null;
   compareDist(localDir: string, tarballDir: string): { same: boolean; diffs: string[] };
+  isSubtreeConnected(subtreeLog: string): boolean;
+  classifyNpmView(r: { status: number | null; stdout: string; stderr: string }, version: string): 'published' | 'missing' | 'error';
+  gateAttempts(env: Record<string, string | undefined>): number;
+  gateOverride(env: Record<string, string | undefined>): string | null;
 };
 
 test('상수: subtree 경로와 공개 저장소 주소', () => {
@@ -55,4 +59,28 @@ test('compareDist: 1바이트 다른 파일과 한쪽에만 있는 파일을 상
   const r = sync.compareDist(a, b);
   assert.equal(r.same, false);
   assert.deepEqual(r.diffs.sort(), ['index.js', 'kis/only-remote.js', 'only-local.d.ts']);
+});
+
+test('isSubtreeConnected: subtree add/pull 커밋의 git-subtree-dir 줄이 있어야 연결된 것', () => {
+  assert.equal(sync.isSubtreeConnected(''), false, '연결 전에 push하면 그 폴더의 예전 이력 전체가 공개 저장소로 간다');
+  assert.equal(sync.isSubtreeConnected('Squashed \'backend/brokers/\' content\n\ngit-subtree-dir: backend/brokers\ngit-subtree-split: abc\n'), true);
+  assert.equal(sync.isSubtreeConnected('git-subtree-dir: other/dir\n'), false);
+});
+
+test('classifyNpmView: 그 버전이 보이면 published, E404면 바로 missing, 그 밖의 실패는 error', () => {
+  assert.equal(sync.classifyNpmView({ status: 0, stdout: '0.1.0\n', stderr: '' }, '0.1.0'), 'published');
+  assert.equal(sync.classifyNpmView({ status: 1, stdout: '', stderr: 'npm error code E404\nnpm error 404 Not Found' }, '0.1.0'), 'missing');
+  assert.equal(sync.classifyNpmView({ status: 0, stdout: '', stderr: '' }, '0.1.0'), 'missing', '버전이 없으면 출력이 빈다');
+  assert.equal(sync.classifyNpmView({ status: 1, stdout: '', stderr: 'npm error code ETIMEDOUT' }, '0.1.0'), 'error');
+});
+
+test('gateAttempts: 배포 직후 캐시를 기다리는 건 CI에서만(30초 × 20), 로컬은 한 번', () => {
+  assert.equal(sync.gateAttempts({ CI: 'true' }), 20);
+  assert.equal(sync.gateAttempts({}), 1);
+});
+
+test('gateOverride: 사유를 적은 BROKERS_GATE_OVERRIDE만 우회로 인정', () => {
+  assert.equal(sync.gateOverride({}), null);
+  assert.equal(sync.gateOverride({ BROKERS_GATE_OVERRIDE: '   ' }), null);
+  assert.equal(sync.gateOverride({ BROKERS_GATE_OVERRIDE: ' 긴급 핫픽스 — 라이브러리 변경 없음 ' }), '긴급 핫픽스 — 라이브러리 변경 없음');
 });

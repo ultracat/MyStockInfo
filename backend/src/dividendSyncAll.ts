@@ -10,6 +10,7 @@ import { syncLsDividends } from './dividendSync/ls';
 import { syncDbDividends } from './dividendSync/db';
 import type { DividendSyncResult } from './dividendSyncTypes';
 import type { BrokerId } from './brokerIds';
+import { userErrorMessage } from './userErrorMessage';
 import { listDividends, type DividendRecord } from './db/dividends';
 
 export interface DividendSyncAllResult {
@@ -48,7 +49,7 @@ export function syncAllDividends(): Promise<DividendSyncAllResult> {
     const errors: Array<{ broker: BrokerId; error: string }> = [];
     settled.forEach((s, i) => {
       if (s.status === 'fulfilled') results.push(s.value);
-      else errors.push({ broker: jobs[i].broker, error: (s.reason as Error)?.message ?? String(s.reason) });
+      else errors.push({ broker: jobs[i].broker, error: s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason) });
     });
     const synced = new Set(jobs.map((j) => j.broker));
     const added = listDividends().filter((d) => synced.has(d.broker) && !before.has(contentKey(d)));

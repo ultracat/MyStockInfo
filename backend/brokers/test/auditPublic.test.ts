@@ -48,3 +48,15 @@ test('깨끗한 폴더는 아무것도 출력하지 않는다', () => {
   assert.deepEqual(lines, []);
   assert.equal(code, 0);
 });
+
+test('테스트 픽스처·실제 응답 기록(*-live.json)도 검사하고, 공식 명세 스냅샷만 건너뛴다', () => {
+  const dir = tmpTree({
+    'test/fixtures/x.json': '{ "acct": "123-45-678901" }\n',
+    'spec/snapshots/toss-live.json': '{ "n": 1234567890 }\n',
+    'spec/snapshots/toss.json': '{ "example": "123-45-678901" }\n',
+  });
+  const hits = run(dir).lines.filter((l) => l.includes('판정 필요'));
+  assert.ok(hits.some((l) => l.includes('test/fixtures/x.json:1:')), hits.join('\n'));
+  assert.ok(hits.some((l) => l.includes('spec/snapshots/toss-live.json:1:')), hits.join('\n'));
+  assert.ok(!hits.some((l) => l.includes('spec/snapshots/toss.json')), '공식 명세 사본은 증권사 자료라 건너뜀');
+});

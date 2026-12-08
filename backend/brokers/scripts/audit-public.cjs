@@ -26,7 +26,7 @@ const TEXT_EXTENSIONS = new Set(['.ts', '.cjs', '.js', '.mjs', '.json', '.md', '
 const TEXT_FILENAMES = new Set(['LICENSE', 'NOTICE']);
 // 항상 건너뛸 폴더(이름 또는 폴더 기준 상대경로).
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', '.git', '.live-check']);
-const SKIP_DIR_PATHS = new Set(['spec/snapshots', 'test/fixtures']);
+const SKIP_DIR_PATHS = new Set();
 // 항상 건너뛸 파일(폴더 기준 상대경로).
 const SKIP_FILES = new Set(['spec/kis-catalog.json', 'package-lock.json']);
 
@@ -48,6 +48,8 @@ function collectFiles(dir) {
       } else if (entry.isFile()) {
         if (SKIP_FILES.has(rel)) continue;
         if (rel.endsWith('.gen.ts')) continue;
+        // 공식 명세 사본(증권사 자료)은 건너뛰고, 실제 응답 기록(*-live.json — 값이 정말 없는지)은 검사한다.
+        if (rel.startsWith('spec/snapshots/') && !rel.endsWith('-live.json')) continue;
         if (path.resolve(path.join(absDir, entry.name)) === __filename) continue; // 자기 자신
         if (TEXT_EXTENSIONS.has(path.extname(entry.name)) || TEXT_FILENAMES.has(entry.name)) {
           found.push(rel);

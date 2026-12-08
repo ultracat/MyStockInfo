@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // 공개 전 점검 — 개인 정보 모양·앱 낱말이 든 줄을 "판정 필요"로 내놓는다(값 판정은 사람이).
-// 사용법: node scripts/audit-public.cjs [폴더] [--scan-only]
+// 사용법: node scripts/audit-public.cjs [폴더] [--scan-only | --auto-only]
 //   폴더 기본값 = 이 스크립트의 상위 폴더(패키지 루트).
 //   --scan-only: 줄 검사만(npm pack·dist·gitleaks처럼 패키지 전체가 있어야 하는 검사는 건너뜀).
+//   --auto-only: 자동 검사만(사람이 판정할 줄은 내지 않음) — npm run verify·배포 전 단계용.
 'use strict';
 
 const fs = require('fs');
@@ -11,6 +12,7 @@ const { spawnSync } = require('child_process');
 
 const args = process.argv.slice(2);
 const scanOnly = args.includes('--scan-only');
+const autoOnly = args.includes('--auto-only');
 const folder = path.resolve(args.find((a) => !a.startsWith('--')) || path.join(__dirname, '..'));
 
 // 종류별 정규식 — 순서대로, 한 줄은 첫 번째로 맞은 종류 하나만 내놓는다.
@@ -82,7 +84,7 @@ function scanLines() {
   }
 }
 
-scanLines();
+if (!autoOnly) scanLines();
 if (scanOnly) process.exit(0);
 
 // 2) 자동 검사 — 하나라도 실패하면 exit 1.

@@ -60,3 +60,12 @@ test('테스트 픽스처·실제 응답 기록(*-live.json)도 검사하고, �
   assert.ok(hits.some((l) => l.includes('spec/snapshots/toss-live.json:1:')), hits.join('\n'));
   assert.ok(!hits.some((l) => l.includes('spec/snapshots/toss.json')), '공식 명세 사본은 증권사 자료라 건너뜀');
 });
+
+test('--auto-only: 사람이 판정할 줄은 내지 않고 자동 검사만(배포 전·verify용)', () => {
+  const dir = tmpTree({ 'src/a.ts': "export const acct = '123-45-678901';\n", 'package.json': '{"name":"x","version":"0.0.0"}\n' });
+  const r = spawnSync(process.execPath, [SCRIPT, dir, '--auto-only'], { encoding: 'utf8' });
+  const lines = r.stdout.split('\n').filter((l) => l.trim());
+  assert.equal(lines.some((l) => l.startsWith('판정 필요')), false, r.stdout);
+  assert.ok(lines.some((l) => l.startsWith('실패 dist 없음')), '자동 검사는 그대로 돈다');
+  assert.equal(r.status, 1);
+});

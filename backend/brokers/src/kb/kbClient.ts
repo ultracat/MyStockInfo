@@ -256,12 +256,11 @@ export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
 // 조회하는 마스터데이터 API. 공식 스펙(kbsecurities/kb-openapi
 // frontend/src/app/openapi-test/samples.generated.json, id "Tkb_SIQM4900_B2C",
 // checked 2026-08-17) 확인 — input `stnd_is_cd`(표준종목코드, 예시가 6자리
-// "005930"), output `hngl_is_nm`(한글종목명). `stockNameResolver.ts`의
-// `resolveStockNames`가 토스/KIS 둘 다 실패한 나머지에 대한 마지막 대체 조회로
-// 쓴다(토스 → KIS → KB 순서 중 3번째). **다른 KB TR들처럼 앱 등록 시 이 TR에 대한
-// 권한이 없으면 호출이 거부될 수 있다**(SSQM0005가 그랬던 전례, backend/notes/KB증권.md
-// "KB증권 Open API" 절 참고) — 그 경우도 예외를 던지지 않고 null을 돌려줘서 다음
-// 단계(CSV의 name 컬럼 직접 입력)로 자연스럽게 넘어가게 한다.
+// "005930"), output `hngl_is_nm`(한글종목명). 다른 증권사 종목명 조회가 실패했을 때의
+// 대체 조회로 쓸 수 있다. **다른 KB TR들처럼 앱 등록 시 이 TR에 대한
+// 권한이 없으면 호출이 거부될 수 있다**(SSQM0005가 그랬던 전례, notes/KB증권.md
+// 참고) — 그 경우도 예외를 던지지 않고 null을 돌려줘서 쓰는 쪽이 다음 대체 수단으로
+// 자연스럽게 넘어가게 한다.
 export async function fetchKbStockName(symbol: string): Promise<string | null> {
   try {
     const res = await kbPost('SIQM4900', { stnd_is_cd: symbol });

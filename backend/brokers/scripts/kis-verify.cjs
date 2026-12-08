@@ -8,7 +8,7 @@
 //   npm run kis:verify -- --offline   네트워크 없이(받아 오는 비교만 건너뜀) — CI 매 푸시용
 //   npm run kis:catalog            ①을 최신 공식 예제로 다시 만든다
 //   npm run kis:types              ①②에서 kisSpec.gen.ts를 다시 만든다(네트워크 없음)
-//   npm run kis:record             ②를 실제 키로 기록(Electron, 조회 TR만, 개인 데이터 미출력) — scripts/kis-live-check.cjs --record
+//   npm run kis:record             ②를 실제 키로 기록(조회 TR만, 개인 데이터 미출력) — scripts/live-check/cli.cjs kis --record
 //
 // 원칙: 계좌번호·금액·종목 같은 값은 어디에도 저장·출력하지 않는다(필드 이름과 값의 형태만).
 const fs = require('node:fs');

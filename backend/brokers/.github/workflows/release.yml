@@ -52,6 +52,12 @@ jobs:
           npm run typecheck:test
           npm test
 
+      # 같은 버전은 다시 올릴 수 없다 — 올리기 직전에 배포본을 한 번 더 확인한다.
+      - name: 공개 전 자동 검사·배포본 확인
+        run: |
+          node scripts/audit-public.cjs --auto-only
+          npm run smoke:pack -- --no-build
+
       - name: npm CLI 최신으로(trusted publishing)
         run: npm install -g npm@latest
 

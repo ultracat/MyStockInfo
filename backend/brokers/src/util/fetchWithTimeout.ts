@@ -42,7 +42,7 @@ export function isFetchTimeoutError(err: unknown): err is FetchTimeoutError {
 export interface FetchWithTimeoutInit extends RequestInit {
   /** 제한 시간(ms). 없으면 15초. */
   timeoutMs?: number;
-  /** 오류 메시지에 쓰는 상대 이름(예: "토스증권", "Google Sheets"). */
+  /** 오류 메시지에 쓰는 상대 이름(예: "토스증권", "시세 조회"). */
   label?: string;
 }
 

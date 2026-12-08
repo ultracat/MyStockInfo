@@ -4,3 +4,4 @@ dist/
 # 실서버 점검(단독 실행) — 자격증명·토큰·캐시는 커밋하지 않는다
 live-check.credentials.json
 .live-check/
+.docs-check-*/

@@ -28,7 +28,8 @@ src/        index.ts(공개 입구) util/index.ts(두 번째 입구 — kstDate�
             tokenManager.ts responseCache.ts rateLimiter.ts responseShape.ts stores/(암호화·평문 파일 저장소) toss/ kis/ nh/ kiwoom/ ls/ db/ kb/
 test/       node:test + tsx, 가짜 서버(실키 없음), helpers.ts(useMemoryBrokers)
 spec/       공식 명세 스냅샷·watch.json·kis-catalog.json·<증권사>-live.json — MIT 대상 아님(NOTICE)
-scripts/    spec-watch.cjs·kis-verify.cjs·lib/kis-catalog.cjs, live-check/(실서버 점검 — core·증권사별·cli)
+scripts/    spec-watch.cjs·kis-verify.cjs·lib/kis-catalog.cjs, live-check/(실서버 점검 — core·증권사별·cli), try/(체험 도구), verify.cjs·smoke-pack.cjs
+docs/       usage.md(개발자 사용법 — 예시는 test/docsExamples.test.ts가 타입 검사)·try.md(내 키로 체험)
 ```
 
 ## 공개 API와 경계
@@ -76,5 +77,6 @@ scripts/    spec-watch.cjs·kis-verify.cjs·lib/kis-catalog.cjs, live-check/(실
 
 ## 명령
 
-`npm run build`·`lint`·`typecheck:test`·`test`(PR 전에 넷 다 — CI와 같다), `spec:check|update|types`, `kis:verify|catalog|types|record`,
+`npm run verify`(PR 전에 — build·lint·typecheck:test·test + `audit:public --auto-only` + `smoke:pack`), `smoke:pack`(배포본을 빈 프로젝트에 설치해 확인),
+`try -- <증권사>`(개발자가 자기 키로 체험 — `scripts/try/`, npm 패키지에 안 들어감, `docs/try.md`), `spec:check|update|types`, `kis:verify|catalog|types|record`,
 `check:<증권사>`(실서버 — 실키·토큰 주의, `notes/명세감시.md`), `audit:public`(공개 전 점검).

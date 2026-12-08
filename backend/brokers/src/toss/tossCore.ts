@@ -22,9 +22,9 @@ const BASE_URL = 'https://openapi.tossinvest.com';
 // silently breaks in JS-specific ways rather than throwing: Math.round(),
 // `*`, and Intl.NumberFormat.format() all coerce a numeric string to a
 // number and "just work", but `+` does string concatenation instead of
-// addition — which is exactly what made the portfolio weight calculation
-// (Dashboard.tsx, `convertedValues.reduce((sum, v) => sum + v)`) silently
-// produce garbage while every other column looked fine.
+// addition — which is exactly what makes a sum like
+// `values.reduce((sum, v) => sum + v)` silently produce garbage while every
+// other column looks fine.
 
 // 원형 타입은 공식 명세에서 생성한 tossSpec.gen.ts를 그대로 쓴다(2026-11-17 — 예전엔 손으로 옮겨 적었다).
 // 명세가 바뀌면 `npm run spec:check`가 알리고, `spec:update` 뒤 `npm run build`가 어긋난 곳을 타입 오류로 짚는다.

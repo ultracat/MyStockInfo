@@ -7,19 +7,29 @@ import path from 'node:path';
 // 특정 앱의 파일·흐름을 가리키지 않고, 지난 사고 경위는 적지 않는다(증권사 동작의 이유는 남긴다).
 const PKG = path.join(__dirname, '..');
 // 쓰는 쪽(앱)의 파일·화면 이름: Settings(.tsx)·routes/·rowOwnership·write-through·frontend(KB 공식 저장소 경로 frontend/src/app/openapi-test는 출처라 허용).
-const BANNED = /MyStock|backend\/src|brokerSetup|live-check\.cjs|dividendSync|유출|Settings|routes\/|rowOwnership|write-through|frontend(?!\/src\/app\/openapi-test)/;
+const BANNED = /MyStock|backend\/src|brokerSetup|live-check\.cjs|dividendSync|유출|Settings|routes\/|rowOwnership|write-through|stockNameResolver|resolveStock|marketInsights|tradesStore|holdingsStore|upcomingDividends|exchangeRateResolver|sheetsSync|Google Sheets|CSV 가져오기|CSV 전용|CSV의|backend\/notes|trades\.json|PrincipalCard|calc\/xirr|프론트|\.tsx\b|frontend(?!\/src\/app\/openapi-test)/;
 
-function walk(dir: string): string[] {
+function walk(dir: string, ext = /\.ts$/): string[] {
+  if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    return e.isDirectory() ? walk(p) : /\.ts$/.test(e.name) ? [p] : [];
+    return e.isDirectory() ? walk(p, ext) : ext.test(e.name) ? [p] : [];
   });
 }
 
-test('src·test에 앱을 가리키는 표현이나 사고 이력이 없다', () => {
+// 이 금지 목록을 정의하는 파일(이 테스트·공개 전 점검의 정규식)은 뺀다.
+const SELF = new Set([__filename, path.join(PKG, 'scripts', 'audit-public.cjs')]);
+const DOCS = /\.(ts|cjs|md)$/;
+
+test('src·test·scripts·docs·notes·README에 앱을 가리키는 표현이나 사고 이력이 없다', () => {
   const bad: string[] = [];
-  for (const f of [...walk(path.join(PKG, 'src')), ...walk(path.join(PKG, 'test'))]) {
-    if (f === __filename) continue;
+  const files = [
+    ...walk(path.join(PKG, 'src')), ...walk(path.join(PKG, 'test')),
+    ...walk(path.join(PKG, 'scripts'), DOCS), ...walk(path.join(PKG, 'docs'), DOCS), ...walk(path.join(PKG, 'notes'), DOCS),
+    path.join(PKG, 'README.md'), path.join(PKG, 'CONTRIBUTING.md'), path.join(PKG, 'CHANGELOG.md'),
+  ];
+  for (const f of files) {
+    if (SELF.has(f) || !fs.existsSync(f)) continue;
     fs.readFileSync(f, 'utf8')
       .split('\n')
       .forEach((line, i) => {

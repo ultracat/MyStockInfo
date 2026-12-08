@@ -9,7 +9,7 @@
 //   JSON API 용도라 본문을 메모리에 다 올려도 문제없다 — 큰 파일 내려받기에는 쓰지 않는다.
 // - 호출부가 넘긴 `signal`이 있으면 둘 중 먼저 끝나는 쪽으로 끊는다(AbortSignal.any). 호출부 signal로
 //   끊긴 건 원래 오류(AbortError)를 그대로 던지고, 제한 시간으로 끊긴 것만 FetchTimeoutError로 바꾼다.
-// - FetchTimeoutError는 status 0·body ''를 가진다 — errors.ts의 handleBrokerApiError가 다른 증권사 오류처럼
+// - FetchTimeoutError는 status 0·body ''를 가진다 — errors.ts의 isBrokerApiError에 걸려, 앱 라우트(handleBrokerApiError)가 다른 증권사 오류처럼
 //   502 + 메시지로 내보낸다(NH·LS·DB의 "연결 오류"도 status 0을 쓴다). 메시지에 URL을 넣지 않는다
 //   (NH 토큰 발급처럼 쿼리에 앱키가 실리는 요청이 있다).
 // - 매번 globalThis.fetch를 부른다(테스트의 가짜 서버가 fetch를 바꿔 끼운다).

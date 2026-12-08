@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { fetchKbPortfolio, fetchKbTradeHistory, getKbLinkedAccountId, isKbConfigured, handleBrokerApiError } from '../../brokers/src';
+import { fetchKbPortfolio, fetchKbTradeHistory, getKbLinkedAccountId, isKbConfigured } from '../../brokers/src';
+import { handleBrokerApiError } from './brokerApiError';
 import { replaceSnapshot } from '../db/holdingsStore';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';

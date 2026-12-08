@@ -66,6 +66,8 @@ brokers는 앱이 시작할 때 **한 번** 넣어 준 것만 쓴다(인스턴�
 ## 빌드·출력
 
 `backend/tsconfig.json`이 `rootDir "."`, `include ["src","brokers/src"]` → 출력 `backend/dist/src/**`·`backend/dist/brokers/src/**`, `backend/package.json`의 `main`은 `dist/src/index.js`.
+brokers는 **Express를 모른다**(2026-12-08) — 오류는 `isBrokerApiError`로 판정만 하고, HTTP 응답(`handleBrokerApiError`)은 앱 `src/routes/brokerApiError.ts`.
+`brokers/tsconfig.json`의 `"types": ["node"]`는 지우지 않는다 — 예전엔 `express` 타입이 Node 타입을 딸려 와서 가려져 있었고, 빼면 `console`·`setTimeout`·`Response`를 못 찾는다.
 `removeComments`는 같은 tsconfig라 그대로 적용된다(2026-11-26 계좌번호 유출 대응 — **새 폴더에서도 주석이 설치 파일에 안 실린다**; 패키지로 떼어도 유지).
 단독 실행 데이터 폴더는 `paths.ts`의 `standaloneDataDir()`가 패키지 루트 기준으로 계산해 **`backend/data`** 그대로다(출력이 `dist/src/`로 내려가도 `dist/data`로 바뀌지 않게).
 `dist/…`를 직접 require하는 스크립트(`scripts/lib/live-check.cjs`의 `requireDist` 등)는 `dist/src/…`·`dist/brokers/src/…` 경로를 쓴다.

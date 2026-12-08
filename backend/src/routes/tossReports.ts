@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { isTossConfigured, handleBrokerApiError } from '../../brokers/src';
+import { isTossConfigured } from '../../brokers/src';
+import { handleBrokerApiError } from './brokerApiError';
 import { getTossCashFlows } from '../cashFlows/toss';
 
 export const tossReportsRouter = Router();

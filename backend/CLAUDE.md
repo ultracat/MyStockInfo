@@ -36,7 +36,7 @@ Express 서버. `@mystock/backend`로 `electron/`에서 직접 `import`되어 El
 - `src/credentials.ts` — 증권사 키(`hasCredential` 안 던짐 / `getCredentialFields` 복호화).
 - `src/secretJsonStore.ts` — 증권사 접속 토큰(`<브로커>-token.json`) 봉투 저장소, `src/sealedValueStore.ts` — 사용자 입력 키(환율 키·Google 클라이언트).
 - `src/jsonStore.ts` — `JsonStore<T>`(atomic write, 손상 격리, 메모리 캐시). `src/paths.ts` — `getDataDir()`.
-- `src/routes/` — 라우트. `asyncRoute.ts`, `handleBrokerApiError`, `importResult.ts`.
+- `src/routes/` — 라우트. `asyncRoute.ts`, `brokerApiError.ts`(`handleBrokerApiError`), `importResult.ts`.
 - `src/db/` — 로컬 저장소(보유·매매·배당·별칭·세금 유형·링크·관심종목·종목명 SQLite·스냅샷·planner·월별 종가 캐시).
 - `src/rowOwnership.ts` — 가져오기가 건드리면 안 되는 API·동기화 행 판정.
 - `src/dividendSync/`, `src/dividendSyncAll.ts`, `src/upcomingDividends.ts`, `src/krMarketCalendar.ts`·`src/usMarketCalendar.ts` — 배당.

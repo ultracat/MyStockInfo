@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { handleBrokerApiError } from '../../brokers/src';
+import { handleBrokerApiError } from './brokerApiError';
 import { KNOWN_BROKERS } from '../knownBrokers';
 import { getBrokerAdapter, type BrokerId } from '../brokerIds';
 

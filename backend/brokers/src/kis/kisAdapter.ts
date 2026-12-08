@@ -19,7 +19,7 @@ import {
 } from './kisClient';
 
 // 해외주식(미국)은 국내 조회와 독립이다 — 해외 조회가 실패해도 국내 보유·매매내역은 그대로 보여준다(경고 로그만).
-// ⚠ 연동 계좌에 해외 자료가 없어 실데이터 필드 검증은 아직 못 했다(kisClient.ts의 "해외주식" 절).
+// ⚠ 해외 필드는 실제 해외 보유·거래 응답으로 아직 검증하지 못했다(kisClient.ts의 "해외주식" 절).
 function mapOverseasPosition(p: KisOverseasPosition): HoldingPosition {
   return {
     symbol: p.symbol,
@@ -82,8 +82,8 @@ function mapPosition(item: Awaited<ReturnType<typeof fetchKisBalance>>['items'][
     marketValue: num(item.evlu_amt),
     profitLossAmount: num(item.evlu_pfls_amt),
     // KIS reports this as a percentage number (e.g. "15.23" meaning
-    // 15.23%) — our common shape uses a decimal ratio (0.1523) to match
-    // Toss's convention, so we normalize it here rather than in the UI.
+    // 15.23%) — the common `HoldingPosition` shape uses a decimal ratio (0.1523,
+    // Toss's convention), so the adapter normalizes it here.
     profitLossRate: num(item.evlu_pfls_rt) / 100,
     commission: null,
     tax: null,

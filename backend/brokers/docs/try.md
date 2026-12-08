@@ -171,11 +171,14 @@ configureBrokers({
 
 const adapter = getAdapter(broker);
 const accounts = await adapter.listAccounts();
-console.log(`✔ ${adapter.displayName} 연결 성공 — 계좌 ${accounts.length}개`);
+// 한국투자·DB증권의 listAccounts는 증권사를 부르지 않는다(자격증명의 계좌를 그대로 돌려줌) — 연결 성공은 잔고 조회까지 끝난 뒤에 찍는다.
+const lines = [];
 for (const [i, account] of accounts.entries()) {
   const portfolio = await adapter.getPortfolio(account.id);
-  console.log(`  [${i + 1}] 보유 종목 ${portfolio.positions.length}개${account.paper ? ' (모의투자)' : ''}`);
+  lines.push(`  [${i + 1}] 보유 종목 ${portfolio.positions.length}개${account.paper ? ' (모의투자)' : ''}`);
 }
+console.log(`✔ ${adapter.displayName} 연결 성공 — 계좌 ${accounts.length}개`);
+for (const line of lines) console.log(line);
 ```
 
 실행:

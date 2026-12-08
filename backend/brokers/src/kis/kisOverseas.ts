@@ -10,8 +10,8 @@ import { asRows } from './kisStockDetail';
 // ---------------------------------------------------------------- 해외주식(미국, 계좌)
 // 공식 예제 examples_llm/overseas_stock/{inquire_present_balance,inquire_ccnl,inquire_period_profit}(2026-11-09 확인).
 // **미국(USD)만** 다룬다 — 이 패키지의 통화 모델이 KRW/USD뿐이라 홍콩·중국·일본·베트남은 넣지 않는다.
-// ⚠ 실데이터 검증 전: 연동 계좌에 해외 보유·거래가 없어(2026-11-09) 요청 형식(rt_cd 0, 빈 결과)까지만 확인했다.
-// 필드 매핑은 공식 예제의 COLUMN_MAPPING 그대로다 — 해외 거래가 생기면 화면 숫자를 증권사 앱과 대조할 것.
+// ⚠ 실데이터 검증 전: 해외 보유·거래가 없는 계좌로 요청 형식(rt_cd 0, 빈 결과)까지만 확인했다(2026-11-09).
+// 필드 매핑은 공식 예제의 COLUMN_MAPPING 그대로다 — 해외 보유·거래가 있는 계좌로 숫자를 증권사 앱과 대조할 것.
 
 /** FK200/NK200 + `tr_cont`로 끝까지 받는다(해외 계좌 TR 공통 연속조회 방식). `pick`이 페이지마다 행을 꺼낸다. */
 async function fetchAllPages200<T extends 'TTTS3035R' | 'TTTS3039R', R>(
@@ -280,13 +280,15 @@ const PRODUCT_TYPE_MISS_RETRY_DAYS = 7;
 
 /**
  * Fetches dividend rights for one US `symbol` with local record dates from `from` to `to` (YYYY-MM-DD) via `CTRGT011R`. The exchange product
- * type code is unknown, so it tries 512, 513, 529 and remembers the one that returns rows in the cache store (a remembered code that returns
- * no rows triggers a new search); a symbol with no match returns `[]` without retrying for 7 days. Throws at the page cap or on a repeated
- * continuation key.
+ * type code is unknown, so it tries 512, 513, 529 and remembers the one that returns rows in the cache store. A remembered code that returns
+ * no rows triggers a search with the other codes (the symbol may have moved exchanges); if none returns rows either, the remembered code is
+ * kept and `[]` is returned, so the next call queries again. Only a symbol with no remembered code and no match is recorded as a miss and
+ * returns `[]` without retrying for 7 days. Throws at the page cap or on a repeated continuation key.
  *
  * 한 미국 종목의 배당 권리(`from`~`to`, 현지 기준일) — 저장된 상품유형코드가 있으면 그것으로, 없으면 512→513→529 순서로
- * 결과가 나오는 코드를 찾아 캐시 저장소에 저장한다. 저장된 코드로 0건이면(거래소 이전 등) 다시 찾는다.
- * 어느 코드로도 없던 종목은 7일 동안 다시 찾지 않고 빈 배열을 돌려준다.
+ * 결과가 나오는 코드를 찾아 캐시 저장소에 저장한다. 저장된 코드로 0건이면(거래소 이전 등) 다른 코드로 다시 찾고,
+ * 그래도 0건이면 저장된 코드를 그대로 두고 빈 배열을 돌려준다(그 기간에 배당이 없었을 뿐일 수 있어 다음 호출도 다시 조회한다).
+ * 저장된 코드가 없는데 어느 코드로도 없던 종목만 "못 찾음"으로 기록해 7일 동안 다시 찾지 않고 빈 배열을 돌려준다.
  */
 export async function fetchKisOverseasDividendRights(symbol: string, from: string, to: string): Promise<KisOverseasPeriodRight[]> {
   const today = kstToday();
@@ -310,7 +312,8 @@ export async function fetchKisOverseasDividendRights(symbol: string, from: strin
       return rows;
     }
   }
-  remember(null);
+  // 저장된 코드가 있으면 그 기간에 배당이 없었을 뿐일 수 있다 — "못 찾음"으로 덮어쓰지 않는다(덮어쓰면 7일 동안 어떤 기간도 빈 배열).
+  if (!saved?.code) remember(null);
   return [];
 }
 

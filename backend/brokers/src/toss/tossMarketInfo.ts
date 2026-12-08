@@ -1,6 +1,13 @@
 // 토스증권 시장 정보(계좌 무관, 토큰만 필요) — 장 달력·매수 유의사항·지수 일봉·섹터. 공통부는 tossCore.ts.
 import { withCache } from '../responseCache';
+import { shapeForLog } from '../util/logRedact';
 import { tossFetch } from './tossCore';
+
+/** 모양이 다른 응답을 빈 결과(=없음)로 읽지 않는다 — 값 없이 모양만 남기고 던진다(빈 배열을 캐시하지 않게). */
+function unexpectedShape(path: string, what: string, raw: unknown): never {
+  console.error(`[toss] Unexpected ${path} response shape:`, shapeForLog(raw));
+  throw new Error(`토스증권 ${what} 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다.`);
+}
 // ---- 시장 정보(계좌 무관, 토큰만 필요) — 공식 스펙 v1.2.28 확인 2026-11-09. 응답은 문자열 그대로 두고
 //      쓰는 쪽이 필요한 것만 숫자로 바꾼다.
 
@@ -37,13 +44,16 @@ export interface TossStockWarning {
  * Fetches the buy warnings for one symbol (`GET /api/v1/stocks/{symbol}/warnings`). Returns an empty array when there are none.
  * Cached 30 minutes per symbol, since it has to be called once per stock.
  *
+ * @throws Error when the response is not an array (the shape, without values, is logged; nothing is cached).
+ *
  * 매수 유의사항(`GET /api/v1/stocks/{symbol}/warnings`, `STOCK`) — 정리매매·단기과열·투자경고·투자위험·VI 등.
  *  종목당 한 번씩 불러야 해서 30분 캐시한다. */
 export async function fetchTossStockWarnings(symbol: string): Promise<TossStockWarning[]> {
   return withCache(`toss:warnings:${symbol}`, 30 * 60_000, async () => {
     const raw = await tossFetch<any>(`/api/v1/stocks/${encodeURIComponent(symbol)}/warnings`, 'STOCK');
     const list = raw?.result ?? raw;
-    return Array.isArray(list) ? (list as TossStockWarning[]) : [];
+    if (!Array.isArray(list)) unexpectedShape('/api/v1/stocks/{symbol}/warnings', '매수 유의사항', raw);
+    return list as TossStockWarning[];
   });
 }
 
@@ -63,6 +73,8 @@ export interface TossIndicatorCandle {
  * Fetches daily candles of a market indicator (`GET /api/v1/market-indicators/{symbol}/candles`) — supported symbols are KOSPI, KOSDAQ and the KR_BOND_* series
  * only (no US indices). Newest first, up to 200 candles per page, following `nextBefore` for at most `pages` pages. Cached 4 hours.
  *
+ * @throws Error when a page has no `candles` array (the shape, without values, is logged; nothing is cached).
+ *
  * 시장 지표 일봉(`GET /api/v1/market-indicators/{symbol}/candles`, `MARKET_INDICATOR_CHART`) — 지원 심볼은
  *  KOSPI·KOSDAQ·KR_BOND_* 8종뿐(미국 지수 없음). 최신순, 한 번에 최대 200봉, `nextBefore`로 과거 페이지. */
 export async function fetchTossIndicatorDailyCandles(symbol: string, pages: number): Promise<TossIndicatorCandle[]> {
@@ -74,7 +86,8 @@ export async function fetchTossIndicatorDailyCandles(symbol: string, pages: numb
       if (before) params.set('before', before);
       const raw = await tossFetch<any>(`/api/v1/market-indicators/${encodeURIComponent(symbol)}/candles?${params}`, 'MARKET_INDICATOR_CHART');
       const data = raw?.result ?? raw;
-      const candles = Array.isArray(data?.candles) ? (data.candles as TossIndicatorCandle[]) : [];
+      if (!Array.isArray(data?.candles)) unexpectedShape('/api/v1/market-indicators/{symbol}/candles', '시장 지표 일봉', raw);
+      const candles = data.candles as TossIndicatorCandle[];
       out.push(...candles);
       before = data?.nextBefore ?? null;
       if (!before || candles.length === 0) break;
@@ -102,16 +115,21 @@ export interface TossSector {
 /**
  * Fetches the full sector list (`GET /api/v1/sectors`) — Toss's own industry classification in three levels (depth 0/1/2). Not cached.
  *
+ * @throws Error when the response has no `sectors` array (the shape, without values, is logged).
+ *
  * 섹터 목록(`GET /api/v1/sectors`, `SECTOR`) — 토스 자체 산업 분류, 대(0)·중(1)·소(2)분류 계층.
  */
 export async function fetchTossSectors(): Promise<TossSector[]> {
   const raw = await tossFetch<any>('/api/v1/sectors', 'SECTOR');
   const data = raw?.result ?? raw;
-  return Array.isArray(data?.sectors) ? (data.sectors as TossSector[]) : [];
+  if (!Array.isArray(data?.sectors)) unexpectedShape('/api/v1/sectors', '섹터 목록', raw);
+  return data.sectors as TossSector[];
 }
 
 /**
  * Fetches the symbols of the stocks in a sector for `KR` or `US` (`GET /api/v1/sectors/{sectorId}/stocks`). Includes sub-sectors; common stocks only (no ETFs). Not cached.
+ *
+ * @throws Error when the response has no `stocks` array (the shape, without values, is logged).
  *
  * 섹터 구성 주식(`GET /api/v1/sectors/{sectorId}/stocks`, `SECTOR`) — 하위 섹터 포함, **보통주만**(ETF 없음).
  */
@@ -121,12 +139,15 @@ export async function fetchTossSectorStocks(sectorId: string, marketCountry: 'KR
     'SECTOR'
   );
   const data = raw?.result ?? raw;
-  return Array.isArray(data?.stocks) ? (data.stocks as Array<{ symbol: string }>).map((s) => s.symbol) : [];
+  if (!Array.isArray(data?.stocks)) unexpectedShape('/api/v1/sectors/{sectorId}/stocks', '섹터 구성 주식', raw);
+  return (data.stocks as Array<{ symbol: string }>).map((s) => s.symbol);
 }
 
 /**
  * Fetches the symbols of ETFs classified under a sector for `KR` or `US` (`GET /api/v1/sectors/{sectorId}/etfs`). Sub-sectors are not included,
  * so querying only a top-level sector misses ETFs filed under its middle or bottom levels. Not cached.
+ *
+ * @throws Error when the response has no `etfs` array (the shape, without values, is logged).
  *
  * 섹터 관련 ETF(`GET /api/v1/sectors/{sectorId}/etfs`, `SECTOR`) — 그 섹터로 분류된 ETF. **하위 섹터 미포함**이라
  *  대분류만 부르면 중·소분류에 들어간 ETF를 놓친다(공식 스펙 v1.2.28). */
@@ -136,7 +157,8 @@ export async function fetchTossSectorEtfs(sectorId: string, marketCountry: 'KR' 
     'SECTOR'
   );
   const data = raw?.result ?? raw;
-  return Array.isArray(data?.etfs) ? (data.etfs as Array<{ symbol: string }>).map((s) => s.symbol) : [];
+  if (!Array.isArray(data?.etfs)) unexpectedShape('/api/v1/sectors/{sectorId}/etfs', '섹터 관련 ETF', raw);
+  return (data.etfs as Array<{ symbol: string }>).map((s) => s.symbol);
 }
 
 /** `from`/`to` are inclusive YYYY-MM-DD (`orderedAt`-based, per docs). */

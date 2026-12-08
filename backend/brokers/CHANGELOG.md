@@ -24,5 +24,12 @@
 - KB증권 매매내역에 다음 페이지가 있으면 `KbHasMorePagesError`(`from`·`to`)를 던진다 — 기간을 나눠 다시 부르면 된다. KB 응답에 결과(`dataBody`)가 없으면 빈 목록 대신 오류
 - 해외 잔고 조회만 실패하면 `getPortfolio`가 국내만 담고 `failedMarkets: ['US']`를 붙인다(한국투자·NH·키움·LS·DB)
 - 토큰 파일 저장이 실패해도 호출은 실패하지 않는다 — 경고 로그를 남기고 그 실행 동안은 메모리 토큰을 쓴다(다시 발급하지 않음)
+- LS·DB는 게이트웨이 오류 코드(토큰 무효 `IGW00121`·`IGW00123`, 호출 초과 `IGW00201`)도 보고 토큰 재발급·재시도한다. LS 해외 잔고도 연속조회로 끝까지 받는다
+- 연속조회 표시는 "다음 있음"인데 다음 키가 비어 있으면 오류(키움·LS·DB). HTTP 200으로 온 실패(응답 해석 실패·업무 오류 등)의 `status`는 502
+- 배당 후보 함수(키움·LS·DB)는 모두 `{ accountId, candidates }`를 돌려주고, 후보 타입 `KiwoomDividendCandidate`·`LsDividendCandidate`·`DbDividendCandidate`를 내보낸다
+- `invalidateBrokerTokens`는 비동기(`Promise<void>`) — 비밀 저장소의 `remove()`는 `void | Promise<void>`
+- DB증권 미국 매매 id는 체결 줄 자신의 값(주문일·주문번호·결제일·수량·단가)으로 만든다 — 조회 기간이나 줄 순서가 달라도 같은 체결은 같은 id(완전히 같은 줄만 `-2`…로 가른다)
+- 명세 자동 업데이트 워크플로(`spec-watch.yml`)를 두 잡으로 나눴다: 의존성을 설치·실행하는 잡은 읽기 전용, PR을 여는 잡은 npm을 돌리지 않고 허용 경로만 담긴 패치만 적용한다. 배포 워크플로(`release.yml`)도 검사 잡과 배포(OIDC) 잡을 나눴다
+- 토스 시장 정보(유의사항·지표 일봉·섹터)는 응답 모양이 예상과 다르면 빈 목록 대신 오류
 - 보안 정책 `SECURITY.md`(저장소, 비공개 취약점 신고)
 - 런타임 의존성 0개, Node 22 이상

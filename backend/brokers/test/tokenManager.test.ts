@@ -137,7 +137,7 @@ test('관리자: 발급 도중 무효화되면 그 결과를 캐시·파일에 �
   const { m, issuedCount } = fakeManager({ persist: true, delayMs: 100 });
   const pending = m.getToken();
   await sleep(20);
-  invalidateBrokerTokens('kb'); // 자격증명 저장/삭제 — 진행 중인 발급은 이전 키로 시작한 것
+  await invalidateBrokerTokens('kb'); // 자격증명 저장/삭제 — 진행 중인 발급은 이전 키로 시작한 것
   assert.equal(await pending, 't1', '기다리던 호출은 결과를 받는다');
   assert.equal(hasStoredSecret('kb-token.json'), false, '파일에 쓰지 않는다');
   assert.equal(await m.getToken(), 't2', '다음 호출은 새로 받는다');

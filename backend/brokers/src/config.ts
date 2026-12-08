@@ -37,8 +37,8 @@ export interface AsyncKeyValueStore<T> {
   read(): Promise<T | null>;
   /** Replaces the stored value. / 값을 덮어쓴다. */
   write(value: T): Promise<void>;
-  /** Deletes the stored value (synchronously). / 저장된 값을 지운다(동기). */
-  remove(): void;
+  /** Deletes the stored value; may be synchronous or return a promise. / 저장된 값을 지운다(동기여도, Promise를 돌려줘도 된다). */
+  remove(): void | Promise<void>;
 }
 
 /**

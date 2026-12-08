@@ -2,6 +2,7 @@
 // 배포본 확인 — `npm pack`으로 만든 tarball을 빈 임시 프로젝트에 설치해서, npm에서 받은 사람이 겪을 그대로 확인한다. `npm run smoke:pack`.
 // 테스트는 소스(src)를 보므로 exports·files·.d.ts 실수는 여기서만 드러난다(같은 버전은 npm에 다시 올릴 수 없다).
 //   ① 패키지에 dist·공개 문서만 있는가  ② 두 입구를 require·import로 불러지는가  ③ 깊은 경로는 막히는가  ④ .d.ts로 타입 검사가 되는가
+//   (skipLibCheck 없이 @types/node와 함께 .d.ts 자체도 검사 — 문서가 TypeScript 사용자에게 @types/node를 안내한다)
 // --no-build: 빌드를 건너뛴다(npm run verify가 이미 빌드했을 때).
 'use strict';
 const { spawnSync } = require('node:child_process');
@@ -106,6 +107,18 @@ function main() {
     const t10 = run(process.execPath, [tsc, '-p', path.join(proj, 'tsconfig.node10.json')], proj);
     if (!t10.ok) problems.push(`.d.ts 타입 검사 실패(node10 — module: commonjs 기본):\n${(t10.out || t10.err).slice(0, 1500)}`);
     else step('✔ ④ TypeScript — 예전 해석 방식(node10)에서도 두 입구의 타입');
+    // skipLibCheck 없이 — .d.ts가 Node 타입(Buffer·RequestInit·URL·Response)을 쓰므로 @types/node를 둔 사용자 프로젝트를 흉내 낸다.
+    // 네트워크 없이: 이 패키지의 개발 의존성 @types/node를 임시 프로젝트의 node_modules/@types/node로 링크한다.
+    const typesNode = path.dirname(require.resolve('@types/node/package.json', { paths: [ROOT] }));
+    fs.mkdirSync(path.join(proj, 'node_modules', '@types'), { recursive: true });
+    fs.symlinkSync(typesNode, path.join(proj, 'node_modules', '@types', 'node'), process.platform === 'win32' ? 'junction' : 'dir');
+    fs.writeFileSync(
+      path.join(proj, 'tsconfig.libcheck.json'),
+      JSON.stringify({ compilerOptions: { module: 'Node16', moduleResolution: 'Node16', target: 'ES2022', strict: true, noEmit: true, skipLibCheck: false, types: ['node'] }, files: ['check.ts'] }),
+    );
+    const tl = run(process.execPath, [tsc, '-p', path.join(proj, 'tsconfig.libcheck.json')], proj);
+    if (!tl.ok) problems.push(`.d.ts 타입 검사 실패(skipLibCheck 없이, @types/node):\n${(tl.out || tl.err).slice(0, 1500)}`);
+    else step('✔ ④ TypeScript — skipLibCheck 없이 .d.ts 자체도 검사(@types/node)');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

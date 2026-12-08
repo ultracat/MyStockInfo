@@ -149,13 +149,22 @@ export function mapKiwoomTrades(rows: KiwoomTxnRow[], side: 'BUY' | 'SELL'): Tra
   return out;
 }
 
+/**
+ * One Kiwoom dividend candidate returned by `fetchKiwoomDividendCandidates`: symbol, name, currency (KRW or USD), after-tax `amount`, withheld
+ * `tax`, `paidDate` (YYYY-MM-DD) and `kind` (dividend or ETF distribution).
+ *
+ * 키움증권 배당 후보 한 건(`fetchKiwoomDividendCandidates`의 `candidates`).
+ */
 export interface KiwoomDividendCandidate {
+  /** Domestic 6-digit code or US ticker. / 국내 6자리 코드 또는 미국 심볼. */
   symbol: string;
   name: string;
   currency: 'KRW' | 'USD';
-  /** 세후(실수령). */
+  /** After tax (amount received). / 세후(실수령). */
   amount: number;
+  /** Withheld tax. / 원천징수 세금. */
   tax: number;
+  /** YYYY-MM-DD. */
   paidDate: string;
   kind: 'dividend' | 'etfDistribution';
 }

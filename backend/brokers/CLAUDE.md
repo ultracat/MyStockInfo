@@ -21,7 +21,9 @@ The root of the public repo `ultracat/korea-broker-api` = `backend/brokers/` in 
 - **It is a public repo** — never put real account numbers, amounts, holdings or real data counts in code, comments, docs, tests or **commit messages** (the sync makes MyStock commit messages public too).
   Examples use fake values (`123-45-678901`). gitleaks (`.gitleaks.toml`) only looks for key shapes.
 - The version (`package.json` version) is decided by the library repo. Publishing: `v*` tag → `release.yml` (trusted publishing, provenance; the tagged commit must be on `main`,
-  and a version already on npm is skipped — 0.1.0 is published locally by the owner first).
+  and a version already on npm is skipped — 0.1.0 is published locally by the owner first). Two jobs: `verify` (no OIDC — `npm ci`, `npm run verify`, `npm pack` → artifact)
+  and `publish` (`id-token: write` only here — no checkout, install or cache; publishes that tarball). Keep install scripts and caches out of the OIDC job.
+  `spec-watch.yml` is split the same way: `check` (read-only, no token, runs npm → patch artifact) and `open-pr` (write permissions, applies the patch, never runs npm/Node).
 
 ## Documentation languages
 
@@ -78,7 +80,7 @@ can't use two accounts at once, and two copies of the package get split config.
   The build deletes `dist` first (so stale files don't get published).
 - Public names carry the broker prefix (`tossDisplayName`, not `displayNameOf`); generic date helpers live in `/util` (`kstMonthsAgo`) — `test/publicApi.test.ts`.
 - Every public export needs a JSDoc whose **first paragraph is English** (Korean original below it) and a row in the API reference tables of `docs/usage.md` and `docs/usage.en.md` — `test/publicDocs.test.ts`. Start the JSDoc with what it returns or does, not background.
-- TypeScript is **pinned exactly** (currently 6.0.3) — same source + same version = same `dist` (the consumer can byte-compare against the npm package). 7.0 is not supported by `typescript-eslint`.
+- TypeScript is **pinned exactly** (currently 6.0.3) — same source + same version = same `dist` (the consumer can byte-compare against the npm package). `typescript-eslint` 8.x supports only `<6.1.0` (its peer range), so Dependabot ignores `typescript >=6.1.0` (`.github/dependabot.yml`) — lift both together.
 - Don't hand-edit generated files (`*Spec.gen.ts`, `liveFields.gen.ts`) — `npm run spec:types`; CI checks with `git diff`.
 - Confirm broker API fields and endpoints **against the official docs** — never guess. Don't pull in the official Python libraries ([spec watch notes](notes/명세감시.en.md)).
 

@@ -2,7 +2,7 @@ import { setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { KbApiError, fetchKbTradeHistory } from '../src/kb/kbClient';
-import { KbHasMorePagesError } from '../src';
+import { BrokerCredentialsMissingError, KbHasMorePagesError } from '../src';
 
 useMemoryBrokers();
 
@@ -11,7 +11,9 @@ useMemoryBrokers();
 
 let ledger: { rows: Record<string, string>[]; nxtKey: string } = { rows: [], nxtKey: '' };
 let ledgerReply: unknown = null; // 설정하면 SWQA2301 응답 본문을 이걸로 바꾼다
+let fetchCount = 0;
 globalThis.fetch = (async (url: string | URL) => {
+  fetchCount++;
   const path = new URL(String(url)).pathname;
   if (path === '/oauth2/token') return new Response(JSON.stringify({ dataBody: { access_token: 't', expires_in: 3600 } }), { status: 200 });
   if (path === '/api/v1/swqa2301' && ledgerReply) return new Response(JSON.stringify(ledgerReply), { status: 200 });
@@ -60,4 +62,40 @@ test('KB 매매내역: 다음 페이지 오류는 KbHasMorePagesError(KbApiError
     assert.ok(err instanceof KbApiError);
     return true;
   });
+});
+
+// ── 2026-12 배포 전 리뷰 반영 ──────────────────────────────────────────────────
+test('KB 매매내역: 취소·정정 줄, 수량 0 이하 줄, 거래일이 8자리가 아닌 줄은 거래로 내지 않는다', async () => {
+  ledger.rows = [
+    row('장내매수', { dl_sq: '1' }),
+    row('장내매수취소', { dl_sq: '2' }),
+    row('장내매도정정', { dl_sq: '3' }),
+    row('장내매도', { dl_sq: '4', q: '0' }),
+    row('장내매도', { dl_sq: '5', q: '-3' }),
+    row('장내매수', { dl_sq: '6', dl_dt: '' }),
+    row('장내매수', { dl_sq: '7', dl_dt: '2026010' }),
+  ];
+  const trades = await fetchKbTradeHistory('2026-01-01', '2026-01-31');
+  assert.deepEqual(trades.map((t) => t.id), ['20260105-1']);
+  assert.ok(trades.every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.executedAt)));
+});
+
+test('KB: 라이브러리가 정한 실패(다음 페이지·dataBody 없음)는 status 502 — 성공 코드 200을 오류에 싣지 않는다', async () => {
+  ledger = { rows: [], nxtKey: 'NEXT' };
+  await assert.rejects(fetchKbTradeHistory('2026-01-01', '2026-01-31'), (err: unknown) => err instanceof KbHasMorePagesError && err.status === 502);
+  ledgerReply = { dataHeader: { resultCode: 9999 } };
+  await assert.rejects(fetchKbTradeHistory('2026-01-01', '2026-01-31'), (err: unknown) => err instanceof KbApiError && err.status === 502);
+});
+
+test('KB 자격증명에 appKey나 appSecret이 빠지면 TypeError가 아니라 BrokerCredentialsMissingError', async () => {
+  for (const partial of [{ appSecret: 's2', accountId: 'x' }, { appKey: 'k2', accountId: 'x' }] as Record<string, string>[]) {
+    setTestCredentials('kb', partial);
+    fetchCount = 0;
+    await assert.rejects(fetchKbTradeHistory('2026-01-01', '2026-01-31'), (err: unknown) => {
+      assert.ok(err instanceof BrokerCredentialsMissingError, String(err));
+      assert.equal(err.broker, 'kb');
+      return true;
+    });
+    assert.equal(fetchCount, 0, '요청을 보내지 않는다');
+  }
 });

@@ -15,13 +15,21 @@ and all rights to them belong to the respective brokerage firms:
   - test/fixtures/*-spec-examples.json — example response values from official
     documentation
 
-These materials are used only for specification-change watching and tests;
-they are not included in the npm package. The npm package ships dist plus
-README, LICENSE, NOTICE and CHANGELOG; dist includes the generated types
-(dist/**/*Spec.gen.d.ts), which carry only field names and shapes.
+These materials themselves are used only for specification-change watching
+and tests and are not included in the npm package. The npm package ships dist
+plus README, LICENSE, NOTICE and CHANGELOG. dist contains files generated
+mechanically from the materials above (src/**/*Spec.gen.ts and
+src/liveFields.gen.ts, compiled):
 
-Generated files src/**/*Spec.gen.ts and liveFields.gen.ts are types produced
-mechanically from the specifications above.
+  - dist/**/*Spec.gen.d.ts — types built from the official specifications
+    (field names and shapes only)
+  - dist/**/*Spec.gen.js — mostly empty modules; dist/kis/kisSpec.gen.js
+    also holds a runtime list of response field names (KIS_LIVE_FIELDS,
+    from kis-live.json, no values)
+  - dist/liveFields.gen.js (+ .d.ts) — a runtime list of response field
+    names per broker and the date each was recorded, taken from the
+    *-live.json recordings (no values), used to warn when a field the
+    library reads disappears from a response
 
 This package is not an official product of any brokerage firm and is not
 affiliated with any brokerage firm.
@@ -39,9 +47,17 @@ affiliated with any brokerage firm.
     저장소 예제에서 발췌(그 저장소에는 라이선스가 명시돼 있지 않음)
   - test/fixtures/*-spec-examples.json — 공식 문서의 응답 예시값
 
-이 자료는 명세 변경 감시와 테스트에만 쓰이며 npm 패키지에는 들어가지
-않습니다. npm 패키지에는 dist와 README·LICENSE·NOTICE·CHANGELOG가 들어가며,
-dist에는 위 명세에서 만든 타입(dist/**/*Spec.gen.d.ts — 필드 이름·형식만)이
-포함됩니다. 생성 파일 src/**/*Spec.gen.ts·liveFields.gen.ts는 위
-명세에서 기계적으로 만든 타입입니다. 이 패키지는 각 증권사의 공식 제품이
-아니며 증권사와 제휴 관계가 없습니다.
+이 자료 자체는 명세 변경 감시와 테스트에만 쓰이며 npm 패키지에는
+들어가지 않습니다. npm 패키지에는 dist와 README·LICENSE·NOTICE·CHANGELOG가
+들어갑니다. dist에는 위 자료에서 기계적으로 만든 생성 파일
+(src/**/*Spec.gen.ts·src/liveFields.gen.ts를 컴파일한 것)이 들어 있습니다:
+
+  - dist/**/*Spec.gen.d.ts — 공식 명세에서 만든 타입(필드 이름·형식만)
+  - dist/**/*Spec.gen.js — 대부분 빈 모듈. dist/kis/kisSpec.gen.js에는
+    kis-live.json에서 뽑은 응답 필드 이름 목록(KIS_LIVE_FIELDS — 값 없음)도
+    런타임 값으로 들어 있음
+  - dist/liveFields.gen.js(+ .d.ts) — *-live.json 기록에서 뽑은 증권사별
+    응답 필드 이름 목록과 기록 날짜(값 없음). 라이브러리가 읽는 필드가
+    응답에서 빠지면 경고하는 데 쓰임
+
+이 패키지는 각 증권사의 공식 제품이 아니며 증권사와 제휴 관계가 없습니다.

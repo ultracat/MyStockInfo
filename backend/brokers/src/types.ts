@@ -149,7 +149,7 @@ export interface TradeRecord {
   id: string;
   /** Ticker / stock code. / 종목 코드. */
   symbol: string;
-  /** Not every broker's execution-history API returns a display name (Toss's doesn't) — falls back to symbol in the UI. */
+  /** Display name, or null when the broker's execution-history API doesn't return one (Toss's doesn't) — consumers can fall back to `symbol`. / 종목명 — 체결내역 API가 주지 않으면(토스) null. */
   name: string | null;
   /** Buy or sell. / 매수·매도. */
   side: 'BUY' | 'SELL';

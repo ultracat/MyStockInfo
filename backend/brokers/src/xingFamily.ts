@@ -89,15 +89,29 @@ export function createXingTokenCache(opts: { broker: ApiBrokerId; label: string;
     try {
       data = JSON.parse(text);
     } catch {
-      throw new XingTokenError(`${opts.label} 토큰 응답을 해석하지 못했습니다`, res.status, text);
+      // 여기선 res.ok — 성공 코드 200을 오류에 싣지 않는다(라이브러리가 정한 실패는 502, 다른 증권사와 같은 관례).
+      throw new XingTokenError(`${opts.label} 토큰 응답을 해석하지 못했습니다`, 502, text);
     }
     const token = xStr(data.access_token ?? data.token);
-    if (!token) throw new XingTokenError(`${opts.label} 토큰 응답에 access_token이 없습니다`, res.status, text);
+    if (!token) throw new XingTokenError(`${opts.label} 토큰 응답에 access_token이 없습니다`, 502, text);
     const sec = xNum(data.expires_in ?? data.expire_in) || 86400;
     return { accessToken: token, expiresAt: Date.now() + (sec - 60) * 1000 };
   }
 
   return createTokenManager({ broker: opts.broker, persist: true, loadCreds: creds, keyOf: (c) => c.appKey, issue });
+}
+
+// ── 조회 응답 판정(재발급·재시도) ──────────────────────────────────────────────
+/**
+ * 실패 응답을 "토큰 다시 받기"·"쉬었다 재시도"·그 밖으로 가른다 — LS·DB 공용. 게이트웨이 오류는 HTTP 4xx/5xx 본문의 `rsp_cd` IGW 코드로 온다
+ * (DB 공식 docs/errors_and_rate_limits.md): IGW00121·IGW00123 토큰 무효/만료, IGW00201 호출 건수 초과. 401·429도 같게 본다.
+ * 코드가 `rsp_cd` 밖(문구)에만 실려 와도 잡도록 본문 원문까지 본다. ⚠ LS는 오류코드표가 없어 같은 계열 게이트웨이라는 가정으로 같이 쓴다(실키 미검증).
+ */
+export function classifyXingFailure(status: number, rspCd: string, text: string): 'staleToken' | 'rateLimited' | null {
+  const hay = `${rspCd} ${text}`;
+  if (status === 401 || /IGW0012[13]/.test(hay)) return 'staleToken';
+  if (status === 429 || /IGW00201/.test(hay)) return 'rateLimited';
+  return null;
 }
 
 // ── 계좌 거래내역(CDPCQ04700) 해석 — LS·DB 같은 TR·필드 ────────────────────────────
@@ -153,13 +167,22 @@ export function mapLedgerTrades(rows: LedgerRow[], prefix: string, overseasSymbo
   return out;
 }
 
+/**
+ * One dividend candidate read from an LS/DB account ledger: symbol, name, currency, after-tax `amount`, withheld `tax`, `paidDate` (YYYY-MM-DD)
+ * and `kind` (dividend or ETF distribution).
+ *
+ * LS·DB 계좌 거래내역에서 읽은 배당 후보 한 건.
+ */
 export interface LedgerDividend {
+  /** Domestic 6-digit code or US ticker. / 국내 6자리 코드 또는 미국 심볼. */
   symbol: string;
   name: string;
   currency: 'KRW' | 'USD';
-  /** 세후(실수령). */
+  /** After tax (amount received). / 세후(실수령). */
   amount: number;
+  /** Withheld tax (0 for tax-deferred accounts). / 원천징수 세금(세금 이연 계좌는 0). */
   tax: number;
+  /** YYYY-MM-DD. */
   paidDate: string;
   kind: 'dividend' | 'etfDistribution';
 }
@@ -180,7 +203,7 @@ export function classifyLedgerDividends(rows: LedgerRow[], opts: { taxDeferred?:
     const cur = xStr(r.CrcyCode).toUpperCase() || 'KRW';
     if (!kind || !raw || !paidDate || cur !== 'KRW') continue;
     const gross = Math.abs(xNum(r.MnyDvdAmt)) || Math.abs(xNum(r.TrdAmt));
-    // ISA·연금저축·IRP는 원천징수가 없다(db/accountTaxTypes.ts isTaxDeferredAccount) — 세금 칸에 계산값이 와도 세전 그대로.
+    // 세금 이연 계좌(ISA·연금저축·IRP 등 — 어느 계좌가 그런지는 쓰는 쪽이 `taxDeferred`로 알려 준다)는 원천징수가 없다 — 세금 칸에 계산값이 와도 세전 그대로.
     const tax = opts.taxDeferred ? 0 : Math.abs(xNum(r.TaxSumAmt)) || Math.abs(xNum(r.Ictax)) + Math.abs(xNum(r.Ihtax));
     const amount = opts.taxDeferred ? gross : Math.abs(xNum(r.AdjstAmt)) || gross - tax;
     if (amount > 0) out.push({ symbol: krSymbol(raw), name: xStr(r.IsuNm) || krSymbol(raw), currency: 'KRW', amount, tax, paidDate, kind });

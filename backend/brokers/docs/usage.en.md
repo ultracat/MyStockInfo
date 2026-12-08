@@ -28,6 +28,7 @@ Node.js 22 or later, no runtime dependencies. CommonJS + type definitions (`.d.t
 **Do not use it in the browser** — it would expose your app key and secret, and the broker APIs do not allow CORS. Call it from the server side.
 The examples assume top-level `await` in ESM (`.mjs`/`.mts` or `"type": "module"`) — if you compile to CommonJS, wrap them in `async function main() { … }`.
 For TypeScript `moduleResolution`, `node16`, `nodenext` or `bundler` is recommended (the older `node10` also finds the types for both entry points).
+TypeScript users should also install `@types/node` (`npm install -D @types/node`) — the type definitions use Node's `Buffer`, `RequestInit`, `URL` and `Response` (so they check even without `skipLibCheck`).
 
 ```ts
 import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
@@ -59,7 +60,7 @@ The library does not know where your keys and tokens live — you pass in three 
 |---|---|---|
 | `credentials.get(broker)` | `Promise<Record<string,string> \| null>` | Credentials for that broker. `null` if none |
 | `credentials.has(broker)` | `boolean` (sync) | Used by `adapter.isConfigured()` |
-| `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void }` | **Token** storage — must be persistent and secret |
+| `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void \| Promise<void> }` | **Token** storage — must be persistent and secret |
 | `cacheStore(fileName, initial)` | `{ read(): T, write(v): void }` | Caches that can be refetched (market holidays, etc.) — plain text is fine |
 
 ### Credential fields
@@ -86,7 +87,7 @@ The list of values per broker is also in [the table in try.en.md](try.en.md#3-ru
   Token file names are `<broker>-token.json` — changing the storage location means fetching new tokens (see constraints below), so pick one and keep it.
   Toss Securities tokens are not stored (a new one is fetched each time the process starts — see constraints below).
 
-When credentials change, discard that broker's tokens and caches: `invalidateBrokerTokens(broker)`.
+When credentials change, discard that broker's tokens and caches: `await invalidateBrokerTokens(broker)` (async — it awaits the store's `remove()` and rethrows its error; cached responses are dropped before that).
 
 ## BrokerAdapter — common queries across brokers
 
@@ -161,7 +162,7 @@ To see which functions exist, use editor autocompletion (`toss.`, `kis.`, …) o
 ## Returned text is in Korean
 
 Strings the library returns are in Korean: the adapter's `displayName`, `CREDENTIAL_FIELDS[].label`, `BrokerCredentialsMissingError.label`/`fields`,
-`BrokerAccount.accountType` (use `paper` to detect paper trading), error messages, and log lines. The JSDoc in the `.d.ts` files (what your editor shows on hover) is Korean too. For an English UI, build your own text from the `broker` ids (`'toss'`, `'kis'`, …) and the field `key`s in `CREDENTIAL_FIELDS`
+`BrokerAccount.accountType` (use `paper` to detect paper trading), error messages, and log lines. (The JSDoc in the `.d.ts` files — what your editor shows on hover — is English first, with the Korean original below.) For an English UI, build your own text from the `broker` ids (`'toss'`, `'kis'`, …) and the field `key`s in `CREDENTIAL_FIELDS`
 (for example, map `'kis'` to "Korea Investment & Securities" and `appKey` to "App key" in your own code) — as the example below does.
 
 ## Error handling
@@ -288,7 +289,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `CredentialFieldSpec` | type | One credential input field: `key`, `label`, whether it is `secret`, an optional placeholder and `kind: 'account'` marker. |
 | `withCache` | function | Advanced: caches a fetcher's result under a key for a TTL and shares in-flight calls; failures are not cached, keys start with `'<broker>:'`. |
 | `invalidateCacheByPrefix` | function | Advanced: drops cached responses whose keys start with a prefix; after credential changes use `invalidateBrokerTokens` instead. |
-| `invalidateBrokerTokens` | function | Call after saving or deleting a broker's credentials: discards its tokens (memory and secret store) and its cached responses. |
+| `invalidateBrokerTokens` | function | Await it after saving or deleting a broker's credentials: discards its tokens (memory and secret store) and its cached responses. |
 | `createEncryptedFileStore` | function | Creates an AES-256-GCM encrypted file store for `BrokerDeps.secretStore`; an undecryptable file reads as `null`, so the token is re-issued. |
 | `createPlainFileStore` | function | Creates unencrypted JSON file stores (`secretStore`, `cacheStore`) — for tests, development, or the cache store only. |
 | `EncryptedFileStoreOptions` | type | Options for `createEncryptedFileStore`: the token folder `dir` and the 32-byte `key`. |
@@ -352,7 +353,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `fetchKisDomesticBasePrice` | function | Returns a Korean stock's base price for the day's change rate (usually the previous KRX close), or null; cached 10 minutes. |
 | `fetchKisStockName` | function | Looks up a Korean stock or ETF name by 6-digit code from master data, or null; not cached. |
 | `fetchKisStockValuation` | function | Returns a Korean stock's valuation fields (PER, PBR, EPS, BPS, market cap, 52-week range, foreign ownership), or null; cached 1 minute. |
-| `fetchKisFinancialRatio` | function | Returns annual financial ratios for a Korean stock, newest first; KIS's finance endpoints were failing as of 2026-11-17 (throws `KisApiError`). |
+| `fetchKisFinancialRatio` | function | Returns annual financial ratios for a Korean stock, newest first; KIS's finance endpoints were failing as of 2026-11-17, so it may fail with a broker API error (check with `isBrokerApiError(err)`). |
 | `fetchKisInvestOpinion` | function | Returns analysts' opinions and target prices for a Korean stock within a date range; cached 6 hours. |
 | `fetchKisNewsTitles` | function | Returns the latest news and disclosure titles for a Korean stock (first page only); cached 10 minutes. |
 | `fetchKisEtfPrice` | function | Returns a Korean ETF/ETN quote (NAV, tracking error, net assets, distribution cycle), or null; cached 1 minute. |
@@ -397,6 +398,7 @@ Not yet verified with real keys.
 | `fetchKiwoomDomesticRealized` | function | Fetches Kiwoom's official domestic realized P&L per sell for a date range (KRW); not cached. |
 | `fetchKiwoomUsRealized` | function | Fetches Kiwoom's official US realized P&L per sell for a date range (requested in KRW); not cached. |
 | `fetchKiwoomDividendCandidates` | function | Fetches the account number and KRW/USD dividend candidates from deposit rows since 2015 (bypassing caches). |
+| `KiwoomDividendCandidate` | type | One dividend candidate from `fetchKiwoomDividendCandidates` (symbol, KRW/USD, after-tax amount, tax, paid date, kind). |
 | `mapKiwoomDomesticRealized` | function | Maps domestic realized P&L rows to `{ date, symbol, name, quantity, sellAmount, buyAmount, realized, fee, tax }` (after costs). |
 | `mapKiwoomUsRealized` | function | Maps US realized P&L rows to the same shape; `realized` is assumed to be after costs, `tax` is 0. |
 | `summarizeKiwoomCashFlows` | function | Builds a KRW principal summary from cash in/out rows, with transfer counts from securities in/out rows. |
@@ -408,7 +410,8 @@ Not yet verified with real keys.
 | Name | Kind | Description |
 |---|---|---|
 | `isLsConfigured` | function | Returns whether LS credentials are stored (sync; no key validation or token issuance). |
-| `fetchLsDividendCandidates` | function | Fetches the account number and KRW dividend candidates from the ledger since 2015 (no USD dividends; bypassing caches). |
+| `fetchLsDividendCandidates` | function | Fetches the account number (`accountId`) and KRW dividend candidates from the ledger since 2015 (no USD dividends; bypassing caches). |
+| `LsDividendCandidate` | type | One dividend candidate from `fetchLsDividendCandidates` (KRW only for now). |
 
 ### DB Securities
 
@@ -418,6 +421,7 @@ Not yet verified with real keys.
 |---|---|---|
 | `isDbConfigured` | function | Returns whether DB credentials are stored (sync; no key validation or token issuance). |
 | `fetchDbDividendCandidates` | function | Fetches the account id and KRW/USD dividend candidates from the domestic and overseas ledgers since 2015 (bypassing caches). |
+| `DbDividendCandidate` | type | One dividend candidate from `fetchDbDividendCandidates` (KRW/USD). |
 
 ### KB Securities
 

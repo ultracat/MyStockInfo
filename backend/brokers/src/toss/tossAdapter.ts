@@ -22,7 +22,7 @@ function mapOrder(o: TossOrder): TradeRecord {
   return {
     id: o.orderId,
     symbol: o.symbol,
-    // Toss's Order schema has no display name field — the UI falls back to symbol.
+    // Toss's Order schema has no display name field — `name` is null; consumers can fall back to `symbol`.
     name: null,
     side: o.side,
     quantity: o.execution.filledQuantity,

@@ -66,6 +66,47 @@ test('release.yml: npm CLI는 고정 버전, main에 있는 커밋만, 이미 �
   assert.match(text, /already_published/);
 });
 
+test('release.yml: OIDC 권한은 publish 잡에만 — 의존성 설치·빌드·캐시는 권한 없는 verify 잡에서', () => {
+  const text = read('.github/workflows/release.yml').replace(/^\s*#.*$/gm, ''); // 설명 주석은 빼고 본다
+  const [verify, publish] = text.split(/^  publish:$/m);
+  assert.ok(publish, 'publish 잡');
+  assert.doesNotMatch(verify, /id-token/);
+  assert.match(verify, /npm ci/);
+  assert.match(publish, /needs: verify/);
+  assert.match(publish, /id-token: write/);
+  assert.doesNotMatch(publish, /npm ci|cache: npm|actions\/checkout|npm run /);
+});
+
+test('spec-watch.yml: 쓰기 토큰은 잡 전체가 아니라 PR 단계에만, checkout은 자격증명을 남기지 않는다', () => {
+  const text = read('.github/workflows/spec-watch.yml');
+  assert.match(text, /persist-credentials: false/);
+  assert.equal(text.match(/GH_TOKEN: \$\{\{ github\.token \}\}/g)?.length, 1);
+  assert.match(text, /^ {10}GH_TOKEN: /m, '단계 env(들여쓰기 10칸)에만');
+});
+
+test('spec-watch.yml: 의존성 코드를 돌리는 check 잡(읽기 전용)과 PR을 여는 open-pr 잡(쓰기)을 나눈다 — 쓰기 잡은 npm을 실행하지 않는다', () => {
+  const text = read('.github/workflows/spec-watch.yml').replace(/^\s*#.*$/gm, ''); // 설명 주석은 빼고 본다
+  const [head, write] = text.split(/^  open-pr:$/m);
+  assert.ok(write, 'open-pr 잡');
+  const check = head.slice(head.search(/^  check:$/m));
+  assert.ok(check.startsWith('  check:'), 'check 잡');
+  // check: 읽기 권한만, 토큰 없음, 결과는 아티팩트로
+  assert.doesNotMatch(check, /: write/);
+  assert.doesNotMatch(check, /GH_TOKEN|github\.token|secrets\./);
+  assert.match(check, /npm ci/);
+  assert.match(check, /actions\/upload-artifact@[0-9a-f]{40}/);
+  // open-pr: 쓰기 권한·토큰은 여기만, 새로 checkout(자격증명 없이), 아티팩트만 받아 적용, npm·setup-node 없음
+  assert.match(write, /needs: check/);
+  assert.match(write, /contents: write/);
+  assert.match(write, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(write, /actions\/checkout@[0-9a-f]{40}[^\n]*\n\s+with:\n\s+persist-credentials: false/);
+  assert.match(write, /actions\/download-artifact@[0-9a-f]{40}/);
+  assert.match(write, /git apply/);
+  assert.doesNotMatch(write, /\bnpm\b|\bnpx\b|setup-node|cache:/);
+  // 외부 액션은 모두 커밋 해시로 고정
+  for (const m of text.matchAll(/uses: (\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
+});
+
 test('.gitignore가 .env·문서 예제의 tokens/·cache/ 폴더를 뺀다', () => {
   const text = read('.gitignore');
   for (const p of [/^\.env$/m, /^\/tokens\/$/m, /^\/cache\/$/m]) assert.match(text, p);
@@ -93,4 +134,18 @@ test('npm 패키지에 NOTICE·CHANGELOG가 들어가고, 배포 직전에 항�
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8'));
   for (const f of ['dist', 'NOTICE', 'CHANGELOG.md']) assert.ok(pkg.files.includes(f), `files에 ${f}`);
   assert.equal(pkg.scripts.prepublishOnly, 'npm run build', '낡은 dist가 배포되지 않게');
+});
+
+test('spec-watch.yml 패치 검사: 일반 파일의 생성·삭제는 통과시키고, 모드 변경·실행 권한·심볼릭 링크·이름 바꾸기는 막는다', () => {
+  const text = read('.github/workflows/spec-watch.yml');
+  const m = /git apply --summary "\$patch" \| grep -Ev '([^']+)'/.exec(text);
+  assert.ok(m, '허용 줄을 grep -Ev로 걸러 남는 줄이 있으면 거부하는 형태');
+  const allowed = new RegExp(m[1]);
+  const odd = (line: string) => !allowed.test(line);
+  assert.equal(odd(' create mode 100644 spec/snapshots/new-broker.json'), false);
+  assert.equal(odd(' delete mode 100644 src/old/oldSpec.gen.ts'), false);
+  assert.equal(odd(' mode change 100644 => 100755 spec/x.json'), true);
+  assert.equal(odd(' create mode 100755 spec/run.sh'), true);
+  assert.equal(odd(' create mode 120000 spec/link'), true);
+  assert.equal(odd(' rename spec/{a.json => b.json} (100%)'), true);
 });

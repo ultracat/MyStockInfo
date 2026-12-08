@@ -53,7 +53,8 @@ export function isKiwoomConfigured(): boolean {
 
 async function requireCredentials() {
   const creds = await brokerDeps().credentials.get('kiwoom');
-  if (!creds) throw new BrokerCredentialsMissingError('kiwoom', '키움증권', '앱키/시크릿키');
+  // 앱키·시크릿키 중 하나라도 비면 없는 것과 같다 — 그대로 두면 키 해시(credentialKeyHash)가 TypeError로 터진다.
+  if (!creds?.appKey || !creds?.appSecret) throw new BrokerCredentialsMissingError('kiwoom', '키움증권', '앱키/시크릿키');
   return creds;
 }
 
@@ -93,7 +94,8 @@ const tokens = createTokenManager({
     }
     const code = returnCodeOf(data);
     if (!res.ok || (code !== null && code !== 0) || typeof data.token !== 'string') {
-      throw new KiwoomApiError(`키움증권 토큰 발급 실패${code ? ` (${code})` : ''}: ${data.return_msg != null ? redactText(String(data.return_msg)) : res.status}`, res.status, text, code);
+      // HTTP 200인 업무 오류·형식 오류는 502(성공 코드 200을 오류에 싣지 않는다 — 조회 오류와 같은 관례).
+      throw new KiwoomApiError(`키움증권 토큰 발급 실패${code ? ` (${code})` : ''}: ${data.return_msg != null ? redactText(String(data.return_msg)) : res.status}`, res.ok ? 502 : res.status, text, code);
     }
     // 만료 1분 전부터는 새로 받는다.
     return { accessToken: data.token, expiresAt: parseKiwoomExpiry(data.expires_dt) - 60_000 };
@@ -168,7 +170,7 @@ export async function kiwoomPost<A extends KiwoomApiId>(
       try {
         json = JSON.parse(text);
       } catch {
-        if (res.ok) throw new KiwoomApiError(`키움증권 응답 파싱 실패: ${apiId}`, res.status, text);
+        if (res.ok) throw new KiwoomApiError(`키움증권 응답 파싱 실패: ${apiId}`, 502, text);
       }
 
       if (stale === undefined && needsNewToken(res.status, json)) {
@@ -200,7 +202,7 @@ export async function kiwoomPost<A extends KiwoomApiId>(
   });
 }
 
-/** 연속조회를 끝까지(`cont-yn=Y`인 동안). 같은 next-key가 다시 오면 멈춘다(무한루프 방지). */
+/** 연속조회를 끝까지(`cont-yn=Y`인 동안). 같은 next-key가 다시 오면 멈춘다(무한루프 방지). Y인데 next-key가 비면 던진다(잘린 목록 방지). */
 export async function kiwoomPostAll<A extends KiwoomApiId>(path: string, apiId: A, body: KiwoomRequests[A]): Promise<KiwoomBody[]> {
   const pages: KiwoomBody[] = [];
   const seen = new Set<string>();
@@ -208,7 +210,8 @@ export async function kiwoomPostAll<A extends KiwoomApiId>(path: string, apiId: 
   for (let i = 0; i < MAX_PAGES; i++) {
     const page = await kiwoomPost(path, apiId, body, cont);
     pages.push(page.body);
-    if ((page.contYn ?? '').toUpperCase() !== 'Y' || !page.nextKey) return pages;
+    if ((page.contYn ?? '').toUpperCase() !== 'Y') return pages;
+    if (!page.nextKey) throw new KiwoomApiError(`키움증권 연속조회 응답이 다음 페이지가 있다면서(cont-yn=Y) next-key를 주지 않았습니다: ${apiId}`, 502, '');
     // 이미 받은 next-key로 되돌아오면 멈춘다(A→B→A 순환까지, NH와 같은 방어).
     if (seen.has(page.nextKey)) return pages;
     seen.add(page.nextKey);

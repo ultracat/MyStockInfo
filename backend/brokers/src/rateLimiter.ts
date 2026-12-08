@@ -1,3 +1,5 @@
+import { kstMinuteOfDay } from './util/kstDate';
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -24,8 +26,7 @@ export interface RateLimitGroupConfig {
 }
 
 function isWithinPeakWindowKst(peak: PeakWindow): boolean {
-  const kstNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-  const minutesNow = kstNow.getHours() * 60 + kstNow.getMinutes();
+  const minutesNow = kstMinuteOfDay();
   const start = peak.startHourKst * 60 + peak.startMinuteKst;
   const end = peak.endHourKst * 60 + peak.endMinuteKst;
   return minutesNow >= start && minutesNow < end;

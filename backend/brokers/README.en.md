@@ -90,7 +90,7 @@ console.log(portfolio.positions.length);
 - Per-broker functions are available two ways: as a namespace (`import { toss } from …` → `toss.fetchTossPrices`) or by their plain names (`fetchTossPrices`).
 - A second entry point, `@ultracat/korea-broker-api/util`, provides Korean dates (`kstToday`, `kstMonthsAgo` and friends), log redaction (`redactText`, `shapeForLog`) and `fetchWithTimeout`.
 - Any other deep path (`…/dist/…`) is blocked by `exports`.
-- The JSDoc in the type declarations (`.d.ts`) that your editor shows is written in Korean.
+- The JSDoc in the type declarations (`.d.ts`) that your editor shows starts with an English paragraph, with the Korean original below it.
 
 ### Token stores
 
@@ -99,7 +99,7 @@ console.log(portfolio.positions.length);
   - Generate a key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
   - **Keep the key in an environment variable or a secrets manager — not next to the token files.**
 - `createPlainFileStore({ dir })` — **plaintext**. Provides a `secretStore` for testing and development and a `cacheStore` for caches.
-- You can also write your own: `secretStore(fileName)` returns `{ read(): Promise<T|null>, write(v): Promise<void>, remove(): void }`, and `cacheStore(fileName, initial)` returns `{ read(): T, write(v): void }`.
+- You can also write your own: `secretStore(fileName)` returns `{ read(): Promise<T|null>, write(v): Promise<void>, remove(): void | Promise<void> }`, and `cacheStore(fileName, initial)` returns `{ read(): T, write(v): void }`.
 
 ## ⚠ Things to know
 

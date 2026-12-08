@@ -49,12 +49,18 @@ export async function fetchTossOrders(
 }
 
 /**
- * 매수 가능 금액 조회 (`GET /api/v1/buying-power`, `ORDER_INFO` group, 공식
- * OpenAPI 스펙 확인 2026-08-19) — 계좌에 "예수금" 자체를 돌려주는 엔드포인트가
- * 없어서 이걸로 대체한다. 문서상 "미수거래를 제외한 현금 기반 매수 가능 금액
- * (미수 미발생 기준)"이라 일반적인 현금 계좌에선 예수금과 거의 같지만, 매도
- * 후 T+2 미정산분이 있는 시점엔 정확한 "지금 당장의 예수금"과 살짝 다를 수
- * 있다(엄밀히 다른 개념) — 화면에 이 근사를 안내한다.
+ * Returns the cash buying power of an account in `currency` (`GET /api/v1/buying-power`, `ORDER_INFO` group), used as an
+ * approximation of the cash balance because Toss has no endpoint that returns the deposit itself. Per the docs it is the
+ * cash-based buying power excluding margin, so on a plain cash account it is close to the deposit, but it can differ while
+ * sale proceeds are still unsettled (T+2) — it is a different concept, and consumers showing it as cash should say so.
+ * Cached briefly per account and currency.
+ *
+ * @throws Error when the response has no string `cashBuyingPower` (the shape, without values, is logged).
+ *
+ * 매수 가능 금액 조회(`GET /api/v1/buying-power`, `ORDER_INFO` 그룹, 공식 OpenAPI 스펙 확인 2026-08-19) — 계좌에 "예수금" 자체를
+ * 돌려주는 엔드포인트가 없어서 이걸로 대체한다. 문서상 "미수거래를 제외한 현금 기반 매수 가능 금액(미수 미발생 기준)"이라
+ * 일반적인 현금 계좌에선 예수금과 거의 같지만, 매도 후 T+2 미정산분이 있는 시점엔 "지금 당장의 예수금"과 다를 수 있다
+ * (엄밀히 다른 개념) — 예수금으로 보여 준다면 근사값임을 알리는 것이 좋다.
  */
 export async function fetchTossBuyingPower(
   accountSeq: number,

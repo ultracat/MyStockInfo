@@ -95,6 +95,7 @@ console.log(portfolio.positions.length);
 - 증권사별 함수는 두 방식으로 쓸 수 있습니다: 네임스페이스(`import { toss } from …` → `toss.fetchTossPrices`)와 이름 그대로(`fetchTossPrices`).
 - 두 번째 입구 `@ultracat/korea-broker-api/util` — 한국 날짜(`kstToday`·`kstMonthsAgo` 등), 로그 가림(`redactText`·`shapeForLog`), `fetchWithTimeout`.
 - 그 밖의 깊은 경로(`…/dist/…`)는 `exports`가 막습니다.
+- 편집기가 보여 주는 타입 선언(`.d.ts`)의 JSDoc은 영어 문단이 먼저 오고 그 아래에 한국어 원문이 있습니다.
 
 ### 토큰 저장소
 
@@ -103,7 +104,7 @@ console.log(portfolio.positions.length);
   - 키 만들기: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
   - **키는 환경변수나 비밀 관리 서비스에 두고, 토큰 파일 옆에 두지 마세요.**
 - `createPlainFileStore({ dir })` — **평문**입니다. 테스트·개발용 `secretStore`와 캐시용 `cacheStore`를 줍니다.
-- 직접 만들어도 됩니다: `secretStore(fileName)`은 `{ read(): Promise<T|null>, write(v): Promise<void>, remove(): void }`, `cacheStore(fileName, initial)`은 `{ read(): T, write(v): void }`.
+- 직접 만들어도 됩니다: `secretStore(fileName)`은 `{ read(): Promise<T|null>, write(v): Promise<void>, remove(): void | Promise<void> }`, `cacheStore(fileName, initial)`은 `{ read(): T, write(v): void }`.
 
 ## ⚠ 알아 둘 것
 

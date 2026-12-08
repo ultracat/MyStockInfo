@@ -64,17 +64,20 @@ const resetters = new Map<ApiBrokerId, Set<() => void>>();
 
 /**
  * Call when the consumer saves or deletes a broker's credentials: discards that broker's in-memory token and any
- * in-flight issuance, deletes `<broker>-token.json` from the secret store, and drops its cached responses (`'<broker>:'`).
- * Requires `configureBrokers` to have been called.
+ * in-flight issuance and drops its cached responses (`'<broker>:'`) first, then deletes `<broker>-token.json` from the
+ * secret store and waits for that. If the store's `remove` throws or rejects, the in-memory state is already cleared and
+ * the error is passed on to the caller — await the returned promise. Requires `configureBrokers` to have been called.
  *
- * 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과를 버리고 토큰 파일을 지운다.
+ * 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과와 응답 캐시를 먼저 버리고, 토큰 파일을 지운 뒤 끝날 때까지 기다린다.
+ * 저장소의 `remove`가 던지거나 거부해도 메모리 쪽은 이미 비워졌고, 오류는 호출부로 올린다(돌려준 Promise를 await할 것).
  * API 증권사 id(`ApiBrokerId`)만 받는다 — 쓰는 쪽이 다른 id를 쓴다면 걸러서 부른다.
  */
-export function invalidateBrokerTokens(broker: ApiBrokerId): void {
+export async function invalidateBrokerTokens(broker: ApiBrokerId): Promise<void> {
   for (const reset of resetters.get(broker) ?? []) reset();
-  brokerDeps().secretStore(tokenFileName(broker)).remove();
   // 이전 키로 받은 응답 캐시도 버린다(보유·잔고 30초 등) — 키 이름이 전부 '<브로커>:'로 시작한다.
+  // 파일 삭제보다 먼저 — remove가 실패해도 메모리에 이전 키의 응답이 남지 않게.
   invalidateCacheByPrefix(`${broker}:`);
+  await brokerDeps().secretStore(tokenFileName(broker)).remove();
 }
 
 export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManager<C> {

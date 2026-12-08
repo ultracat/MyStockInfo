@@ -2,13 +2,13 @@
 export const DEFAULT_TTL_MS = 5000;
 
 /**
- * Freshness window (30 s) for holdings, cash, account lists and the current exchange rate — long enough that moving
- * between views reuses the cache, short enough that a 1-minute auto refresh always gets new data. Use `forceRefresh` to skip it.
+ * Freshness window (30 s) for holdings, cash, account lists and the current exchange rate — long enough that repeated
+ * calls for the same account in quick succession reuse the cache, short enough that polling once a minute always gets new data. Use `forceRefresh` to skip it.
  *
- * 보유종목/예수금/계좌목록/현재 환율용 — 쓰는 쪽 화면은 옮겨 다닐 때마다 같은 계좌를
- * 다시 조회하고, 여러 화면이 같은 계좌의 포트폴리오를 각자 부르기 쉽다. 5초 TTL로는
- * 화면을 오가기만 해도 매번 브로커 API를 다시 쳤다. 30초면 그 사이 화면 전환은 캐시로
- * 끝나고, 1분 간격 자동 갱신은 항상 만료 후라 여전히 새 값을 받는다 —
+ * 보유종목/예수금/계좌목록/현재 환율용 — 쓰는 쪽은 같은 계좌를 짧은 간격으로 거듭 조회하거나
+ * 여러 곳에서 같은 계좌의 포트폴리오를 각자 부르기 쉽다. 5초 TTL로는 그때마다 브로커 API를
+ * 다시 쳤다. 30초면 그 사이 반복 조회는 캐시로 끝나고, 1분 간격 폴링은 항상 만료 후라
+ * 여전히 새 값을 받는다 —
  * 새로 받으려면 forceRefresh로 이 캐시를 건너뛴다.
  */
 export const PORTFOLIO_TTL_MS = 30_000;
@@ -39,8 +39,8 @@ function sweepExpired(now: number): void {
 // ask for the same key before either has resolved share one real network
 // call instead of both firing it — a plain TTL cache (above) doesn't cover
 // this, since neither call has anything to read yet. This matters because
-// callers often fire the same request twice in quick succession (e.g. a UI
-// framework that double-invokes effects in development). Without coalescing, two near-simultaneous requests for the same
+// callers often fire the same request twice in quick succession (e.g. two
+// independent callers asking for the same account at once). Without coalescing, two near-simultaneous requests for the same
 // account hit the broker's API concurrently, and some brokers respond to
 // that with errors that look unrelated to rate limiting (e.g. Toss's
 // /api/v1/holdings has returned "account-not-found" on the loser of such a

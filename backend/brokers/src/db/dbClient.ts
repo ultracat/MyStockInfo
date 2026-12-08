@@ -20,7 +20,7 @@ import { brokerDeps } from '../config';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import { noteResponse } from '../responseShape';
 import type { FetchOpts } from '../types';
-import { compactDate, createXingTokenCache, xStr, yearWindows } from '../xingFamily';
+import { classifyXingFailure, compactDate, createXingTokenCache, xStr, yearWindows } from '../xingFamily';
 import type { DbRequests, DbResponses } from './dbSpec.gen';
 
 const BASE_URL = 'https://openapi.dbsec.co.kr:8443';
@@ -107,14 +107,15 @@ export async function dbPost<T extends DbTr>(tr: T, input: DbRequests[T]['In'], 
         try {
           body = JSON.parse(text);
         } catch {
-          if (res.ok) throw new DbApiError(`DB증권 API 응답 해석 실패: ${tr}`, res.status, text);
+          if (res.ok) throw new DbApiError(`DB증권 API 응답 해석 실패: ${tr}`, 502, text);
         }
         const code = xStr(body.rsp_cd);
-        if (stale === undefined && (res.status === 401 || /IGW0012[13]/.test(`${code} ${text}`))) {
+        const failure = classifyXingFailure(res.status, code, text); // IGW 코드 판정 — LS와 공용(xingFamily)
+        if (failure === 'staleToken' && stale === undefined) {
           stale = token;
           continue;
         }
-        if ((res.status === 429 || /IGW00201/.test(`${code} ${text}`)) && attempt < 3) {
+        if (failure === 'rateLimited' && attempt < 3) {
           await sleep(2 ** attempt * 1000 + Math.random() * 250);
           continue;
         }
@@ -130,7 +131,10 @@ export async function dbPost<T extends DbTr>(tr: T, input: DbRequests[T]['In'], 
   );
 }
 
-/** 연속조회 — `cont_yn=Y`인 동안 `cont_key`로. 같은 키로 되돌아오면 멈추고, 상한에서는 던진다(잘린 목록으로 저장하지 않게). */
+/**
+ * 연속조회 — `cont_yn=Y`인 동안 `cont_key`로. 같은 키로 되돌아오면 멈추고, 상한에서는 던진다(잘린 목록으로 저장하지 않게).
+ * "다음 있음"(Y)인데 키가 비어 있어도 던진다 — 다음 페이지를 부를 방법이 없다.
+ */
 export async function dbPostAll<T extends DbTr>(tr: T, input: DbRequests[T]['In']): Promise<DbResponses[T][]> {
   const pages: DbResponses[T][] = [];
   const seen = new Set<string>();
@@ -138,7 +142,9 @@ export async function dbPostAll<T extends DbTr>(tr: T, input: DbRequests[T]['In'
   for (let i = 0; i < MAX_PAGES; i++) {
     const page = await dbPost(tr, input, cont);
     pages.push(page.body);
-    if (page.contYn.toUpperCase() !== 'Y' || !page.contKey || seen.has(page.contKey)) return pages;
+    if (page.contYn.toUpperCase() !== 'Y') return pages;
+    if (!page.contKey) throw new DbApiError(`DB증권 연속조회 응답이 다음 페이지가 있다면서(cont_yn=Y) 키(cont_key)를 주지 않았습니다: ${tr}`, 502, '');
+    if (seen.has(page.contKey)) return pages;
     seen.add(page.contKey);
     cont = { key: page.contKey };
   }

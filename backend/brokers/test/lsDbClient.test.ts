@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { lsAdapter } from '../src/ls/lsAdapter';
-import { LsApiError } from '../src/ls/lsClient';
+import { LsApiError, fetchLsOverseasBalance } from '../src/ls/lsClient';
 import { dbAdapter } from '../src/db/dbAdapter';
 import { DbApiError } from '../src/db/dbClient';
 import { classifyDbOverseasDividends } from '../src/db/dbDividendSync';
+import { mapDbOverseasTrades } from '../src/db/dbAdapter';
+import { fetchLsDividendCandidates } from '../src/ls/lsDividendSync';
 import { FetchTimeoutError } from '../src/util/fetchWithTimeout';
 import { krSymbol, xNum } from '../src/xingFamily';
 
@@ -20,7 +22,7 @@ useMemoryBrokers();
 const LS_EX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'ls-spec-examples.json'), 'utf-8')) as Record<string, any>;
 
 interface Call { host: string; path: string; headers: Record<string, string>; body: any; form: URLSearchParams | null }
-type Reply = { status?: number; body: unknown; headers?: Record<string, string> };
+type Reply = { status?: number; body: unknown; headers?: Record<string, string>; raw?: string };
 type Handler = (call: Call, nth: number) => Reply;
 let calls: Call[] = [];
 let handlers: Record<string, Handler> = {};
@@ -40,7 +42,7 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
   if (!h) return new Response(JSON.stringify({ rsp_cd: '99999', rsp_msg: `no handler ${key}` }), { status: 404 });
   const nth = calls.filter((c) => (c.headers.tr_cd ? `${c.path}#${c.headers.tr_cd}` : c.path) === key).length;
   const r = h(call, nth);
-  return new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: { 'content-type': 'application/json', ...r.headers } });
+  return new Response(r.raw ?? JSON.stringify(r.body), { status: r.status ?? 200, headers: { 'content-type': 'application/json', ...r.headers } });
 }) as typeof fetch;
 process.on('exit', () => (globalThis.fetch = realFetch));
 
@@ -195,7 +197,7 @@ test('DB: 매매 — 국내는 계좌 거래내역(cont_key 연속조회), 미�
   assert.equal(ledger[0].body.In.QryTp, '3');
   assert.deepEqual(trades.map((t) => [t.id, t.symbol, t.side, t.currency, t.amount]), [
     ['db-20260310-7', '005930', 'BUY', 'KRW', 140000],
-    ['db-ovrs-20260311-9', 'T', 'BUY', 'USD', 75],
+    ['db-ovrs-20260311-9--q3-p25', 'T', 'BUY', 'USD', 75],
   ]);
 });
 
@@ -215,4 +217,148 @@ test('LS·DB 조회가 시간 초과면 연결 오류로 감싸지 않고 FetchT
   await assert.rejects(lsAdapter.getPortfolio(lsAccount.id, { forceRefresh: true }), FetchTimeoutError);
   handlers['/api/v1/trading/kr-stock/inquiry/balance'] = () => { throw new FetchTimeoutError('DB증권', 15_000); };
   await assert.rejects(dbAdapter.getPortfolio('DB', { forceRefresh: true }), FetchTimeoutError);
+});
+
+// ── 2026-12 배포 전 리뷰 반영 ──────────────────────────────────────────────────
+const lsTokenCalls = () => at('/oauth2/token').filter((c) => c.host.includes('ls-sec')).length;
+
+test('LS: 게이트웨이 토큰 무효(HTTP 500 + IGW00121)면 한 번 재발급해 다시 부른다(DB와 같은 판정)', async () => {
+  handlers['/stock/accno#t0424'] = (_c, nth) => (nth === 1 ? { status: 500, body: { rsp_cd: 'IGW00121', rsp_msg: '유효하지 않은 토큰' } } : { body: LS_EX.t0424 });
+  const p = await lsAdapter.getPortfolio('12345678901', { forceRefresh: true });
+  assert.ok(p.positions.length > 0);
+  assert.equal(at('/stock/accno', 't0424').length, 2);
+  assert.equal(lsTokenCalls(), 2, '처음 + 무효 뒤 재발급');
+});
+
+test('LS: 호출 건수 초과(IGW00201)는 토큰을 다시 받지 않고 쉬었다가 재시도한다', async () => {
+  handlers['/stock/accno#t0424'] = (_c, nth) => (nth === 1 ? { status: 500, body: { rsp_cd: 'IGW00201', rsp_msg: '호출 건수 초과' } } : { body: LS_EX.t0424 });
+  await lsAdapter.getPortfolio('12345678901', { forceRefresh: true });
+  assert.equal(at('/stock/accno', 't0424').length, 2);
+  assert.equal(lsTokenCalls(), 1);
+});
+
+const dbTokenCalls = () => at('/oauth2/token').filter((c) => c.host.includes('dbsec')).length;
+
+test('DB: 게이트웨이 토큰 무효(HTTP 500 + IGW00121)면 한 번 재발급해 다시 부른다(LS와 같은 판정)', async () => {
+  const balance = handlers['/api/v1/trading/kr-stock/inquiry/balance'];
+  handlers['/api/v1/trading/kr-stock/inquiry/balance'] = (c, nth) => (nth === 1 ? { status: 500, body: { rsp_cd: 'IGW00121', rsp_msg: '유효하지 않은 토큰' } } : balance(c, nth));
+  const p = await dbAdapter.getPortfolio('123-45-678901', { forceRefresh: true });
+  assert.ok(p.positions.length > 0);
+  assert.equal(at('/api/v1/trading/kr-stock/inquiry/balance').length, 2);
+  assert.equal(dbTokenCalls(), 2, '처음 + 무효 뒤 재발급');
+});
+
+test('DB: 호출 건수 초과(IGW00201)는 토큰을 다시 받지 않고 쉬었다가 재시도한다', async () => {
+  const balance = handlers['/api/v1/trading/kr-stock/inquiry/balance'];
+  handlers['/api/v1/trading/kr-stock/inquiry/balance'] = (c, nth) => (nth === 1 ? { status: 500, body: { rsp_cd: 'IGW00201', rsp_msg: '호출 건수 초과' } } : balance(c, nth));
+  const p = await dbAdapter.getPortfolio('123-45-678901', { forceRefresh: true });
+  assert.ok(p.positions.length > 0);
+  assert.equal(at('/api/v1/trading/kr-stock/inquiry/balance').length, 2);
+  assert.equal(dbTokenCalls(), 1);
+});
+
+test('LS: 해외 잔고 연속조회에서 통화별 줄(OutBlock3)이 페이지마다 되풀이돼도 통화마다 첫 줄 하나만 — 외화예수금을 겹쳐 세지 않는다', async () => {
+  const usd = { ...LS_EX.COSOQ00201.COSOQ00201OutBlock3[0], CrcyCode: 'USD', FcurrDps: '12.5000' };
+  const hkd = { ...usd, CrcyCode: 'HKD', FcurrDps: '3.0000' };
+  handlers['/overseas-stock/accno#COSOQ00201'] = (_c, nth) =>
+    nth % 2 === 1 // 아래에서 두 번 조회한다 — 조회마다 1쪽(홀수 번째)·2쪽(짝수 번째)
+      ? { body: { ...LS_EX.COSOQ00201, COSOQ00201OutBlock3: [usd] }, headers: { tr_cont: 'Y', tr_cont_key: 'O1' } }
+      : { body: { ...LS_EX.COSOQ00201, COSOQ00201OutBlock3: [{ ...usd, FcurrDps: '99.0000' }, hkd] }, headers: { tr_cont: 'N', tr_cont_key: '' } };
+  const bal = await fetchLsOverseasBalance({ forceRefresh: true });
+  assert.deepEqual(bal.currencies.map((c) => [c.CrcyCode, c.FcurrDps]), [['USD', '12.5000'], ['HKD', '3.0000']]);
+  const p = await lsAdapter.getPortfolio('12345678901', { forceRefresh: true });
+  assert.equal(p.cashBalanceUsd, 12.5);
+});
+
+test('LS: 해외 잔고(COSOQ00201)도 헤더 tr_cont_key로 연속조회해 OutBlock4를 합친다', async () => {
+  const row2 = { ...LS_EX.COSOQ00201.COSOQ00201OutBlock4[0], ShtnIsuNo: 'FAKE', IsuNo: 'US0000000001', JpnMktHanglIsuNm: '가짜회사' };
+  handlers['/overseas-stock/accno#COSOQ00201'] = (_c, nth) =>
+    nth === 1
+      ? { body: LS_EX.COSOQ00201, headers: { tr_cont: 'Y', tr_cont_key: 'O1' } }
+      : { body: { ...LS_EX.COSOQ00201, COSOQ00201OutBlock4: [row2] }, headers: { tr_cont: 'N', tr_cont_key: '' } };
+  const p = await lsAdapter.getPortfolio('12345678901', { forceRefresh: true });
+  const reqs = at('/overseas-stock/accno', 'COSOQ00201');
+  assert.equal(reqs.length, 2);
+  assert.equal(reqs[1].headers.tr_cont_key, 'O1');
+  assert.deepEqual(p.positions.filter((x) => x.market === 'US').map((x) => x.symbol), ['TSLA', 'FAKE']);
+  assert.equal(p.failedMarkets, undefined);
+});
+
+test('LS: 연속조회 표시(tr_cont=Y)인데 다음 키가 비어 있으면 잘린 목록 대신 LsApiError', async () => {
+  handlers['/stock/accno#CDPCQ04700'] = () => ({ body: { ...LS_EX.CDPCQ04700, CDPCQ04700OutBlock3: [] }, headers: { tr_cont: 'Y', tr_cont_key: '' } });
+  await assert.rejects(lsAdapter.getTradeHistory!('12345678901', { from: '2026-03-01', to: '2026-03-31' }, { forceRefresh: true }), (e: unknown) => {
+    assert.ok(e instanceof LsApiError);
+    assert.equal(e.status, 502);
+    return true;
+  });
+});
+
+test('DB: 연속조회 표시(cont_yn=Y)인데 다음 키가 비어 있으면 잘린 목록 대신 DbApiError', async () => {
+  handlers['/api/v1/trading/kr-stock/inquiry/trading-history'] = () => ({ body: { rsp_cd: '00000', Out1: [] }, headers: { cont_yn: 'Y', cont_key: '' } });
+  await assert.rejects(dbAdapter.getTradeHistory!('123-45-678901', { from: '2026-03-01', to: '2026-03-31' }, { forceRefresh: true }), (e: unknown) => {
+    assert.ok(e instanceof DbApiError);
+    assert.equal(e.status, 502);
+    return true;
+  });
+});
+
+test('LS·DB: HTTP 200인데 본문이 JSON이 아니면 status 502(성공 코드 200을 오류에 싣지 않는다)', async () => {
+  handlers['/stock/accno#CSPAQ12200'] = () => ({ raw: '<html>oops</html>', body: null });
+  await assert.rejects(lsAdapter.listAccounts({ forceRefresh: true }), (e: unknown) => e instanceof LsApiError && e.status === 502);
+  handlers['/api/v1/trading/kr-stock/inquiry/balance'] = () => ({ raw: '<html>oops</html>', body: null });
+  await assert.rejects(dbAdapter.getPortfolio('123-45-678901', { forceRefresh: true }), (e: unknown) => e instanceof DbApiError && e.status === 502);
+});
+
+test('LS·DB 토큰: HTTP 200인데 access_token이 없거나 JSON이 아니면 status 502', async () => {
+  handlers['/oauth2/token'] = () => ({ body: { rsp_cd: '00000' } });
+  await assert.rejects(lsAdapter.listAccounts({ forceRefresh: true }), (e: unknown) => (e as { status?: number }).status === 502 && /access_token/.test((e as Error).message));
+  handlers['/oauth2/token'] = () => ({ raw: 'not json', body: null });
+  await assert.rejects(dbAdapter.getPortfolio('123-45-678901', { forceRefresh: true }), (e: unknown) => (e as { status?: number }).status === 502);
+});
+
+test('DB 해외 매매: 같은 주문(주문일·주문번호)의 부분 체결 여러 줄도 id가 겹치지 않는다', () => {
+  const fill = (qty: string) => ({ OrdDt: '20260311', OrdNo: 9, SymCode: 'T', AstkBnsTpCode: '2', AstkExecQty: qty, AstkExecPrc: '25.0000', AstkExecAmt: '25.0000', SettDt: '20260312', CrcyCode: 'USD' });
+  const other = { ...fill('1.000000'), OrdNo: 10 };
+  const ids = mapDbOverseasTrades([fill('1.000000'), fill('2.000000'), other]).map((t) => t.id);
+  assert.equal(new Set(ids).size, 3, ids.join(','));
+  assert.deepEqual(ids, ['db-ovrs-20260311-9-20260312-q1-p25', 'db-ovrs-20260311-9-20260312-q2-p25', 'db-ovrs-20260311-10-20260312-q1-p25']);
+});
+
+test('DB 해외 매매: 같은 체결은 조회 기간·줄 순서가 달라도 같은 id(응답 속 위치에 기대지 않는다)', () => {
+  const base = { OrdDt: '20260311', OrdNo: 9, SymCode: 'T', AstkBnsTpCode: '2', AstkExecPrc: '25.0000', CrcyCode: 'USD' };
+  const a = { ...base, AstkExecQty: '1.000000', AstkExecAmt: '25.0000', SettDt: '20260312' };
+  const b = { ...base, AstkExecQty: '2.000000', AstkExecAmt: '50.0000', SettDt: '20260313' };
+  const c = { ...base, OrdDt: '20260320', OrdNo: 4, AstkExecQty: '1.000000', AstkExecAmt: '25.0000', SettDt: '20260321' };
+  const idOf = (rows: (typeof a)[]) => new Map(mapDbOverseasTrades(rows).map((t) => [`${t.quantity}@${t.executedAt}`, t.id]));
+  const wide = idOf([a, b, c]); // 3월 전체
+  const narrowReversed = idOf([b, a]); // 3월 1~15일, 줄 순서도 뒤집힘
+  const onlyB = idOf([b]); // b만 걸리는 기간
+  assert.equal(narrowReversed.get('1@2026-03-11'), wide.get('1@2026-03-11'));
+  assert.equal(narrowReversed.get('2@2026-03-11'), wide.get('2@2026-03-11'));
+  assert.equal(onlyB.get('2@2026-03-11'), wide.get('2@2026-03-11'));
+  assert.equal(new Set(wide.values()).size, 3);
+});
+
+test('DB 해외 매매: 필드가 모두 같은 줄끼리만 번호를 붙여 가른다(첫 줄은 번호 없음)', () => {
+  const row = { OrdDt: '20260311', OrdNo: 9, SymCode: 'T', AstkBnsTpCode: '2', AstkExecQty: '1', AstkExecPrc: '25', AstkExecAmt: '25', SettDt: '20260312', CrcyCode: 'USD' };
+  const ids = mapDbOverseasTrades([row, { ...row, AstkExecQty: '3', AstkExecAmt: '75' }, { ...row }]).map((t) => t.id);
+  assert.deepEqual(ids, ['db-ovrs-20260311-9-20260312-q1-p25', 'db-ovrs-20260311-9-20260312-q3-p25', 'db-ovrs-20260311-9-20260312-q1-p25-2']);
+});
+
+test('DB 해외 배당: 세금도 세후 금액처럼 센트 단위로 반올림(부동소수 합 0.1 + 0.2)', () => {
+  const ovrs = [
+    { TrdDt: '20260401', SmryNm: '배당금입금(외화)', SymCode: 'T', CrcyCode: 'USD', FcurrTrdAmt: '10.0000' },
+    { TrdDt: '20260401', SmryNm: '배당세출금(외화)', SymCode: 'T', CrcyCode: 'USD', FcurrTrdAmt: '0.1000' },
+    { TrdDt: '20260401', SmryNm: '배당세출금(외화)', SymCode: 'T', CrcyCode: 'USD', FcurrTrdAmt: '0.2000' },
+  ];
+  assert.deepEqual(classifyDbOverseasDividends(ovrs).map((d) => [d.amount, d.tax]), [[9.7, 0.3]]);
+});
+
+test('LS 배당 후보: 키움·DB와 같은 모양 { accountId, candidates }', async () => {
+  // 2015년부터 1년씩 나눠 부른다 — 첫 구간에만 배당 한 줄
+  handlers['/stock/accno#CDPCQ04700'] = (_c, nth) => ({ body: { ...LS_EX.CDPCQ04700, CDPCQ04700OutBlock3: nth > 1 ? [] : [ledgerRow({ TrdDt: '20150310', SmryNm: '배당금입금', IsuNo: 'A123456', IsuNm: '가짜리츠', TrdAmt: 1000, MnyDvdAmt: 1000, AdjstAmt: 1000 })] } });
+  const r = await fetchLsDividendCandidates(() => false);
+  assert.equal(r.accountId, '12345678901');
+  assert.ok(!('accountNo' in r));
+  assert.equal(r.candidates.length, 1);
 });

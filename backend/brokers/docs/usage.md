@@ -27,6 +27,7 @@ Node.js 22 이상, 런타임 의존성 없음. CommonJS + 타입 정의(`.d.ts`)
 **브라우저에서는 쓰지 마세요** — 앱키·시크릿이 노출되고, 증권사 API는 CORS를 허용하지 않습니다. 서버 쪽에서 부르세요.
 예제는 ESM(`.mjs`·`.mts` 또는 `"type": "module"`)의 최상위 `await` 기준입니다 — CommonJS로 컴파일한다면 `async function main() { … }`으로 감싸세요.
 TypeScript의 `moduleResolution`은 `node16`·`nodenext`·`bundler`를 권장합니다(예전 `node10`도 두 입구의 타입을 찾습니다).
+TypeScript로 쓴다면 `@types/node`도 설치하세요(`npm install -D @types/node`) — 타입 정의가 Node의 `Buffer`·`RequestInit`·`URL`·`Response`를 씁니다(`skipLibCheck` 없이도 검사되게).
 
 ```ts
 import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
@@ -58,7 +59,7 @@ for (const account of await kis.listAccounts()) {
 |---|---|---|
 | `credentials.get(broker)` | `Promise<Record<string,string> \| null>` | 그 증권사의 자격증명. 없으면 `null` |
 | `credentials.has(broker)` | `boolean`(동기) | `adapter.isConfigured()`가 쓴다 |
-| `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void }` | **토큰** 저장 — 반드시 영속·비밀 |
+| `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void \| Promise<void> }` | **토큰** 저장 — 반드시 영속·비밀 |
 | `cacheStore(fileName, initial)` | `{ read(): T, write(v): void }` | 다시 받으면 되는 캐시(휴장일 등) — 평문이어도 됨 |
 
 ### 자격증명 필드
@@ -85,7 +86,7 @@ for (const f of CREDENTIAL_FIELDS.toss) console.log(f.key, f.label, f.secret ? '
   토큰 파일 이름은 `<증권사>-token.json`입니다 — 저장 위치를 바꾸면 토큰을 새로 받게 되니(아래 제약) 한번 정하면 유지하세요.
   토스증권 토큰은 저장하지 않습니다(프로세스를 시작할 때마다 새로 받음 — 아래 제약).
 
-자격증명이 바뀌면 그 증권사의 토큰·캐시를 버려야 합니다: `invalidateBrokerTokens(broker)`.
+자격증명이 바뀌면 그 증권사의 토큰·캐시를 버려야 합니다: `await invalidateBrokerTokens(broker)`(비동기 — 저장소 `remove()`를 기다리고, 실패하면 오류를 올립니다. 캐시는 그 전에 이미 버립니다).
 
 ## BrokerAdapter — 증권사 공통 조회
 
@@ -278,7 +279,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `CredentialFieldSpec` | 타입 | 자격증명 입력 필드 하나: `key`, `label`, 비밀 여부 `secret`, 선택 항목 placeholder와 `kind: 'account'` 표시. |
 | `withCache` | 함수 | 고급 — fetcher 결과를 키별로 TTL 동안 캐시하고 진행 중 요청을 공유합니다. 실패는 캐시하지 않고, 키는 `'<증권사>:'`로 시작합니다. |
 | `invalidateCacheByPrefix` | 함수 | 고급 — 접두로 시작하는 키의 캐시를 버립니다. 자격증명이 바뀌었을 때는 대신 `invalidateBrokerTokens`를 쓰세요. |
-| `invalidateBrokerTokens` | 함수 | 자격증명을 저장·삭제한 뒤 부릅니다 — 그 증권사의 토큰(메모리·비밀 저장소)과 캐시된 응답을 버립니다. |
+| `invalidateBrokerTokens` | 함수 | 자격증명을 저장·삭제한 뒤 `await`로 부릅니다 — 그 증권사의 토큰(메모리·비밀 저장소)과 캐시된 응답을 버립니다. |
 | `createEncryptedFileStore` | 함수 | `BrokerDeps.secretStore`로 쓸 AES-256-GCM 암호화 파일 저장소를 만듭니다. 복호화할 수 없는 파일은 `null`로 읽혀 토큰을 다시 받습니다. |
 | `createPlainFileStore` | 함수 | 암호화하지 않는 JSON 파일 저장소(`secretStore`·`cacheStore`)를 만듭니다 — 테스트·개발용 또는 캐시 저장소로만. |
 | `EncryptedFileStoreOptions` | 타입 | `createEncryptedFileStore` 옵션: 토큰 폴더 `dir`과 32바이트 `key`. |
@@ -342,7 +343,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `fetchKisDomesticBasePrice` | 함수 | 그날 등락률의 기준가(보통 전일 KRX 종가). 없으면 null, 10분 캐시. |
 | `fetchKisStockName` | 함수 | 6자리 코드로 국내 주식·ETF 종목명을 마스터데이터에서 찾습니다. 없으면 null, 캐시 없음. |
 | `fetchKisStockValuation` | 함수 | 국내 종목 투자지표(PER·PBR·EPS·BPS·시가총액·52주 고저·외국인 소진율). 없으면 null, 1분 캐시. |
-| `fetchKisFinancialRatio` | 함수 | 국내 종목 연간 재무비율(최신순). KIS 재무 API가 2026-11-17 기준 실패 중이라 `KisApiError`를 던집니다. |
+| `fetchKisFinancialRatio` | 함수 | 국내 종목 연간 재무비율(최신순). KIS 재무 API가 2026-11-17 기준 실패 중이라 증권사 API 오류로 실패할 수 있습니다(`isBrokerApiError(err)`로 구분). |
 | `fetchKisInvestOpinion` | 함수 | 기간 내 국내 종목 증권사 투자의견·목표가. 6시간 캐시. |
 | `fetchKisNewsTitles` | 함수 | 국내 종목의 최신 뉴스·공시 제목(첫 페이지만). 10분 캐시. |
 | `fetchKisEtfPrice` | 함수 | 국내 ETF/ETN 시세(NAV·추적오차·순자산·분배 주기). 없으면 null, 1분 캐시. |
@@ -387,6 +388,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `fetchKiwoomDomesticRealized` | 함수 | 기간 내 키움 공식 국내 매도별 실현손익(원화). 캐시 없음. |
 | `fetchKiwoomUsRealized` | 함수 | 기간 내 키움 공식 미국 매도별 실현손익(원화로 요청). 캐시 없음. |
 | `fetchKiwoomDividendCandidates` | 함수 | 계좌번호와, 2015년부터의 입금 내역에서 찾은 원화·달러 배당 후보(캐시 우회). |
+| `KiwoomDividendCandidate` | 타입 | `fetchKiwoomDividendCandidates`가 돌려주는 배당 후보 한 건(종목, 원화/달러, 세후 금액, 세금, 지급일, 종류). |
 | `mapKiwoomDomesticRealized` | 함수 | 국내 실현손익 행을 `{ date, symbol, name, quantity, sellAmount, buyAmount, realized, fee, tax }`로 바꿉니다(비용 차감 후). |
 | `mapKiwoomUsRealized` | 함수 | 미국 실현손익 행을 같은 모양으로 바꿉니다. `realized`는 비용 차감 후로 가정, `tax`는 0. |
 | `summarizeKiwoomCashFlows` | 함수 | 입출금 행으로 원화 원금 요약을, 입출고 행으로 이관 건수를 만듭니다. |
@@ -398,7 +400,8 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | 이름 | 종류 | 설명 |
 |---|---|---|
 | `isLsConfigured` | 함수 | LS증권 자격증명이 저장돼 있는지(동기, 키 검증·토큰 발급 없음). |
-| `fetchLsDividendCandidates` | 함수 | 계좌번호와, 2015년부터의 계좌 원장에서 찾은 원화 배당 후보(달러 배당 없음, 캐시 우회). |
+| `fetchLsDividendCandidates` | 함수 | 계좌번호(`accountId`)와, 2015년부터의 계좌 원장에서 찾은 원화 배당 후보(달러 배당 없음, 캐시 우회). |
+| `LsDividendCandidate` | 타입 | `fetchLsDividendCandidates`가 돌려주는 배당 후보 한 건(지금은 원화만). |
 
 ### DB증권
 
@@ -408,6 +411,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 |---|---|---|
 | `isDbConfigured` | 함수 | DB증권 자격증명이 저장돼 있는지(동기, 키 검증·토큰 발급 없음). |
 | `fetchDbDividendCandidates` | 함수 | 계좌 id와, 2015년부터의 국내·해외 거래내역에서 찾은 원화·달러 배당 후보(캐시 우회). |
+| `DbDividendCandidate` | 타입 | `fetchDbDividendCandidates`가 돌려주는 배당 후보 한 건(원화/달러). |
 
 ### KB증권
 

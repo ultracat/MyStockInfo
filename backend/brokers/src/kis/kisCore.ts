@@ -52,7 +52,7 @@ export const kisLimiter = new RateLimiter({ tps: 4 }, 'KIS');
 // notes/공통-토스-KIS.md 참고) — 토큰/잔고조회와 한 페이싱을 공유하면 이 TR 하나 때문에
 // 계정 전체가 더 자주 걸리므로, 토스 클라이언트가 TR/엔드포인트 그룹별로 별도
 // RateLimiter를 두는 것(rateLimitGroups.ts)과 같은 방식으로 이 TR 전용 인스턴스를
-// 분리해 더 보수적으로(1건/초) 페이싱한다. 페이지네이션(최대 50페이지) + "3개월
+// 분리해 더 보수적으로(1건/초) 페이싱한다. 페이지네이션(최대 MAX_PAGES=200페이지) + "3개월
 // 이내/이전" TR 분할로 짧은 시간에 여러 번 연속 호출되는 TR이라 재시도 여유도 더
 // 필요해서, kisGet 호출 시 maxAttempts도 이 TR만 늘려서 넘긴다.
 /** 연속조회 상한 — 닿으면 던진다(조용히 끊으면 배당 동기화·저장소 갱신이 잘린 목록으로 기존 기록을 지운다, 2026-11-17). */
@@ -154,21 +154,23 @@ const tokens = createTokenManager({
 });
 
 /**
- * KIS reports application-level errors inside a 200 response body
- * (`rt_cd`/`msg_cd`/`msg1`), not via HTTP status — confirmed against
- * examples_user/kis_auth.py's APIResp wrapper. `EGW00201` is the
- * documented "초당 거래건수 초과" (per-second call count exceeded) code, so
- * that's what triggers our backoff-and-retry here (1s, 2s, 4s + jitter),
- * separate from the Toss client's HTTP-429/header-based approach.
- */
-/**
- * `trCont` is KIS's continuation flag for paginated (연속조회) TRs — pass ''
- * on the first call and 'N' on follow-ups, echoing back the `ctx_area_fk100`/
- * `ctx_area_nk100` values the previous page returned in its body (per
- * examples_user/kis_auth.py's `_url_fetch`/`smart_sleep` pattern). The
- * response's own `tr_cont` header (returned here) is 'M' or 'F' when another
- * page is available. inquire-balance (this file's only other caller) never
- * pages, so it just omits the param and gets the default ''.
+ * Calls a KIS GET TR and returns its body plus the response's `tr_cont` header as `trCont`. KIS reports application-level
+ * errors inside a 200 response body (`rt_cd`/`msg_cd`/`msg1`), not via HTTP status — confirmed against
+ * examples_user/kis_auth.py's APIResp wrapper — so `msg_cd` is checked before `res.ok`. `EGW00201` is the documented
+ * per-second call count exceeded code: it triggers backoff-and-retry here (1s, 2s, 4s + jitter) and pushes the limiter's
+ * future pacing out, separate from the Toss client's HTTP-429/header-based approach.
+ *
+ * `trCont` is KIS's continuation flag for paginated TRs — pass '' on the first call and 'N' on follow-ups, echoing back
+ * the continuation keys (`ctx_area_fk100`/`ctx_area_nk100` or the TR's equivalent) the previous page returned in its body
+ * (per examples_user/kis_auth.py's `_url_fetch`/`smart_sleep` pattern). The returned `trCont` is 'M' or 'F' when another
+ * page is available. Callers that page (including the domestic balance `inquire-balance`) loop on it and throw at
+ * `MAX_PAGES` — most also on a repeated continuation key — rather than return a truncated list; single-page TRs omit it.
+ *
+ * KIS GET TR 호출 — 본문과 응답 헤더 `tr_cont`(`trCont`)를 돌려준다. KIS는 업무 오류를 HTTP 200 본문(`rt_cd`/`msg_cd`/`msg1`)으로
+ * 알려서 `res.ok`보다 `msg_cd`를 먼저 본다. `EGW00201`(초당 거래건수 초과)이면 1·2·4초+지터로 다시 시도하고 이후 호출 간격도 늦춘다.
+ * `trCont`는 연속조회 표시 — 첫 호출은 '', 다음 페이지는 'N'과 함께 앞 페이지 본문의 연속조회 키를 넘긴다. 돌려준 `trCont`가
+ * 'M'·'F'면 다음 페이지가 있다. 국내 잔고(`inquire-balance`)를 포함해 여러 페이지를 받는 쪽은 `MAX_PAGES`에서(대부분 키 반복에서도)
+ * 잘린 목록 대신 던진다.
  */
 export async function kisGet<T extends KisTrId>(
   path: string,

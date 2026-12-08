@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mapKiwoomDomesticRealized, summarizeKiwoomCashFlows } from '../src';
+import { BrokerCredentialsMissingError, mapKiwoomDomesticRealized, summarizeKiwoomCashFlows } from '../src';
 import { KiwoomApiError, parseKiwoomExpiry, yearWindows } from '../src/kiwoom/kiwoomClient';
 import { kiwoomAdapter } from '../src/kiwoom/kiwoomAdapter';
 import { classifyKiwoomDividends, kiwoomFlowDirection, kwNum, kwSymbol, mapKiwoomDomesticPositions, mapKiwoomTrades, mapKiwoomUsPositions } from '../src/kiwoom/kiwoomMappers';
@@ -21,7 +21,7 @@ interface Call {
   headers: Record<string, string>;
   body: Record<string, unknown> | null;
 }
-type Reply = { status?: number; body: unknown; headers?: Record<string, string> };
+type Reply = { status?: number; body: unknown; headers?: Record<string, string>; raw?: string };
 type Handler = (call: Call, nth: number) => Reply;
 
 let calls: Call[] = [];
@@ -64,7 +64,7 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
   if (!h) return new Response('{}', { status: 404 });
   const nth = calls.filter((c) => c.path === u.pathname && c.headers['api-id'] === headers['api-id']).length;
   const r = h(call, nth);
-  return new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: { 'content-type': 'application/json', ...r.headers } });
+  return new Response(r.raw ?? JSON.stringify(r.body), { status: r.status ?? 200, headers: { 'content-type': 'application/json', ...r.headers } });
 }) as typeof fetch;
 process.on('exit', () => (globalThis.fetch = realFetch));
 
@@ -266,4 +266,42 @@ test('키움 업무 오류 메시지(return_msg)에 섞인 긴 숫자열은 가�
     assert.doesNotMatch(err.message, /1234567890123/);
     return true;
   });
+});
+
+// ── 2026-12 배포 전 리뷰 반영 ──────────────────────────────────────────────────
+test('키움 토큰 발급이 HTTP 200 + 업무 오류(return_code)면 status 502(성공 코드 200을 오류에 싣지 않는다)', async () => {
+  handlers['/oauth2/token'] = () => ({ body: { return_code: 1, return_msg: '발급 거절' } });
+  await assert.rejects(kiwoomAdapter.listAccounts({ forceRefresh: true }), (err: unknown) => {
+    assert.ok(err instanceof KiwoomApiError);
+    assert.equal(err.status, 502);
+    return true;
+  });
+});
+
+test('키움 조회 응답이 HTTP 200인데 JSON이 아니면 status 502', async () => {
+  api.ka00001 = () => ({ raw: '<html>oops</html>', body: null });
+  await assert.rejects(kiwoomAdapter.listAccounts({ forceRefresh: true }), (err: unknown) => err instanceof KiwoomApiError && err.status === 502);
+});
+
+test('키움 연속조회: cont-yn=Y인데 next-key가 비어 있으면 잘린 목록 대신 KiwoomApiError', async () => {
+  api.kt00015 = () => ({ body: { trst_ovrl_trde_prps_array: [EX.kt00015.trst_ovrl_trde_prps_array[0]], return_code: 0 }, headers: { 'cont-yn': 'Y', 'next-key': '' } });
+  await assert.rejects(kiwoomAdapter.getTradeHistory!('0123456789', { from: '2026-01-01', to: '2026-01-31' }, { forceRefresh: true }), (err: unknown) => {
+    assert.ok(err instanceof KiwoomApiError);
+    assert.equal(err.status, 502);
+    return true;
+  });
+});
+
+test('키움 자격증명에 앱키나 시크릿키가 빠지면 TypeError가 아니라 BrokerCredentialsMissingError', async () => {
+  for (const partial of [{ appSecret: 'kw-secret' }, { appKey: `kw-only-${keySeq}` }] as Record<string, string>[]) {
+    resetStores();
+    setTestCredentials('kiwoom', partial);
+    calls = [];
+    await assert.rejects(kiwoomAdapter.listAccounts({ forceRefresh: true }), (err: unknown) => {
+      assert.ok(err instanceof BrokerCredentialsMissingError, String(err));
+      assert.equal(err.broker, 'kiwoom');
+      return true;
+    });
+    assert.equal(calls.length, 0, '요청을 보내지 않는다');
+  }
 });

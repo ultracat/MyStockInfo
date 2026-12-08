@@ -1,7 +1,9 @@
-# npm 배포 — `v*` 태그를 push하면 테스트 → npm publish(trusted publishing, provenance) → 레지스트리에 보일 때까지 확인.
+# npm 배포 — `v*` 태그를 push하면 검사(verify 잡) → npm publish(publish 잡, trusted publishing, provenance) → 레지스트리에 보일 때까지 확인.
 # - 장기 npm 토큰을 쓰지 않는다: npmjs.com 패키지 설정의 trusted publisher(저장소 ultracat/korea-broker-api, 워크플로 release.yml)가
-#   이 잡의 OIDC 토큰(id-token: write)을 받아 배포를 허락한다. 첫 버전(0.1.0)만 소유자가 로컬에서 직접 배포했다(trusted publisher는
+#   publish 잡의 OIDC 토큰(id-token: write)을 받아 배포를 허락한다. 첫 버전(0.1.0)만 소유자가 로컬에서 직접 배포했다(trusted publisher는
 #   패키지가 npm에 있어야 등록할 수 있어서).
+# - 잡을 둘로 나눈다: 개발 의존성 설치(`npm ci` — 설치 스크립트가 돈다)·빌드·테스트·npm 캐시는 OIDC 권한이 없는 verify 잡에서만.
+#   verify가 만든 tarball(npm pack)을 아티팩트로 넘기고, publish 잡은 의존성을 설치하지 않고 캐시도 쓰지 않은 채 그 tarball만 올린다.
 # - 버전을 올리는 법: `npm version <patch|minor>` → `git push --follow-tags`. 태그와 package.json version이 다르면 멈춘다.
 # - trusted publishing은 npm CLI 11.5.1 이상이 필요하다 — OIDC 권한이 있는 잡이라 버전을 고정해 설치한다(Dependabot 대상 아님, 손으로 올림).
 # - 태그 커밋이 main에 있어야 하고, 그 버전이 이미 npm에 있으면(0.1.0처럼 로컬에서 먼저 배포) 배포를 건너뛴다.
@@ -20,12 +22,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # 검사와 배포본 만들기 — OIDC 권한 없음. 개발 의존성의 설치 스크립트는 여기서만 돈다.
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write # npm trusted publishing(OIDC) + provenance
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -33,16 +37,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          registry-url: https://registry.npmjs.org
 
       - name: 태그와 package.json 버전이 같은지
+        id: version
         run: |
           version=$(node -p "require('./package.json').version")
           if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
             echo "::error::태그 ${GITHUB_REF_NAME}와 package.json version ${version}이 다릅니다"
             exit 1
           fi
-          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: 태그 커밋이 main에 있는지
         run: |
@@ -51,6 +55,63 @@ jobs:
             echo "::error::태그 ${GITHUB_REF_NAME}의 커밋이 main에 없습니다 — main에 머지된 커밋에만 태그를 다세요"
             exit 1
           fi
+
+      - run: npm ci
+
+      # 같은 버전은 다시 올릴 수 없다 — CI와 같은 검사(빌드·린트·테스트 타입 검사·테스트·생성 파일·KIS 묶음) + 공개 전 자동 검사 + 배포본 확인.
+      - name: 빌드·검사·배포본 확인(npm run verify)
+        run: npm run verify
+
+      # 검사를 통과한 dist로 tarball을 만든다 — publish 잡은 이 파일을 그대로 올린다(다시 빌드하지 않음).
+      - name: 배포 tarball 만들기
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
+          ls -l "$RUNNER_TEMP/package"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # 배포 — OIDC 권한은 이 잡에만. 저장소 코드를 실행하지 않고(checkout·npm ci·캐시 없음) verify의 tarball만 올린다.
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing(OIDC) + provenance
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+
+      - name: tarball이 태그 버전과 같은지
+        run: |
+          tarball="$RUNNER_TEMP/package/ultracat-korea-broker-api-${VERSION}.tgz"
+          count=$(find "$RUNNER_TEMP/package" -name '*.tgz' | wc -l)
+          if [ ! -f "$tarball" ] || [ "$count" -ne 1 ]; then
+            echo "::error::아티팩트에 ultracat-korea-broker-api-${VERSION}.tgz 하나만 있어야 합니다"
+            ls -l "$RUNNER_TEMP/package"
+            exit 1
+          fi
+          packed=$(tar -xzOf "$tarball" package/package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(p.name+'@'+p.version)})")
+          if [ "$packed" != "@ultracat/korea-broker-api@${VERSION}" ]; then
+            echo "::error::tarball의 package.json이 ${packed}입니다(기대: @ultracat/korea-broker-api@${VERSION})"
+            exit 1
+          fi
+          echo "TARBALL=${tarball}" >> "$GITHUB_ENV"
 
       - name: 이미 배포된 버전인지
         id: published
@@ -62,28 +123,14 @@ jobs:
             echo "already_published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - run: npm ci
-
-      - name: 빌드·린트·테스트
-        run: |
-          npm run build
-          npm run lint
-          npm run typecheck:test
-          npm test
-
-      # 같은 버전은 다시 올릴 수 없다 — 올리기 직전에 배포본을 한 번 더 확인한다.
-      - name: 공개 전 자동 검사·배포본 확인
-        run: |
-          node scripts/audit-public.cjs --auto-only
-          npm run smoke:pack -- --no-build
-
       - name: npm CLI(trusted publishing — 11.5.1 이상, 고정)
         if: steps.published.outputs.already_published != 'true'
-        run: npm install -g npm@11.21.3
+        run: npm install -g npm@11.21.3 --ignore-scripts
 
+      # tarball을 올리면 라이프사이클 스크립트(prepublishOnly의 빌드)가 돌지 않는다 — 빌드는 verify에서 끝났다.
       - name: 배포
         if: steps.published.outputs.already_published != 'true'
-        run: npm publish --provenance --access public
+        run: npm publish "$TARBALL" --provenance --access public
 
       # 배포 직후엔 레지스트리 캐시로 몇 분 늦게 보일 수 있다 — 고정 대기 대신 보일 때까지 30초 간격, 최대 10분.
       - name: 레지스트리에 보이는지 확인

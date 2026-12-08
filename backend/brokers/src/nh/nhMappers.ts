@@ -181,7 +181,7 @@ function dividendKind(summary: string): NhDividendCandidate['kind'] | null {
 
 /** 국내 배당 — 종합거래내역 입출금(`act_trd_dtl_cd=01`) 중 배당·분배 적요. 원화만.
  *  ⚠ 가정: `trd_amt`(거래금액)는 계좌에 실제로 들어온 **세후** 금액, `tax_sum`이 원천징수 세금이다(종합거래내역은
- *  예수금 변동을 적는 화면이라). 실데이터로 세전이 확인되면 여기서 세금을 빼야 한다. */
+ *  예수금 변동을 적는 내역이라). 실데이터로 세전이 확인되면 여기서 세금을 빼야 한다. */
 export function classifyNhDomesticDividends(rows: NhRow<'/common/inquiry/v1/totalTransaction', 'Output_0'>[]): NhDividendCandidate[] {
   const out: NhDividendCandidate[] = [];
   for (const r of rows) {

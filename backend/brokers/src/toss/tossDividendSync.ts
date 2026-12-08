@@ -6,14 +6,14 @@ type TossAccount = Awaited<ReturnType<typeof fetchTossAccounts>>[number];
 // 토스증권 배당 후보 — 공식 거래내역 API(`GET /api/v1/transactions`)에서 배당을 골라 낸다.
 // 계좌의 배당 기록 전체를 이 결과로 바꿔 쓰는 쪽이 있으므로, 목록이 잘리면 던진다(연속조회 상한).
 //
-// 아래 분류 규칙은 2026-11-09 사용자가 직접 입력해 온 토스 배당 수백 건을 API와 한 건씩 대조해
-// 확인한 것이다(전부 설명됨, 날짜 차이 0일):
+// 아래 분류 규칙은 독립적으로 기록한 배당 내역을 API 응답과 한 건씩 대조해 확인한 것이다
+// (2026-11-09, 전부 설명됨, 날짜 차이 0일):
 // - `DIVIDEND`: 일반 배당. 저장 금액은 세후(`netAmount`), 세금은 `tax`(배당 기록의 `amount`는 세후 기준).
 //   미국 배당은 현지 원천징수가 이미 빠진 금액이라 tax=0, amount=netAmount.
 // - **국내 ETF 분배금은 `DIVIDEND`가 아니라 `DEPOSIT`(symbol 있음, KRW)로 온다.**
 // - **종목이 붙은 USD `DEPOSIT`은 "외화세금환급"**(토스 앱 라벨로 확인 — 미국 ETF 배당의
-//   원천징수분이 이듬해 원금반환 재분류로 돌려받는 돈, 배당 회차마다 1건). 사용자 결정으로
-//   배당 기록에 넣되 메모 `외화세금환급`을 붙인다.
+//   원천징수분이 이듬해 원금반환 재분류로 돌려받는 돈, 배당 회차마다 1건). 배당 후보에
+//   넣되 메모 `외화세금환급`을 붙인다(쓰는 쪽이 메모로 가를 수 있게).
 // - **우선주 배당은 보통주 코드·보통주 ISIN으로 온다**(123455 → 123450). 저장 코드는 보유·매매한
 //   같은 회사 코드를 따른다(`tossHeldShareClass`).
 
@@ -73,13 +73,14 @@ function companyKey(symbol: string): string {
 }
 
 /**
- * Picks the symbol to store for a Toss dividend. Toss pays preferred-share dividends under the common-share code, so if exactly one symbol of the same company
- * (domestic 6-digit codes sharing the first 5 digits) appears in `positionSymbols` (held/traded), that one is used; otherwise `recordedSymbols` is tried the same way;
- * if still ambiguous (none or more than one), the API symbol is returned. Non-6-digit symbols are returned unchanged. Pure function.
+ * Picks the symbol to store for a Toss dividend. Toss pays preferred-share dividends under the common-share code, so among symbols of the same company
+ * (domestic 6-digit codes sharing the first 5 digits): if exactly one appears in `positionSymbols` (held/traded), that one is used; if more than one does,
+ * the API symbol is returned without looking at `recordedSymbols`; if none does, `recordedSymbols` is checked the same way (exactly one → that one,
+ * none or more than one → the API symbol). Non-6-digit symbols are returned unchanged. Pure function.
  *
- * 저장할 종목 코드를 고른다. 토스는 우선주 배당을 보통주 코드로 주므로, 사용자가 실제로
- *  **보유·매매한** 같은 회사 코드가 딱 하나면 그 코드를 쓴다. 보유·매매에 없으면 배당 기록에서
- *  같은 방법으로 찾고, 그래도 정할 수 없으면(없거나 둘 이상) API 코드를 그대로 쓴다.
+ * 저장할 종목 코드를 고른다. 토스는 우선주 배당을 보통주 코드로 주므로, 같은 회사 코드(국내 6자리, 앞 5자리가 같음) 가운데
+ *  **보유·매매한** 코드가 딱 하나면 그 코드를 쓴다. 보유·매매에 둘 이상이면 배당 기록은 보지 않고 API 코드를 그대로 쓴다.
+ *  보유·매매에 하나도 없을 때만 배당 기록에서 같은 방법으로 찾고(딱 하나면 그 코드), 없거나 둘 이상이면 API 코드를 그대로 쓴다.
  */
 export function tossHeldShareClass(
   apiSymbol: string,

@@ -24,5 +24,12 @@ First public release.
 - KB Securities trade history throws `KbHasMorePagesError` (`from`, `to`) when a next page exists — split the period and call again. A KB response without a result (`dataBody`) throws instead of returning an empty list
 - If only the overseas balance fails, `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (KIS, NH, Kiwoom, LS, DB)
 - If saving a token file fails, the call still succeeds — a warning is logged and the in-memory token is used for the rest of the run (no reissue)
+- LS and DB also read gateway error codes (invalid token `IGW00121`/`IGW00123`, rate limit `IGW00201`) to reissue the token or retry. LS overseas balance is also fetched to the end via continuation
+- Continuation that says "more" with an empty next key is an error (Kiwoom, LS, DB). Failures that arrive as HTTP 200 (unparseable response, business error, etc.) carry `status` 502
+- Dividend candidate functions (Kiwoom, LS, DB) all return `{ accountId, candidates }`, and the candidate types `KiwoomDividendCandidate`, `LsDividendCandidate`, `DbDividendCandidate` are exported
+- `invalidateBrokerTokens` is async (`Promise<void>`); the secret store's `remove()` may be `void | Promise<void>`
+- DB US trade ids are built from the fill's own fields (order date, order number, settlement date, quantity, price) — the same fill keeps its id across query ranges and row orders (only fully identical rows get `-2`, …)
+- The spec auto-update workflow (`spec-watch.yml`) is split into two jobs: the one that installs and runs dependencies is read-only; the one that opens the PR never runs npm and applies only a patch limited to allowed paths. The release workflow (`release.yml`) also separates the verify job from the publish (OIDC) job
+- Toss market info (warnings, indicator candles, sectors) throws instead of returning an empty list when the response shape is unexpected
 - Security policy `SECURITY.md` in the repository (private vulnerability reporting)
 - Zero runtime dependencies, Node 22 or later

@@ -8,7 +8,8 @@
 
 - **When the same continuation key comes back, they stop instead of throwing** (Toss and KIS throw) — deliberately. NH's official SDK does the same, and at NH `cts` was observed
   on the last page too, so a repeated key may be the normal end signal. Kiwoom, LS and DB haven't been checked with real keys — if real keys show that a repeat really means truncation, switch to throwing.
-  All four throw at the 200-page cap (the broker error class, `body` ''). NH, LS and DB wrap connection failures of data requests as `status` 0 errors (timeouts are not wrapped — they pass through as `FetchTimeoutError`, 2026-12-08);
+  All four throw at the 200-page cap (the broker error class, `body` ''). Kiwoom, LS and DB also throw when the flag says "more" (Y) but the next key is empty (`status` 502, 2026-12-09 —
+  there is no way to request the next page, so stopping quietly would return a truncated list). Failures the library decides on an HTTP 200 response (parse failure, business error, KB next page) carry `status` 502. NH, LS and DB wrap connection failures of data requests as `status` 0 errors (timeouts are not wrapped — they pass through as `FetchTimeoutError`, 2026-12-08);
   at Kiwoom and in LS/DB token issuance (`xingFamily.ts`), Node `fetch`'s `TypeError` and `FetchTimeoutError` pass through (NH token issuance wraps connection errors as `status` 0 but lets timeouts through).
 - **Partial results when only overseas fails**: `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (Kiwoom, NH, LS and DB). `getTradeHistory` returns a `TradeRecord[]`,
   which can't flag a partial result, so NH and DB return domestic trades only and just `console.warn` when the overseas history fails (KIS too). Kiwoom gets domestic and US from one TR (`kt00015`),
@@ -118,12 +119,13 @@ symbols (`krSymbol` — `A005930`, ISIN `KR7005930003`), account transaction his
 - **LS** (`openapi.ls-sec.co.kr:8080`, all POST, headers `tr_cd`, `tr_cont`, `tr_cont_key`, request `<TR>InBlock(1)`, response `<TR>OutBlockN`):
   holdings `t0424` (body `cts_expcode` continuation), cash and account `CSPAQ12200`, overseas `COSOQ00201` (OutBlock4 stocks, OutBlock3 foreign-currency cash per currency — the spec
   says object but the official example is an array), trades and deposits/withdrawals `CDPCQ04700` (header continuation, one year at a time). If the symbol in an overseas trade row is an ISIN, it's mapped via the overseas balance's ISIN→short code.
-  ⚠ There's no error code table, so **an `rsp_cd` starting with 0 is assumed OK** (00000, 00001, 00136, 00133 continue, 00200 no results). Overseas dividends couldn't be
+  Gateway IGW codes (reissue on invalid token, retry on call limit) are judged the same way as DB (`xingFamily.classifyXingFailure`, assuming the shared system — unverified with real keys). The overseas balance `COSOQ00201`
+  is also paged to the end with the C-series header continuation (the spec doesn't say per TR whether it pages). ⚠ There's no error code table, so **an `rsp_cd` starting with 0 is assumed OK** (00000, 00001, 00136, 00133 continue, 00200 no results). Overseas dividends couldn't be
   confirmed in this table, so only KRW dividends are fetched per account (same as KIS; dollar dividends must be checked manually). The portal's "시작하기" (getting started) example (tr_id, GET, CANO) differs from
   the spec — follow only the spec and TR guide.
 - **DB** (`openapi.dbsec.co.kr:8443`, POST, headers `cont_yn`, `cont_key`, request `{"In":{…}}`, responses `Out`, `Out1`…): domestic balance `CSPAQ03420` (⚠ no average price
   field, so purchase amount ÷ quantity), cash `CDPCQ00100`, overseas `CAZCQ00400` (Out2 stocks, Out1 per currency), domestic trades and deposits/withdrawals `CDPCQ04700` (max 12 months → one year at a time),
-  overseas trades `CAZCQ00200` (direction 2 buy, 1 sell), overseas dividends `CAZCQ01600` (**two rows, "배당금입금(외화)" (dividend deposit, foreign currency) pre-tax + "배당세출금(외화)" (dividend tax withdrawal, foreign currency) withholding tax**, paired by same date and stock
+  overseas trades `CAZCQ00200` (direction 2 buy, 1 sell; no fill sequence field, so the id is order date + order number + settlement date + quantity + price — never the position in the response), overseas dividends `CAZCQ01600` (**two rows, "배당금입금(외화)" (dividend deposit, foreign currency) pre-tax + "배당세출금(외화)" (dividend tax withdrawal, foreign currency) withholding tax**, paired by same date and stock
   to get after-tax). Success = `rsp_cd 00000`, 2679 (no results) is 0 rows, IGW00121/00123 invalid token → reissue once, IGW00201 call limit exceeded → retry. Token issuance is
   **1 per minute**, and reissuing within the validity period returns the same token (official). Both KRW and USD dividends are fetched per account. ⚠ **The portal response examples (resExample) contain values that look like
   real customer data**, so they're not kept in the repository — spec watching keeps structure only (`db.json`), and tests use made-up values.

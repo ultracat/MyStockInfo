@@ -13,9 +13,10 @@ import { noteResponse } from '../responseShape';
 // (www.nhplug.com/openapi-docs/{common,krstock,gbstock}/openapi.json, 2026-11-06 개정판 기준)과 공식 SDK
 // github.com/PLUG-OpenAPI/nhplug-sdk(nhplug/client.py·auth.py). 필드명은 전부 그 명세에서 가져왔다.
 //
-// ⚠ **실데이터로 검증하지 못했다** — 개발자에게 나무증권 계좌가 없어 키를 발급받을 수 없다(2026-11-09).
-//   요청 형식·필드는 명세 그대로이고, 응답 해석(적요 문구로 매수/매도·배당 판별, 금액이 세전/세후인지)은
-//   명세에 없는 부분이라 가정이다. 가정한 곳마다 "⚠ 가정"으로 표시해 두었다(nhMappers.ts).
+// ⚠ **응답 행 해석은 실데이터로 검증하지 못했다** — 실키로 토큰 발급·인증과 모의투자 도메인 조회가 통하는 것은 확인했지만
+//   (2026-11-09), 실제 거래·배당이 담긴 응답으로 행을 대조해 보지는 못했다. 요청 형식·필드는 명세 그대로이고,
+//   응답 해석(적요 문구로 매수/매도·배당 판별, 금액이 세전/세후인지)은 명세에 없는 부분이라 가정이다.
+//   가정한 곳마다 "⚠ 가정"으로 표시해 두었다(nhMappers.ts).
 //
 // 규약(명세 「공통 규약」):
 // - REST는 전부 `POST` + JSON `{ "Input_0": {...} }`, 응답은 `Output_0`/`Output_1` + `rsp_cd`/`rsp_msg`.
@@ -46,7 +47,7 @@ let MAX_PAGES = 200;
 export function setNhMaxPagesForTest(n: number): void {
   MAX_PAGES = n;
 }
-/** 요청 하나의 제한 시간 — SDK는 10초. 응답이 없으면 같은 키로 기다리는 화면(withCache 공유)이 전부 멈춘다. */
+/** 요청 하나의 제한 시간 — SDK는 10초. 응답이 없으면 같은 키로 기다리는 호출(withCache 공유)이 전부 멈춘다. */
 const REQUEST_TIMEOUT_MS = 15_000;
 
 // ── 공식 명세에서 생성한 요청·응답 모양(nhSpec.gen.ts, `npm run spec:types`) ─────────────────────
@@ -457,7 +458,12 @@ export function fetchNhOverseasTransactions(
   );
 }
 
-/** 입출금내역(`/common/inquiry/v1/depositWithdrawal`, HTS 8207) — 전체(01). 입금 기준 투자원금 카드용. */
+/**
+ * Returns all deposit and withdrawal rows (type 01) of an account from `from` to `to` (YYYY-MM-DD) via
+ * `/common/inquiry/v1/depositWithdrawal` (HTS 8207) — source data for deposit-based invested-principal calculations. Cached 1 hour; throws at the page cap.
+ *
+ * 입출금내역(`/common/inquiry/v1/depositWithdrawal`, HTS 8207) — 전체(01). 입금 기준 투자원금 계산의 원천 데이터.
+ */
 export function fetchNhDepositWithdrawals(
   accountNo: string,
   from: string,

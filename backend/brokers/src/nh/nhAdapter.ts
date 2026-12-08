@@ -26,7 +26,7 @@ export const nhAdapter: BrokerAdapter = {
   // 배당은 실전 계좌만 모으는 게 맞다(types.ts의 `BrokerAccount.paper`).
   async listAccounts(opts?: FetchOpts & { includePaper?: boolean }): Promise<BrokerAccount[]> {
     const accounts = await fetchNhAccounts(opts, opts?.includePaper ?? false);
-    // 실전 계좌를 앞에 — 화면은 첫 계좌를 기본으로 고른다(API는 구분을 섞어서 준다).
+    // 실전 계좌를 앞에 — 첫 계좌를 기본값으로 쓰는 쪽이 모의투자를 고르지 않게(API는 구분을 섞어서 준다).
     const ordered = [...accounts].sort((a, b) => Number(isPaperType(a.type)) - Number(isPaperType(b.type)));
     return ordered.map((a) => ({
       id: a.accountNo,

@@ -243,6 +243,25 @@ test('KIS 해외 기간별권리: 어느 코드로도 없으면 저장해 두고
   assert.equal(pathCalls(OVERSEAS_RIGHTS).length, 0);
 });
 
+test('KIS 해외 기간별권리: 저장된 코드로도 다른 코드로도 0건이면 저장된 코드를 지우지 않고, 다음 호출도 다시 조회한다', async () => {
+  // 그 기간에 배당이 없었을 뿐인 종목 — "못 찾음"으로 덮어쓰면 7일 동안 어떤 기간을 물어도 빈 배열이 된다.
+  handlers[OVERSEAS_RIGHTS] = (call) =>
+    call.query.get('PRDT_TYPE_CD') === '513'
+      ? { body: ok({ output: [{ pdno: 'KEEP', rght_type_cd: '03', acpl_bass_dt: '20261112', alct_frcr_unpr: '0.1', crcy_cd: 'USD', dfnt_yn: 'Y' }] }) }
+      : { body: { rt_cd: '0', msg_cd: 'KIER2520', msg1: '조회된 자료가 없습니다', output: [] } };
+  assert.equal((await fetchKisOverseasDividendRights('KEEP', '2026-01-01', '2026-12-31')).length, 1);
+  assert.equal(readStoredCache<Record<string, { code: string | null }>>('kis-overseas-product-types.json')!.KEEP.code, '513');
+
+  handlers[OVERSEAS_RIGHTS] = () => ({ body: { rt_cd: '0', msg_cd: 'KIER2520', msg1: '조회된 자료가 없습니다', output: [] } });
+  calls = [];
+  assert.deepEqual(await fetchKisOverseasDividendRights('KEEP', '2020-01-01', '2020-03-31'), []);
+  assert.equal(readStoredCache<Record<string, { code: string | null }>>('kis-overseas-product-types.json')!.KEEP.code, '513');
+
+  calls = [];
+  assert.deepEqual(await fetchKisOverseasDividendRights('KEEP', '2020-01-01', '2020-03-31'), []);
+  assert.equal(pathCalls(OVERSEAS_RIGHTS)[0]?.query.get('PRDT_TYPE_CD'), '513', '다음 호출도 저장된 코드로 다시 조회한다');
+});
+
 test('KIS 토큰 응답에 access_token이 없으면 KisApiError로 멈추고 저장하지 않는다', async () => {
   handlers['/oauth2/tokenP'] = () => ({ body: { error_description: '잠시 후 다시 시도하세요', error_code: 'EGW00133' } });
   await assert.rejects(kisAdapter.getPortfolio('12345678-01', { forceRefresh: true }), (err: unknown) => err instanceof KisApiError && /access_token/.test(err.message));

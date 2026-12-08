@@ -2,13 +2,13 @@ import { fetchTossAccounts, fetchTossTransactions, type TossTransaction } from '
 import { withCache } from '../responseCache';
 
 // 토스증권 계좌의 **실제 투자원금** — 거래내역(`GET /api/v1/transactions`)에서 계좌 밖과 오간 현금만 모은다.
-// 2026-11-09 실데이터 분류(공식 스펙 v1.2.28의 TransactionType + 실측):
+// 분류(공식 스펙 v1.2.28의 TransactionType + 실제 응답 관찰, 2026-11-09):
 // - 원금으로 센다: `DEPOSIT`/`WITHDRAWAL` 중 **종목·상품이 없는 것**(`assetClass === null`, 은행 이체).
 // - 원금이 아니다: 종목이 붙은 `DEPOSIT`(국내 ETF 분배금·외화세금환급 — 배당 동기화가 쓰는 것), 종목이 붙은
 //   `WITHDRAWAL`(전부 tax>0 — 분배금 등의 세금 출금으로 보임), 채권(`BOND`) 원리금·세금, `INTEREST`, `FEE`.
 // - `EXCHANGE_IN`/`EXCHANGE_OUT`(환전)은 계좌 안에서 통화만 바뀌는 것이라 원금이 아니다.
 // - `SECURITIES_TRANSFER_IN`/`OUT`(타사 이관 입고·출고, 주식배당)은 **금액이 null**이라 원금에 넣을 수 없다 —
-//   건수만 세서 화면이 "입금 기준 수익이 그만큼 부풀 수 있다"고 알린다.
+//   건수만 센다 — 쓰는 쪽은 그만큼 입금 기준 수익이 부풀 수 있음을 알 수 있다.
 // - 미결제·취소 거래는 건너뛴다(취소 거래만 목록에 남고 원거래는 빠지므로 — 배당 동기화와 같은 이유).
 
 /**

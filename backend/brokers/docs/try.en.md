@@ -176,11 +176,14 @@ configureBrokers({
 
 const adapter = getAdapter(broker);
 const accounts = await adapter.listAccounts();
-console.log(`✔ ${adapter.displayName} connected — ${accounts.length} account(s)`);
+// For KIS and DB, listAccounts doesn't call the broker (it echoes the account from the credentials) — print success only after the balance queries finish.
+const lines = [];
 for (const [i, account] of accounts.entries()) {
   const portfolio = await adapter.getPortfolio(account.id);
-  console.log(`  [${i + 1}] ${portfolio.positions.length} holding(s)${account.paper ? ' (paper trading)' : ''}`);
+  lines.push(`  [${i + 1}] ${portfolio.positions.length} holding(s)${account.paper ? ' (paper trading)' : ''}`);
 }
+console.log(`✔ ${adapter.displayName} connected — ${accounts.length} account(s)`);
+for (const line of lines) console.log(line);
 ```
 
 Run:

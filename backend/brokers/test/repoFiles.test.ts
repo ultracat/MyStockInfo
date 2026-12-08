@@ -69,3 +69,8 @@ test('.gitignore가 점검 자격증명 파일·토큰 폴더를 뺀다', () => 
   assert.match(text, /live-check\.credentials\.json/);
   assert.match(text, /\.live-check\//);
 });
+
+test('package.json이 openapi-typescript의 TypeScript peer를 프로젝트 버전으로 덮는다(단독 저장소 npm install ERESOLVE 방지)', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8'));
+  assert.deepEqual(pkg.overrides, { 'openapi-typescript': { typescript: '$typescript' } });
+});

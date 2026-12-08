@@ -100,9 +100,9 @@ export const kisAdapter: BrokerAdapter = {
 
   async listAccounts(): Promise<BrokerAccount[]> {
     // KIS's Open API has no "list my accounts" endpoint (confirmed against
-    // koreainvestment/open-trading-api) — the account number is entered
-    // directly in Settings, so we just echo it back as a single account to
-    // keep the shape the rest of the app (and frontend) already expects.
+    // koreainvestment/open-trading-api) — the account number comes in with the
+    // credentials, so we echo it back as a single account to keep the same
+    // shape as the other adapters.
     const creds = await brokerDeps().credentials.get('kis');
     if (!creds) return [];
     return [

@@ -37,10 +37,8 @@ function sweepExpired(now: number): void {
 // ask for the same key before either has resolved share one real network
 // call instead of both firing it — a plain TTL cache (above) doesn't cover
 // this, since neither call has anything to read yet. This matters because
-// React StrictMode double-invokes effects in dev: the discarded run's
-// setState is suppressed, but its request already fired before the
-// suppression can happen (see frontend/src/pages/Dashboard.tsx's comment on
-// this). Without coalescing, two near-simultaneous requests for the same
+// callers often fire the same request twice in quick succession (e.g. a UI
+// framework that double-invokes effects in development). Without coalescing, two near-simultaneous requests for the same
 // account hit the broker's API concurrently, and some brokers respond to
 // that with errors that look unrelated to rate limiting (e.g. Toss's
 // /api/v1/holdings has returned "account-not-found" on the loser of such a

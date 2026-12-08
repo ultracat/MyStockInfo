@@ -6,12 +6,9 @@ import { kiwoomAdapter } from './kiwoom/kiwoomAdapter';
 import { lsAdapter } from './ls/lsAdapter';
 import { dbAdapter } from './db/dbAdapter';
 
-// KB증권/삼성증권/미래에셋증권은 여기 안 들어간다 — API 연동을 안 하기로 했고
-// (사용자 요청), CSV로만 데이터를 관리한다(knownBrokers.ts의 `hasApiIntegration:
-// false`, db/holdingsStore.ts·db/tradesStore.ts). 진짜 API 연동이 필요한
-// 브로커만 여기 등록한다 — routes/frontend는 BrokerAdapter만 보고 짜여 있어서
-// 새 API 연동 브로커를 추가하는 것도 어댑터+registry 등록+credentialFields만
-// 채우면 된다.
+// `BrokerAdapter`를 구현한 증권사만 여기 등록한다. KB증권은 앱키가 계좌 하나에 고정돼 여러 계좌를
+// 다루는 어댑터 모양에 안 맞아 등록하지 않는다(kb/kbClient.ts를 직접 쓴다). 쓰는 쪽은 BrokerAdapter만
+// 보고 짜면 되므로, 새 증권사는 어댑터 + 여기 등록 + credentialFields로 끝난다.
 const registry: Partial<Record<ApiBrokerId, BrokerAdapter>> = {
   toss: tossAdapter,
   kis: kisAdapter,

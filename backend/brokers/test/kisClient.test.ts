@@ -137,7 +137,7 @@ test('KIS 해외 잔고가 실패해도 국내 보유는 보여준다', async ()
   assert.equal(p.positions.length, 1);
   assert.equal(p.cashBalanceUsd, null);
   assert.equal(p.totalMarketValueUsd, null);
-  assert.deepEqual(p.failedMarkets, ['US'], '부분 결과 표시 — write-through가 저장된 미국 행을 지우지 않게');
+  assert.deepEqual(p.failedMarkets, ['US'], '부분 결과 표시 — 저장하는 쪽이 미국 행을 지우지 않게');
 });
 
 test('KIS 업무 오류(rt_cd≠0)는 msg_cd를 담은 KisApiError — 라우트가 502로 바꾸는 모양', async () => {

@@ -3,9 +3,8 @@ import type { DividendSyncKind } from '../types';
 
 type TossAccount = Awaited<ReturnType<typeof fetchTossAccounts>>[number];
 
-// 토스증권 배당 동기화 — 공식 거래내역 API(`GET /api/v1/transactions`)의 배당을 **API 우선으로 로컬에 덮어쓴다**:
-// 토스 계좌의 배당 기록은 동기화할 때마다 API 내용으로 통째로 교체된다(2026-11-09 사용자 결정). 그래서
-// 토스 배당 행은 화면 수정·CSV/Sheets 가져오기 대상이 아니다(rowOwnership.ts의 `isDividendSyncOwned`).
+// 토스증권 배당 후보 — 공식 거래내역 API(`GET /api/v1/transactions`)에서 배당을 골라 낸다.
+// 계좌의 배당 기록 전체를 이 결과로 바꿔 쓰는 쪽이 있으므로, 목록이 잘리면 던진다(연속조회 상한).
 //
 // 아래 분류 규칙은 2026-11-09 사용자가 직접 입력해 온 토스 배당 수백 건을 API와 한 건씩 대조해
 // 확인한 것이다(전부 설명됨, 날짜 차이 0일):

@@ -43,8 +43,8 @@ export function isKbConfigured(): boolean {
 }
 
 // accountId는 KB API로 보내는 값이 아니라(KB가 계좌번호를 요청 파라미터로 안
-// 받음) routes/kb.ts가 "동기화 결과를 어느 로컬 accountId에 쓸지" 정하는 데만
-// 쓰는 로컬 설정값이다 — credentialFields.ts에 세 번째 필드로 등록해뒀다.
+// 받음) 쓰는 쪽이 "이 키의 결과를 어느 계좌로 볼지" 정하는 라벨이다 —
+// credentialFields.ts에 세 번째 필드로 등록해 뒀다.
 export async function getKbLinkedAccountId(): Promise<string | null> {
   const creds = await brokerDeps().credentials.get('kb');
   const accountId = creds?.accountId?.trim();
@@ -203,8 +203,8 @@ export function marketFromCurrency(currency: string): 'KR' | 'US' | null {
 // 안 맞음), 쓰는 쪽이 "지금 연결된 그 계좌 하나"를 동기화하는 용도로만 직접
 // 가져다 쓴다 — 실제로 어떤 계좌가 연결돼 있는지는 KB Open API 포털에서 앱 등록 시
 // 사용자가 정한 것이고, 이 패키지는 그 결과를 알 방법이 없다(계좌번호를 응답으로
-// 돌려주는 필드도 없음). 사용자가 Settings에서 그 계좌의 실제 accountId를 직접
-// 지정해 로컬 저장소에 동기화한다.
+// 돌려주는 필드도 없음). 그래서 이 키가 어느 계좌인지는 쓰는 쪽이 자격증명(`accountId`)으로
+// 받아 라벨로 붙인다.
 //
 // 필드 매핑 근거: kbsecurities/kb-openapi(공식) frontend/src/app/openapi-test/
 // samples.generated.json의 SSQM2952(계좌자산평가) outputSpec — is_cd/is_nm/hld_q/

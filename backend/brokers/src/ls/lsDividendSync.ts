@@ -1,6 +1,6 @@
 // LS증권 배당 동기화 — 토스·한투·NH·키움과 같은 원칙(API 우선, 그 계좌 배당 기록을 통째로 교체). 계좌 거래내역 입출금(QryTp 1) 중
 // 배당·분배 줄(원화)을 가져온다(xingFamily.classifyLedgerDividends). 해외(달러) 배당은 이 표에서 확인하지 못해 넣지 않는다 →
-// LS의 동기화 소유는 **원화 기록만**(KIS와 같음, rowOwnership.ts) — 달러 배당은 사용자가 직접 적는다.
+// LS는 **원화 배당만** API로 받는다(KIS와 같음) — 달러 배당은 계좌 기준 API에서 못 가른다.
 // ⚠ 실키 미검증 — 적요·세후 금액은 classifyLedgerDividends의 "⚠ 가정". `npm run check:ls`가 판정한다.
 import { classifyLedgerDividends } from '../xingFamily';
 import { kstToday } from '../util/kstDate';

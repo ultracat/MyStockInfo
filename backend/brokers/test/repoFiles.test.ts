@@ -74,3 +74,9 @@ test('package.json이 openapi-typescript의 TypeScript peer를 프로젝트 버�
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8'));
   assert.deepEqual(pkg.overrides, { 'openapi-typescript': { typescript: '$typescript' } });
 });
+
+test('npm 패키지에 NOTICE·CHANGELOG가 들어가고, 배포 직전에 항상 다시 빌드한다', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8'));
+  for (const f of ['dist', 'NOTICE', 'CHANGELOG.md']) assert.ok(pkg.files.includes(f), `files에 ${f}`);
+  assert.equal(pkg.scripts.prepublishOnly, 'npm run build', '낡은 dist가 배포되지 않게');
+});

@@ -40,10 +40,13 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build",
     "lint": "eslint .",
     "typecheck:test": "tsc -p tsconfig.test.json",
     "test": "tsx --test \"test/*.test.ts\"",

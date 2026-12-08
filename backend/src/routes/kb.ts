@@ -4,6 +4,7 @@ import { handleBrokerApiError } from './brokerApiError';
 import { replaceSnapshot } from '../db/holdingsStore';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
+import { fetchKbTradesSplitByMonth } from '../kbTradeHistory';
 
 export const kbRouter = Router();
 
@@ -59,7 +60,7 @@ kbRouter.post('/sync-trades', async (req, res) => {
   try {
     const resolved = await resolveAccountId(req.body);
     if ('error' in resolved) return res.status(400).json({ error: resolved.error });
-    let trades = await fetchKbTradeHistory(from, to);
+    let trades = await fetchKbTradesSplitByMonth(from, to, fetchKbTradeHistory);
 
     // KB의 체결 내역(is_nm)이 어쩌다 비어 있는 행이 있으면(실측 미검증 — 연결된
     // 계좌가 비어 있어 non-zero 응답을 아직 못 봄, kbClient.ts 주석 참고) 토스→KIS→KB

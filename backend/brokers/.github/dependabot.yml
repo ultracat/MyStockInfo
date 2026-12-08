@@ -1,0 +1,27 @@
+# 워크플로의 외부 액션은 커밋 해시로 고정한다 — 고정한 해시가 낡지 않게 Dependabot이 새 버전을 PR로 올린다.
+# npm은 개발 의존성뿐이다(런타임 의존성 0개). minor·patch는 한 PR로 묶고, 메이저는 따로 한 PR로 묶어 직접 확인한다.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    # typescript 6.1+: typescript-eslint가 `<6.1.0`만 지원한다(타입 기반 lint 규칙). 지원하면 이 줄을 지운다.
+    # @types/node 25+: 지원 범위(Node 22·24)에 맞춘다.
+    ignore:
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+      - dependency-name: '@types/node'
+        versions: ['>=25.0.0']
+    groups:
+      npm-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+      npm-major:
+        patterns: ['*']
+        update-types: [major]

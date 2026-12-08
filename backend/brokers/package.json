@@ -44,12 +44,17 @@
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "tsx --test \"test/*.test.ts\"",
+    "audit:public": "node scripts/audit-public.cjs",
     "spec:check": "node scripts/spec-watch.cjs check",
     "spec:update": "node scripts/spec-watch.cjs update",
     "spec:types": "node scripts/spec-watch.cjs types",
     "kis:verify": "node scripts/kis-verify.cjs verify",
     "kis:catalog": "node scripts/kis-verify.cjs catalog",
     "kis:types": "node scripts/kis-verify.cjs types",
+    "kis:record": "node scripts/live-check/cli.cjs kis --record",
     "check:kis": "node scripts/live-check/cli.cjs kis",
     "check:toss": "node scripts/live-check/cli.cjs toss",
     "check:nh": "node scripts/live-check/cli.cjs nh",
@@ -62,6 +67,11 @@
     "access": "public"
   },
   "devDependencies": {
-    "openapi-typescript": "^7.13.0"
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "openapi-typescript": "^7.13.0",
+    "tsx": "^4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

@@ -1,0 +1,72 @@
+# npm 배포 — `v*` 태그를 push하면 테스트 → npm publish(trusted publishing, provenance) → 레지스트리에 보일 때까지 확인.
+# - 장기 npm 토큰을 쓰지 않는다: npmjs.com 패키지 설정의 trusted publisher(저장소 ultracat/korea-broker-api, 워크플로 release.yml)가
+#   이 잡의 OIDC 토큰(id-token: write)을 받아 배포를 허락한다. 첫 버전(0.1.0)만 소유자가 로컬에서 직접 배포했다(trusted publisher는
+#   패키지가 npm에 있어야 등록할 수 있어서).
+# - 버전을 올리는 법: `npm version <patch|minor>` → `git push --follow-tags`. 태그와 package.json version이 다르면 멈춘다.
+# - trusted publishing은 npm CLI 11.5.1 이상이 필요해서 최신 npm으로 올려 쓴다.
+# - 외부 액션은 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing(OIDC) + provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: 태그와 package.json 버전이 같은지
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::태그 ${GITHUB_REF_NAME}와 package.json version ${version}이 다릅니다"
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: 빌드·린트·테스트
+        run: |
+          npm run build
+          npm run lint
+          npm run typecheck:test
+          npm test
+
+      - name: npm CLI 최신으로(trusted publishing)
+        run: npm install -g npm@latest
+
+      - name: 배포
+        run: npm publish --provenance --access public
+
+      # 배포 직후엔 레지스트리 캐시로 몇 분 늦게 보일 수 있다 — 고정 대기 대신 보일 때까지 30초 간격, 최대 10분.
+      - name: 레지스트리에 보이는지 확인
+        run: |
+          for i in $(seq 1 20); do
+            if [ "$(npm view "@ultracat/korea-broker-api@${VERSION}" version 2>/dev/null)" = "${VERSION}" ]; then
+              echo "npm에 보임: @ultracat/korea-broker-api@${VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::10분이 지나도 npm에 @ultracat/korea-broker-api@${VERSION}이 보이지 않습니다"
+          exit 1

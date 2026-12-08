@@ -67,3 +67,22 @@ test('키움 배당 동기화: 그 계좌 키움 배당을 API 내용으로 교�
   assert.deepEqual(kw.map((d) => [d.accountId, d.symbol, d.amount, d.tax]), [[ACCT_NO, '005930', 846, 154]]);
   assert.ok(apiCalls('kt00015').every((c) => c.body?.tp === '6'));
 });
+
+test('키움 배당 동기화: 조회 시작일(2015-01-01)보다 이른 기록은 API가 보지 않은 기간이라 지우지 않는다', async () => {
+  kt00015 = (call) => ({
+    trst_ovrl_trde_prps_array:
+      call.body?.tp === '6' && call.body?.strt_dt === '20260101'
+        ? [{ trde_dt: '20260415', stk_cd: 'A005930', stk_nm: '가짜전자', rmrk_nm: '배당금입금', crnc_cd: 'KRW', exct_amt: '000000000000846', incm_resi_tax: '000000000000154' }]
+        : [],
+    return_code: 0,
+  });
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'dividends.json'),
+    JSON.stringify([
+      { id: 'ancient', broker: 'kiwoom', accountId: ACCT_NO, symbol: '000660', name: '오래된기록', currency: 'KRW', amount: 1, tax: 0, paidDate: '2014-12-31', memo: null },
+    ])
+  );
+  const r = await syncKiwoomDividends();
+  assert.deepEqual([r.added, r.removed], [1, 0]);
+  assert.ok(listDividends().some((d) => d.id === 'ancient'));
+});

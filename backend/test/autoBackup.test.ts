@@ -35,3 +35,13 @@ test('자동 백업 복원: 형식이 다른 이름(경로 조작)은 읽지 않
   assert.throws(() => readAutoBackup('../credentials.json'));
   assert.throws(() => readAutoBackup('auto-20260101-000000.zip/../../x'));
 });
+
+test('자동 백업: 복원 직전 백업은 따로 최근 3개만 — 하루 백업 7개를 밀어내지 않는다', async () => {
+  const dir = getBackupDir();
+  for (let i = 1; i <= 7; i++) fs.writeFileSync(path.join(dir, `auto-2026010${i}-000000.zip`), 'x');
+  for (let i = 1; i <= 4; i++) fs.writeFileSync(path.join(dir, `auto-2026020${i}-000000-before-restore.zip`), 'x');
+  await createAutoBackup('before-restore');
+  const all = listAutoBackups();
+  assert.equal(all.filter((e) => !e.beforeRestore).length, 7, '하루 백업 7개는 그대로');
+  assert.equal(all.filter((e) => e.beforeRestore).length, 3, '복원 직전 백업은 최근 3개');
+});

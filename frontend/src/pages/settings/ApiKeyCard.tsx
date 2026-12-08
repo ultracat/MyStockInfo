@@ -64,6 +64,8 @@ export function ApiKeyCard({
       {/* 키링 없는 Linux 등에서는 서버가 저장을 거부한다(backend secureStorage.ts) —
           입력부터 하고 나서 실패하지 않게 미리 이유와 해결 방법을 보여준다. */}
       {secureStorage && !secureStorage.available && <p className="notice text-critical">{secureStorage.message}</p>}
+      {/* 키 파일이 손상돼 격리되면 서버는 "키 없음"으로 계속한다 — 연동이 갑자기 풀린 이유와 할 일을 알린다. 다시 저장하면 사라진다. */}
+      {secureStorage?.credentialsResetNotice && <p className="notice text-critical">{secureStorage.credentialsResetNotice}</p>}
       {secureStorage && (secureStorage.insecureBrokers.length > 0 || secureStorage.insecureGoogle) && (
         <p className="notice text-critical">
           다음 연동 정보가 평문이거나 안전하지 않은 방식으로 저장돼 있습니다:{' '}

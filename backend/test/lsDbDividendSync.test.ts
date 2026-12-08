@@ -1,6 +1,8 @@
-import { resetDataDir } from './setup';
+import { DATA_DIR, resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
 import { syncLsDividends } from '../src/dividendSync/ls';
 import { syncDbDividends } from '../src/dividendSync/db';
@@ -87,4 +89,40 @@ test('DB: 해외 배당은 입금(세전)·세출금(원천세) 두 줄을 같�
   assert.equal(r.total, 2);
   const recs = listDividends().filter((d) => d.broker === 'db').map((d) => [d.symbol, d.currency, d.amount, d.accountId]).sort();
   assert.deepEqual(recs, [['005930', 'KRW', 2000, '123-45-678901'], ['T', 'USD', 8.5, '123-45-678901']]);
+});
+
+// 조회 시작일(SYNC_SINCE = 2015-01-01)보다 이른 기록은 API가 보지 않은 기간이라 교체로 지우지 않는다 — 그 뒤 기록은 API 내용으로 바뀐다.
+const seedOld = (broker: 'ls' | 'db') =>
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'dividends.json'),
+    JSON.stringify([
+      { id: 'ancient', broker, accountId: null, symbol: '000660', name: '오래된기록', currency: 'KRW', amount: 1, tax: 0, paidDate: '2014-12-31', memo: null },
+      { id: 'stale', broker, accountId: null, symbol: '000660', name: '교체될기록', currency: 'KRW', amount: 1, tax: 0, paidDate: '2020-01-01', memo: null },
+    ])
+  );
+
+test('LS: 조회 시작일(2015-01-01)보다 이른 기록은 지우지 않는다', async () => {
+  seedOld('ls');
+  // API가 0건이면 아예 지우지 않으므로(replaceSyncedDividends) 한 건은 돌려준다
+  const rows = [ledgerRow({ SmryNm: '배당금입금', IsuNo: 'KR7005930003', IsuNm: '가짜전자', MnyDvdAmt: 1000, TrdAmt: 1000, TaxSumAmt: 154, AdjstAmt: 846 })];
+  handlers['/stock/accno#CDPCQ04700'] = (c) => {
+    const i = c.body.CDPCQ04700InBlock1;
+    return { body: { CDPCQ04700OutBlock3: inRange(rows, i.QrySrtDt, i.QryEndDt), rsp_cd: '00000' } };
+  };
+  const r = await syncLsDividends();
+  assert.deepEqual([r.added, r.removed], [1, 1]);
+  const ls = listDividends().filter((d) => d.broker === 'ls');
+  assert.ok(ls.some((d) => d.id === 'ancient'), '2015년 이전 기록은 남는다');
+  assert.ok(!ls.some((d) => d.id === 'stale'), '조회 범위 안의 기록은 API 내용으로 바뀐다');
+});
+
+test('DB: 조회 시작일(2015-01-01)보다 이른 기록은 지우지 않는다', async () => {
+  seedOld('db');
+  const kr = [ledgerRow({ SmryNm: '배당금입금', IsuNo: 'A005930', IsuNm: '가짜전자', TrdAmt: 2000, AdjstAmt: 2000, MnyDvdAmt: 2000 })];
+  handlers['/api/v1/trading/kr-stock/inquiry/trading-history'] = (c) => ({ body: { rsp_cd: '00000', Out1: inRange(kr, c.body.In.QrySrtDt, c.body.In.QryEndDt) } });
+  const r = await syncDbDividends();
+  assert.deepEqual([r.added, r.removed], [1, 1]);
+  const db = listDividends().filter((d) => d.broker === 'db');
+  assert.ok(db.some((d) => d.id === 'ancient'), '2015년 이전 기록은 남는다');
+  assert.ok(!db.some((d) => d.id === 'stale'), '조회 범위 안의 기록은 API 내용으로 바뀐다');
 });

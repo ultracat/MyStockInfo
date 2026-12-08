@@ -7,7 +7,17 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Next version (unreleased)
 
-- Development: the brokerage integration code (`backend/brokers/`) is now a separate public npm package, **`@ultracat/korea-broker-api`** (MIT, repo ultracat/korea-broker-api). The app builds the same source as a workspace, and the two repos sync both ways with `git subtree` (`npm run brokers:sync-status|push|pull`). App behavior is unchanged.
+- **KB Securities trade sync**: when the trades in the period span more than one page, they're fetched again month by month (and day by day for a month that still does) — if a single day still spans more than one page, it shows an error instead of saving a truncated list. A response without a body is treated as an error instead of an empty list.
+- **Korea Investment & Securities domestic balance**: when holdings don't all come back at once, the rest is fetched to the end via continuation queries (before, only the first batch could show up).
+- **Kiwoom US balance**: if only the US balance lookup fails, that market's previous records are kept (same as other brokerages).
+- **Toss trade history**: it no longer stops silently at 50 pages — it fetches up to 200 pages, and beyond that shows an error instead of saving part of it.
+- **LS overseas balance**: fetched to the end even when split across pages (if the next-page info is broken, it shows an error instead of a partial list). LS token-expiry and rate-limit detection now matches DB Securities.
+- **CSV holdings import**: rows that fail to import no longer delete that stock's existing holdings (if another row for the same stock was read, it replaces them).
+- **Dividend sync**: dividend records older than the period the brokerage API covers are no longer deleted. When an NH account returns zero results, its saved dividend records are kept.
+- **Backup restore**: the "before restore" automatic backup is created only after the backup file is validated, and it no longer pushes out the daily automatic backups.
+  Backup files with abnormal encryption parameters are rejected. A damaged API key file no longer stops the app, automatic backups or restore — the damaged file is set aside and Settings shows a notice; re-enter your keys or restore a password-protected backup.
+- **Token file save failures**: if an issued token can't be saved to a file, the session no longer breaks — the token keeps being used for the current run.
+- Development: the brokerage integration code (`backend/brokers/`) is now a separate public npm package, **`@ultracat/korea-broker-api`** (MIT, repo ultracat/korea-broker-api). The app builds the same source as a workspace, and the two repos sync both ways with `git subtree` (`npm run brokers:sync-status|push|pull`).
 - Development: releases now pass a brokerage-package gate first (`npm run brokers:release-check`) — the source matches the library's main, that version is published on npm, and the source build matches the published package.
 - Development: the live-server check logic moved into the package, so it can also run on its own from the package repo (`check:*` is unchanged).
 

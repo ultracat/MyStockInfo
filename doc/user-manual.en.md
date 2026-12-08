@@ -736,6 +736,8 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 
 - **API keys, brokerage access tokens, the Korea Eximbank exchange rate API key, and the Google OAuth client and connection** are encrypted with the OS keychain (macOS Keychain, Windows Data Protection (DPAPI), Linux keyring).
   On Linux without a keyring, the app refuses to save keys rather than leave them in plain text, and doesn't write access tokens to disk (they're fetched again when you restart the app).
+- If the saved API key file is damaged and can't be read, the app moves it aside in the data folder and keeps running with no keys.
+  A red notice then appears in **Settings → Register API key** — enter your brokerage API keys again (the notice disappears once you save; if you don't use API keys, delete or move the file with `corrupt` in its name out of the data folder to clear it).
 - The data folder holding **holdings, trades and dividend records** is set so that only your account on this PC can read and write it.
 - The app's screens load nothing except the app's own files and the MyStock backend on this PC. External links open in your browser.
 - In the installed app, developer tools don't open, and if it's started with remote debugging options (`--remote-debugging-port`, etc.) it quits immediately —
@@ -772,6 +774,7 @@ If a brokerage server **doesn't respond within 15 seconds**, you see "…the ser
 |---|---|---|
 | Toss Securities | Holdings and account queries fail (IP not allowed) | Register this PC's public IP in **Settings > Open API > Allowed IP management** in the Toss Securities WTS. If your IP changes, as with home internet, register it again each time it changes. |
 | Kiwoom Securities | Queries fail with error code **8010** (different from the IP the token was issued to) or a message about the IP | Add this PC's IP in **Account APP Key management** in the Kiwoom OpenAPI portal (you can register several). If your IP changes, the app fetches a new token automatically, but it keeps failing if the IP isn't in the portal. Error codes **8001 and 8002** mean the app key or secret key is wrong, so save them again in Settings. ⚠ The Kiwoom connection hasn't been confirmed with a real account yet, so if you get an error not listed here, please let us know. |
+| KB Securities | Trade sync fails with an error saying there's more than one page | When the trades in the period span more than one page, the app automatically fetches them again month by month, and day by day for a month that still does. Only in the rare case where a single day's trades still span more than one page does it show this error instead of saving a truncated list — there's nothing more to do in the app, so please report it as a GitHub issue. |
 | NH | You receive a **security notification** (access token issued) from NH | This is normal. NH sends a notification every time a new access token is issued. MyStock stores the token for 24 hours and reuses it, so you usually get about one a day. Changing the app key triggers one more as a new token is fetched. If you get a notification when you weren't using the app, reissue your app key in the NH portal. |
 
 > You can find this PC's public IP by searching "what is my IP" in a browser.

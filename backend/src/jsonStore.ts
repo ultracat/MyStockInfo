@@ -72,12 +72,12 @@ function compactTimestamp(d: Date): string {
 
 /** 임시 파일에 쓰고 디스크까지 내린(fsync) 뒤 rename — 쓰는 도중 전원이 나가도 원본이나 새 내용 중 하나만 남는다.
  *  writeFileSync만으로는 rename이 먼저 디스크에 반영되고 내용은 아직 캐시에 있는 경우 0바이트 파일이 남을 수 있다. */
-function writeFileDurably(filePath: string, content: string): void {
+export function writeFileDurably(filePath: string, content: string | Buffer): void {
   const tmpPath = `${filePath}.tmp`;
   // 소유자만 읽고 쓰게(0600) — 임시 파일의 권한이 rename 뒤 그대로 남는다. 폴더도 0700(paths.ts).
   const fd = fs.openSync(tmpPath, 'w', 0o600);
   try {
-    const buf = Buffer.from(content, 'utf-8');
+    const buf = typeof content === 'string' ? Buffer.from(content, 'utf-8') : content;
     let off = 0;
     while (off < buf.length) off += fs.writeSync(fd, buf, off, buf.length - off);
     fs.fsyncSync(fd);

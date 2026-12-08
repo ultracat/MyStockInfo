@@ -2,7 +2,7 @@ import { readJson, resetDataDir } from './setup';
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { importHoldingsRecords } from '../src/routes/holdingsStore';
-import { listHoldings, replaceSnapshot } from '../src/db/holdingsStore';
+import { listHoldings, replaceHoldingsFromImport, replaceSnapshot } from '../src/db/holdingsStore';
 import { cacheStockName } from '../src/db/stockNames';
 import type { StoredHolding } from '../src/db/holdingsStore';
 
@@ -98,4 +98,48 @@ test('CSV 가져오기(부분 병합)는 실패 행만 빼고 나머지를 반�
   assert.equal(result.added, 1);
   assert.equal(result.failed.length, 1);
   assert.equal(listHoldings({ broker: 'samsung' }).length, 1); // 다른 계좌는 그대로
+});
+
+test('CSV 가져오기: 실패한 행의 종목은 기존 저장 행을 지우지 않는다', async () => {
+  // S1에 이미 저장된 999999(예전엔 이름이 풀렸던 종목)·005930이 있다
+  replaceHoldingsFromImport([
+    { ...row('samsung', 'S1', '005930'), name: '삼성전자' } as never,
+    { ...row('samsung', 'S1', '999999'), name: '예전종목' } as never,
+    { ...row('samsung', 'S1', '123456'), name: '형식오류종목' } as never,
+  ]);
+
+  const result = await importHoldingsRecords([
+    row('samsung', 'S1', '000660'),
+    row('samsung', 'S1', '999999'), // 종목명 조회 실패
+    { ...row('samsung', 'S1', '123456'), quantity: 'abc' }, // 형식 오류
+  ]);
+
+  assert.equal(result.added, 1);
+  assert.deepEqual(result.failed.map((f) => f.row), [2, 3]);
+  const s1 = listHoldings({ broker: 'samsung', accountId: 'S1' });
+  // 005930은 CSV에 없으니 교체로 지워지고, 실패한 999999·123456은 기존 행이 남는다
+  assert.deepEqual(s1.map((h) => h.symbol).sort(), ['000660', '123456', '999999']);
+  assert.equal(s1.find((h) => h.symbol === '999999')?.name, '예전종목');
+});
+
+test('CSV 가져오기: 같은 종목의 행 중 일부만 실패하면 기존 행을 남기지 않는다(이중 집계 방지)', async () => {
+  // IRP 개인·회사 부담분처럼 한 종목이 두 행으로 나뉜 계좌 — 기존에 두 행이 저장돼 있다
+  replaceHoldingsFromImport([
+    { ...row('samsung', 'S1', '005930'), name: '삼성전자', memo: '개인' } as never,
+    { ...row('samsung', 'S1', '005930'), name: '삼성전자', memo: '회사' } as never,
+  ]);
+
+  const result = await importHoldingsRecords([
+    { ...row('samsung', 'S1', '005930'), quantity: 3, memo: '개인' },
+    { ...row('samsung', 'S1', '005930'), quantity: 'abc', memo: '회사' }, // 형식 오류
+  ]);
+
+  assert.equal(result.added, 1);
+  assert.deepEqual(result.failed.map((f) => f.row), [2]);
+  const s1 = listHoldings({ broker: 'samsung', accountId: 'S1' });
+  // 이번 가져오기에서 성공한 행이 있는 종목은 새 행으로 교체된다 — 기존 두 행 + 새 행이 쌓이면 수량이 세 번 잡힌다
+  assert.deepEqual(
+    s1.map((h) => [h.symbol, h.quantity]),
+    [['005930', 3]]
+  );
 });

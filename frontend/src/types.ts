@@ -228,6 +228,8 @@ export interface SecureStorageStatus {
   /** 평문이거나 약한 키로 저장돼 있을 수 있는 자격증명 — 해제 후 다시 입력해야 안전. */
   insecureBrokers: BrokerId[];
   insecureGoogle: boolean;
+  /** API 키 파일이 손상돼 격리됐고 지금 저장된 키가 없으면 다시 입력하라는 안내(backend credentials.ts). 아니면 null. */
+  credentialsResetNotice: string | null;
 }
 
 export interface ExchangeRate {

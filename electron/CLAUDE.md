@@ -26,7 +26,7 @@ whenever a file in this folder is read, so it holds only a summary and pitfalls 
 
 ### Ports are not fixed
 
-(2026-11-09) For the backend, `findFreeBackendPort()` picks a free port among 20 starting at 4317 and passes it to the renderer in the URL hash (`#token=…&port=…`);
+(2026-11-09) The backend listens on `127.0.0.1` only. For the backend, `findFreeBackendPort()` picks a free port among 20 starting at 4317 and passes it to the renderer in the URL hash (`#token=…&port=…`);
 for dev Vite, `scripts/dev.cjs` picks one starting at 5173 and passes it as `MYSTOCK_VITE_PORT` to both Vite and Electron. The dev origin is added to CORS via `extraOrigins`.
 ⚠ Giving Vite only `strictPort: false` still leaves Electron opening 5173 (someone else's app). ⚠ The free-port check must cover **both** 127.0.0.1 and **::1**.
 Full text: [Main process](notes/메인-프로세스.md).

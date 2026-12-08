@@ -4,7 +4,7 @@ import { handleBrokerApiError } from './brokerApiError';
 import { replaceSnapshot } from '../db/holdingsStore';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
-import { fetchKbTradesSplitByMonth } from '../kbTradeHistory';
+import { fetchKbTradesSplitByMonth, validateKbDateRange } from '../kbTradeHistory';
 
 export const kbRouter = Router();
 
@@ -52,9 +52,9 @@ kbRouter.post('/sync-trades', async (req, res) => {
     return res.status(409).json({ error: 'KB증권 API 키가 설정되지 않았습니다.' });
   }
   const { from, to } = req.body as { from?: unknown; to?: unknown };
-  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  if (typeof from !== 'string' || !DATE_RE.test(from) || typeof to !== 'string' || !DATE_RE.test(to)) {
-    return res.status(400).json({ error: 'from/to(YYYY-MM-DD)가 필요합니다.' });
+  const invalid = validateKbDateRange(from, to);
+  if (invalid || typeof from !== 'string' || typeof to !== 'string') {
+    return res.status(400).json({ error: invalid ?? 'from/to(YYYY-MM-DD)가 필요합니다.' });
   }
 
   try {

@@ -30,6 +30,8 @@ distributed under both licenses, you must agree to the [CLA (CLA.md)](CLA.md) be
 - **Do not put personal information such as real account numbers, amounts, holdings or API keys in code, docs, example values or screenshots.**
   Use fake values for examples, such as `123-45-678901`.
 - Brokerage APIs are implemented from their official documentation. Don't guess field names or behavior.
+- `backend/brokers/` is the brokerage integration library [@ultracat/korea-broker-api](https://github.com/ultracat/korea-broker-api) under the **MIT license**
+  ([backend/brokers/LICENSE](backend/brokers/LICENSE)) — send contributions to that folder to the library repository (ultracat/korea-broker-api), not here.
 - If you bring in someone else's code or material, state its source and license in the PR. Licenses that cannot be used together with AGPL-3.0 cannot be accepted.
 
 ## Documentation languages

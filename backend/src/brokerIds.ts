@@ -18,7 +18,12 @@ export function getBrokerAdapter(broker: string): BrokerAdapter {
   return getAdapter(broker);
 }
 
-/** 자격증명을 바꾸거나 지울 때 접속 토큰·응답 캐시를 버린다 — CSV 전용 증권사는 지울 게 없어 아무것도 안 한다. */
+/** 자격증명을 바꾸거나 지울 때 접속 토큰·응답 캐시를 버린다 — CSV 전용 증권사는 지울 게 없어 아무것도 안 한다.
+ *  메모리 토큰·응답 캐시는 invalidateBrokerTokens 안에서 동기로 먼저 버려지고(첫 await 전), 앱의 토큰 저장소 remove()는
+ *  동기라 파일 삭제도 이 호출 안에서 끝난다. 그 삭제가 실패해도 자격증명 저장은 막지 않고 경고만 남긴다. */
 export function invalidateTokensFor(broker: BrokerId): void {
-  if (isApiBrokerId(broker)) invalidateBrokerTokens(broker);
+  if (!isApiBrokerId(broker)) return;
+  invalidateBrokerTokens(broker).catch((err: unknown) => {
+    console.warn(`[credentials] ${broker} 토큰 파일 삭제 실패:`, err instanceof Error ? err.message : err);
+  });
 }

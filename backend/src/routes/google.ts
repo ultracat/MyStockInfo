@@ -10,6 +10,7 @@ import * as store from '../google/store';
 import * as oauth from '../google/oauth';
 import * as sheetsSync from '../google/sheetsSync';
 import { SHEET_DATA_TYPES, type SheetDataType } from '../google/sheetSchemas';
+import { redactText } from '@ultracat/korea-broker-api/util';
 
 export const googleRouter = Router();
 
@@ -112,7 +113,7 @@ googleRouter.post('/sync/:dataType/export', async (req, res) => {
   try {
     res.json(await sheetsSync.exportDataType(dataType));
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.' });
+    res.status(500).json({ error: redactText(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.') });
   }
 });
 
@@ -122,6 +123,6 @@ googleRouter.post('/sync/:dataType/import', async (req, res) => {
   try {
     res.json(await sheetsSync.importDataType(dataType));
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.' });
+    res.status(500).json({ error: redactText(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.') });
   }
 });

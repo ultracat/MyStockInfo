@@ -20,9 +20,9 @@ export async function fetchTossExchangeRate(
       // rate is a decimal-formatted STRING per the schema ("1380.5"), not a
       // JSON number — checking `typeof data.rate !== 'number'` here always
       // failed against a real response, so this call silently threw on
-      // every live use. Dashboard.tsx swallows that failure (live rate is
-      // a nice-to-have, falls back to the manual rate), which is why it
-      // went unnoticed rather than surfacing as an error.
+      // every live use. The caller swallowed that failure (live rate was
+      // a nice-to-have with a manual fallback), which is why it went
+      // unnoticed rather than surfacing as an error.
       if (!data || typeof data !== 'object' || typeof data.rate !== 'string') {
         console.error('[toss] Unexpected /api/v1/exchange-rate response shape:', shapeForLog(raw));
         throw new Error(

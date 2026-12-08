@@ -8,7 +8,7 @@ import { KIS_LIVE_FIELDS } from '../src/kis/kisSpec.gen';
 
 useMemoryBrokers();
 
-// KIS API 검증 묶음(scripts/kis-verify.cjs, backend/notes/검증-명세감시-테스트.md "KIS API 검증 묶음")의 순수 부분 — 응답 모양 추출(값을 남기지 않음),
+// KIS API 검증 묶음(scripts/kis-verify.cjs, notes/명세감시.md)의 순수 부분 — 응답 모양 추출(값을 남기지 않음),
 // 기록과의 차이 경고, 공식 예제 파일 해석. 실제 응답 기록·최신 예제 비교는 `npm run kis:record`·`kis:verify`(네트워크)가 한다.
 
 const requireCjs = createRequire(__filename);

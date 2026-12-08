@@ -64,7 +64,7 @@ const resetters = new Map<ApiBrokerId, Set<() => void>>();
 
 /**
  * 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과를 버리고 토큰 파일을 지운다.
- * CSV 전용 증권사 id는 받지 않는다(지울 게 없다) — 쓰는 쪽이 `isApiBrokerId`로 걸러 부른다.
+ * API 증권사 id(`ApiBrokerId`)만 받는다 — 쓰는 쪽이 다른 id를 쓴다면 걸러서 부른다.
  */
 export function invalidateBrokerTokens(broker: ApiBrokerId): void {
   for (const reset of resetters.get(broker) ?? []) reset();

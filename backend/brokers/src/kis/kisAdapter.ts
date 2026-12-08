@@ -44,9 +44,9 @@ function num(value: unknown): number {
 }
 
 /** 국내 체결의 저장 id — `주문일자-주문번호`. KIS 주문번호(odno)는 **영업일마다 새로 매겨져** 날짜가 다른 체결끼리
- *  같은 번호가 나온다 — 예전처럼 odno만 쓰면 trades.json의 upsert 키((broker, accountId, id))가 겹쳐 다른 날 체결이
- *  서로를 덮어썼다. 해외 체결은 처음부터 `ovrs-주문일자-주문번호`(kisOverseas.ts)라 같은 꼴로 맞춘다. 예전 odno만인
- *  저장 행은 db/tradesStore.ts의 `migrateKisDomesticTradeIds`가 한 번 옮긴다. */
+ *  같은 번호가 나온다 — 예전처럼 odno만 쓰면 (broker, accountId, id)로 저장하는 쪽에서 다른 날 체결이
+ *  서로를 덮어썼다. 해외 체결은 처음부터 `ovrs-주문일자-주문번호`(kisOverseas.ts)라 같은 꼴로 맞춘다. 예전(odno만) id로
+ *  저장해 둔 쓰는 쪽은 한 번 옮겨야 한다(0.1.0 이전 이야기). */
 export function kisDomesticTradeId(orderDate: string, odno: string): string {
   return `${orderDate}-${odno}`;
 }

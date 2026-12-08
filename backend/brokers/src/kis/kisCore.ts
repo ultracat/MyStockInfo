@@ -42,7 +42,7 @@ export const kisLimiter = new RateLimiter({ tps: 4 }, 'KIS');
 
 // 주식일별주문체결조회(inquire-daily-ccld)는 실측 결과 inquire-balance와 같은 4건/초
 // 페이싱으로도 EGW00201(초당 거래건수 초과)에 훨씬 잘 걸린다(위 kisLimiter 주석,
-// backend/notes/증권사-어댑터.md 참고) — 토큰/잔고조회와 한 페이싱을 공유하면 이 TR 하나 때문에
+// notes/공통-토스-KIS.md 참고) — 토큰/잔고조회와 한 페이싱을 공유하면 이 TR 하나 때문에
 // 계정 전체가 더 자주 걸리므로, 토스 클라이언트가 TR/엔드포인트 그룹별로 별도
 // RateLimiter를 두는 것(rateLimitGroups.ts)과 같은 방식으로 이 TR 전용 인스턴스를
 // 분리해 더 보수적으로(1건/초) 페이싱한다. 페이지네이션(최대 50페이지) + "3개월
@@ -211,7 +211,7 @@ export async function kisGet<T extends KisTrId>(
       // 그래서 이 판단은 res.ok 여부보다 먼저 한다 — 그래야 500으로 온
       // rate-limit 에러도 재시도/penalizeUntil을 타고, res.ok 체크가 먼저면 이
       // 분기에 닿기도 전에 곧장 throw돼서 재시도 로직 자체가 무력화된다(실제로
-      // 그렇게 프론트까지 에러가 새어나간 걸 확인하고 고쳤다).
+      // 그렇게 쓰는 쪽까지 에러가 새어나간 걸 확인하고 고쳤다).
       //  - EGW00201 ("초당 거래건수를 초과하였습니다", no "원장" mention):
       //    OUR OWN per-account quota — slow down every future call through
       //    this limiter, not just retry this one, since our steady-state

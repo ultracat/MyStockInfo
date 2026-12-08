@@ -2,7 +2,7 @@
 import { withCache } from '../responseCache';
 import { tossFetch } from './tossCore';
 // ---- 시장 정보(계좌 무관, 토큰만 필요) — 공식 스펙 v1.2.28 확인 2026-11-09. 응답은 문자열 그대로 두고
-//      쓰는 쪽(src/marketInsights.ts)이 필요한 것만 숫자로 바꾼다.
+//      쓰는 쪽이 필요한 것만 숫자로 바꾼다.
 
 /** 장 운영 정보(`GET /api/v1/market-calendar/{KR|US}`, `MARKET_INFO`) — 전일/당일/익일 3영업일, 세션별
  *  시작·종료 시각(KST ISO). 휴장 세션은 null. KR은 `integrated`(KRX+NXT 통합) 아래에 세션이 있다. */

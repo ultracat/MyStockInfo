@@ -323,12 +323,11 @@ export async function fetchKisTradeHistory(
  * 국내주식 현재가 시세(`inquire-price`, TR `FHKST01010100`, 공식 예제
  * examples_llm/domestic_stock/inquire_price/inquire_price.py 확인, checked
  * 2026-08-17) — `inquire-balance`처럼 계좌 보유종목이 아니라 임의 종목코드의
- * 공개 시세를 조회하는 API라 CANO가 필요 없다. 보유종목 CSV 가져오기에서
- * 토스 미연동일 때의 현재가 대체 조회로 쓴다(`stockNameResolver.ts`의
- * `resolveStockPrices`). **해외주식은 지원 안 함** — KIS의 해외 현재가
+ * 공개 시세를 조회하는 API라 CANO가 필요 없다. 계좌 밖 종목의 현재가를
+ * 채울 때 쓸 수 있다. **해외주식은 지원 안 함** — KIS의 해외 현재가
  * API(`/uapi/overseas-price/v1/quotations/price`)는 거래소코드(EXCD, 예:
- * NAS/NYS)가 필수인데 이 패키지는 그 정보를 안 받고 있어서(CSV에 통화만 있고
- * 거래소는 없음) 임의로 추측해 넣지 않는다 — 국내(KR) 6자리 종목코드만 지원.
+ * NAS/NYS)가 필수인데 이 함수는 종목코드만 받아서
+ * 거래소를 임의로 추측해 넣지 않는다 — 국내(KR) 6자리 종목코드만 지원.
  * `output`(단수) 키를 쓰는 TR이라 `output1`이 아니라 `output`을 읽는다(위
  * `KisEnvelope` 주석 참고).
  */
@@ -377,8 +376,8 @@ export async function fetchKisDomesticBasePrice(symbol: string, opts: FetchOpts 
  * chk_search_stock_info.py의 COLUMN_MAPPING 확인, checked 2026-08-17) — 종목코드로
  * 종목명(`prdt_name`)을 조회하는 마스터데이터 API(계좌 무관). `inquire-price`의
  * `output`엔 종목명이 없어서(`bstp_kor_isnm`은 업종명이지 종목명이 아님) 이 TR이
- * 따로 필요했다. `stockNameResolver.ts`의 `resolveStockNames`가 토스 미연동/조회
- * 실패 시 대체 조회로 쓴다(토스 → KIS → KB 순서 중 2번째). **국내(KR) 6자리
+ * 따로 필요했다. 다른 증권사 종목명 조회가 실패했을 때의 대체 조회로 쓸 수
+ * 있다. **국내(KR) 6자리
  * 종목코드만 지원**(`PRDT_TYPE_CD: '300'` = 주식/ETF/ETN/ELW) — 해외 종목은 이
  * TR로 조회 안 함(`fetchKisDomesticPrice`와 같은 이유).
  */

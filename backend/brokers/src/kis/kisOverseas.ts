@@ -176,7 +176,7 @@ export async function fetchKisOverseasPeriodProfit(from: string, to: string): Pr
   return rows;
 }
 
-// --- 해외주식 배당 일정(다가오는 배당, upcomingDividends.ts) ---
+// --- 해외주식 배당 일정(다가오는 배당) ---
 
 /** 해외주식 권리종합(`HHDFS78330900`, `overseas-price/v1/quotations/rights-by-ice`, 공식 예제
  *  `examples_llm/overseas_stock/rights_by_ice` 확인, 2026-11-16 실측) 한 행 — ICE 제공 권리 일정. **발표된 미래 배당이

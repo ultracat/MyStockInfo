@@ -28,7 +28,7 @@ export interface CashFlowSummary {
   /** 달러 입출금을 그 거래의 환율로 원화 환산한 순입금(KRW 순입금 + USD 순입금×환율). 환율 없는 달러 거래가 있으면 null. */
   netPrincipalKrw: number | null;
   byYear: CashFlowYear[];
-  /** 월별 순입금(원화 환산, 입금 + / 출금 −) — 입금 기준 연환산 수익률(XIRR, 화면 calc/xirr.ts)용. 환율 없는 달러 거래는 빠진다. */
+  /** 월별 순입금(원화 환산, 입금 + / 출금 −) — 입금 기준 연환산 수익률(XIRR) 계산용. 환율 없는 달러 거래는 빠진다. */
   byMonth: Array<{ month: string; netKrw: number }>;
   transferIn: number;
   transferOut: number;

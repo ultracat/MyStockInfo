@@ -51,7 +51,11 @@ const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
 export async function fetchWithTimeout(input: string | URL, init: FetchWithTimeoutInit = {}): Promise<Response> {
   const { timeoutMs = defaultTimeoutMs, label = '외부', ...rest } = init;
-  const timeout = AbortSignal.timeout(timeoutMs);
+  // AbortSignal.timeout()은 타이머가 unref라, 응답 없는 요청 하나만 남은 프로세스는 시간 초과 전에 끝나 버린다(오류 없이).
+  // 보통 setTimeout으로 루프를 붙잡고, 끝나면 반드시 지운다(정상 응답 뒤 제한 시간만큼 프로세스를 잡아 두지 않게).
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException('제한 시간 초과', 'TimeoutError')), timeoutMs);
+  const timeout = controller.signal;
   const callerSignal = rest.signal ?? undefined;
   const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
   try {
@@ -65,5 +69,7 @@ export async function fetchWithTimeout(input: string | URL, init: FetchWithTimeo
   } catch (err) {
     if (timeout.aborted && !callerSignal?.aborted) throw new FetchTimeoutError(label, timeoutMs);
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }

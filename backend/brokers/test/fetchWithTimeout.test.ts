@@ -1,6 +1,8 @@
 import { resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { isBrokerApiError } from '../src';
 import { FetchTimeoutError, fetchWithTimeout, setDefaultFetchTimeoutForTest } from '../src/util';
 import { tossFetch } from '../src/toss/tossClient';
@@ -98,4 +100,17 @@ test('토스 요청이 응답 없이 멈추면 제한 시간 뒤 실패하고, �
   assert.match(err.message, /^토스증권 서버가 .*시간 초과/);
   assert.ok(isBrokerApiError(err));
   assert.equal(err.status, 0);
+});
+
+test('다른 할 일이 없는 프로세스에서도 멈춘 요청은 시간 초과 오류로 끝난다(제한 시간 타이머가 이벤트 루프를 붙잡는다)', () => {
+  // AbortSignal.timeout()의 타이머는 unref라, 응답 없는 요청 하나만 남으면 Node가 시간 초과 전에 그냥 끝나 버린다(Node 22 CI에서 드러남).
+  const mod = path.join(__dirname, '..', 'src', 'util', 'fetchWithTimeout.ts');
+  const script = `
+    globalThis.fetch = (_u, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+    const { fetchWithTimeout, FetchTimeoutError } = require(${JSON.stringify(mod)});
+    fetchWithTimeout('https://example.invalid/', { timeoutMs: 50 })
+      .then(() => console.log('resolved'), (e) => console.log(e instanceof FetchTimeoutError ? 'timeout' : 'other:' + e.name));
+  `;
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '-e', script], { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(r.stdout.trim(), 'timeout', r.stderr);
 });

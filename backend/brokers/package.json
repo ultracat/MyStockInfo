@@ -43,9 +43,18 @@
     "dist"
   ],
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json"
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "spec:check": "node scripts/spec-watch.cjs check",
+    "spec:update": "node scripts/spec-watch.cjs update",
+    "spec:types": "node scripts/spec-watch.cjs types",
+    "kis:verify": "node scripts/kis-verify.cjs verify",
+    "kis:catalog": "node scripts/kis-verify.cjs catalog",
+    "kis:types": "node scripts/kis-verify.cjs types"
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
   }
 }

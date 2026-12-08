@@ -1,6 +1,6 @@
 // 증권사 응답 모양(공통) — **값은 버리고** 블록마다 필드 이름과 값의 형태만 남긴다(2026-11-17, KIS용으로 만든 것을 전 증권사로).
 //   1) 실서버 점검의 `--record`(npm run kis:record / check:toss|nh|kb|kiwoom -- --record)가 실제 응답을 모아
-//      backend/brokers/spec/snapshots/<증권사>-live.json에 기록한다(scripts/lib/live-check.cjs의 recordShapes).
+//      spec/snapshots/<증권사>-live.json에 기록한다(scripts/lib/live-check.cjs의 recordShapes).
 //   2) 앱이 평소 조회할 때 그 기록(liveFields.gen.ts)과 비교해, 기록에 있던 필드가 빠지면 로그 파일에 한 번 경고한다.
 // 블록 이름은 본문 안의 경로다: 최상위 글자 값들은 `$`, `output1`(KIS), `result`·`result.items`(토스), `Output_1`(NH),
 // `acnt_evlt_remn_indv_tot`(키움), `dataBody`·`dataBody.Record1`(KB). 배열은 원소들을 합친 한 블록이다.

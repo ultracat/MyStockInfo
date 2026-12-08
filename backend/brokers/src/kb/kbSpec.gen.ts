@@ -1,5 +1,5 @@
-// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run spec:types`가 backend/brokers/spec/snapshots/kb.json에서 만든다.
-// 증권사 공식 명세 중 MyStock이 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).
+// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run spec:types`가 spec/snapshots/kb.json에서 만든다.
+// 증권사 공식 명세 중 이 패키지가 쓰는 엔드포인트의 구조만 담았다(scripts/spec-watch.cjs).
 /* eslint-disable */
 // 기준: kbsecurities/kb-openapi 공개 명세(계좌 TR은 고정 커밋 159480c) + 실제 응답 기록(kb-live.json, 있으면).
 

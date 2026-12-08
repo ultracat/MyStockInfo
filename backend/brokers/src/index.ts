@@ -1,5 +1,5 @@
 // 증권사 모듈의 공개 입구 — 앱(backend/src·electron/src)은 이 파일(`brokers/src`)과 `brokers/src/util`로만 가져온다.
-// 내부 파일을 직접 가져오면 린트(eslint.config.mjs `no-restricted-imports`)가 오류로 막는다 — backend/brokers/CLAUDE.md.
+// 내부 파일을 직접 가져오면 린트(eslint.config.mjs `no-restricted-imports`)가 오류로 막는다 — 패키지 루트 CLAUDE.md.
 // 내보내는 범위는 앱이 실제로 쓰는 것에서 시작한다(넓히는 건 필요할 때).
 export * from './types';
 export * from './errors';

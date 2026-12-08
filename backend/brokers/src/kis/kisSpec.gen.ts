@@ -1,5 +1,5 @@
-// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run kis:types`가 backend/brokers/spec/kis-catalog.json(공식 예제 f098dc7)과
-// backend/brokers/spec/snapshots/kis-live.json(실제 응답 기록 2026-11-19)에서 만든다(scripts/kis-verify.cjs).
+// ⚠ 자동 생성 파일 — 직접 고치지 말 것. `npm run kis:types`가 spec/kis-catalog.json(공식 예제 f098dc7)과
+// spec/snapshots/kis-live.json(실제 응답 기록 2026-11-19)에서 만든다(scripts/kis-verify.cjs).
 // 값은 KIS가 전부 문자열로 준다. 실측한 블록의 필드는 필수, 실측 전 블록은 공식 예제 목록이라 선택.
 /* eslint-disable */
 

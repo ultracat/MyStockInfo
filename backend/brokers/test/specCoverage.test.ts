@@ -52,7 +52,7 @@ test('키움: 코드가 부르는 API ID가 전부 감시 목록에 있다', () 
 });
 
 test('KIS: 코드가 부르는 TR이 감시 목록과 같다', () => {
-  const { trIdsInCode } = createRequire(__filename)(path.join(__dirname, '..', '..', '..', 'scripts', 'kis-verify.cjs'));
+  const { trIdsInCode } = createRequire(__filename)(path.join(__dirname, '..', 'scripts', 'kis-verify.cjs'));
   assert.deepEqual(trIdsInCode(), [...watch.kis.trIds].sort());
 });
 

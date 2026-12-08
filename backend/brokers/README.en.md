@@ -70,7 +70,7 @@ console.log(portfolio.positions.length);
 
 - The credential fields each broker needs are in `CREDENTIAL_FIELDS[broker]` (you can build an input form from it).
 - Per-broker functions are available two ways: as a namespace (`import { toss } from …` → `toss.fetchTossPrices`) or by their plain names (`fetchTossPrices`).
-- A second entry point, `@ultracat/korea-broker-api/util`, provides Korean dates (`kstToday` and friends), log redaction (`redactText`, `shapeForLog`) and `fetchWithTimeout`.
+- A second entry point, `@ultracat/korea-broker-api/util`, provides Korean dates (`kstToday`, `kstMonthsAgo` and friends), log redaction (`redactText`, `shapeForLog`) and `fetchWithTimeout`.
 - Any other deep path (`…/dist/…`) is blocked by `exports`.
 
 ### Token stores
@@ -92,12 +92,17 @@ console.log(portfolio.positions.length);
   - KIS limits **token issuance to once per minute** (`EGW00133`) and asks you not to reissue tokens (valid for about 24 hours) often — always use a persistent token store.
   - NH Investment & Securities **sends the account holder a security notification every time a new token is issued**.
   - Kiwoom rejects requests that come from a different IP than the one the token was issued to (register your IP in the portal).
-- **Rate limits** differ by broker and API (1 to 20 requests per second); requests are queued internally, and rate-limit responses are backed off and retried. Brokers that report their limits in response headers (Toss) are followed accordingly.
-- Query results are cached briefly (5 seconds by default; 30 seconds for account lists, holdings, cash balances and exchange rates — longer for things that rarely change, such as instrument info). Pass `{ forceRefresh: true }` to fetch fresh data.
-- When pagination hits the page cap (200), it **throws an error** (for Toss and KIS, also when the same cursor comes back) — it never returns a truncated list as if it were complete.
-  **KB Securities trade history currently fetches only the first page** (pagination not implemented).
+  - DB Securities limits **token issuance to once per minute** (per its official guide — not yet confirmed with real keys). Reissuing within the validity period returns the same token.
+- **Rate limits** differ by broker and API (1 to 20 requests per second); requests are queued internally, and rate-limit responses are backed off and retried. For brokers that report limits in response headers (Toss), those values are used.
+- Query results are cached briefly — 5 seconds by default; 30 seconds for holdings, cash balances and exchange rates; account lists 30 seconds to 1 hour depending on the broker (NH 10 minutes, Kiwoom 1 hour). Some quote and extra lookups use their own durations.
+  Pass `{ forceRefresh: true }` to fetch fresh data.
+- When pagination hits the page cap (200), it **throws an error** (Toss, KIS, NH, Kiwoom, LS, DB) — it never returns a truncated list as if it were complete.
+  If the same cursor comes back, Toss and KIS throw, while NH, Kiwoom, LS and DB stop there.
+  **KB Securities trade history fetches a single page and throws if a next page exists** (pagination not implemented — query a shorter period). Ledger rows that aren't trades (deposits, withdrawals, etc.) are skipped.
+- **Strings the library returns are in Korean** — adapter `displayName`, `CREDENTIAL_FIELDS[].label`, `BrokerCredentialsMissingError.label`/`fields`, error messages and log lines.
+  For an English UI, build your own text from the `broker` ids and the field `key`s ([developer guide](docs/usage.en.md#returned-text-is-in-korean)).
 - Toss amount fields are strings in the raw API, but this library returns them as numbers. Dividend amounts are **after tax**, and `tax` is the withholding tax.
-- **Test-only exports**: `resetBrokersConfigForTest` and `setNhMaxPagesForTest` exist for tests and are **outside the semver guarantee**.
+- **Test-only exports**: `resetBrokersConfigForTest`, `setNhMaxPagesForTest` and `setDefaultFetchTimeoutForTest` (`/util`) exist for tests and are **outside the semver guarantee**.
 - While on 0.x, a minor version may contain breaking changes — see [CHANGELOG.en.md](CHANGELOG.en.md).
 - The **`@ultracat/source`** export condition in `package.json` is for development setups that use this repository's source directly as a workspace (the npm package ships no source, so it has no effect there).
   Regular users don't need to care about it.

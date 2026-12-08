@@ -64,7 +64,7 @@ The source of truth for the field definitions is `src/credentialFields.ts` (`CRE
 
 #### Sample output
 
-The tool's messages are in Korean. Roughly: a note that KIS limits token issuance to once per minute and reuses the stored token (valid ~24h); "KIS connected — 1 account"; the masked account with product code; holdings count, market value and cash (masked); a hint to use `--show`; where the token is stored and how to delete it (`npm run try -- forget`); and a pointer to the usage guide.
+The tool's messages are in Korean. Roughly: a note that KIS limits token issuance to once per minute and reuses the stored token (valid ~24h); "KIS connected — 1 account"; the masked account with product code; holdings count, market value and cash (masked); a hint to use `--show`; the absolute path where the token is stored and how to delete it (`npm run try -- forget`); and a link to the usage guide (with the English version noted).
 
 ```
 ℹ 한국투자증권은 접근 토큰 발급이 1분에 1회로 제한됩니다 — 받은 토큰(약 24시간 유효)은 저장해 두고 다시 씁니다.
@@ -73,10 +73,12 @@ The tool's messages are in Korean. Roughly: a note that KIS limits token issuanc
       보유 종목 3개 · 평가금액 ••• · 예수금 •••
   (계좌번호·금액·종목은 가렸습니다 — 보려면 --show)
 
-토큰은 ~/.korea-broker-api/tokens에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: npm run try -- forget
-앱에 붙이는 법: docs/usage.md
+토큰은 /Users/you/.korea-broker-api/tokens에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: npm run try -- forget
+앱에 붙이는 법: https://github.com/ultracat/korea-broker-api/blob/main/docs/usage.md (English: docs/usage.en.md)
 ```
 
+"Connected" is printed only after the balance query for every account has succeeded (for KIS and DB Securities the account list just echoes the account from the credentials, so it alone doesn't prove the connection works).
+The token folder is shown as an absolute path under your home folder (the one above is an example).
 Account numbers, amounts, quantities and stocks are **masked by default** (for screen sharing, screenshots and issue attachments). Add `--show` only when checking them yourself.
 
 #### Options
@@ -86,7 +88,7 @@ Account numbers, amounts, quantities and stocks are **masked by default** (for s
 | `--show` | Show account numbers and amounts unmasked, and list the first 5 holdings with their stocks and quantities |
 | `--yes` | Skip the Toss Securities confirmation prompt (needed when not running in a terminal) |
 | `--dir <folder>` | Folder to store tokens in (default `~/.korea-broker-api`, environment variable `KBA_HOME`) |
-| `forget` | `npm run try -- forget` — deletes the stored tokens and encryption key |
+| `forget` | `npm run try -- forget` — deletes the stored tokens, cache and encryption key (`tokens/`, `cache/`, `token.key`) |
 
 ### 4. Token caveats
 
@@ -113,6 +115,8 @@ Long digit runs (account numbers, etc.) in error messages are masked. When attac
 ## Option B. Try it directly with the npm package
 
 Without cloning the repository, test with **the same published package** you'd install in your app. The "Token caveats" above still apply.
+Strings the library returns are in Korean — `adapter.displayName`, the `CREDENTIAL_FIELDS` labels and error messages — so the script below prints those parts in Korean
+(for an English UI, build your own text from the broker ids and field keys — see [usage.en.md](usage.en.md#returned-text-is-in-korean)).
 
 ```bash
 mkdir kba-try && cd kba-try
@@ -132,6 +136,7 @@ const broker = /** @type {any} */ (process.argv[2] ?? 'kis');
 const envName = (/** @type {string} */ key) => `KBA_${broker.toUpperCase()}_${key.toUpperCase()}`;
 
 // The required values are in CREDENTIAL_FIELDS — read them from environment variables KBA_<broker>_<field>.
+// Note: f.label and adapter.displayName are Korean strings, so those parts print in Korean.
 /** @type {Record<string, string>} */
 const creds = {};
 const missing = [];

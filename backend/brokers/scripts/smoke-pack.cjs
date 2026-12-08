@@ -69,6 +69,12 @@ function main() {
     const bad = packedFileProblems(info.files.map((f) => f.path));
     if (bad.length) problems.push(`패키지에 들어가면 안 되는 파일: ${bad.join(', ')}`);
     else step(`✔ ① 패키지 파일 ${info.files.length}개 — dist·공개 문서뿐`);
+    // JS에는 주석이 없고(removeComments), 타입 선언에는 JSDoc 설명이 남아야 한다(편집기 도움말 — 선언은 따로 빌드).
+    const dtsDocs = (fs.readFileSync(path.join(ROOT, 'dist', 'types.d.ts'), 'utf8').match(/\/\*\*/g) || []).length;
+    const jsDocs = (fs.readFileSync(path.join(ROOT, 'dist', 'tokenManager.js'), 'utf8').match(/\/\*\*|^\s*\/\//gm) || []).length;
+    if (dtsDocs === 0) problems.push('dist/types.d.ts에 JSDoc 설명이 없다(선언 파일도 주석이 지워졌다)');
+    else if (jsDocs > 0) problems.push('dist/*.js에 주석이 남아 있다(removeComments)');
+    else step(`✔ ① 타입 선언에 JSDoc ${dtsDocs}개, JS에는 주석 없음`);
 
     const proj = path.join(tmp, 'project');
     fs.mkdirSync(proj);

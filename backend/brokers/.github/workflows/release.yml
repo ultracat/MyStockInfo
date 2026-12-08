@@ -3,7 +3,8 @@
 #   이 잡의 OIDC 토큰(id-token: write)을 받아 배포를 허락한다. 첫 버전(0.1.0)만 소유자가 로컬에서 직접 배포했다(trusted publisher는
 #   패키지가 npm에 있어야 등록할 수 있어서).
 # - 버전을 올리는 법: `npm version <patch|minor>` → `git push --follow-tags`. 태그와 package.json version이 다르면 멈춘다.
-# - trusted publishing은 npm CLI 11.5.1 이상이 필요해서 최신 npm으로 올려 쓴다.
+# - trusted publishing은 npm CLI 11.5.1 이상이 필요하다 — OIDC 권한이 있는 잡이라 버전을 고정해 설치한다(Dependabot 대상 아님, 손으로 올림).
+# - 태그 커밋이 main에 있어야 하고, 그 버전이 이미 npm에 있으면(0.1.0처럼 로컬에서 먼저 배포) 배포를 건너뛴다.
 # - 외부 액션은 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다).
 name: Release
 
@@ -43,6 +44,24 @@ jobs:
           fi
           echo "VERSION=${version}" >> "$GITHUB_ENV"
 
+      - name: 태그 커밋이 main에 있는지
+        run: |
+          git fetch --no-tags --depth=200 origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::태그 ${GITHUB_REF_NAME}의 커밋이 main에 없습니다 — main에 머지된 커밋에만 태그를 다세요"
+            exit 1
+          fi
+
+      - name: 이미 배포된 버전인지
+        id: published
+        run: |
+          if [ "$(npm view "@ultracat/korea-broker-api@${VERSION}" version 2>/dev/null)" = "${VERSION}" ]; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "이미 npm에 있음: @ultracat/korea-broker-api@${VERSION} — 배포를 건너뜁니다" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - run: npm ci
 
       - name: 빌드·린트·테스트
@@ -58,10 +77,12 @@ jobs:
           node scripts/audit-public.cjs --auto-only
           npm run smoke:pack -- --no-build
 
-      - name: npm CLI 최신으로(trusted publishing)
-        run: npm install -g npm@latest
+      - name: npm CLI(trusted publishing — 11.5.1 이상, 고정)
+        if: steps.published.outputs.already_published != 'true'
+        run: npm install -g npm@11.21.3
 
       - name: 배포
+        if: steps.published.outputs.already_published != 'true'
         run: npm publish --provenance --access public
 
       # 배포 직후엔 레지스트리 캐시로 몇 분 늦게 보일 수 있다 — 고정 대기 대신 보일 때까지 30초 간격, 최대 10분.

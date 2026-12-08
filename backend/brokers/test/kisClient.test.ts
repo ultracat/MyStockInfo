@@ -242,3 +242,19 @@ test('KIS 해외 기간별권리: 어느 코드로도 없으면 저장해 두고
   assert.deepEqual(await fetchKisOverseasDividendRights('TSLA', '2025-10-12', '2027-03-16'), []);
   assert.equal(pathCalls(OVERSEAS_RIGHTS).length, 0);
 });
+
+test('KIS 토큰 응답에 access_token이 없으면 KisApiError로 멈추고 저장하지 않는다', async () => {
+  handlers['/oauth2/tokenP'] = () => ({ body: { error_description: '잠시 후 다시 시도하세요', error_code: 'EGW00133' } });
+  await assert.rejects(kisAdapter.getPortfolio('12345678-01', { forceRefresh: true }), (err: unknown) => err instanceof KisApiError && /access_token/.test(err.message));
+  assert.equal(readStoredSecret('kis-token.json'), null);
+});
+
+
+test('KIS 토큰 만료가 HTTP 200 + msg_cd EGW00123으로 오면(공식 예제 legacy/rest) 한 번만 다시 받아 재시도한다', async () => {
+  handlers[BALANCE] = (_call, nth) =>
+    nth === 1 ? { body: { rt_cd: '1', msg_cd: 'EGW00123', msg1: '기간이 만료된 token 입니다.' } } : defaultHandlers()[BALANCE](_call, nth);
+  await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
+  const tokens = calls.filter((c) => c.path === '/oauth2/tokenP').length;
+  assert.equal(tokens, 2, '처음 + 만료 뒤 재발급');
+  assert.equal(calls.filter((c) => c.path === BALANCE).length, 2);
+});

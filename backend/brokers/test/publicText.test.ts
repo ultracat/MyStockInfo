@@ -7,7 +7,7 @@ import path from 'node:path';
 // 특정 앱의 파일·흐름을 가리키지 않고, 지난 사고 경위는 적지 않는다(증권사 동작의 이유는 남긴다).
 const PKG = path.join(__dirname, '..');
 // 쓰는 쪽(앱)의 파일·화면 이름: Settings(.tsx)·routes/·rowOwnership·write-through·frontend(KB 공식 저장소 경로 frontend/src/app/openapi-test는 출처라 허용).
-const BANNED = /MyStock|backend\/src|brokerSetup|live-check\.cjs|dividendSync|유출|Settings|routes\/|rowOwnership|write-through|stockNameResolver|resolveStock|marketInsights|tradesStore|holdingsStore|upcomingDividends|exchangeRateResolver|sheetsSync|Google Sheets|CSV 가져오기|CSV 전용|CSV의|backend\/notes|trades\.json|PrincipalCard|calc\/xirr|프론트|\.tsx\b|백엔드|대시보드|Dashboard|Electron(?!ics)|수출입은행|eximbank|Google|설치본|4317|SecretJsonStore|setCredentialFields|frontend(?!\/src\/app\/openapi-test)/;
+const BANNED = /MyStock|backend\/src|brokerSetup|live-check\.cjs|dividendSync|유출|Settings|routes\/|rowOwnership|write-through|stockNameResolver|resolveStock|marketInsights|tradesStore|holdingsStore|upcomingDividends|exchangeRateResolver|sheetsSync|Google Sheets|CSV 가져오기|CSV 전용|CSV의|backend\/notes|trades\.json|PrincipalCard|calc\/xirr|프론트|\.tsx\b|백엔드|대시보드|Dashboard|Electron(?!ics)|관심종목|this app\b|이 앱|앱이 |화면 카드|수출입은행|eximbank|Google|설치본|4317|SecretJsonStore|setCredentialFields|frontend(?!\/src\/app\/openapi-test)/;
 
 function walk(dir: string, ext = /\.ts$/): string[] {
   if (!fs.existsSync(dir)) return [];

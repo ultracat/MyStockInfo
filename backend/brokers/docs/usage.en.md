@@ -10,6 +10,7 @@ To check your own keys before wiring it in, see [try.en.md](try.en.md).
 - [BrokerAdapter — common queries across brokers](#brokeradapter--common-queries-across-brokers)
 - [KB Securities](#kb-securities)
 - [Broker-specific functions](#broker-specific-functions)
+- [Returned text is in Korean](#returned-text-is-in-korean)
 - [Error handling](#error-handling)
 - [Caching and refetching](#caching-and-refetching)
 - [Constraints you must know](#constraints-you-must-know)
@@ -130,17 +131,23 @@ const b = await fetchKisDomesticPrice('005930');      // plain name (broker pref
 
 To see which functions exist, use editor autocompletion (`toss.`, `kis.`, …) or the `.d.ts` files. They include each function's parameter and return types.
 
+## Returned text is in Korean
+
+Strings the library returns are in Korean: the adapter's `displayName`, `CREDENTIAL_FIELDS[].label`, `BrokerCredentialsMissingError.label`/`fields`,
+error messages, and log lines. For an English UI, build your own text from the `broker` ids (`'toss'`, `'kis'`, …) and the field `key`s in `CREDENTIAL_FIELDS`
+(for example, map `'kis'` to "Korea Investment & Securities" and `appKey` to "App key" in your own code) — as the example below does.
+
 ## Error handling
 
 | Error | When | What to do |
 |---|---|---|
 | `BrokersNotConfiguredError` | Called before `configureBrokers` | Configure first at startup |
-| `BrokerCredentialsMissingError` | No credentials for that broker — `broker`, `label`, `fields` | Ask the user to enter keys (build the message yourself from these values) |
+| `BrokerCredentialsMissingError` | No credentials for that broker — `broker`, `label`, `fields` | Ask the user to enter keys — build the message yourself (`label` and `fields` are Korean; for English use `broker` and the `CREDENTIAL_FIELDS` keys) |
 | `FetchTimeoutError` (`/util`) | No response within the time limit — `status` is 0 | Retry later. It also matches `isBrokerApiError`, so check `isFetchTimeoutError(err)` **first** |
 | Broker API error | The broker returned an error response — `status`, `body` (the class is not exported) | Detect with `isBrokerApiError(err)` |
 
 ```ts
-import { getAdapter, isBrokerApiError, BrokerCredentialsMissingError } from '@ultracat/korea-broker-api';
+import { CREDENTIAL_FIELDS, getAdapter, isBrokerApiError, BrokerCredentialsMissingError } from '@ultracat/korea-broker-api';
 import { isFetchTimeoutError, redactText } from '@ultracat/korea-broker-api/util';
 
 declare function showMessage(text: string): void; // your app's message function
@@ -148,8 +155,11 @@ declare function showMessage(text: string): void; // your app's message function
 try {
   await getAdapter('toss').listAccounts();
 } catch (err) {
-  if (err instanceof BrokerCredentialsMissingError) showMessage(`Enter your ${err.label} keys (${err.fields})`);
-  else if (isFetchTimeoutError(err)) showMessage('The broker is responding slowly. Please try again shortly.');
+  if (err instanceof BrokerCredentialsMissingError) {
+    // err.label and err.fields are Korean — use the broker id and field keys instead
+    const keys = CREDENTIAL_FIELDS[err.broker].map((f) => f.key).join(', ');
+    showMessage(`Enter your credentials for "${err.broker}" (${keys})`);
+  } else if (isFetchTimeoutError(err)) showMessage('The broker is responding slowly. Please try again shortly.');
   else if (isBrokerApiError(err)) console.error(err.status, redactText(err.body)); // redact — the body may contain account numbers
   else throw err;
 }
@@ -159,20 +169,23 @@ When logging broker response bodies, **redact them with `redactText` / `shapeFor
 
 ## Caching and refetching
 
-Query results are cached briefly (5 seconds by default; 30 seconds for account lists, holdings, cash balance and exchange rates; longer for rarely changing data such as stock info) — even if several screens make the same query, the broker is called only once.
+Query results are cached briefly — 5 seconds by default; 30 seconds for holdings, cash balance and exchange rates; account lists 30 seconds to 1 hour depending on the broker (NH 10 minutes, Kiwoom 1 hour). Some quote and extra lookups use their own durations.
+Even if several screens make the same query, the broker is called only once.
 To fetch fresh data, pass `{ forceRefresh: true }` (`getPortfolio(id, { forceRefresh: true })`).
 
 ## Constraints you must know
 
 - **`configureBrokers` is process-global.** You cannot use two accounts of the same broker at once in one process, and if two copies of the package end up installed (duplicate dependencies), the configuration is split between them.
 - **Token rules** (broker policies) — keep the token store persistent.
-  - Toss Securities: one valid token per account — using the same account concurrently with another program disconnects each other. Toss tokens are not stored, so a new one is fetched each time the process starts.
+  - Toss Securities: one valid token per account — using the same account concurrently with another program makes the two revoke each other's tokens. Toss tokens are not stored, so a new one is fetched each time the process starts.
   - Korea Investment & Securities: token issuance is limited to once per minute (`EGW00133`), and tokens are valid for about 24 hours — KIS asks you not to reissue often, so don't clear the store or change its location.
   - NH Investment & Securities: the account holder gets a security notification every time a new token is issued.
-  - Kiwoom Securities: only from IPs registered in the portal.
+  - Kiwoom Securities: tokens are issued and requests accepted only from IPs registered in the portal.
+  - DB Securities: token issuance is limited to once per minute (per its official guide — not yet confirmed with real keys), and reissuing within the validity period returns the same token.
 - **Rate limits** are queued internally by the library, which backs off and retries on rate-limit responses. Using the same key from multiple processes splits this throttling, so avoid it.
-- If continuation queries hit the page limit (200), the library **throws** (for Toss Securities and KIS, also when the same cursor comes back) — it never returns a truncated list as if it were a normal result.
-  **KB Securities trade history currently fetches only the first page** (continuation queries not implemented).
+- If continuation queries hit the page limit (200), the library **throws** (Toss, KIS, NH, Kiwoom, LS, DB) — it never returns a truncated list as if it were a normal result.
+  If the same cursor comes back, Toss and KIS throw, while NH, Kiwoom, LS and DB stop there.
+  **KB Securities trade history fetches a single page and throws if a next page exists** (continuation not implemented — query a shorter period). Ledger rows that aren't trades (deposits, withdrawals, etc.) are skipped.
 - Dividend source amounts are **after tax**; `tax` is the withheld tax.
 - During 0.x, a minor version may mean breaking changes — check [CHANGELOG.en.md](../CHANGELOG.en.md) when upgrading.
 
@@ -196,13 +209,14 @@ configureBrokers({
 // To clear the configuration between tests: resetBrokersConfigForTest()
 ```
 
-`resetBrokersConfigForTest` and `setNhMaxPagesForTest` are for tests only and are **outside the semver guarantee**.
+`resetBrokersConfigForTest`, `setNhMaxPagesForTest` and `setDefaultFetchTimeoutForTest` (`/util`, changes the default request time limit) are for tests only and are **outside the semver guarantee**.
 
 ## /util — dates, log redaction, timed requests
 
 ```ts
-import { kstToday, redactText, shapeForLog, fetchWithTimeout } from '@ultracat/korea-broker-api/util';
+import { kstToday, kstMonthsAgo, redactText, shapeForLog, fetchWithTimeout } from '@ultracat/korea-broker-api/util';
 kstToday();                 // 'YYYY-MM-DD' — the Korean date regardless of the server time zone
+kstMonthsAgo(3);            // 'YYYY-MM' — 3 months ago by the Korean date (0 = this month)
 redactText('account 12345678901'); // string with long digit runs masked
 shapeForLog(response);      // shape only (keys and types), no values — for inspecting response structure in logs
 await fetchWithTimeout(url, { timeoutMs: 10_000, label: 'price lookup' }); // FetchTimeoutError on timeout

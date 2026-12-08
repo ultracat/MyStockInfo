@@ -50,7 +50,7 @@ export function clearTestCredentials(broker: ApiBrokerId): void {
   invalidateBrokerTokens(broker);
 }
 
-/** 메모리 비밀 저장소(토큰 파일)의 값 — 없으면 null. 봉투 형식 검사는 backend/test/brokerStorage.test.ts가 맡는다. */
+/** 메모리 비밀 저장소(토큰 파일)의 값 — 없으면 null. 봉투 형식 검사는 쓰는 쪽 테스트가 맡는다. */
 export function readStoredSecret<T>(fileName: string): T | null {
   return (secrets.get(fileName) as T | undefined) ?? null;
 }

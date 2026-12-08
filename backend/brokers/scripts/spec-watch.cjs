@@ -219,7 +219,7 @@ async function buildKis() {
 }
 
 // ── KB: 공개 명세에서 계좌 TR이 빠졌다 → 마지막 공개본을 고정 기준으로 ────────────────────────
-// kbsecurities/kb-openapi의 samples.generated.json은 2026-09-14 커밋("불필요 sample 삭제")으로 97 → 31종이 되며 계좌 TR
+// kbsecurities/kb-openapi의 samples.generated.json은 2026-09-14 커밋("불필요 sample 삭제")으로 93 → 31종이 되며 계좌 TR
 // (SSQM2952 보유·SWQA2301 거래내역)이 빠졌다(남은 건 "투자정보"뿐). 그래서 **고정 기준 커밋(watch.json kb.pinnedCommit, 그 직전
 // 공개본)**에서 구조를 읽고, 지금 공개본에 그 TR이 있으면 그쪽을 쓴다. 지금 공개본에 다시 나타나거나 바뀌면 주간 점검이 알린다.
 // 명세는 한 줄 목록이다 — `grid_cnt1` 뒤의 필드가 반복 줄(dataBody.Record1)이고 앞은 dataBody 요약이다(SSQM2952에 같은 이름
@@ -382,7 +382,7 @@ function genKbTypes(snapshotFile, outFile) {
   fs.writeFileSync(outFile, out);
 }
 
-/** 실제 응답 기록(snapshots/<증권사>-live.json) → 앱이 응답 모양 변화를 볼 때 쓰는 블록별 필드(responseShape.ts). */
+/** 실제 응답 기록(snapshots/<증권사>-live.json) → 쓰는 쪽이 응답 모양 변화를 볼 때 쓰는 블록별 필드(responseShape.ts). */
 function genLiveFields(outFile) {
   const all = {};
   for (const b of BROKERS_WITH_LIVE) {
@@ -400,7 +400,7 @@ function genLiveFields(outFile) {
   fs.writeFileSync(
     outFile,
     `// ⚠ 자동 생성 파일 — 직접 고치지 말 것. \`npm run spec:types\`가 spec/snapshots/<증권사>-live.json(실제 응답 기록)에서 만든다.\n` +
-      `// 블록별 필드 이름만(값 없음). 앱이 응답을 받을 때 여기 있던 필드가 빠지면 로그에 한 번 경고한다(src/responseShape.ts).\n/* eslint-disable */\n\n` +
+      `// 블록별 필드 이름만(값 없음). 응답을 받을 때 여기 있던 필드가 빠지면 로그에 한 번 경고한다(src/responseShape.ts).\n/* eslint-disable */\n\n` +
       `export const LIVE_FIELDS: Record<string, { recordedAt: string; fields: Record<string, Record<string, readonly string[]>> }> = ${body};\n`
   );
 }
@@ -483,7 +483,7 @@ async function compare() {
     if (lines.length > 80) report.push(`  … 외 ${lines.length - 80}건`);
     for (const l of notes) report.push(`  (참고) ${l}`);
   }
-  // KIS 카탈로그(앱이 안 쓰는 API 포함 334개) — 쓰는 TR이 그대로여도 목록이 바뀌었으면 갱신 대상.
+  // KIS 카탈로그(코드가 안 쓰는 API 포함 334개) — 쓰는 TR이 그대로여도 목록이 바뀌었으면 갱신 대상.
   let kisCatalogDiff = null;
   if (kisCatalogCache) {
     const saved = JSON.parse(fs.readFileSync(path.join(specDir, 'kis-catalog.json'), 'utf8'));
@@ -516,8 +516,8 @@ async function writeAll(out) {
 
 /**
  * 자동 업데이트(.github/workflows/spec-watch.yml) — 바뀐 게 있으면 스냅샷·타입을 갱신하고 PR 본문용 보고서(Markdown)를 쓴다.
- * 앱 코드는 고치지 않는다: 앱이 쓰는 필드가 사라졌으면 그 PR의 빌드(타입 검사)가 실패하고, 그게 고칠 곳이다.
- * 실행 중 앱이 필드를 추측해 바꿔 읽는 방식은 금액을 조용히 틀리게 할 수 있어 하지 않는다(2026-11-17 결정).
+ * 앱 코드는 고치지 않는다: 코드가 쓰는 필드가 사라졌으면 그 PR의 빌드(타입 검사)가 실패하고, 그게 고칠 곳이다.
+ * 실행 중 필드를 추측해 바꿔 읽는 방식은 금액을 조용히 틀리게 할 수 있어 하지 않는다(2026-11-17 결정).
  * GITHUB_OUTPUT에 changed·kis_used_changed를 적는다. 받기 실패면 종료 코드 2(워크플로 실패 → 메일).
  */
 async function auto() {

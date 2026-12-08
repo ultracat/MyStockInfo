@@ -95,7 +95,7 @@ export class RateLimiter {
     if (Number.isFinite(limit) && limit > 0) {
       const learned = Math.ceil(1000 / limit);
       if (learned !== this.learnedIntervalMs) {
-        console.log(`[rate-limit:${this.label}] server reports ${limit} req/s — pacing at ${learned}ms/req`);
+        console.debug(`[rate-limit:${this.label}] server reports ${limit} req/s — pacing at ${learned}ms/req`);
         this.learnedIntervalMs = learned;
       }
     }

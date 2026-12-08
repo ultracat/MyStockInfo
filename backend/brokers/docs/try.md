@@ -71,10 +71,12 @@ Windows PowerShell에서는 `export` 대신 `$env:KBA_KIS_APPKEY="..."`처럼 �
       보유 종목 3개 · 평가금액 ••• · 예수금 •••
   (계좌번호·금액·종목은 가렸습니다 — 보려면 --show)
 
-토큰은 ~/.korea-broker-api/tokens에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: npm run try -- forget
-앱에 붙이는 법: docs/usage.md
+토큰은 /Users/you/.korea-broker-api/tokens에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: npm run try -- forget
+앱에 붙이는 법: https://github.com/ultracat/korea-broker-api/blob/main/docs/usage.md (English: docs/usage.en.md)
 ```
 
+`연결 성공`은 모든 계좌의 잔고 조회까지 성공한 뒤에 찍습니다(한국투자·DB증권의 계좌 목록은 자격증명의 계좌를 그대로 돌려줘 그것만으로는 연결을 확인할 수 없습니다).
+토큰 폴더는 내 홈 폴더 기준 절대 경로로 보여 줍니다(위는 예시).
 계좌번호·금액·수량·종목은 **기본으로 가립니다**(화면 공유·스크린샷·이슈 첨부 대비). 직접 확인할 때만 `--show`를 붙이세요.
 
 #### 옵션
@@ -84,7 +86,7 @@ Windows PowerShell에서는 `export` 대신 `$env:KBA_KIS_APPKEY="..."`처럼 �
 | `--show` | 계좌번호·금액을 가리지 않고, 보유 종목 앞 5개의 종목·수량도 보여 준다 |
 | `--yes` | 토스증권 확인 질문을 건너뛴다(터미널이 아닌 곳에서 실행할 때 필요) |
 | `--dir <폴더>` | 토큰을 저장할 폴더(기본 `~/.korea-broker-api`, 환경변수 `KBA_HOME`) |
-| `forget` | `npm run try -- forget` — 저장한 토큰·암호화 키를 지운다 |
+| `forget` | `npm run try -- forget` — 저장한 토큰·캐시·암호화 키(`tokens/`·`cache/`·`token.key`)를 지운다 |
 
 ### 4. 토큰 주의
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toHeldShareClass } from '../src';
+import { tossHeldShareClass } from '../src';
 import { classifyTossTransactions, TAX_REFUND_MEMO } from '../src/toss/tossDividendSync';
 import { classifyKisRights } from '../src/kis/kisDividendSync';
 import { type TossTransaction } from '../src/toss/tossClient';
@@ -65,17 +65,17 @@ test('토스 분류: 종목 없는 입금(은행 입금)·미결제·취소·다
   assert.deepEqual(r.skipped, { unsettled: 1, cancellation: 1, other: 2 });
 });
 
-test('toHeldShareClass: API의 보통주 코드를 사용자가 보유·매매한 우선주 코드로 바꾼다', async () => {
-  assert.equal(toHeldShareClass('123450', new Set(['123455'])), '123455');
+test('tossHeldShareClass: API의 보통주 코드를 사용자가 보유·매매한 우선주 코드로 바꾼다', async () => {
+  assert.equal(tossHeldShareClass('123450', new Set(['123455'])), '123455');
   // 보유·매매가 우선 — 배당 기록에 두 코드가 섞여 있어도 매매한 코드를 쓴다(실데이터 사례)
-  assert.equal(toHeldShareClass('123450', new Set(['123455']), new Set(['123450', '123455'])), '123455');
+  assert.equal(tossHeldShareClass('123450', new Set(['123455']), new Set(['123450', '123455'])), '123455');
   // 보유·매매에 없으면 배당 기록에서 찾는다
-  assert.equal(toHeldShareClass('123450', new Set(), new Set(['123455'])), '123455');
+  assert.equal(tossHeldShareClass('123450', new Set(), new Set(['123455'])), '123455');
   // 보통주·우선주를 둘 다 매매했으면 어느 쪽인지 알 수 없어 그대로 둔다
-  assert.equal(toHeldShareClass('123450', new Set(['123450', '123455'])), '123450');
+  assert.equal(tossHeldShareClass('123450', new Set(['123450', '123455'])), '123450');
   // 해외 티커·모르는 종목은 그대로
-  assert.equal(toHeldShareClass('AAPL', new Set(['AAPL1'])), 'AAPL');
-  assert.equal(toHeldShareClass('123450', new Set()), '123450');
+  assert.equal(tossHeldShareClass('AAPL', new Set(['AAPL1'])), 'AAPL');
+  assert.equal(tossHeldShareClass('123450', new Set()), '123450');
 });
 
 // 기간별권리 한 줄 — 패키지가 안 읽는 칸은 실제 응답 기록(KIS_LIVE_FIELDS)의 필드 목록으로 빈 문자열을 채운다(필드가 늘어도 그대로).

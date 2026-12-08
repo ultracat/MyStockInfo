@@ -8,7 +8,7 @@ import { fetchWithTimeout } from '../util/fetchWithTimeout';
 import type { KisParamNames, KisResponses } from './kisSpec.gen';
 import { noteKisResponse } from './kisResponseShape';
 
-/** 이 앱이 부르는 KIS TR — 공식 예제 카탈로그·실제 응답 기록에서 만든 kisSpec.gen.ts의 키(`npm run kis:types`). */
+/** 이 패키지가 부르는 KIS TR — 공식 예제 카탈로그·실제 응답 기록에서 만든 kisSpec.gen.ts의 키(`npm run kis:types`). */
 export type KisTrId = keyof KisResponses;
 /** 그 TR의 요청 파라미터 — 공식 예제에 없는 이름을 보내면 컴파일 오류다. */
 export type KisParams<T extends KisTrId> = Partial<Record<KisParamNames[T], string>>;
@@ -19,7 +19,7 @@ export type KisRow<T extends KisTrId, B extends keyof KisResponses[T]> = Elem<No
 // koreainvestment/open-trading-api (examples_user/kis_auth.py, checked
 // 2026-08-12): real-trading base URL. Paper trading
 // (https://openapivts.koreainvestment.com:29443) isn't wired up here — this
-// app is for viewing real holdings, not testing.
+// library reads real holdings, not paper-trading accounts.
 const BASE_URL = 'https://openapi.koreainvestment.com:9443';
 
 function sleep(ms: number) {
@@ -32,7 +32,7 @@ function sleep(ms: number) {
 // (examples_user/kis_auth.py's smart_sleep) hardcodes the real numbers it
 // paces itself to: 0.05s between calls on a real-trading account (20/s),
 // 0.5s on paper trading (2/s). We stay well under that real-trading figure
-// (4/s) since this is a background desktop app, not a latency-sensitive
+// (4/s) since this is a read-only library, not a latency-sensitive
 // trading client, and because account-tier limits can be stricter than the
 // example's default. EGW00201 (in the response body — see kisGet below) is
 // the live signal that our effective limit is even tighter than that, and
@@ -131,7 +131,15 @@ const tokens = createTokenManager({
       throw new KisApiError('한국투자증권 토큰 발급 실패', res.status, text);
     }
 
-    const data = JSON.parse(text) as KisTokenResponse;
+    let data: KisTokenResponse;
+    try {
+      data = JSON.parse(text) as KisTokenResponse;
+    } catch {
+      throw new KisApiError('한국투자증권 토큰 발급 응답이 JSON이 아닙니다', res.status, text);
+    }
+    if (!data?.access_token) {
+      throw new KisApiError('한국투자증권 토큰 발급 응답에서 access_token을 찾지 못했습니다', res.status, text);
+    }
     const expiresInSec = data.expires_in ?? 86400;
     // 60s safety buffer before expiry.
     return { accessToken: data.access_token, expiresAt: Date.now() + (expiresInSec - 60) * 1000 };
@@ -183,6 +191,7 @@ export async function kisGet<T extends KisTrId>(
 
   return limiter.schedule(async () => {
     let token = await tokens.getToken();
+    let refreshedForExpiry = false;
 
     for (let attempt = 0; ; attempt++) {
       let res = await doFetch(token);
@@ -220,6 +229,15 @@ export async function kisGet<T extends KisTrId>(
       //    this specific (heavy) TR, unrelated to our own pacing — the doc
       //    explicitly says to just retry, so we do, without penalizing our
       //    own limiter for another customer's traffic.
+      // 토큰 만료는 401이 아니라 HTTP 200 + msg_cd EGW00123으로도 온다(공식 예제 legacy/rest/current_price_samle.py가 이 코드로
+      // 재발급한다). 저장된 토큰이 일찍 무효가 됐을 때 만료 시각까지 계속 실패하지 않게 — 호출마다 한 번만 다시 받는다.
+      if (json?.msg_cd === 'EGW00123' && !refreshedForExpiry) {
+        refreshedForExpiry = true;
+        token = await tokens.getToken(token);
+        attempt--;
+        continue;
+      }
+
       if (json && (json.msg_cd === 'EGW00201' || json.msg_cd === 'EGW00215')) {
         const backoffMs = 2 ** attempt * 1000 + Math.random() * 250;
         if (json.msg_cd === 'EGW00201') {

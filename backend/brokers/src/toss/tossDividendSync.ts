@@ -15,7 +15,7 @@ type TossAccount = Awaited<ReturnType<typeof fetchTossAccounts>>[number];
 //   원천징수분이 이듬해 원금반환 재분류로 돌려받는 돈, 배당 회차마다 1건). 사용자 결정으로
 //   배당 기록에 넣되 메모 `외화세금환급`을 붙인다.
 // - **우선주 배당은 보통주 코드·보통주 ISIN으로 온다**(123455 → 123450). 저장 코드는 보유·매매한
-//   같은 회사 코드를 따른다(`toHeldShareClass`).
+//   같은 회사 코드를 따른다(`tossHeldShareClass`).
 
 export const TAX_REFUND_MEMO = '외화세금환급';
 
@@ -75,7 +75,7 @@ function companyKey(symbol: string): string {
 /** 저장할 종목 코드를 고른다. 토스는 우선주 배당을 보통주 코드로 주므로, 사용자가 실제로
  *  **보유·매매한** 같은 회사 코드가 딱 하나면 그 코드를 쓴다. 보유·매매에 없으면 배당 기록에서
  *  같은 방법으로 찾고, 그래도 정할 수 없으면(없거나 둘 이상) API 코드를 그대로 쓴다. */
-export function toHeldShareClass(
+export function tossHeldShareClass(
   apiSymbol: string,
   positionSymbols: ReadonlySet<string>,
   recordedSymbols: ReadonlySet<string> = new Set()

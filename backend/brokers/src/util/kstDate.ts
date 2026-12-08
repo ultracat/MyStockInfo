@@ -31,6 +31,13 @@ export function kstMinuteOfDay(now: number | Date = Date.now()): number {
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 }
 
+/** 그 시각의 한국 날짜 기준 n달 전의 'YYYY-MM'(n=0이면 이번 달). */
+export function kstMonthsAgo(n: number, now: number | Date = Date.now()): string {
+  const [y, m] = kstToday(now).split('-').map(Number);
+  const total = y * 12 + (m - 1) - n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
+
 /** 'YYYY-MM-DD'(또는 'YYYYMMDD')에 날짜 수를 더한 'YYYY-MM-DD' — 달력 계산이라 시간대와 무관. */
 export function addDays(ymd: string, days: number): string {
   const d = parseYmdUtc(ymd);

@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { TossApiError, fetchTossTransactions } from '../src/toss/tossClient';
 import { tossAdapter } from '../src/toss/tossAdapter';
+import { invalidateBrokerTokens } from '../src/tokenManager';
 
 useMemoryBrokers();
 
@@ -191,4 +192,10 @@ test('토스 거래내역(배당·입출금 원천): 종류 필터·커서 페�
   const q = pathCalls('/api/v1/transactions')[0].query;
   assert.equal(q.get('transactionTypes'), 'DIVIDEND,DEPOSIT');
   assert.equal(pathCalls('/api/v1/transactions')[1].query.get('cursor'), 'N1');
+});
+
+test('토스 토큰 응답에 access_token이 없으면 TossApiError로 멈춘다(undefined 토큰을 캐시하지 않음)', async () => {
+  invalidateBrokerTokens('toss'); // 앞 테스트가 받아 둔 메모리 토큰을 버린다
+  handlers['/oauth2/token'] = () => ({ body: { token_type: 'Bearer' } });
+  await assert.rejects(tossAdapter.listAccounts({ forceRefresh: true }), (err: unknown) => err instanceof TossApiError && /access_token/.test(err.message));
 });

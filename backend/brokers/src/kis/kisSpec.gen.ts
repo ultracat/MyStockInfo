@@ -885,7 +885,7 @@ export interface KisParamNames {
   TTTS3039R: "ACNT_PRDT_CD" | "CANO" | "CRCY_CD" | "CTX_AREA_FK200" | "CTX_AREA_NK200" | "INQR_END_DT" | "INQR_STRT_DT" | "NATN_CD" | "OVRS_EXCG_CD" | "PDNO" | "WCRC_FRCR_DVSN_CD";
 }
 
-/** 실제 응답 기록의 블록별 필드 — 앱이 응답 모양이 바뀌었는지 볼 때 쓴다(kisResponseShape.ts). */
+/** 실제 응답 기록의 블록별 필드 — 쓰는 쪽이 응답 모양이 바뀌었는지 볼 때 쓴다(kisResponseShape.ts). */
 export const KIS_LIVE_FIELDS = {
   CTCA0903R: {
     output: ["bass_dt", "bzdy_yn", "opnd_yn", "sttl_day_yn", "tr_day_yn", "wday_dvsn_cd"],

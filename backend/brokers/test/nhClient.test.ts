@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { NhApiError, fetchNhDomesticBalance, fetchNhOverseasBalance } from '../src/nh/nhClient';
 import { nhAdapter } from '../src/nh/nhAdapter';
+import { FetchTimeoutError } from '../src/util/fetchWithTimeout';
 
 useMemoryBrokers();
 
@@ -228,7 +229,18 @@ test('연속조회: 같은 cts가 다시 오면 끝낸다(무한루프 방지)',
 test('잔고 요약이 없으면(조회 실패) rsp_msg를 담아 던진다 — 0원 계좌로 보이지 않게', async () => {
   handlers['/krstock/inquiry/v1/balance'] = () => ({ body: { rsp_cd: '40310', rsp_msg: '계좌번호를 확인하세요.' } });
   await nhAdapter.listAccounts({ forceRefresh: true });
-  await assert.rejects(nhAdapter.getPortfolio(LIVE, { forceRefresh: true }), /계좌번호를 확인하세요/);
+  await assert.rejects(nhAdapter.getPortfolio(LIVE, { forceRefresh: true }), (err: unknown) => {
+    assert.ok(err instanceof NhApiError);
+    assert.match(err.message, /계좌번호를 확인하세요/);
+    assert.equal(err.body, '', '응답 전체(보유 종목이 섞일 수 있다)를 오류 본문에 담지 않는다');
+    return true;
+  });
+});
+
+test('토큰 발급이 시간 초과면 다시 발급하지 않는다 — 요청은 닿았을 수 있어 재시도하면 보안 알림이 여러 번 간다', async () => {
+  handlers['/oauth2/token'] = () => { throw new FetchTimeoutError('NH투자증권', 15_000); };
+  await assert.rejects(nhAdapter.listAccounts({ forceRefresh: true }), FetchTimeoutError);
+  assert.equal(apiCalls('/oauth2/token').length, 1);
 });
 
 test('해외 잔고가 실패해도 국내 보유는 보여준다', async () => {

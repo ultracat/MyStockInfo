@@ -74,10 +74,36 @@ async function restart(reason) {
 
 // ---- tsc -w 두 개: 증권사 패키지(backend/brokers → brokers/dist)와 백엔드(backend → backend/dist).
 // 백엔드는 증권사 패키지를 dist(.d.ts·.js)로 보므로 증권사 소스를 고치면 brokers가 먼저 다시 빌드되고, 그 .d.ts 변화로 백엔드도 다시 돈다.
-// 둘 다 첫 컴파일을 마치면 Electron을 띄우고, 그 뒤엔 한쪽이 오류 0건으로 끝났고 다른 쪽도 마지막 결과가 0건일 때만 다시 띄운다.
+// 둘 다 첫 컴파일을 마치면 Electron을 띄우고, 그 뒤엔 둘 다 마지막 결과가 오류 0건일 때만 다시 띄운다.
+// ⚠ 증권사 소스 한 번 고치면 brokers → backend 순으로 두 번 컴파일이 끝난다(시작할 때도 brokers가 dist를 쓰면 backend가 한 번 더 돈다).
+//   그때마다 다시 띄우면 토스 토큰을 연달아 받는다 — 그래서 컴파일 중인 감시자가 없고 RELOAD_QUIET_MS 동안 조용할 때 한 번만 띄운다.
+const RELOAD_QUIET_MS = 2000; // backend 감시자가 brokers/dist 변화를 알아채기까지 1초 남짓 걸린다(실측)
 const watchers = [];
-function watchTsc(name, cwd) {
-  const w = { name, started: false, errors: 0 };
+let reloadTimer = null;
+let reloadReason = null;
+function scheduleReload(reason) {
+  reloadReason = reason;
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => {
+    if (watchers.length < 2 || watchers.some((x) => x.busy || !x.started)) return; // 둘 다 컴파일을 마치면 다시 부른다
+    if (watchers.some((x) => x.errors > 0)) {
+      const bad = watchers.filter((x) => x.errors > 0).map((x) => `${x.name} ${x.errors}건`).join(', ');
+      if (started) log(`컴파일 오류(${bad}) — 고칠 때까지 지금 앱을 그대로 둡니다.`);
+      else {
+        // 첫 컴파일은 오류가 있어도 띄운다(npm run dev가 이미 build:backend를 거쳤다)
+        started = true;
+        startElectron();
+      }
+      return;
+    }
+    if (!started) {
+      started = true;
+      startElectron();
+    } else void restart(reloadReason);
+  }, RELOAD_QUIET_MS);
+}
+function watchTsc(name, cwd, onFirstCompile) {
+  const w = { name, started: false, busy: true, errors: 0 };
   watchers.push(w);
   const proc = spawn(process.execPath, [tscBin, '-w', '-p', 'tsconfig.json', '--preserveWatchOutput'], {
     cwd,
@@ -92,22 +118,18 @@ function watchTsc(name, cwd) {
       const line = buf.slice(0, i).replace(/\x1b\[[0-9;]*m/g, '');
       buf = buf.slice(i + 1);
       if (line.trim()) console.log(`[${name}] ${line}`);
+      if (/File change detected|Starting compilation/.test(line)) {
+        w.busy = true;
+        clearTimeout(reloadTimer);
+        continue;
+      }
       const m = /Found (\d+) errors?/.exec(line);
       if (!m) continue;
       w.errors = Number(m[1]);
+      if (!w.started && onFirstCompile) onFirstCompile();
       w.started = true;
-      if (!started) {
-        // 첫 컴파일 — 둘 다 끝나면 띄운다. 오류가 있어도 띄운다(npm run dev가 이미 build:backend를 거쳤다)
-        if (watchers.every((x) => x.started)) {
-          started = true;
-          startElectron();
-        }
-      } else if (watchers.every((x) => x.errors === 0)) {
-        void restart(`${name}이(가) 다시 빌드됐습니다`);
-      } else {
-        const bad = watchers.filter((x) => x.errors > 0).map((x) => `${x.name} ${x.errors}건`).join(', ');
-        log(`컴파일 오류(${bad}) — 고칠 때까지 지금 앱을 그대로 둡니다.`);
-      }
+      w.busy = false;
+      scheduleReload(`${name}이(가) 다시 빌드됐습니다`);
     }
   });
   proc.on('exit', (code) => {
@@ -115,8 +137,8 @@ function watchTsc(name, cwd) {
     shutdown(code ?? 1);
   });
 }
-watchTsc('brokers', path.join(root, 'backend', 'brokers'));
-watchTsc('backend', path.join(root, 'backend'));
+// backend 감시자는 brokers 첫 컴파일(dist 다시 씀)이 끝난 뒤 시작한다 — 같이 시작하면 backend가 그 출력을 보고 한 번 더 돌아 Electron이 두 번 뜬다.
+watchTsc('brokers', path.join(root, 'backend', 'brokers'), () => watchTsc('backend', path.join(root, 'backend')));
 
 // ---- Electron 메인 소스(tsx로 바로 실행)
 let mainTimer = null;

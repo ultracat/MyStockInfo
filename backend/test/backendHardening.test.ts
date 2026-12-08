@@ -8,7 +8,8 @@ import { getDataDir } from '../src/paths';
 import { listTrades, migrateKisDomesticTradeIds, upsertTrades, type StoredTrade } from '../src/db/tradesStore';
 import { listHoldings, replaceSnapshot } from '../src/db/holdingsStore';
 import { listSnapshots, type SnapshotRecord } from '../src/db/portfolioSnapshots';
-import { withCache, handleBrokerApiError, type HoldingPosition } from '../brokers/src';
+import { withCache, type HoldingPosition } from '../brokers/src';
+import { handleBrokerApiError } from '../src/routes/brokerApiError';
 import { addDays, daysInMonth, kstHour, kstToday, weekdayOf } from '../brokers/src/util';
 import { asyncRoute } from '../src/routes/asyncRoute';
 

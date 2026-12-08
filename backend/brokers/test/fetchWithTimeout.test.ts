@@ -1,7 +1,7 @@
 import { resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleBrokerApiError } from '../src';
+import { isBrokerApiError } from '../src';
 import { FetchTimeoutError, fetchWithTimeout, setDefaultFetchTimeoutForTest } from '../src/util';
 import { tossFetch } from '../src/toss/tossClient';
 
@@ -89,33 +89,13 @@ test('정상 응답은 상태·헤더·본문 그대로(204도)', async () => {
   assert.equal(await empty.text(), '');
 });
 
-test('토스 요청이 응답 없이 멈추면 제한 시간 뒤 실패하고, 라우트 오류 처리(handleBrokerApiError)가 502 + 메시지로 내보낸다', async () => {
+test('토스 요청이 응답 없이 멈추면 제한 시간 뒤 실패하고, 증권사 오류(isBrokerApiError, status 0)로 판정된다 — 앱 라우트가 502로 내보낸다', async () => {
   setTestCredentials('toss', { clientId: 'toss-client', clientSecret: 'toss-secret' });
   setDefaultFetchTimeoutForTest(100);
   mode = 'hang';
   const err = await tossFetch('/api/v1/accounts', 'ACCOUNT').catch((e) => e);
   assert.ok(err instanceof FetchTimeoutError, String(err));
   assert.match(err.message, /^토스증권 서버가 .*시간 초과/);
-
-  let status = 0;
-  let payload: unknown = null;
-  const res = {
-    status(code: number) {
-      status = code;
-      return this;
-    },
-    json(body: unknown) {
-      payload = body;
-      return this;
-    },
-  };
-  const origError = console.error;
-  console.error = () => {};
-  try {
-    handleBrokerApiError(err, res as never);
-  } finally {
-    console.error = origError;
-  }
-  assert.equal(status, 502);
-  assert.match(JSON.stringify(payload), /시간 초과/);
+  assert.ok(isBrokerApiError(err));
+  assert.equal(err.status, 0);
 });

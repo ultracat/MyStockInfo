@@ -39,7 +39,7 @@ async function run(ctx) {
   ctx.nhAccounts = accounts; // 쓰는 쪽 점검(opts.extra)이 계좌별로 다시 본다
   const live = accounts.filter((a) => !a.paper);
   log(accounts.length ? 'PASS' : 'FAIL', '계좌 목록 /n2/acctinfo', tally(accounts, (a) => a.accountType));
-  if (live.length === 0) log('WARN', '실전 계좌', '없음 — 대시보드 합계·배당 동기화 대상이 없다');
+  if (live.length === 0) log('WARN', '실전 계좌', '없음 — 합계·배당 원천으로 쓸 실전 계좌가 없다');
 
   const from = '2000-01-01';
   const to = todayKst();

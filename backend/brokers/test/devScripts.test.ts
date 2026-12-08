@@ -14,7 +14,7 @@ test('package.json: verify·smoke:pack·try 명령, 체험 도구는 npm 패키�
   assert.equal(pkg.scripts['smoke:pack'], 'node scripts/smoke-pack.cjs');
   assert.equal(pkg.scripts.try, 'tsx scripts/try/cli.ts');
   assert.equal(pkg.bin, undefined);
-  assert.deepEqual(pkg.files, ['dist', 'NOTICE', 'CHANGELOG.md']);
+  assert.deepEqual(pkg.files, ['dist', 'NOTICE', 'CHANGELOG.md', 'README.en.md', 'CHANGELOG.en.md']);
 });
 
 test('verify: CI와 같은 순서(build → lint → typecheck:test → test) + 공개 전 자동 검사 + 배포본 확인', () => {
@@ -23,7 +23,7 @@ test('verify: CI와 같은 순서(build → lint → typecheck:test → test) + 
 });
 
 test('smoke:pack packedFileProblems: dist·공개 문서만 허용, 소스·스크립트·테스트·spec이 들어가면 문제', () => {
-  assert.deepEqual(smoke.packedFileProblems(['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'dist/index.js', 'dist/index.d.ts']), []);
+  assert.deepEqual(smoke.packedFileProblems(['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'README.en.md', 'CHANGELOG.en.md', 'dist/index.js', 'dist/index.d.ts']), []);
   assert.deepEqual(
     smoke.packedFileProblems(['dist/index.js', 'src/index.ts', 'scripts/try/cli.ts', 'test/a.test.ts', 'spec/watch.json']),
     ['src/index.ts', 'scripts/try/cli.ts', 'test/a.test.ts', 'spec/watch.json'],

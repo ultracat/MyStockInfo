@@ -10,7 +10,7 @@ useMemoryBrokers();
 // 한국투자증권 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(TR ID·헤더·쿼리)은 koreainvestment/open-trading-api 공식 예제 기준, 응답은 그 필드명으로 지은 가짜 값.
 // 실서버 대상 점검은 `npm run check:kis`.
-// ⚠ KIS 토큰은 하루 1회만 발급된다 — 그래서 "파일에 저장한 토큰을 재사용하는지"가 가장 중요한 확인 항목이다.
+// ⚠ KIS 토큰은 1분에 1회만 발급되고 잦은 재발급 자제를 안내한다 — 그래서 "파일에 저장한 토큰을 재사용하는지"가 가장 중요한 확인 항목이다.
 
 interface Call {
   path: string;
@@ -78,7 +78,7 @@ beforeEach(async () => {
 });
 const pathCalls = (p: string) => calls.filter((c) => c.path === p);
 
-test('KIS 토큰: 파일(kis-token.json)에 저장된 유효 토큰이 있으면 발급하지 않는다(하루 1회 제한 보호)', async () => {
+test('KIS 토큰: 파일(kis-token.json)에 저장된 유효 토큰이 있으면 발급하지 않는다(발급 제한 보호)', async () => {
   // 프로세스 재시작 직후 상황 — 메모리 캐시는 비었고 파일만 있다. 다른 테스트가 메모리에 토큰을 남겼을 수 있어
   // 파일 토큰을 그보다 늦게 만료되게 써서, 어느 쪽이든 "새 발급 0회"를 확인한다.
   writeStoredSecret('kis-token.json', { accessToken: 'from-file', expiresAt: Date.now() + 3600_000 });

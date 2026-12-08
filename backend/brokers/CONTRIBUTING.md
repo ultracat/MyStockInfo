@@ -1,28 +1,34 @@
-# 기여하기
+# Contributing
 
-이슈와 PR은 모두 환영합니다.
+Issues and PRs are all welcome.
 
-## PR 전에
+## Before a PR
 
 ```bash
-npm run build && npm run lint && npm run typecheck:test && npm test
+npm run verify   # build, lint, typecheck:test, test, public-text audit, packaged-build check
 ```
 
-## 실키 점검 결과 기여 환영
+## Live-key check results welcome
 
-자기 앱키로 `npm run check:<증권사> -- --record`를 돌려 `spec/snapshots/<증권사>-live.json`을
-(PR에 — 값 없이 필드 이름·형태만 기록됩니다) 포함해 주세요. 특히 키움·LS·DB는 실키 확인 전이라
-도움이 필요합니다.
+Run `npm run check:<broker> -- --record` with your own app key and include `spec/snapshots/<broker>-live.json`
+in your PR (only field names and shapes are recorded — no values). Kiwoom, LS and DB in particular have not been
+confirmed with real keys yet, so help is needed there.
 
-## 개인 정보 금지
+## No personal data
 
-계좌번호·금액·보유 종목·키·토큰을 코드·테스트·이슈·커밋 메시지에 쓰지 마세요.
-예시는 `123-45-678901` 같은 가짜 값을 씁니다.
+Don't put account numbers, amounts, holdings, keys or tokens in code, tests, issues or commit messages.
+Use fake values such as `123-45-678901` in examples.
 
-## 명세는 추측하지 말 것
+## Don't guess the spec
 
-증권사 API 필드·엔드포인트는 반드시 공식 문서로 확인합니다.
+Always confirm broker API fields and endpoints against the official documentation.
 
-## 라이선스
+## Documentation languages
 
-기여한 코드는 MIT로 배포됩니다.
+Docs are kept in Korean (originals) with English versions next to them as `<name>.en.md`. When you change a Korean doc,
+update its `.en.md` in the same PR (and vice versa) — `test/docsLanguages.test.ts` checks the pairs. This file and
+`CLAUDE.md` are English-only.
+
+## License
+
+Contributed code is distributed under the MIT license.

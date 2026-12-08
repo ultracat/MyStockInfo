@@ -3,7 +3,9 @@
 > **English:** An unofficial TypeScript client for Korean brokerage Open APIs — Toss Securities, Korea Investment & Securities (KIS),
 > NH Investment & Securities, Kiwoom, LS, DB and KB Securities. Read-only access to accounts, holdings, trade history, quotes and
 > dividend sources behind one `BrokerAdapter` interface. Zero runtime dependencies, Node.js 22+, CommonJS with type definitions, MIT.
-> Not affiliated with any brokerage; not investment advice. The documentation below is in Korean.
+> Not affiliated with any brokerage; not investment advice. **[English documentation → README.en.md](README.en.md)**
+
+한국어 | [English](README.en.md)
 
 한국 증권사 Open API를 쓰는 **비공식** TypeScript 라이브러리입니다. 계좌·보유종목·매매내역·시세·배당 원천 자료를 **조회**합니다(주문 API는 없습니다).
 
@@ -40,6 +42,7 @@ npm install @ultracat/korea-broker-api
 ## 사용법
 
 증권사 함수를 부르기 전에 **한 번** `configureBrokers`로 자격증명과 토큰 저장소를 넣어 줍니다.
+예제는 ESM(`.mjs`·`.mts` 또는 `"type": "module"`)의 최상위 `await` 기준입니다 — CommonJS로 컴파일한다면 `async function main() { … }`으로 감싸세요.
 
 ```ts
 import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
@@ -90,12 +93,14 @@ console.log(portfolio.positions.length);
   한 프로세스에 이 패키지 사본이 둘 생기면(의존성 중복) 설정이 갈립니다.
 - **토큰 제약**(증권사 규칙):
   - 토스증권은 **계정당 유효 토큰이 하나**입니다 — 같은 계정을 다른 프로그램(예: 다른 앱)과 동시에 쓰면 서로의 토큰을 끊습니다.
-  - 한국투자증권은 **토큰 발급이 하루 1회**로 제한됩니다(`EGW00133`) — 토큰 저장소를 꼭 영속으로 두세요.
+    이 라이브러리는 토스 토큰을 저장하지 않아 **프로세스를 시작할 때마다 새로 받습니다**.
+  - 한국투자증권은 **토큰 발급이 1분에 1회**로 제한되고(`EGW00133`), 토큰(약 24시간 유효)을 자주 다시 받지 말라고 안내합니다 — 토큰 저장소를 꼭 영속으로 두세요.
   - NH투자증권은 **토큰을 새로 받을 때마다 계좌주에게 보안 알림**이 갑니다.
   - 키움은 토큰을 받은 IP와 요청 IP가 다르면 거부합니다(포털에 IP 등록).
 - **속도 제한**은 증권사·API마다 다르며(초당 1~20건) 안에서 줄 세우고, 제한 응답이면 물러났다 다시 시도합니다. 응답 헤더로 한도를 알려 주는 증권사(토스)는 그 값을 따릅니다.
-- 조회 결과는 짧게 캐시됩니다(기본 5초, 보유·예수금 30초). 새로 받으려면 `{ forceRefresh: true }`.
-- 연속조회 목록이 끝없이 반복되거나 페이지 상한(200)에 닿으면 **오류를 던집니다** — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+- 조회 결과는 짧게 캐시됩니다(기본 5초, 계좌 목록·보유·예수금·환율 30초 — 자주 바뀌지 않는 종목 정보 등은 더 길게). 새로 받으려면 `{ forceRefresh: true }`.
+- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자증권은 같은 커서가 되돌아와도) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+  **KB증권 매매내역은 지금 첫 페이지만 받습니다**(연속조회 미구현).
 - 토스 금액 필드는 원래 문자열이지만 이 라이브러리는 숫자로 바꿔 돌려줍니다. 배당 금액은 **세후**, `tax`는 원천징수액입니다.
 - **테스트 전용 export**: `resetBrokersConfigForTest`, `setNhMaxPagesForTest` — 테스트에서 쓰라고 둔 것으로 **semver 보장 밖**입니다.
 - 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다 — [CHANGELOG.md](CHANGELOG.md).

@@ -26,7 +26,7 @@ export async function fetchTossExchangeRate(
       if (!data || typeof data !== 'object' || typeof data.rate !== 'string') {
         console.error('[toss] Unexpected /api/v1/exchange-rate response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 환율 조회 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했습니다.'
+          '토스증권 환율 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
         );
       }
 
@@ -69,7 +69,7 @@ export async function fetchTossStockInfo(symbols: string[], opts: FetchOpts = {}
       if (!Array.isArray(data)) {
         console.error('[toss] Unexpected /api/v1/stocks response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 종목정보 조회 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했습니다.'
+          '토스증권 종목정보 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
         );
       }
 
@@ -110,7 +110,7 @@ export async function fetchTossPrices(symbols: string[], opts: FetchOpts = {}): 
       if (!Array.isArray(data)) {
         console.error('[toss] Unexpected /api/v1/prices response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 현재가 조회 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했습니다.'
+          '토스증권 현재가 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
         );
       }
 

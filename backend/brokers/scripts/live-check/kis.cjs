@@ -1,7 +1,7 @@
 /* eslint-disable */
 // 한국투자증권 Open API 실서버 점검 — **조회 TR만** 불러 응답 모양과 이 패키지의 해석(kisAdapter·kisDividendSync)이 맞는지 본다.
 // 주문 TR은 부르지 않는다. 계좌번호·금액·종목은 출력하지 않는다.
-// ⚠ 한투 토큰은 **하루 1회** 발급 제한(EGW00133)이 있다 — 저장소에 유효한 토큰이 있으면 재사용하고, 없을 때만 한 번 받는다.
+// ⚠ 한투 토큰은 **1분에 1회** 발급 제한(EGW00133)이 있고 잦은 재발급을 자제하라고 안내한다 — 저장소에 유효한 토큰이 있으면 재사용하고, 없을 때만 한 번 받는다.
 //   같은 앱키를 다른 프로그램과 함께 쓰면 그쪽 토큰 저장소와 따로 발급하게 된다 — 단독 실행은 다른 앱키를 권한다.
 //
 // --record: 실제 응답의 모양(블록별 필드 이름과 값의 형태 — 값 자체는 버림)을 spec/snapshots/kis-live.json에 남긴다.
@@ -20,7 +20,7 @@ async function run(ctx) {
   // 토큰은 넣어 준 저장소(deps.secretStore)로 읽는다 — 파일을 직접 JSON.parse하지 않는다(암호화돼 있을 수 있다).
   const readToken = () => ctx.deps.secretStore('kis-token.json').read();
   const before = await readToken();
-  if (!before || before.expiresAt <= Date.now()) log('INFO', '토큰', '유효한 저장 토큰이 없어 한 번 발급합니다(하루 1회 제한 중 1회 사용)');
+  if (!before || before.expiresAt <= Date.now()) log('INFO', '토큰', '유효한 저장 토큰이 없어 한 번 발급합니다(잦은 재발급 자제 — 저장해 다시 씀)');
 
   const accounts = await kisAdapter.listAccounts();
   const accountId = accounts[0] && accounts[0].id;

@@ -16,10 +16,10 @@ function walk(dir: string): string[] {
   });
 }
 
-test('src·scripts·spec 아래 파일에 바깥 경로(backend/brokers)가 없다', () => {
-  const bad = ['src', 'scripts', 'spec']
-    .flatMap((d) => walk(path.join(PKG, d)))
-    .filter((f) => fs.readFileSync(f, 'utf8').includes('backend/brokers'))
+test('src·scripts·spec·test·docs·notes 아래 파일에 바깥 경로(backend/brokers)가 없다', () => {
+  const bad = ['src', 'scripts', 'spec', 'test', 'docs', 'notes']
+    .flatMap((d) => (fs.existsSync(path.join(PKG, d)) ? walk(path.join(PKG, d)) : []))
+    .filter((f) => f !== __filename && fs.readFileSync(f, 'utf8').includes('backend/brokers'))
     .map((f) => path.relative(PKG, f));
   assert.deepEqual(bad, []);
 });

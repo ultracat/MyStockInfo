@@ -132,6 +132,9 @@ test('main: 토스는 계정당 토큰 1개라 확인을 받는다 — 터미널
   const yes = fakeIo();
   assert.equal(await main(['toss', '--yes'], env, yes.io, { targetFor: () => fakeTarget() }), 0, yes.text());
   assert.match(yes.text(), /토스증권/);
+  // 토스는 토큰을 저장하지 않는다(실행마다 새로 받음) — "다시 받지 않는다"고 말하면 안 된다
+  assert.match(yes.text(), /저장하지 않/);
+  assert.doesNotMatch(yes.text(), /새로 받지 않습니다/);
 });
 
 test('main: 증권사 API 오류는 상태 코드와 가린 본문으로 보여 주고 1', async () => {
@@ -164,4 +167,13 @@ test('main: 도움말은 0, 잘못된 입력은 사용법과 1', async () => {
   const bad = fakeIo();
   assert.equal(await main(['samsung'], {}, bad.io), 1);
   assert.match(bad.text(), /npm run try -- <증권사>/);
+});
+
+test('main: 한국투자증권 안내는 발급 제한을 1분에 1회로 말하고, 토큰은 저장해 다시 쓴다고 알린다', async () => {
+  const f = fakeIo();
+  const env = { KBA_HOME: tempDir(), KBA_KIS_APPKEY: 'k', KBA_KIS_APPSECRET: 's', KBA_KIS_ACCOUNTNUMBER: '12345678', KBA_KIS_ACCOUNTPRODUCTCODE: '01' };
+  assert.equal(await main(['kis'], env, f.io, { targetFor: () => fakeTarget() }), 0, f.text());
+  assert.match(f.text(), /1분에 1회/);
+  assert.doesNotMatch(f.text(), /하루 1회/);
+  assert.match(f.text(), /새로 받지 않습니다/);
 });

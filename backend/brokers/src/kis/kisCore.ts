@@ -101,11 +101,9 @@ export async function requireCredentials() {
 }
 
 // KIS caps token issuance at 1 per minute (EGW00133) and tokens are valid up
-// to ~24h, so — unlike a plain in-memory cache — this must survive a backend
-// restart: this project's dev workflow requires rebuilding + restarting
-// Electron on every backend change (see CLAUDE.md), which previously reset
-// an in-memory-only cache and immediately re-hit the 1/min limit on the next
-// holdings load.
+// to ~24h, so — unlike a plain in-memory cache — this must survive a process
+// restart: an in-memory-only cache was reset on every restart and immediately
+// re-hit the 1/min limit on the next holdings load.
 // 파일(kis-token.json) 저장·동시 발급 공유·401 재발급 경쟁 방지(staleToken)·앱키 해시·자격증명 변경 시 무효화는 공용
 // tokenManager.ts(2026-11-26). 예전엔 401마다 무조건 재발급해서 동시에 401을 받은 요청이 각자 발급해 EGW00133에 걸릴 수 있었고,
 // 앱키를 바꾸거나 지워도 파일의 옛 토큰을 계속 썼다. 해시가 없는 예전 파일은 한 번 받아들인다(업그레이드만으로 재발급하지 않게).

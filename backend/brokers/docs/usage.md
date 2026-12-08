@@ -1,6 +1,8 @@
 # 개발자 사용법
 
-`@ultracat/korea-broker-api`를 내 앱(Node.js 서버·Electron 메인 프로세스·CLI 등)에 붙이는 방법입니다.
+한국어 | [English](usage.en.md)
+
+`@ultracat/korea-broker-api`를 내 앱(Node.js 서버·데스크톱 앱의 메인 프로세스·CLI 등)에 붙이는 방법입니다.
 붙이기 전에 내 키로 먼저 확인해 보려면 [try.md](try.md)를 보세요.
 
 - [설치와 최소 예제](#설치와-최소-예제)
@@ -22,6 +24,8 @@ npm install @ultracat/korea-broker-api
 
 Node.js 22 이상, 런타임 의존성 없음. CommonJS + 타입 정의(`.d.ts`)이고 ESM에서 `import`로도 쓸 수 있습니다.
 **브라우저에서는 쓰지 마세요** — 앱키·시크릿이 노출되고, 증권사 API는 CORS를 허용하지 않습니다. 서버 쪽에서 부르세요.
+예제는 ESM(`.mjs`·`.mts` 또는 `"type": "module"`)의 최상위 `await` 기준입니다 — CommonJS로 컴파일한다면 `async function main() { … }`으로 감싸세요.
+TypeScript의 `moduleResolution`은 `node16`·`nodenext`·`bundler`를 권장합니다(예전 `node10`도 두 입구의 타입을 찾습니다).
 
 ```ts
 import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
@@ -76,12 +80,14 @@ for (const f of CREDENTIAL_FIELDS.toss) console.log(f.key, f.label, f.secret ? '
   키 만들기: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` — **키는 토큰 파일 옆에 두지 마세요**(환경변수·OS 키체인·비밀 관리 서비스).
 - `createPlainFileStore({ dir })` — 평문. 테스트·개발용 `secretStore`와 캐시용 `cacheStore`.
 - 직접 만들어도 됩니다(DB·키체인 등). 토큰 파일 이름은 `<증권사>-token.json`입니다 — 저장 위치를 바꾸면 토큰을 새로 받게 되니(아래 제약) 한번 정하면 유지하세요.
+  토스증권 토큰은 저장하지 않습니다(프로세스를 시작할 때마다 새로 받음 — 아래 제약).
 
 자격증명이 바뀌면 그 증권사의 토큰·캐시를 버려야 합니다: `invalidateBrokerTokens(broker)`.
 
 ## BrokerAdapter — 증권사 공통 조회
 
 `getAdapter(broker)`는 토스·한국투자·NH·키움·LS·DB증권에 같은 모양을 줍니다(`broker`: `'toss' | 'kis' | 'nh' | 'kiwoom' | 'ls' | 'db'`).
+`ApiBrokerId` 타입에는 `'kb'`도 있지만 KB증권은 어댑터가 없어 `getAdapter('kb')`는 오류를 던집니다 — 아래 [KB증권](#kb증권) 함수를 쓰세요.
 
 | 메서드 | 돌려주는 것 |
 |---|---|
@@ -130,17 +136,20 @@ const b = await fetchKisDomesticPrice('005930');      // 이름 그대로(증권
 |---|---|---|
 | `BrokersNotConfiguredError` | `configureBrokers` 전에 호출 | 시작할 때 먼저 설정 |
 | `BrokerCredentialsMissingError` | 그 증권사 자격증명이 없음 — `broker`·`label`·`fields` | 사용자에게 키 입력 안내(문구는 이 값으로 직접 만드세요) |
-| 증권사 API 오류(`TossApiError`·`KisApiError`·…) | 증권사가 오류 응답 — `status`·`body` | `isBrokerApiError(err)`로 한 번에 구분 |
-| `FetchTimeoutError`(`/util`) | 응답이 제한 시간 안에 안 옴 | 잠시 뒤 다시 |
+| `FetchTimeoutError`(`/util`) | 응답이 제한 시간 안에 안 옴 — `status`가 0 | 잠시 뒤 다시. `isBrokerApiError`에도 걸리니 **먼저** `isFetchTimeoutError(err)`로 가르세요 |
+| 증권사 API 오류 | 증권사가 오류 응답 — `status`·`body`(클래스는 내보내지 않습니다) | `isBrokerApiError(err)`로 구분 |
 
 ```ts
 import { getAdapter, isBrokerApiError, BrokerCredentialsMissingError } from '@ultracat/korea-broker-api';
-import { redactText } from '@ultracat/korea-broker-api/util';
+import { isFetchTimeoutError, redactText } from '@ultracat/korea-broker-api/util';
+
+declare function showMessage(text: string): void; // 내 앱의 안내 함수
 
 try {
   await getAdapter('toss').listAccounts();
 } catch (err) {
   if (err instanceof BrokerCredentialsMissingError) showMessage(`${err.label} 키를 입력하세요(${err.fields})`);
+  else if (isFetchTimeoutError(err)) showMessage('증권사 응답이 늦습니다. 잠시 뒤 다시 시도하세요.');
   else if (isBrokerApiError(err)) console.error(err.status, redactText(err.body)); // 본문에 계좌번호가 섞일 수 있어 가린다
   else throw err;
 }
@@ -150,19 +159,20 @@ try {
 
 ## 캐시와 다시 받기
 
-조회 결과는 짧게 캐시됩니다(기본 5초, 보유·예수금 30초) — 화면 여러 곳에서 같은 조회를 해도 증권사에 한 번만 갑니다.
+조회 결과는 짧게 캐시됩니다(기본 5초, 계좌 목록·보유·예수금·환율 30초, 자주 바뀌지 않는 종목 정보 등은 더 길게) — 화면 여러 곳에서 같은 조회를 해도 증권사에 한 번만 갑니다.
 새로 받으려면 `{ forceRefresh: true }`를 넘기세요(`getPortfolio(id, { forceRefresh: true })`).
 
 ## 꼭 알아 둘 제약
 
 - **`configureBrokers`는 프로세스 전역**입니다. 한 프로세스에서 같은 증권사 계정 둘을 동시에 쓸 수 없고, 패키지 사본이 둘 생기면(의존성 중복) 설정이 갈립니다.
 - **토큰 규칙**(증권사 정책) — 토큰 저장소를 꼭 영속으로 두세요.
-  - 토스증권: 계정당 유효 토큰 하나 — 같은 계정을 다른 프로그램과 동시에 쓰면 서로 끊습니다.
-  - 한국투자증권: 하루 1회 발급(`EGW00133`) — 저장소를 비우거나 위치를 바꾸면 그날은 못 받을 수 있습니다.
+  - 토스증권: 계정당 유효 토큰 하나 — 같은 계정을 다른 프로그램과 동시에 쓰면 서로 끊습니다. 토스 토큰은 저장하지 않아 프로세스를 시작할 때마다 새로 받습니다.
+  - 한국투자증권: 발급은 1분에 1회(`EGW00133`), 토큰은 약 24시간 유효 — 자주 다시 받지 말라고 안내하니 저장소를 비우거나 위치를 바꾸지 마세요.
   - NH투자증권: 새로 받을 때마다 계좌주에게 보안 알림.
   - 키움증권: 포털에 등록한 IP에서만.
 - **속도 제한**은 라이브러리가 안에서 줄 세우고, 제한 응답이면 물러났다 다시 시도합니다. 여러 프로세스에서 같은 키를 쓰면 이 조절이 나뉘니 피하세요.
-- 연속조회가 반복되거나 페이지 상한(200)에 닿으면 **오류를 던집니다** — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+- 연속조회가 페이지 상한(200)에 닿으면 **오류를 던집니다**(토스·한국투자증권은 같은 커서가 되돌아와도) — 잘린 목록을 정상 결과처럼 돌려주지 않습니다.
+  **KB증권 매매내역은 지금 첫 페이지만 받습니다**(연속조회 미구현).
 - 배당 원천 금액은 **세후**, `tax`는 원천징수액입니다.
 - 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다 — 올릴 때 [CHANGELOG.md](../CHANGELOG.md)를 보세요.
 

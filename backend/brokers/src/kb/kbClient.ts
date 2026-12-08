@@ -70,8 +70,8 @@ interface KbEnvelope<T = Record<string, unknown>> {
 // 사용) + dataBody({appKey, appSecret, grantType:"client_credentials"}) 포맷으로
 // 감싼다. 응답의 access_token은 dataBody.access_token 경로.
 //
-// kis-token.json과 같은 이유로 kb-token.json에 영속화한다 — 이 프로젝트 dev 워크플로가 백엔드를 고칠 때마다 Electron을
-// 재시작하므로, 메모리 캐시만 쓰면 재시작마다 토큰을 새로 발급받게 된다. KB의 토큰 발급 빈도 제한은 공식 문서에 수치가
+// kis-token.json과 같은 이유로 kb-token.json에 영속화한다 — 메모리 캐시만 쓰면 쓰는 쪽 프로세스가 다시 시작할
+// 때마다 토큰을 새로 발급받게 된다. KB의 토큰 발급 빈도 제한은 공식 문서에 수치가
 // 없어(KIS의 EGW00133 같은 규정은 확인 못함) 일단 안전하게 영속화해둔다. 동시 발급 공유·401 재발급 경쟁 방지(staleToken)·
 // 앱키 해시·자격증명 변경 시 무효화는 공용 tokenManager.ts(2026-11-26 — 예전엔 401마다 무조건 재발급, 키를 바꿔도 옛 토큰 사용).
 const tokens = createTokenManager({

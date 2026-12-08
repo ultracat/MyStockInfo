@@ -12,7 +12,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const NAME = '@ultracat/korea-broker-api';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const ALLOWED = new Set(['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md']);
+const ALLOWED = new Set(['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'README.en.md', 'CHANGELOG.en.md']);
 
 /** 패키지에 들어가면 안 되는 파일 — dist와 공개 문서 말고는 전부. */
 function packedFileProblems(files) {
@@ -91,7 +91,15 @@ function main() {
     const tsc = require.resolve('typescript/bin/tsc', { paths: [ROOT] });
     const t = run(process.execPath, [tsc, '-p', proj], proj);
     if (!t.ok) problems.push(`.d.ts 타입 검사 실패:\n${(t.out || t.err).slice(0, 1500)}`);
-    else step('✔ ④ TypeScript — .d.ts로 타입 검사');
+    else step('✔ ④ TypeScript — .d.ts로 타입 검사(node16)');
+    // 예전 해석 방식(module: commonjs의 기본 node10)은 exports의 하위 경로(/util)를 모른다 — typesVersions로 이어 준다.
+    fs.writeFileSync(
+      path.join(proj, 'tsconfig.node10.json'),
+      JSON.stringify({ compilerOptions: { module: 'CommonJS', moduleResolution: 'node10', ignoreDeprecations: '6.0', target: 'ES2022', strict: true, noEmit: true, skipLibCheck: true, types: [] }, files: ['check.ts'] }),
+    );
+    const t10 = run(process.execPath, [tsc, '-p', path.join(proj, 'tsconfig.node10.json')], proj);
+    if (!t10.ok) problems.push(`.d.ts 타입 검사 실패(node10 — module: commonjs 기본):\n${(t10.out || t10.err).slice(0, 1500)}`);
+    else step('✔ ④ TypeScript — 예전 해석 방식(node10)에서도 두 입구의 타입');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

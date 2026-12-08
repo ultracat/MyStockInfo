@@ -124,7 +124,7 @@ export function checkDrift(
     messages.push(msg);
     if (!warned.has(msg)) {
       warned.add(msg);
-      console.warn(`[${broker}] 응답 모양이 실제 응답 기록(${broker}-live.json)과 다릅니다 — ${msg}. 화면 값이 비거나 0일 수 있습니다.`);
+      console.warn(`[${broker}] 응답 모양이 실제 응답 기록(${broker}-live.json)과 다릅니다 — ${msg}. 결과 값이 비거나 0일 수 있습니다.`);
     }
   }
   return messages;

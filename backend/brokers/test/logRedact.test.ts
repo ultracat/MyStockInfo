@@ -25,10 +25,10 @@ test('maskDigitRuns: 숫자 6개 이상인 덩어리를 가린다(쉼표·소수
 });
 
 test('maskDigitRuns: 읽어야 하는 짧은 숫자·버전·IPv4는 남긴다', () => {
-  for (const s of ['4317', '12345', '00123', '70,000', '45.5.0', '24.22.3', '127.0.0.1', '12:34:56', 'HTTP 502']) {
+  for (const s of ['8080', '12345', '00123', '70,000', '45.5.0', '24.22.3', '127.0.0.1', '12:34:56', 'HTTP 502']) {
     assert.equal(maskDigitRuns(`x ${s} y`), `x ${s} y`, s);
   }
-  assert.equal(maskDigitRuns('http://127.0.0.1:4317/api'), 'http://127.0.0.1:4317/api');
+  assert.equal(maskDigitRuns('http://127.0.0.1:8080/api'), 'http://127.0.0.1:8080/api');
   // 문턱값을 바꿔 쓸 수 있다
   assert.equal(maskDigitRuns('1234', 4), '####');
 });

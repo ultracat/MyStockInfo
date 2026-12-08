@@ -29,7 +29,7 @@ async function fetchKisBalanceUncached(): Promise<{ items: KisHoldingItem[]; sum
   if (!summary || typeof summary !== 'object') {
     console.error('[kis] Unexpected inquire-balance response shape:', shapeForLog(data));
     throw new Error(
-      '한국투자증권 잔고 조회 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했습니다.'
+      '한국투자증권 잔고 조회 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
     );
   }
 

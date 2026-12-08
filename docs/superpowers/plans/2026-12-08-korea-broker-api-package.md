@@ -252,5 +252,6 @@
 
 ## 기록
 
-- Task 11 기준 커밋: (실행 때 기록)
+- Task 11 기준 커밋: MyStock `ebe147d`(작업 브랜치 — main 머지 전, 머지가 backend/brokers를 바꾸면 다시 내보냄) → 라이브러리 첫 커밋 `1f158ae`,
+  두 트리 해시 같음(`9ef5f77`). 내보낸 뒤 고친 것: 단독 `npm install` ERESOLVE → `overrides`(a350a0f), 라이브러리 lock을 MyStock에도(ebe147d).
 - OpenCode 위임 결과(작업별 시도 횟수·Claude가 넘겨받은 작업): (실행 때 기록)

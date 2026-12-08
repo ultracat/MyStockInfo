@@ -44,7 +44,8 @@ function decrypt(key: Buffer, text: string): unknown {
   if (file.v !== 1 || file.alg !== 'aes-256-gcm' || typeof file.iv !== 'string' || typeof file.tag !== 'string' || typeof file.data !== 'string') {
     throw new Error('알 수 없는 파일 형식');
   }
-  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(file.iv, 'base64'));
+  // 태그 길이를 16바이트로 고정 — 정하지 않으면 잘린 태그(앞부분만 확인)를 받아들인다.
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(file.iv, 'base64'), { authTagLength: 16 });
   decipher.setAuthTag(Buffer.from(file.tag, 'base64'));
   const plain = Buffer.concat([decipher.update(Buffer.from(file.data, 'base64')), decipher.final()]);
   return JSON.parse(plain.toString('utf8'));

@@ -60,6 +60,19 @@ test('암호화 저장소: 파일 data를 한 글자 바꾸면 인증 실패로 
   assert.equal(await store.read(), null);
 });
 
+test('암호화 저장소: 인증 태그를 잘라 넣으면(16바이트 미만) 받아들이지 않고 null', async (t) => {
+  // authTagLength를 정하지 않으면 GCM이 잘린 태그의 앞부분만 확인해 통과시킨다(위조 확률이 커진다).
+  t.mock.method(console, 'warn', () => {});
+  const dir = tempDir();
+  const store = createEncryptedFileStore({ dir, key: randomBytes(32) })<Token>('kis-token.json');
+  await store.write({ token: 'fake-token' });
+  const f = path.join(dir, 'kis-token.json');
+  const file = JSON.parse(fs.readFileSync(f, 'utf8'));
+  file.tag = Buffer.from(file.tag, 'base64').subarray(0, 4).toString('base64');
+  fs.writeFileSync(f, JSON.stringify(file));
+  assert.equal(await store.read(), null);
+});
+
 test('암호화 저장소: 깨진 JSON·모르는 형식 버전도 null', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const dir = tempDir();

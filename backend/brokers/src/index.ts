@@ -17,6 +17,7 @@ export { getAdapter } from './registry';
 export { CREDENTIAL_FIELDS, type CredentialFieldSpec } from './credentialFields';
 export { withCache, invalidateCacheByPrefix } from './responseCache';
 export { invalidateBrokerTokens } from './tokenManager';
+export { createEncryptedFileStore, createPlainFileStore, type EncryptedFileStoreOptions, type PlainFileStore } from './stores';
 
 // 증권사별 — `toss.fetchTossPrices`처럼 묶음으로도, 이름이 증권사 접두(fetchToss…·fetchKis…)라 겹치지 않으므로 평평하게도 가져올 수 있다.
 export * as toss from './toss';

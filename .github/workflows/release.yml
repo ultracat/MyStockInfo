@@ -7,6 +7,7 @@
 #
 #  구조
 #    plan (ubuntu)  고른 플랫폼만 담은 matrix JSON을 출력
+#    brokers-gate   태그 ref면 증권사 패키지 릴리스 관문(같은 소스·npm 배포·dist 바이트 비교)
 #      └ package    각 OS 러너에서 npm ci → 패키징 → 아티팩트 업로드
 #          └ release  태그를 ref로 수동 실행했을 때만. 산출물을 모아 **초안** 릴리스를 만든다
 #
@@ -58,8 +59,31 @@ jobs:
           echo "선택: $selected → $matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
+  # 증권사 패키지 관문(scripts/brokers-sync.cjs release-check) — 태그 ref(릴리스)일 때만 검사한다.
+  # backend/brokers가 라이브러리 main과 같고, 그 버전이 npm에 있고, 소스 빌드 dist가 배포본과 바이트까지 같아야 한다.
+  # 로컬 release:tag에서도 돌지만 여기가 최종 방어선. 브랜치로 수동 실행(빌드만)할 땐 건너뛴다.
+  brokers-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 동기화 지점을 찾으려면 backend/brokers 이력 전체가 필요하다
+          persist-credentials: false
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: npm ci
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: npm run brokers:release-check
+      - if: "!startsWith(github.ref, 'refs/tags/')"
+        run: echo "브랜치 실행(빌드만) — 증권사 패키지 관문을 건너뜁니다."
+
   package:
-    needs: plan
+    needs: [plan, brokers-gate]
     strategy:
       # 한 OS가 실패해도 나머지 OS의 산출물은 받는다.
       fail-fast: false

@@ -11,7 +11,7 @@ import type { BrokerId } from './brokerIds';
  *  규칙: true인 (broker, accountId)는 **실시간 조회·동기화만 쓴다** — CSV/Sheets
  *  가져오기는 그 행을 건너뛰고(skipped), Sheets 전체 교체도 기존 행을 그대로 둔다.
  *  내보내기(CSV/Sheets)는 이 구분 없이 전부 내보낸다.
- *  - 토스/KIS(`hasApiIntegration`): 계좌 전부
+ *  - API 연동 증권사(`hasApiIntegration` — 토스·KIS·NH·키움·LS·DB): 계좌 전부
  *  - KB: 자격증명에 등록된 연동 계좌 하나만(나머지 KB 계좌 — IRP/연금저축 등 — 는
  *    API로 못 읽어서 수동 행이다, routes/kb.ts 참고) */
 export type SyncOwnership = (broker: BrokerId, accountId: string) => boolean;

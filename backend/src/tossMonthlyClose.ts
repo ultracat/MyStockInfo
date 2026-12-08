@@ -1,4 +1,5 @@
-import { fetchTossLatestMonthlyCloses, fetchTossMonthlyClosesBack, monthsAgo, toMonthlyList, type MonthlyClosePrice, type MonthlyCloseMap, isTossConfigured, type FetchOpts } from '@ultracat/korea-broker-api';
+import { fetchTossLatestMonthlyCloses, fetchTossMonthlyClosesBack, tossMonthlyCloseList, type MonthlyClosePrice, type MonthlyCloseMap, isTossConfigured, type FetchOpts } from '@ultracat/korea-broker-api';
+import { kstMonthsAgo } from '@ultracat/korea-broker-api/util';
 import { getCachedCloses, setCachedCloses, type CachedSymbolCloses } from './db/monthlyCloseCache';
 
 export type { MonthlyClosePrice };
@@ -22,8 +23,8 @@ export async function fetchTossMonthlyClosePrices(
 ): Promise<MonthlyClosePrice[]> {
   if (!isTossConfigured()) return [];
 
-  const finalizedBefore = monthsAgo(1); // 이 달 "미만"만 확정으로 취급
-  const requiredFrom = monthsAgo(months);
+  const finalizedBefore = kstMonthsAgo(1); // 이 달 "미만"만 확정으로 취급
+  const requiredFrom = kstMonthsAgo(months);
   let cached: CachedSymbolCloses | null = null;
   try {
     cached = getCachedCloses(symbol);
@@ -36,7 +37,7 @@ export async function fetchTossMonthlyClosePrices(
       const latest = await fetchTossLatestMonthlyCloses(symbol, opts);
       const merged = new Map<string, { closePrice: number; currency: string }>(Object.entries(cached.months));
       for (const [month, c] of latest) merged.set(month, c);
-      return toMonthlyList(merged);
+      return tossMonthlyCloseList(merged);
     }
 
     const { byMonth, reachedStart }: { byMonth: MonthlyCloseMap; reachedStart: boolean } = await fetchTossMonthlyClosesBack(symbol, months, opts);
@@ -55,11 +56,11 @@ export async function fetchTossMonthlyClosePrices(
       }
     }
 
-    return toMonthlyList(byMonth);
+    return tossMonthlyCloseList(byMonth);
   } catch (err) {
     console.error(`[toss] 월별 종가 조회 실패 (${symbol}):`, err);
     // 최신 페이지 조회만 실패했으면 확정된 달이라도 돌려준다 — 그 달들은 어차피
     // 다시 안 바뀌는 값이라 프론트의 "오늘 현재가로 대체"보다 정확하다.
-    return cached ? toMonthlyList(new Map(Object.entries(cached.months))) : [];
+    return cached ? tossMonthlyCloseList(new Map(Object.entries(cached.months))) : [];
   }
 }

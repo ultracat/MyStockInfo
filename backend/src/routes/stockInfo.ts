@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { cacheStockName, getCachedStockName } from '../db/stockNames';
-import { displayNameOf, fetchTossStockInfo, isTossConfigured } from '@ultracat/korea-broker-api';
+import { tossDisplayName, fetchTossStockInfo, isTossConfigured } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 
 export const stockInfoRouter = Router();
@@ -48,7 +48,7 @@ stockInfoRouter.get('/:symbol', async (req, res) => {
 
     const entry = {
       symbol: info.symbol,
-      name: displayNameOf(info),
+      name: tossDisplayName(info),
       market: info.market ?? null,
       currency: info.currency ?? null,
       cachedAt: new Date().toISOString(),

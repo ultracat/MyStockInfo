@@ -1,5 +1,5 @@
 import { getCachedStockName, cacheStockName } from './db/stockNames';
-import { displayNameOf, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
+import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
 
 const KR_SYMBOL_RE = /^\d{6}$/;
 
@@ -59,7 +59,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
       const found = new Set<string>();
       for (const info of infos) {
         const key = info.symbol.toUpperCase();
-        const name = displayNameOf(info);
+        const name = tossDisplayName(info);
         namesBySymbol[key] = name;
         found.add(key);
         cacheStockName({

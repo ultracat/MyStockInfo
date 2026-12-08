@@ -263,6 +263,13 @@ korea-broker-api/                    (MyStock에서는 backend/brokers/)
 (1~4 사이에 MyStock `backend/brokers/`를 고쳐야 하면 그 변경을 라이브러리 작업본에도 같이 넣는다 — 4번 PR에서
 `git diff <정리 시작 커밋> -- backend/brokers`로 빠진 게 없는지 확인.)
 
+## 후속 작업 (이번 범위 밖, 사용자 결정 2026-12-08)
+
+- **MyStock 토큰 저장소를 라이브러리 암호화 저장소로 전환** — 0.1.0 공개·MyStock 연결 이후 별도 릴리스로. AES 키는 Electron safeStorage로 봉투 암호화해
+  키 파일 하나에 두고(키링 없는 Linux 저장 거부 규칙 그대로), 토큰은 `createEncryptedFileStore`로. **업데이트 후 첫 실행에 예전 형식 토큰을 읽어 같은 값을
+  새 형식으로 다시 쓴다**(재발급·재로그인 없음). 예전 버전으로 되돌리면 토큰 재발급이 생긴다는 점을 릴리스 노트에. 새 키 파일은 백업 제외 목록에,
+  `brokerStorage.test.ts`는 마이그레이션 테스트(예전→새 형식, 값 유지)로.
+
 ## 빌더에게 맡기는 것
 
 - 라이브러리 `CLAUDE.md`·`notes/` 문장과 나누는 경계(증권사 지식 vs 앱), README 세부 구성.

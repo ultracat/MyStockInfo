@@ -15,7 +15,7 @@ function distRequires(): Array<{ file: string; ref: string }> {
   );
   for (const f of files) {
     const text = fs.readFileSync(path.join(SCRIPTS, f), 'utf8');
-    for (const m of text.matchAll(/(?:requireDist|ctx\.require)\(\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
+    for (const m of text.matchAll(/(?:requireDist|ctx\.require|ctx\.appRequire)\(\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
     for (const m of text.matchAll(/require\(\s*path\.join\(\s*DIST\s*,\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
     for (const m of text.matchAll(/resolveBrokersDist\(\s*'([^']+)'/g)) out.push({ file: f, ref: m[1] });
   }
@@ -24,7 +24,8 @@ function distRequires(): Array<{ file: string; ref: string }> {
 
 test('점검 스크립트의 dist 경로가 전부 실제 소스에 대응한다', () => {
   const refs = distRequires();
-  assert.ok(refs.length > 10, `dist 경로를 못 찾음(정규식 확인): ${refs.length}`);
+  // 점검 본체는 증권사 패키지(live-check/*.cjs — 아래 별도 테스트)로 옮겼다. 여기 남는 건 앱 전용 점검·공용 실행기의 경로뿐이다.
+  assert.ok(refs.length >= 3, `dist 경로를 못 찾음(정규식 확인): ${refs.length}`);
   const bad: string[] = [];
   for (const { file, ref } of refs) {
     const rel = ref.replace(/\.js$/, '.ts');
@@ -39,7 +40,7 @@ test('모든 *-live-check.cjs가 증권사 모듈 설정(runLiveCheck 또는 bro
   assert.ok(files.length >= 7, `점검 스크립트를 못 찾음: ${files.length}`);
   const bad = files.filter((f) => {
     const text = fs.readFileSync(path.join(SCRIPTS, f), 'utf8');
-    return !text.includes('runLiveCheck(') && !text.includes('src/brokerSetup.js');
+    return !text.includes('runLiveCheck(') && !text.includes('runBrokerCheck(') && !text.includes('src/brokerSetup.js');
   });
   assert.deepEqual(bad, []);
 });
@@ -50,4 +51,19 @@ test('점검 스크립트의 brokers/src/… 경로는 백엔드가 쓰는 패�
   const { resolveBrokersDist } = require(path.join(SCRIPTS, 'lib', 'live-check.cjs')) as { resolveBrokersDist(rel: string): string };
   assert.equal(resolveBrokersDist('brokers/src/kis/kisClient.js'), path.join(ROOT, 'backend', 'brokers', 'dist', 'kis', 'kisClient.js'));
   assert.equal(resolveBrokersDist('src/brokerSetup.js'), path.join(ROOT, 'backend', 'dist', 'src', 'brokerSetup.js'));
+});
+
+test('증권사 패키지의 점검 모듈(live-check/*.cjs)이 부르는 ctx.require 경로가 증권사 소스에 있다', () => {
+  const dir = path.join(ROOT, 'backend', 'brokers', 'scripts', 'live-check');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.cjs') && f !== 'core.cjs' && f !== 'cli.cjs');
+  assert.ok(files.length >= 1, '점검 모듈을 못 찾음');
+  const bad: string[] = [];
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    if (/ctx\.require\(\s*'(?:src|brokers)\//.test(text)) bad.push(`${f}: 앱 경로(src/·brokers/src/)를 부른다`);
+    for (const m of text.matchAll(/ctx\.require\(\s*'([^']+)'/g)) {
+      if (!fs.existsSync(path.join(ROOT, 'backend', 'brokers', 'src', `${m[1]}.ts`))) bad.push(`${f}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(bad, []);
 });

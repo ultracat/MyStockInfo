@@ -49,7 +49,14 @@
     "spec:types": "node scripts/spec-watch.cjs types",
     "kis:verify": "node scripts/kis-verify.cjs verify",
     "kis:catalog": "node scripts/kis-verify.cjs catalog",
-    "kis:types": "node scripts/kis-verify.cjs types"
+    "kis:types": "node scripts/kis-verify.cjs types",
+    "check:kis": "node scripts/live-check/cli.cjs kis",
+    "check:toss": "node scripts/live-check/cli.cjs toss",
+    "check:nh": "node scripts/live-check/cli.cjs nh",
+    "check:kiwoom": "node scripts/live-check/cli.cjs kiwoom",
+    "check:ls": "node scripts/live-check/cli.cjs ls",
+    "check:db": "node scripts/live-check/cli.cjs db",
+    "check:kb": "node scripts/live-check/cli.cjs kb"
   },
   "publishConfig": {
     "access": "public"

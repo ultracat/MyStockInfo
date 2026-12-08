@@ -1,6 +1,7 @@
 // 토스증권 Open API 공통부 — 응답 원형 타입·숫자 변환·토큰(메모리, 동시 발급 방지)·요청 함수·속도 제한.
 // tossClient.ts를 2026-11-17 여러 파일로 나눴다. 다른 코드는 계속 tossClient.ts에서 import한다.
 import { brokerDeps } from '../config';
+import { BrokerCredentialsMissingError } from '../errors';
 import { withRateLimitRetry } from '../rateLimiter';
 import { getTossRateLimiter, type TossRateLimitGroup } from './rateLimitGroups';
 import type { components } from './tossSpec.gen';
@@ -175,7 +176,7 @@ const tokens = createTokenManager({
   async loadCreds() {
     const creds = await brokerDeps().credentials.get('toss');
     if (!creds) {
-      throw new Error('토스증권 API 키가 설정되지 않았습니다. 설정 화면에서 Client ID/Secret을 입력해주세요.');
+      throw new BrokerCredentialsMissingError('toss', '토스증권', 'Client ID/Secret');
     }
     return creds;
   },

@@ -1,4 +1,5 @@
 import { brokerDeps } from '../config';
+import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
@@ -33,7 +34,7 @@ export class KbApiError extends Error {
 async function requireCredentials() {
   const creds = await brokerDeps().credentials.get('kb');
   if (!creds) {
-    throw new Error('KB증권 API 키가 설정되지 않았습니다. 설정 화면에서 appKey/appSecret을 입력해주세요.');
+    throw new BrokerCredentialsMissingError('kb', 'KB증권', 'appKey/appSecret');
   }
   return creds;
 }

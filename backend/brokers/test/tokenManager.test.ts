@@ -1,7 +1,7 @@
 import { clearTestCredentials, hasStoredSecret, readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers, writeStoredSecret } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { invalidateBrokerTokens } from '../src';
+import { BrokerCredentialsMissingError, invalidateBrokerTokens } from '../src';
 import { createTokenManager, credentialKeyHash } from '../src/tokenManager';
 import { tossFetch } from '../src/toss/tossClient';
 import { kisGet } from '../src/kis/kisClient';
@@ -194,5 +194,5 @@ test('KIS: 앱시크릿만 바꿔도 이전 토큰(메모리·kis-token.json)을
 
   clearTestCredentials('kis');
   assert.equal(hasStoredSecret('kis-token.json'), false, '키를 지우면 디스크에 토큰이 남지 않는다');
-  await assert.rejects(kisCall, /API 키가 설정되지 않았습니다/);
+  await assert.rejects(kisCall, BrokerCredentialsMissingError);
 });

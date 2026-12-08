@@ -1,8 +1,10 @@
 # 변경 기록
 
+한국어 | [English](CHANGELOG.en.md)
+
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
-## 0.1.0
+## 0.1.0 — 2026-12-08
 
 첫 공개 배포.
 

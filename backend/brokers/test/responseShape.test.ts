@@ -6,7 +6,7 @@ import { tossPathTemplate } from '../src/toss/tossCore';
 
 useMemoryBrokers();
 
-// 증권사 공통 응답 모양(backend/brokers/src/responseShape.ts) — 본문 모양이 증권사마다 달라도(중첩·최상위 요약·봉투) 블록이 맞게 나뉘고,
+// 증권사 공통 응답 모양(src/responseShape.ts) — 본문 모양이 증권사마다 달라도(중첩·최상위 요약·봉투) 블록이 맞게 나뉘고,
 // 값은 어디에도 남지 않는지. 실제 응답 기록은 각 실서버 점검의 `-- --record`가 한다.
 
 const noValues = (shape: unknown, values: string[]) => {

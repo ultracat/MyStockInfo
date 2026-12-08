@@ -45,8 +45,7 @@ export async function fetchTossHoldings(
       if (!overview || typeof overview !== 'object' || !Array.isArray(overview.items)) {
         console.error('[toss] Unexpected /api/v1/holdings response shape:', shapeForLog(raw));
         throw new Error(
-          '토스증권 보유 종목 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했으니 ' +
-            '확인 후 toss/tossClient.ts의 TossHoldingsOverviewResponse 매핑을 맞춰주세요.'
+          '토스증권 보유 종목 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
         );
       }
 
@@ -97,7 +96,7 @@ export async function fetchTossTransactions(
     if (!data || !Array.isArray(data.transactions)) {
       console.error('[toss] Unexpected /api/v1/transactions response shape:', shapeForLog(raw));
       throw new Error(
-        '토스증권 거래내역 응답 형식이 예상과 다릅니다. 백엔드를 실행한 터미널에 원본 응답을 출력했습니다.'
+        '토스증권 거래내역 응답 형식이 예상과 다릅니다. 응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
       );
     }
     out.push(...(data.transactions as TossTransaction[]));

@@ -16,7 +16,9 @@ and all rights to them belong to the respective brokerage firms:
     documentation
 
 These materials are used only for specification-change watching and tests;
-they are not included in the npm package (only dist is published).
+they are not included in the npm package. The npm package ships dist plus
+README, LICENSE, NOTICE and CHANGELOG; dist includes the generated types
+(dist/**/*Spec.gen.d.ts), which carry only field names and shapes.
 
 Generated files src/**/*Spec.gen.ts and liveFields.gen.ts are types produced
 mechanically from the specifications above.
@@ -37,7 +39,9 @@ affiliated with any brokerage firm.
     저장소 예제에서 발췌(그 저장소에는 라이선스가 명시돼 있지 않음)
   - test/fixtures/*-spec-examples.json — 공식 문서의 응답 예시값
 
-이 자료는 명세 변경 감시와 테스트에만 쓰이며 npm 패키지( dist만 배포)에는
-들어가지 않습니다. 생성 파일 src/**/*Spec.gen.ts·liveFields.gen.ts는 위
+이 자료는 명세 변경 감시와 테스트에만 쓰이며 npm 패키지에는 들어가지
+않습니다. npm 패키지에는 dist와 README·LICENSE·NOTICE·CHANGELOG가 들어가며,
+dist에는 위 명세에서 만든 타입(dist/**/*Spec.gen.d.ts — 필드 이름·형식만)이
+포함됩니다. 생성 파일 src/**/*Spec.gen.ts·liveFields.gen.ts는 위
 명세에서 기계적으로 만든 타입입니다. 이 패키지는 각 증권사의 공식 제품이
 아니며 증권사와 제휴 관계가 없습니다.

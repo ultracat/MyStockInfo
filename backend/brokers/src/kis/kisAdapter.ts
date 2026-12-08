@@ -161,7 +161,7 @@ export const kisAdapter: BrokerAdapter = {
       console.error('[kis] Failed to map inquire-balance response (shape):', shapeForLog({ items, summary }));
       throw new Error(
         `한국투자증권 보유 종목 응답을 처리하는 중 오류가 발생했습니다 (${(err as Error).message}). ` +
-          '백엔드를 실행한 터미널에 응답 모양(값 제외)을 출력했습니다.'
+          '응답 모양(값 제외)을 콘솔 로그에 남겼습니다 — 이슈로 알려 주세요.'
       );
     }
   },

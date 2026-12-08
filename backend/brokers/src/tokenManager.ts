@@ -10,7 +10,7 @@
 //    않는다(원문은 저장하지 않는다). 해시 형식은 예전 NH·키움·xingFamily와 같아서 그 파일들은 그대로 이어 쓴다.
 //    해시가 없는 예전 파일(KIS·KB)은 한 번 받아들이고 지금 키 해시를 붙여 다시 쓴다 — 업그레이드만으로 재발급하지 않게.
 //    (예전 버전에서 키를 바꿨다면 그때 401 → 재발급으로 이미 새 파일이 됐을 것이고, 그 뒤 변경은 아래 4가 지운다.)
-// 4. **자격증명 저장·삭제 훅(`invalidateBrokerTokens`)** — credentials.ts의 setCredentialFields/clearCredential이 부른다.
+// 4. **자격증명 저장·삭제 훅(`invalidateBrokerTokens`)** — 쓰는 쪽이 자격증명을 저장·삭제할 때 부른다.
 //    그 브로커의 메모리 캐시·진행 중 발급 결과를 버리고 `<브로커>-token.json`을 지운다(키를 지운 뒤 디스크에 토큰이 남지 않게,
 //    앱키는 같고 시크릿만 바꾼 경우도 새로 받게). 클라이언트 모듈이 아직 로드되지 않았어도 파일은 이름 규칙으로 지운다.
 //    발급 도중에 무효화되면(세대 번호 `generation`이 바뀜) 그 결과는 캐시·파일에 남기지 않는다.
@@ -41,7 +41,7 @@ export interface TokenManagerOptions<C> {
   keyOf: (creds: C) => string;
   /** 실제 발급(HTTP). loadCreds가 돌려준 같은 자격증명을 받는다. */
   issue: (creds: C) => Promise<IssuedToken>;
-  /** true면 `<broker>-token.json`(SecretJsonStore)에 저장해 재시작 뒤에도 쓴다. */
+  /** true면 `<broker>-token.json`(주입한 secretStore)에 저장해 재시작 뒤에도 쓴다. */
   persist: boolean;
 }
 

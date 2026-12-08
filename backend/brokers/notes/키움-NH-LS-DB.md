@@ -1,5 +1,7 @@
 # 키움·NH·LS·DB증권
 
+한국어 | [English](키움-NH-LS-DB.en.md)
+
 > 이 패키지의 증권사 지식 노트. 지도·함정 요약은 [../CLAUDE.md](../CLAUDE.md).
 
 ## 키움증권 REST API (`src/kiwoom/`)

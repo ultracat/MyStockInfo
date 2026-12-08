@@ -1,5 +1,7 @@
 # KB증권 Open API
 
+한국어 | [English](KB증권.en.md)
+
 > 이 패키지의 증권사 지식 노트. 지도·함정 요약은 [../CLAUDE.md](../CLAUDE.md).
 
 구현: `src/kb/kbClient.ts`(조회 함수), `src/kb/kbSpec.gen.ts`(생성 타입). 실서버 점검은 `check:kb`(`notes/명세감시.md`).

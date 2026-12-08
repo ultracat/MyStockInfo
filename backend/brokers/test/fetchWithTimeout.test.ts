@@ -9,7 +9,7 @@ import { tossFetch } from '../src/toss/tossClient';
 
 useMemoryBrokers();
 
-// 외부 요청 제한 시간(brokers/src/util/fetchWithTimeout.ts) — 응답이 안 오면 끝없이 기다리던 토스·KIS·KB·키움·Google 요청(2026-11-26 리뷰).
+// 외부 요청 제한 시간(src/util/fetchWithTimeout.ts) — 응답이 안 오면 끝없이 기다리던 증권사 요청.
 // 가짜 fetch는 signal이 끊길 때까지 응답하지 않는다(진짜 fetch처럼 signal.reason으로 거부).
 
 type Mode = 'hang' | 'stall-body' | 'ok' | 'no-content';

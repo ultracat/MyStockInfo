@@ -1,0 +1,140 @@
+# @ultracat/korea-broker-api
+
+[한국어](README.md) | English
+
+An **unofficial** TypeScript library for Korean brokerage Open APIs. It **reads** accounts, holdings, trade history, quotes and dividend source data (there is no order API).
+
+- Zero runtime dependencies (Node's built-in `fetch` and `node:crypto`), **Node.js 22 or later**, CommonJS with type definitions (`.d.ts`)
+- Handles each broker's different authentication, token-issuance limits, rate limits, pagination and number formats internally, and returns the same shape through a common `BrokerAdapter`
+- Compares against the official specs every week and flags changes (`spec/` in the repository, [notes/명세감시.en.md](notes/명세감시.en.md))
+
+## Supported brokers and verification status
+
+| Broker | id | Accounts, holdings, trade history | Verification status |
+|---|---|---|---|
+| Toss Securities | `toss` | ✅ | Verified against the live server |
+| Korea Investment & Securities (KIS), domestic | `kis` | ✅ | Verified against the live server |
+| Korea Investment & Securities (KIS), US | `kis` | ✅ | Request format checked only — **not verified with real data** |
+| NH Investment & Securities (NH, Namuh) | `nh` | ✅ (including paper trading) | Request format checked only — **not verified with real data** |
+| Kiwoom Securities | `kiwoom` | ✅ | **Not tried with real keys** (tested only against the official spec examples) |
+| LS Securities | `ls` | ✅ | **Not tried with real keys** |
+| DB Securities | `db` | ✅ | **Not tried with real keys** |
+| KB Securities | `kb` | Holdings and trade history (one account) | Verified against the live server (not yet with an account that has holdings and trades) — via the `kb` functions, not a `BrokerAdapter` |
+
+Confirming any of these with real keys would help a lot — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentation
+
+- **[Try it with your own keys first](docs/try.en.md)** — check that your keys work before wiring them into an app: one line, `npm run try -- <broker>`, in the repository, or install the npm package and run a single script
+- **[Developer guide](docs/usage.en.md)** — `configureBrokers`, `BrokerAdapter`, per-broker functions, error handling, constraints and testing
+
+## Installation
+
+```bash
+npm install @ultracat/korea-broker-api
+```
+
+## Usage
+
+Call `configureBrokers` **once**, before any broker function, to supply credentials and token stores.
+The examples assume top-level `await` in ESM (`.mjs`, `.mts` or `"type": "module"`) — if you compile to CommonJS, wrap them in `async function main() { … }`.
+
+```ts
+import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
+
+const creds: Record<string, Record<string, string>> = {
+  kis: {
+    appKey: process.env.KIS_APP_KEY!,
+    appSecret: process.env.KIS_APP_SECRET!,
+    accountNumber: '12345678', // fake value — first 8 digits of the account number (CANO)
+    accountProductCode: '01',
+  },
+};
+
+configureBrokers({
+  credentials: {
+    get: async (broker) => creds[broker] ?? null,
+    has: (broker) => broker in creds,
+  },
+  // Tokens are encrypted to files — the key is 32 bytes (a Buffer or a base64 string)
+  secretStore: createEncryptedFileStore({ dir: './tokens', key: process.env.TOKEN_KEY! }),
+  // Caches that can simply be refetched (market holidays, etc.) — not secret, so plaintext
+  cacheStore: createPlainFileStore({ dir: './cache' }).cacheStore,
+});
+
+const kis = getAdapter('kis');
+const [account] = await kis.listAccounts();
+const portfolio = await kis.getPortfolio(account.id);
+console.log(portfolio.positions.length);
+```
+
+- The credential fields each broker needs are in `CREDENTIAL_FIELDS[broker]` (you can build an input form from it).
+- Per-broker functions are available two ways: as a namespace (`import { toss } from …` → `toss.fetchTossPrices`) or by their plain names (`fetchTossPrices`).
+- A second entry point, `@ultracat/korea-broker-api/util`, provides Korean dates (`kstToday` and friends), log redaction (`redactText`, `shapeForLog`) and `fetchWithTimeout`.
+- Any other deep path (`…/dist/…`) is blocked by `exports`.
+
+### Token stores
+
+- `createEncryptedFileStore({ dir, key })` — AES-256-GCM (a random IV per file, authentication tag verified), files 0600 and folder 0700, atomic writes.
+  A missing key or a key that is not 32 bytes is an error (it never silently falls back to plaintext). If the key changed or a file is corrupted, it is treated as "no token" and a new one is issued (a warning is logged; the value is never printed).
+  - Generate a key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+  - **Keep the key in an environment variable or a secrets manager — not next to the token files.**
+- `createPlainFileStore({ dir })` — **plaintext**. Provides a `secretStore` for testing and development and a `cacheStore` for caches.
+- You can also write your own: `secretStore(fileName)` returns `{ read(): Promise<T|null>, write(v): Promise<void>, remove(): void }`, and `cacheStore(fileName, initial)` returns `{ read(): T, write(v): void }`.
+
+## ⚠ Things to know
+
+- **`configureBrokers` is process-global** — calling it again means the last values win, and one process cannot use two accounts of the same broker at once.
+  If a process ends up with two copies of this package (duplicated dependencies), the configuration is split between them.
+- **Token constraints** (broker rules):
+  - Toss Securities allows **one valid token per account** — using the same account from another program (for example another app) at the same time makes each one revoke the other's token.
+    This library does not persist Toss tokens, so it **fetches a new one every time the process starts**.
+  - KIS limits **token issuance to once per minute** (`EGW00133`) and asks you not to reissue tokens (valid for about 24 hours) often — always use a persistent token store.
+  - NH Investment & Securities **sends the account holder a security notification every time a new token is issued**.
+  - Kiwoom rejects requests that come from a different IP than the one the token was issued to (register your IP in the portal).
+- **Rate limits** differ by broker and API (1 to 20 requests per second); requests are queued internally, and rate-limit responses are backed off and retried. Brokers that report their limits in response headers (Toss) are followed accordingly.
+- Query results are cached briefly (5 seconds by default; 30 seconds for account lists, holdings, cash balances and exchange rates — longer for things that rarely change, such as instrument info). Pass `{ forceRefresh: true }` to fetch fresh data.
+- When pagination hits the page cap (200), it **throws an error** (for Toss and KIS, also when the same cursor comes back) — it never returns a truncated list as if it were complete.
+  **KB Securities trade history currently fetches only the first page** (pagination not implemented).
+- Toss amount fields are strings in the raw API, but this library returns them as numbers. Dividend amounts are **after tax**, and `tax` is the withholding tax.
+- **Test-only exports**: `resetBrokersConfigForTest` and `setNhMaxPagesForTest` exist for tests and are **outside the semver guarantee**.
+- While on 0.x, a minor version may contain breaking changes — see [CHANGELOG.en.md](CHANGELOG.en.md).
+- The **`@ultracat/source`** export condition in `package.json` is for development setups that use this repository's source directly as a workspace (the npm package ships no source, so it has no effect there).
+  Regular users don't need to care about it.
+
+## Live-server checks (from the repository)
+
+These are development tools that run from this repository and are not in the npm package. They call **read-only APIs only** and never print account numbers, amounts or holdings (only field names, counts and ratios).
+
+```bash
+npm ci && npm run build
+export KBA_TOKEN_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")  # changing it every time forces new tokens — keep it fixed
+export KBA_KIS_APPKEY=... KBA_KIS_APPSECRET=... KBA_KIS_ACCOUNTNUMBER=12345678 KBA_KIS_ACCOUNTPRODUCTCODE=01
+npm run check:kis            # add -- --record to save the response shape (no values) to spec/snapshots/kis-live.json
+```
+
+- Credentials come from environment variables `KBA_<BROKER>_<FIELD>` (the field is the `CREDENTIAL_FIELDS` key in upper case) or from `live-check.credentials.json` at the repository root
+  (e.g. `{ "kis": { "appKey": "...", "appSecret": "...", "accountNumber": "12345678", "accountProductCode": "01" } }` — it is gitignored).
+- Tokens are stored encrypted in `.live-check/tokens/`. Because of the token constraints above, we recommend **an app key separate from your other programs**. The Toss check asks for confirmation before it starts.
+
+## Development
+
+```bash
+npm ci
+npm run verify       # before a PR — the same checks as CI (build, lint, typecheck:test, test) + pre-publish checks + package verification
+npm run smoke:pack   # package only: install the npm pack output into an empty project and check require, import and types
+npm run try -- kis   # try it with your own keys (docs/try.en.md)
+npm run spec:check   # compare against the latest official specs
+```
+
+Tests run against fake servers, so no real keys are needed. For structure and pitfalls, see [CLAUDE.md](CLAUDE.md) and `notes/`.
+
+## License
+
+The code is [MIT](LICENSE). However, `spec/snapshots/`, `spec/kis-catalog.json` and `test/fixtures/*-spec-examples.json` in the repository are excerpts from each broker's official documentation and specs;
+they are **not covered by the MIT license**, and the rights belong to the respective brokers ([NOTICE](NOTICE)). These materials are not included in the npm package.
+
+## Disclaimer
+
+- This is not an official product of any brokerage and is not affiliated with any of them. To use a broker's API, follow that broker's terms of service.
+- The accuracy of query results is not guaranteed. **This is not investment advice**, and you are responsible for any decisions made using this library.

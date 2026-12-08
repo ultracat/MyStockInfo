@@ -52,9 +52,9 @@ const inFlight = new Map<string, Promise<unknown>>();
  * tightly enough that this matters even under light, single-user usage.
  * Also coalesces concurrent calls for the same key that land before the
  * first one resolves (see `inFlight` above).
- * Pass `forceRefresh: true` (e.g. from the Dashboard's refresh button) to
+ * Pass `forceRefresh: true` (e.g. from a user's refresh action) to
  * bypass both and always issue a fresh call.
- * `ttlMs`는 받은 값에 따라 달리 줄 수도 있다(함수) — 예: 일부만 받은 결과는 짧게(fx/eximbankClient.ts의 월평균).
+ * `ttlMs`는 받은 값에 따라 달리 줄 수도 있다(함수) — 예: 일부만 받은 결과는 짧게.
  * 0 이하면 캐시하지 않는다(진행 중 요청 공유는 그대로).
  */
 export async function withCache<T>(

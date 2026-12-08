@@ -1,5 +1,7 @@
 # spec — 증권사 공식 명세 사본
 
+한국어 | [English](README.en.md)
+
 ## 폴더 구성
 
 - `watch.json` — 감시하는 증권사 API 목록

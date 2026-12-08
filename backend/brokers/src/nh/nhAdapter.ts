@@ -22,8 +22,8 @@ export const nhAdapter: BrokerAdapter = {
     return isNhConfigured();
   },
 
-  // 모의투자(03) 계좌는 `includePaper`일 때만 — 보유·매매 화면의 계좌 선택에는 보이고, 대시보드 합계·종목별 수익·
-  // 배당은 실전 계좌만 모은다(types.ts의 `BrokerAccount.paper`).
+  // 모의투자(03) 계좌는 `includePaper`일 때만 — 계좌 선택에는 보여도 되지만, 합계·종목별 수익·
+  // 배당은 실전 계좌만 모으는 게 맞다(types.ts의 `BrokerAccount.paper`).
   async listAccounts(opts?: FetchOpts & { includePaper?: boolean }): Promise<BrokerAccount[]> {
     const accounts = await fetchNhAccounts(opts, opts?.includePaper ?? false);
     // 실전 계좌를 앞에 — 화면은 첫 계좌를 기본으로 고른다(API는 구분을 섞어서 준다).

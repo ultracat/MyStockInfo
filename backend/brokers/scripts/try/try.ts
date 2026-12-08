@@ -1,7 +1,8 @@
 // 체험 도구 — 저장소를 받은 개발자가 `npm run try -- <증권사>`로, 자기 앱에 붙이기 전에 자기 증권사 키로 이 라이브러리를 먼저 시험해 본다.
 // 저장소 안의 개발 도구다 — npm 패키지에는 들어가지 않는다(`files`는 dist뿐). 빌드 없이 tsx로 src를 바로 쓴다.
 // 읽기 전용 호출만 한다(계좌 목록·잔고 요약). 계좌번호·금액·수량·종목은 기본으로 가린다(`--show`로 보임 — 화면 공유·스크린샷·이슈 첨부 대비).
-// 토큰은 <홈>/tokens에 암호화 저장해 다시 실행해도 재발급하지 않는다(토스 계정당 1개·KIS 하루 1회·NH 재발급마다 보안 알림).
+// 토큰은 <홈>/tokens에 암호화 저장해 다시 실행해도 재발급하지 않는다(KIS 1분에 1회·NH 재발급마다 보안 알림). 토스는 라이브러리가
+// 토큰을 저장하지 않아(계정당 1개라 실행마다 새로 받음) 실행할 때마다 같은 계정의 다른 연결이 끊긴다.
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -173,7 +174,7 @@ function defaultTarget(broker: ApiBrokerId): TryTarget {
 }
 
 const NOTICES: Partial<Record<ApiBrokerId, string>> = {
-  kis: '한국투자증권은 접근 토큰을 하루 1회만 새로 받을 수 있습니다 — 받은 토큰은 저장해 두고 다시 씁니다.',
+  kis: '한국투자증권은 접근 토큰 발급이 1분에 1회로 제한됩니다 — 받은 토큰(약 24시간 유효)은 저장해 두고 다시 씁니다.',
   nh: 'NH투자증권은 토큰을 새로 받을 때마다 계좌주에게 보안 알림이 갑니다 — 받은 토큰은 저장해 두고 다시 씁니다.',
   kiwoom: '키움증권 연동은 아직 실제 키로 확인되지 않았습니다 — 결과를 이슈로 알려 주시면 큰 도움이 됩니다.',
   ls: 'LS증권 연동은 아직 실제 키로 확인되지 않았습니다 — 결과를 이슈로 알려 주시면 큰 도움이 됩니다.',
@@ -223,7 +224,7 @@ export async function main(
   }
 
   if (broker === 'toss' && !args.yes) {
-    const warn = '토스증권은 계정당 토큰이 1개입니다 — 진행하면 이 계정의 다른 연결(다른 프로그램)이 끊깁니다.';
+    const warn = '토스증권은 계정당 토큰이 1개입니다 — 진행하면(실행할 때마다) 이 계정의 다른 연결(다른 프로그램)이 끊깁니다.';
     if (!io.isTTY) {
       io.err(`✖ ${warn} 괜찮으면 --yes를 붙여 다시 실행하세요.`);
       return 1;
@@ -257,7 +258,8 @@ export async function main(
     return 1;
   }
   io.out('');
-  io.out(`토큰은 ${path.join(dir, 'tokens')}에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: ${RUN} forget`);
+  if (broker === 'toss') io.out('토스증권 토큰은 저장하지 않습니다 — 실행할 때마다 새로 받으므로 그때마다 같은 계정의 다른 연결이 끊깁니다.');
+  else io.out(`토큰은 ${path.join(dir, 'tokens')}에 암호화해 두었습니다 — 다시 실행해도 새로 받지 않습니다. 지우려면: ${RUN} forget`);
   io.out('앱에 붙이는 법: https://github.com/ultracat/korea-broker-api/blob/main/docs/usage.md');
   return 0;
 }

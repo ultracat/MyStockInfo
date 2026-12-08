@@ -52,7 +52,7 @@ async function requireCredentials() {
 }
 
 // ── 토큰 ───────────────────────────────────────────────────────────────────────
-// 응답 `expires_dt`(YYYYMMDDHHmmss, KST로 본다)까지 재사용. 백엔드 재시작(백엔드 수정마다)에도 다시 받지 않게 파일에
+// 응답 `expires_dt`(YYYYMMDDHHmmss, KST로 본다)까지 재사용. 쓰는 쪽 프로세스가 다시 시작해도 다시 받지 않게 파일에
 // 저장하고, 앱키 해시로 키 변경을 감지한다(앱키 원문은 저장하지 않음). 동시 요청은 발급 하나를 공유한다.
 /** `expires_dt` "20241107083713"(KST) → epoch ms. 형식이 다르면 24시간 뒤로 본다. */
 export function parseKiwoomExpiry(value: unknown): number {

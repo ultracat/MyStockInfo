@@ -1,4 +1,4 @@
-// 한국 시간(KST, UTC+9 — 서머타임 없음) 날짜 도우미. 증권사·수출입은행의 "날짜"는 전부 한국 날짜인데,
+// 한국 시간(KST, UTC+9 — 서머타임 없음) 날짜 도우미. 증권사·국내 기관 API의 "날짜"는 전부 한국 날짜인데,
 // `new Date().getDate()`·`getDay()` 같은 OS 지역 시간 함수는 PC 시간대가 한국이 아니면(해외 거주·여행, CI) 하루가
 // 어긋난다. 여기 함수들은 시간대와 무관하게 같은 답을 준다 — 지금 시각을 9시간 민 뒤 UTC 필드로 읽는다.
 // 달력 계산(그 달 일수·요일·며칠 전)은 시각이 아니라 날짜 문자열 위에서 UTC 자정으로 한다.
@@ -10,7 +10,7 @@ export function kstToday(now: number | Date = Date.now()): string {
   return new Date(+now + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** 그 시각의 한국 날짜 'YYYYMMDD'(증권사·수출입은행 요청 형식). */
+/** 그 시각의 한국 날짜 'YYYYMMDD'(증권사 요청 형식). */
 export function kstTodayCompact(now: number | Date = Date.now()): string {
   return kstToday(now).replace(/-/g, '');
 }

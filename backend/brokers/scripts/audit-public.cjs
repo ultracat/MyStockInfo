@@ -116,7 +116,7 @@ if (pack.status !== 0) {
     failures.push('npm pack 결과 파싱 실패');
   }
   if (files) {
-    const allowed = new Set(['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md']);
+    const allowed = new Set(['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'README.en.md', 'CHANGELOG.en.md']);
     for (const f of files) {
       if (!String(f.path).startsWith('dist/') && !allowed.has(f.path)) {
         failures.push(`npm pack에 ${f.path} 포함`);

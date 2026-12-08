@@ -1,17 +1,25 @@
 # 내 키로 먼저 시험해 보기
 
-앱에 붙이기 전에 **이 저장소의 소스만 가지고** 내 증권사 API 키가 이 라이브러리로 동작하는지 확인하는 방법입니다.
-키를 넣으면 계좌 목록과 잔고 요약을 조회해 보여 줍니다. 조회 API만 부르고 **주문은 하지 않습니다**.
+앱에 붙이기 전에 내 증권사 API 키가 이 라이브러리로 동작하는지 확인하는 방법입니다. 두 가지가 있습니다.
+둘 다 계좌 목록과 잔고 요약만 조회합니다 — **주문은 하지 않습니다**.
 
-> 이 체험 도구는 저장소 안의 개발 도구입니다. npm 패키지(`@ultracat/korea-broker-api`)에는 들어 있지 않습니다.
+| | 방법 A. 저장소에서 `npm run try` | 방법 B. [npm 패키지로 바로](#방법-b-npm-패키지로-바로-시험하기) |
+|---|---|---|
+| 준비 | 저장소 clone + `npm ci` | 빈 폴더에 `npm i @ultracat/korea-broker-api` |
+| 시험하는 코드 | 저장소의 소스(`src`) | **실제 배포본**(앱에 설치할 것과 같음) |
+| 편의 | 키를 물어봄, 계좌번호·금액 자동으로 가림, 토큰 관리 내장 | 스크립트 하나를 붙여 넣어 실행 — 그 코드가 그대로 앱에 옮길 예시 |
 
-## 1. 준비
+> 방법 A의 체험 도구는 저장소 안의 개발 도구입니다. npm 패키지에는 들어 있지 않습니다.
+
+## 방법 A. 저장소에서 `npm run try`
+
+### 1. 준비
 
 - Node.js 22 이상, git
 - 증권사 Open API 포털에서 받은 앱키·시크릿(증권사마다 이름이 다릅니다 — 아래 표). 대부분 포털에서 **API 사용 신청**까지 마쳐야 호출이 됩니다.
 - 가능하면 **다른 프로그램에서 쓰지 않는 앱키**를 쓰세요(아래 "토큰 주의").
 
-## 2. 받기
+### 2. 받기
 
 ```bash
 git clone https://github.com/ultracat/korea-broker-api.git
@@ -21,7 +29,7 @@ npm ci
 
 빌드는 필요 없습니다 — 체험 도구는 `src`의 TypeScript를 바로 실행합니다.
 
-## 3. 실행
+### 3. 실행
 
 ```bash
 npm run try -- kis
@@ -50,7 +58,7 @@ npm run try -- kis
 
 필드 정의의 원천은 `src/credentialFields.ts`(`CREDENTIAL_FIELDS`)입니다 — 앱에서 입력 폼을 만들 때도 이것을 쓰면 됩니다.
 
-### 출력 예시
+#### 출력 예시
 
 ```
 ℹ 한국투자증권은 접근 토큰을 하루 1회만 새로 받을 수 있습니다 — 받은 토큰은 저장해 두고 다시 씁니다.
@@ -64,7 +72,7 @@ npm run try -- kis
 
 계좌번호·금액·수량·종목은 **기본으로 가립니다**(화면 공유·스크린샷·이슈 첨부 대비). 직접 확인할 때만 `--show`를 붙이세요.
 
-### 옵션
+#### 옵션
 
 | 옵션 | 뜻 |
 |---|---|
@@ -73,7 +81,7 @@ npm run try -- kis
 | `--dir <폴더>` | 토큰을 저장할 폴더(기본 `~/.korea-broker-api`, 환경변수 `KBA_HOME`) |
 | `forget` | `npm run try -- forget` — 저장한 토큰·암호화 키를 지운다 |
 
-## 4. 토큰 주의
+### 4. 토큰 주의
 
 증권사마다 토큰 발급 규칙이 까다롭습니다. 그래서 체험 도구는 받은 토큰을 `~/.korea-broker-api/tokens`에 **암호화해 저장하고 다시 씁니다**
 (암호화 키는 같은 폴더의 `token.key`, 0600 — 환경변수 `KBA_TOKEN_KEY`로 직접 줄 수도 있습니다).
@@ -84,7 +92,7 @@ npm run try -- kis
 - **NH투자증권: 토큰을 새로 받을 때마다 계좌주에게 보안 알림**이 갑니다.
 - **키움증권**: 포털에 등록한 IP에서만 토큰이 발급됩니다.
 
-## 5. 잘 안 될 때
+### 5. 잘 안 될 때
 
 | 증상 | 확인할 것 |
 |---|---|
@@ -95,7 +103,73 @@ npm run try -- kis
 
 오류 메시지의 긴 숫자열(계좌번호 등)은 가려서 보여 줍니다. 이슈에 붙일 때도 `--show` 없이 실행한 출력을 붙여 주세요.
 
-## 6. 다음 단계
+## 방법 B. npm 패키지로 바로 시험하기
+
+저장소를 받지 않고, 내 앱에 설치할 것과 **같은 배포본**으로 시험합니다. 위 "토큰 주의"는 그대로 적용됩니다.
+
+```bash
+mkdir kba-try && cd kba-try
+npm init -y
+npm install @ultracat/korea-broker-api
+```
+
+같은 폴더에 `try.mjs`를 만들고 아래를 붙여 넣으세요.
+
+```js
+// try.mjs — 내 키로 계좌 목록·보유 종목 수만 조회한다(읽기 전용, 계좌번호·금액은 찍지 않음).
+// 실행: node try.mjs kis   (증권사: toss | kis | nh | kiwoom | ls | db — KB증권은 docs/usage.md의 kb 함수로)
+import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter, CREDENTIAL_FIELDS } from '@ultracat/korea-broker-api';
+
+/** @type {import('@ultracat/korea-broker-api').ApiBrokerId} */
+const broker = /** @type {any} */ (process.argv[2] ?? 'kis');
+const envName = (/** @type {string} */ key) => `KBA_${broker.toUpperCase()}_${key.toUpperCase()}`;
+
+// 필요한 값은 CREDENTIAL_FIELDS에 있다 — 환경변수 KBA_<증권사>_<필드>로 받는다.
+/** @type {Record<string, string>} */
+const creds = {};
+const missing = [];
+for (const f of CREDENTIAL_FIELDS[broker] ?? []) {
+  const value = process.env[envName(f.key)];
+  if (value) creds[f.key] = value;
+  else missing.push(`${envName(f.key)}  # ${f.label}`);
+}
+const tokenKey = process.env.KBA_TOKEN_KEY;
+if (!tokenKey) missing.push('KBA_TOKEN_KEY  # 토큰 암호화 키(32바이트 base64) — 한 번 만들어 고정');
+if (missing.length || !tokenKey) {
+  console.error(`환경변수를 넣어 주세요:\n  ${missing.join('\n  ')}`);
+  process.exit(1);
+}
+
+configureBrokers({
+  credentials: { get: async (b) => (b === broker ? creds : null), has: (b) => b === broker },
+  // 토큰은 ./tokens에 암호화해 둔다 — 다시 실행해도 새로 받지 않는다(키를 바꾸면 새로 받음)
+  secretStore: createEncryptedFileStore({ dir: './tokens', key: tokenKey }),
+  cacheStore: createPlainFileStore({ dir: './cache' }).cacheStore,
+});
+
+const adapter = getAdapter(broker);
+const accounts = await adapter.listAccounts();
+console.log(`✔ ${adapter.displayName} 연결 성공 — 계좌 ${accounts.length}개`);
+for (const [i, account] of accounts.entries()) {
+  const portfolio = await adapter.getPortfolio(account.id);
+  console.log(`  [${i + 1}] 보유 종목 ${portfolio.positions.length}개${account.paper ? ' (모의투자)' : ''}`);
+}
+```
+
+실행:
+
+```bash
+export KBA_TOKEN_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")  # 한 번 만들어 두고 계속 같은 값
+export KBA_KIS_APPKEY=... KBA_KIS_APPSECRET=... KBA_KIS_ACCOUNTNUMBER=12345678 KBA_KIS_ACCOUNTPRODUCTCODE=01  # 가짜 값 예시
+node try.mjs kis
+```
+
+- 토스증권은 실행하는 순간 같은 계정의 다른 연결이 끊깁니다(계정당 토큰 1개) — 방법 A와 달리 확인을 묻지 않으니 주의하세요.
+- 시험이 끝나면 `tokens/` 폴더를 지워도 됩니다(한국투자증권은 그날 다시 받지 못할 수 있으니 그날은 두세요).
+- `KBA_TOKEN_KEY`와 `tokens/`는 커밋하거나 공유하지 마세요.
+- 이 코드를 앱으로 옮길 때: 자격증명은 앱의 설정 저장소에서, 토큰 암호화 키는 OS 키체인·비밀 관리 서비스에서 가져오게 바꾸면 됩니다 — [usage.md](usage.md).
+
+## 다음 단계
 
 - 앱에 붙이는 법: [usage.md](usage.md)
 - 키움·LS·DB증권은 아직 **실제 키로 확인되지 않았습니다** — 체험 결과(성공이든 실패든)를 [이슈](https://github.com/ultracat/korea-broker-api/issues)로 알려 주시면 큰 도움이 됩니다.

@@ -8,12 +8,13 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@mystock/backend": "*"
+    "@mystock/backend": "*",
+    "@ultracat/korea-broker-api": "*"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
     "electron": "^45.6.1",
     "tsx": "^4.23.15",
-    "typescript": "~6.0.3"
+    "typescript": "6.0.3"
   }
 }

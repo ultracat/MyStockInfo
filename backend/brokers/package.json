@@ -1,0 +1,43 @@
+{
+  "name": "@ultracat/korea-broker-api",
+  "version": "0.1.0",
+  "description": "한국 증권사 Open API(토스증권·한국투자증권·NH투자증권·키움·LS·DB·KB증권) TypeScript 클라이언트",
+  "keywords": ["korea", "securities", "broker", "open-api", "toss", "kis", "stock"],
+  "license": "MIT",
+  "author": "ultracat",
+  "homepage": "https://github.com/ultracat/korea-broker-api#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ultracat/korea-broker-api"
+  },
+  "bugs": {
+    "url": "https://github.com/ultracat/korea-broker-api/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@ultracat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./util": {
+      "@ultracat/source": "./src/util/index.ts",
+      "types": "./dist/util/index.d.ts",
+      "default": "./dist/util/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

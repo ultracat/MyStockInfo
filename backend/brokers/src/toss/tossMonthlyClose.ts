@@ -1,5 +1,5 @@
 // 토스증권 일봉 조회(월말 종가용 페이지 모으기·직전 거래일 종가·일봉 차트). 공통부는 tossCore.ts.
-// 확정된 달의 종가를 **디스크에 캐시**하는 쪽은 앱(src/tossMonthlyClose.ts)이다 — 증권사 모듈은 로컬 저장소를 모른다.
+// 확정된 달의 종가를 **디스크에 캐시**하는 일은 쓰는 쪽이 한다 — 이 패키지는 로컬 저장소를 모른다.
 import { shapeForLog } from '../util/logRedact';
 import { withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
@@ -25,7 +25,7 @@ export interface TossCandle {
  * 2026-08-17) — `/api/v1/prices`처럼 계좌 무관, KR/US 심볼 공통. 한 번에 최대
  * 200봉까지만 주므로(`count`), 여러 달치가 필요하면 `before`(직전 응답의
  * `nextBefore`)로 과거로 페이지네이션한다. `interval`은 `1d`(일봉)만 쓴다 —
- * 월봉 자체는 API에 없어서, 일봉을 모아 앱의 `fetchTossMonthlyClosePrices`(src/tossMonthlyClose.ts)가
+ * 월봉 자체는 API에 없어서, 일봉을 모아 `fetchTossMonthlyClosePrices`가
  * 달마다 마지막 거래일 종가를 직접 뽑는다.
  */
 // 이미 지나간 달의 종가는 다시 바뀌지 않는다(오늘이 속한 달의 봉만 장중에
@@ -125,7 +125,7 @@ export async function fetchTossLatestMonthlyCloses(symbol: string, opts: FetchOp
 /**
  * 일봉을 과거로 페이지네이션하며 최근 `months`개월치 월말 종가를 모은다 — 달마다 가장 최근(=timestamp가 가장 큰) 봉의 종가를 고른다.
  * 달력상 마지막 날이 아니라 "그 달 마지막 거래일" 기준이라 휴장일/공휴일과 무관하게 항상 값이 나온다. `reachedStart`는 상장 시작
- * 까지 내려갔는지(더 과거 데이터가 없다는 뜻 — 앱 캐시가 `coveredFrom='0000-00'`으로 기록한다). 실패하면 던진다.
+ * 까지 내려갔는지(더 과거 데이터가 없다는 뜻 — 쓰는 쪽 캐시라면 `coveredFrom='0000-00'`처럼 기록할 수 있다). 실패하면 던진다.
  */
 export async function fetchTossMonthlyClosesBack(
   symbol: string,

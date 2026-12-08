@@ -8,7 +8,7 @@ useMemoryBrokers();
 
 // NH 클라이언트의 HTTP 흐름을 가짜 서버(fetch 대체)로 확인한다 — 실키 없이 도는 테스트.
 // 요청 모양(경로·헤더·Input_0)은 www.nhplug.com 명세, 응답은 명세 필드명으로 지은 가짜 값이다.
-// 실서버 대상 점검은 scripts/nh-live-check.cjs(`npm run check:nh`).
+// 실서버 대상 점검은 `npm run check:nh`.
 
 const LIVE = '11111111101';
 const AGENT = '22222222202';

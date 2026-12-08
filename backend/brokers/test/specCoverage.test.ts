@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 
 useMemoryBrokers();
 
-// 앱 코드가 부르는 증권사 API가 전부 공식 명세 감시 목록(backend/brokers/spec/watch.json → snapshots)에 있는지 — 감시 목록은 손으로 관리해서
+// 이 패키지가 부르는 증권사 API가 전부 공식 명세 감시 목록(spec/watch.json → snapshots)에 있는지 — 감시 목록은 손으로 관리해서
 // 빠지기 쉽다(2026-11-17 KIS에서 배당 원천 CTRGA011R·해외 권리 CTRGT011R이 빠져 있었다). 새 API를 쓰면 이 테스트가 watch.json에
 // 넣으라고 실패한다 → 한 줄 추가 + `npm run spec:update`. 주석 속 언급은 세지 않는다.
 

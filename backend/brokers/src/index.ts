@@ -1,13 +1,13 @@
-// 증권사 모듈의 공개 입구 — 앱(backend/src·electron/src)은 이 파일(`brokers/src`)과 `brokers/src/util`로만 가져온다.
+// 패키지의 공개 입구 — 쓰는 쪽은 이 파일(`@ultracat/korea-broker-api`)과 `@ultracat/korea-broker-api/util`로만 가져온다.
 // 내부 파일을 직접 가져오면 린트(eslint.config.mjs `no-restricted-imports`)가 오류로 막는다 — 패키지 루트 CLAUDE.md.
-// 내보내는 범위는 앱이 실제로 쓰는 것에서 시작한다(넓히는 건 필요할 때).
+// 내보내는 범위는 실제로 쓰이는 것에서 시작한다(넓히는 건 필요할 때).
 export * from './types';
 export * from './errors';
 export {
   configureBrokers,
   isBrokersConfigured,
   BrokersNotConfiguredError,
-  resetBrokersConfigForTest, // 테스트 전용 — 앱 코드는 쓰지 않는다
+  resetBrokersConfigForTest, // 테스트 전용 — 운영 코드는 쓰지 않는다
   type BrokerDeps,
   type CredentialProvider,
   type AsyncKeyValueStore,

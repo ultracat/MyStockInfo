@@ -1,4 +1,4 @@
-/** 증권사 모듈이 아는 증권사 — API 연동(또는 API 동기화)이 있는 것만. CSV 전용(삼성·미래에셋)은 앱의 `BrokerId`(src/brokerIds.ts)에만 있다. */
+/** 증권사 모듈이 아는 증권사 — API 연동(또는 API 동기화)이 있는 것만. API가 없는 증권사는 쓰는 쪽이 따로 관리한다. */
 export type ApiBrokerId = 'toss' | 'kis' | 'nh' | 'kiwoom' | 'ls' | 'db' | 'kb';
 export const API_BROKER_IDS: readonly ApiBrokerId[] = ['toss', 'kis', 'nh', 'kiwoom', 'ls', 'db', 'kb'];
 

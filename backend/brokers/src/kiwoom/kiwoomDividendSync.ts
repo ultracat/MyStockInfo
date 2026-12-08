@@ -10,7 +10,7 @@ import { kstToday } from '../util/kstDate';
  *  필요하면 앞당긴다(빈 해는 빠르게 끝난다). */
 const SYNC_FROM = '2015-01-01';
 
-/** 계좌번호와 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/kiwoom.ts). */
+/** 계좌번호와 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
 export async function fetchKiwoomDividendCandidates() {
   const today = kstToday();
   const accountId = await fetchKiwoomAccountNo({ forceRefresh: true });

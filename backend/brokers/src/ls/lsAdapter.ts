@@ -36,7 +36,7 @@ export function mapLsDomesticPositions(rows: DomesticRow[]): HoldingPosition[] {
     });
 }
 
-/** 해외(COSOQ00201 OutBlock4) — **미국(USD)만**(앱 통화 모델). 종목은 단축코드(`ShtnIsuNo`, "TSLA"). */
+/** 해외(COSOQ00201 OutBlock4) — **미국(USD)만**(이 패키지의 통화 모델). 종목은 단축코드(`ShtnIsuNo`, "TSLA"). */
 export function mapLsUsPositions(rows: OverseasRow[]): HoldingPosition[] {
   return rows
     .filter((r) => xStr(r.CrcyCode).toUpperCase() === 'USD' && xNum(r.AstkBalQty) > 0)

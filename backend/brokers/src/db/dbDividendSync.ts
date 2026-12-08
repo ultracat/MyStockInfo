@@ -34,7 +34,7 @@ export function classifyDbOverseasDividends(rows: OverseasLedgerRow[]): LedgerDi
 
 const SYNC_FROM = '2015-01-01';
 
-/** 계좌번호와 원화(국내 거래내역)·달러(해외 거래내역) 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/db.ts). */
+/** 계좌번호와 원화(국내 거래내역)·달러(해외 거래내역) 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
 export async function fetchDbDividendCandidates(isTaxDeferred: (accountId: string) => boolean) {
   const accountId = await getDbAccountId();
   const today = kstToday();

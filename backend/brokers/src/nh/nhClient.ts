@@ -355,7 +355,7 @@ export function fetchNhDomesticBalance(accountNo: string, opts: FetchOpts = {}) 
   );
 }
 
-/** 해외주식 잔고(`/gbstock/inquiry/v1/balance`) — **미국(200)·USD만**. 이 앱은 달러 외 통화를 다루지 않는다
+/** 해외주식 잔고(`/gbstock/inquiry/v1/balance`) — **미국(200)·USD만**. 이 패키지는 달러 외 통화를 다루지 않는다
  *  (KIS 해외와 같은 범위). 비용 미포함(0)으로 매입금액을 받는다. */
 export function fetchNhOverseasBalance(accountNo: string, opts: FetchOpts = {}) {
   return withCache(

@@ -4,7 +4,7 @@ import { kstToday } from '../util/kstDate';
 
 // 한국투자증권 배당 동기화 — 기간별계좌권리현황조회(`CTRGA011R`)로 계좌의 국내 배당·ETF 분배금을 받아
 // **API 우선으로 로컬에 덮어쓴다**(토스와 같은 원칙, tossDividendSync.ts 참고). 해외 배당을 계좌 기준으로
-// 주는 KIS API는 없다(2026-11-09 조사) — 이 앱의 KIS 연동이 원래 국내 계좌 전용이기도 하다.
+// 주는 KIS API는 없다(2026-11-09 조사) — 이 패키지의 KIS 연동이 원래 국내 계좌 전용이기도 하다.
 //
 // 2026-11-09 사용자 기록과 대조한 결과(입력 실수 몇 건 말고 정확히 일치):
 // - `last_alct_amt`는 **세전**, `tax_amt`가 원천징수 세금 → 저장 금액(세후) = 세전 − 세금.
@@ -58,8 +58,8 @@ export function classifyKisRights(
 }
 
 
-/** 계좌의 국내 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/kis.ts).
- *  `isTaxDeferred(accountId)`: 그 계좌가 ISA·연금저축·IRP인가(앱의 계좌 세금 유형). */
+/** 계좌의 국내 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다).
+ *  `isTaxDeferred(accountId)`: 그 계좌가 ISA·연금저축·IRP인가(쓰는 쪽이 아는 계좌 세금 유형). */
 export async function fetchKisDividendCandidates(
   isTaxDeferred: (accountId: string) => boolean
 ): Promise<{ accountId: string; candidates: KisDividendCandidate[]; upcoming: number }> {

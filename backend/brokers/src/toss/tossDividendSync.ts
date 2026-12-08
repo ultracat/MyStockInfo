@@ -91,7 +91,7 @@ export function toHeldShareClass(
 }
 
 /** 모든 토스 계좌의 배당 후보를 API에서 받는다(계좌마다 거래내역 → `classifyTossTransactions`) — 로컬 저장소는 모른다
- *  (계좌 별칭·우선주 코드 보정·종목명·교체는 앱의 dividendSync/toss.ts). */
+ *  (계좌 별칭·우선주 코드 보정·종목명·기록 교체는 쓰는 쪽이 한다). */
 export async function fetchTossDividendCandidates(): Promise<{
   accounts: TossAccount[];
   perAccount: Array<{ account: TossAccount; candidates: TossDividendCandidate[]; skipped: number }>;

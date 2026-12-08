@@ -7,7 +7,7 @@ import { kstToday } from '../util/kstDate';
 import { fetchLsAccount, fetchLsLedger } from './lsClient';
 
 const SYNC_FROM = '2015-01-01';
-/** 계좌번호와 원화 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/ls.ts). */
+/** 계좌번호와 원화 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
 export async function fetchLsDividendCandidates(isTaxDeferred: (accountId: string) => boolean) {
   const { accountNo } = await fetchLsAccount({ forceRefresh: true });
   const rows = await fetchLsLedger(SYNC_FROM, kstToday(), '1', { forceRefresh: true });

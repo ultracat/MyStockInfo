@@ -11,7 +11,7 @@ import { kstToday } from '../util/kstDate';
 const SYNC_FROM = '2000-01-01';
 
 
-/** 실전 계좌별 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(교체는 앱의 dividendSync/nh.ts). */
+/** 실전 계좌별 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
 export async function fetchNhDividendCandidates(): Promise<Array<{ accountId: string; candidates: NhDividendCandidate[] }>> {
   const today = kstToday();
   const accounts = (await fetchNhAccounts({ forceRefresh: true })).map((a) => a.accountNo);

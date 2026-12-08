@@ -85,7 +85,7 @@ export function summarizeTossCashFlows(txns: TossTransaction[]): CashFlowSummary
   return s;
 }
 
-/** 계좌별 요약 — 계좌 별칭(`label`)은 모른다(앱의 cashFlows/toss.ts가 붙인다). */
+/** 계좌별 요약 — 계좌 별칭(`label`)은 모른다(쓰는 쪽이 붙인다). */
 export interface TossAccountCashFlowsBase extends CashFlowSummary {
   accountSeq: string;
   accountNo: string | null;

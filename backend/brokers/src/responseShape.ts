@@ -1,6 +1,6 @@
 // 증권사 응답 모양(공통) — **값은 버리고** 블록마다 필드 이름과 값의 형태만 남긴다(2026-11-17, KIS용으로 만든 것을 전 증권사로).
 //   1) 실서버 점검의 `--record`(npm run kis:record / check:toss|nh|kb|kiwoom -- --record)가 실제 응답을 모아
-//      spec/snapshots/<증권사>-live.json에 기록한다(scripts/lib/live-check.cjs의 recordShapes).
+//      spec/snapshots/<증권사>-live.json에 기록한다(실서버 점검의 --record).
 //   2) 앱이 평소 조회할 때 그 기록(liveFields.gen.ts)과 비교해, 기록에 있던 필드가 빠지면 로그 파일에 한 번 경고한다.
 // 블록 이름은 본문 안의 경로다: 최상위 글자 값들은 `$`, `output1`(KIS), `result`·`result.items`(토스), `Output_1`(NH),
 // `acnt_evlt_remn_indv_tot`(키움), `dataBody`·`dataBody.Record1`(KB). 배열은 원소들을 합친 한 블록이다.
@@ -101,8 +101,8 @@ export function observeResponses(fn: Observer): () => void {
 const warned = new Set<string>();
 
 /**
- * 실제 응답 기록과 다른지 — 줄이 있는 블록만 본다. **빠진 필드**는 앱이 읽는 값이 비게 되는 신호라 경고하고, 새로 생긴 필드는
- * 같은 경고에 덧붙인다(새 필드만 생긴 건 앱을 깨지 않아 경고하지 않는다). 같은 차이는 프로세스당 한 번만. 돌려주는 값은 테스트용.
+ * 실제 응답 기록과 다른지 — 줄이 있는 블록만 본다. **빠진 필드**는 쓰는 쪽이 읽는 값이 비게 되는 신호라 경고하고, 새로 생긴 필드는
+ * 같은 경고에 덧붙인다(새 필드만 생긴 건 읽는 쪽을 깨지 않아 경고하지 않는다). 같은 차이는 프로세스당 한 번만. 돌려주는 값은 테스트용.
  */
 export function checkDrift(
   broker: Broker,

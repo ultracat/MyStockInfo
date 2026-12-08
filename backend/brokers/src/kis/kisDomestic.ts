@@ -53,7 +53,7 @@ export async function fetchKisBalance(
  *  `last_alct_amt`=최종배정금액(세전), `tax_amt`=세금, `cash_dfrm_dt`=현금지급일(미래면 지급 예정). */
 export type KisPeriodRight = KisRow<'CTRGA011R', 'output'>;
 
-/** 이 앱이 쓰는 KIS 계좌 id(`CANO-상품코드`) — kisAdapter의 계좌 목록과 같은 형식. */
+/** 이 패키지가 쓰는 KIS 계좌 id(`CANO-상품코드`) — kisAdapter의 계좌 목록과 같은 형식. */
 export async function getKisAccountId(): Promise<string> {
   const creds = await requireCredentials();
   return `${creds.accountNumber}-${creds.accountProductCode}`;
@@ -327,7 +327,7 @@ export async function fetchKisTradeHistory(
  * 토스 미연동일 때의 현재가 대체 조회로 쓴다(`stockNameResolver.ts`의
  * `resolveStockPrices`). **해외주식은 지원 안 함** — KIS의 해외 현재가
  * API(`/uapi/overseas-price/v1/quotations/price`)는 거래소코드(EXCD, 예:
- * NAS/NYS)가 필수인데 이 앱은 그 정보를 안 받고 있어서(CSV에 통화만 있고
+ * NAS/NYS)가 필수인데 이 패키지는 그 정보를 안 받고 있어서(CSV에 통화만 있고
  * 거래소는 없음) 임의로 추측해 넣지 않는다 — 국내(KR) 6자리 종목코드만 지원.
  * `output`(단수) 키를 쓰는 TR이라 `output1`이 아니라 `output`을 읽는다(위
  * `KisEnvelope` 주석 참고).

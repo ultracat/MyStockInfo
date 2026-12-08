@@ -203,8 +203,14 @@ export function kiwoomFlowDirection(r: KiwoomTxnRow): 'in' | 'out' | null {
   return null;
 }
 
-/** 입출금(tp 1) → 원금 요약(토스·NH와 같은 모양). 원화 줄만(달러 입출금은 환전으로 들어오는 게 보통이라 원금에서 뺀다).
- *  타사 입고 건수는 입출고(tp 2)의 "입고" 적요. ⚠ 가정: 금액은 거래금액(`trde_amt`), 없으면 정산금액. */
+/**
+ * Builds a principal summary from Kiwoom cash in/out rows (`tp` 1): KRW deposits and withdrawals with yearly and monthly totals (USD rows are
+ * skipped), plus transfer-in/out counts from securities in/out rows (`tp` 2). Amount is `trde_amt`, falling back to `exct_amt` (an
+ * assumption).
+ *
+ * 입출금(tp 1) → 원금 요약(토스·NH와 같은 모양). 원화 줄만(달러 입출금은 환전으로 들어오는 게 보통이라 원금에서 뺀다).
+ *  타사 입고 건수는 입출고(tp 2)의 "입고" 적요. ⚠ 가정: 금액은 거래금액(`trde_amt`), 없으면 정산금액.
+ */
 export function summarizeKiwoomCashFlows(rows: KiwoomTxnRow[], transferRows: KiwoomTxnRow[] = []): CashFlowSummary {
   const years = new Map<string, CashFlowYear>();
   const s: CashFlowSummary = {
@@ -243,8 +249,13 @@ export function summarizeKiwoomCashFlows(rows: KiwoomTxnRow[], transferRows: Kiw
   return s;
 }
 
-/** 공식 실현손익 → 비교 카드 행(KIS와 같은 모양). 국내 ka10073: `tdy_sel_pl`은 수수료·세금 차감 후
- *  (공식 예시: 158200 − 97602.96 − 500 − 284 = 59813.04). */
+/**
+ * Maps `ka10073` rows to realized P&L rows `{ date, symbol, name, quantity, sellAmount, buyAmount, realized, fee, tax }` in KRW; `realized`
+ * (`tdy_sel_pl`) is after fees and taxes. Rows with zero quantity are dropped.
+ *
+ * 공식 실현손익 → 실현손익 행(KIS와 같은 모양). 국내 ka10073: `tdy_sel_pl`은 수수료·세금 차감 후
+ *  (공식 예시: 158200 − 97602.96 − 500 − 284 = 59813.04).
+ */
 export function mapKiwoomDomesticRealized(rows: KiwoomListRow<'ka10073', 'dt_stk_rlzt_pl'>[]) {
   return rows
     .filter((r) => kwNum(r.cntr_qty) > 0)
@@ -264,7 +275,12 @@ export function mapKiwoomDomesticRealized(rows: KiwoomListRow<'ka10073', 'dt_stk
     });
 }
 
-/** 미국 ust21530(원화 기준 요청) → 비교 카드 행. `pl_amt`는 수수료·제세금 차감 손익으로 본다(⚠ 가정). */
+/**
+ * Maps `ust21530` rows (requested in KRW) to realized P&L rows `{ date, symbol, name, quantity, sellAmount, buyAmount, realized, fee, tax }`;
+ * `realized` (`pl_amt`) is assumed to be after fees and taxes, `tax` is always 0. Rows with zero sell quantity are dropped.
+ *
+ * 미국 ust21530(원화 기준 요청) → 실현손익 행. `pl_amt`는 수수료·제세금 차감 손익으로 본다(⚠ 가정).
+ */
 export function mapKiwoomUsRealized(rows: KiwoomListRow<'ust21530', 'result_list'>[]) {
   return rows
     .filter((r) => kwNum(r.sell_qty) > 0)

@@ -14,7 +14,13 @@ export type KisTrId = keyof KisResponses;
 /** 그 TR의 요청 파라미터 — 공식 예제에 없는 이름을 보내면 컴파일 오류다. */
 export type KisParams<T extends KisTrId> = Partial<Record<KisParamNames[T], string>>;
 type Elem<V> = V extends readonly (infer E)[] ? E : V;
-/** 그 TR 응답 블록의 한 줄(배열이면 원소). 실측한 블록은 필드가 필수, 실측 전 블록은 선택. */
+/**
+ * One row of a KIS TR response block: `KisRow<'TTTC8434R', 'output1'>` is the element type of that block (the block itself when KIS returns a
+ * single object). Field types come from the generated spec; fields of blocks verified against live responses are required, others optional.
+ * KIS amounts and quantities are strings.
+ *
+ * 그 TR 응답 블록의 한 줄(배열이면 원소). 실측한 블록은 필드가 필수, 실측 전 블록은 선택.
+ */
 export type KisRow<T extends KisTrId, B extends keyof KisResponses[T]> = Elem<NonNullable<KisResponses[T][B]>>;
 
 // koreainvestment/open-trading-api (examples_user/kis_auth.py, checked
@@ -268,6 +274,12 @@ export async function kisGet<T extends KisTrId>(
   });
 }
 
+/**
+ * Returns true when KIS credentials are stored (synchronous existence check through the injected credentials store). It does not validate the
+ * keys or issue a token.
+ *
+ * 한국투자증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isKisConfigured(): boolean {
   // Existence check only — see the matching comment in tossClient.ts.
   return brokerDeps().credentials.has('kis');

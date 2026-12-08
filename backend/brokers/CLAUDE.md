@@ -77,6 +77,7 @@ can't use two accounts at once, and two copies of the package get split config.
   so **src JSDoc ships in the npm package's `.d.ts` and is public text** (never put real data or consumer-specific wording in it). `smoke:pack` checks that `.d.ts` has JSDoc and JS has none.
   The build deletes `dist` first (so stale files don't get published).
 - Public names carry the broker prefix (`tossDisplayName`, not `displayNameOf`); generic date helpers live in `/util` (`kstMonthsAgo`) — `test/publicApi.test.ts`.
+- Every public export needs a JSDoc whose **first paragraph is English** (Korean original below it) and a row in the API reference tables of `docs/usage.md` and `docs/usage.en.md` — `test/publicDocs.test.ts`. Start the JSDoc with what it returns or does, not background.
 - TypeScript is **pinned exactly** (currently 6.0.3) — same source + same version = same `dist` (the consumer can byte-compare against the npm package). 7.0 is not supported by `typescript-eslint`.
 - Don't hand-edit generated files (`*Spec.gen.ts`, `liveFields.gen.ts`) — `npm run spec:types`; CI checks with `git diff`.
 - Confirm broker API fields and endpoints **against the official docs** — never guess. Don't pull in the official Python libraries ([spec watch notes](notes/명세감시.en.md)).

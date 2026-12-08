@@ -53,6 +53,11 @@ export class DbApiError extends Error {
   }
 }
 
+/**
+ * Returns true when DB Securities credentials are stored (synchronous existence check). It does not validate the keys or issue a token.
+ *
+ * DB증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isDbConfigured(): boolean {
   return brokerDeps().credentials.has('db');
 }

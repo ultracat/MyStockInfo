@@ -63,6 +63,10 @@ export function tokenFileName(broker: ApiBrokerId): string {
 const resetters = new Map<ApiBrokerId, Set<() => void>>();
 
 /**
+ * Call when the consumer saves or deletes a broker's credentials: discards that broker's in-memory token and any
+ * in-flight issuance, deletes `<broker>-token.json` from the secret store, and drops its cached responses (`'<broker>:'`).
+ * Requires `configureBrokers` to have been called.
+ *
  * 자격증명을 저장·삭제했을 때 — 그 브로커의 메모리 토큰·진행 중 발급 결과를 버리고 토큰 파일을 지운다.
  * API 증권사 id(`ApiBrokerId`)만 받는다 — 쓰는 쪽이 다른 id를 쓴다면 걸러서 부른다.
  */

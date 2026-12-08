@@ -55,14 +55,27 @@ export interface TossHoldingsOverviewResponse {
   items: TossHoldingsItem[];
 }
 
+/**
+ * Toss exchange rate for a currency pair, with numeric fields converted from strings to numbers.
+ *
+ * 토스증권 환율 — 문자열 값을 숫자로 바꾼 것.
+ */
 export interface TossExchangeRateResponse {
+  /** Base currency, e.g. "USD". / 기준 통화. */
   baseCurrency: string;
+  /** Quote currency, e.g. "KRW". / 표시 통화. */
   quoteCurrency: string;
+  /** Rate: units of `quoteCurrency` per 1 `baseCurrency`. / 환율. */
   rate: number;
+  /** Mid rate, or null. / 매매기준율(없으면 null). */
   midRate: number | null;
+  /** Basis point value as given by Toss, or null. / 토스가 준 basisPoint 값. */
   basisPoint?: number | null;
+  /** Rate change type as given by Toss, or null. / 환율 변동 유형. */
   rateChangeType?: string | null;
+  /** Start of validity (ISO), or null. / 유효 시작 시각. */
   validFrom?: string | null;
+  /** End of validity (ISO), or null. / 유효 종료 시각. */
   validUntil?: string | null;
 }
 

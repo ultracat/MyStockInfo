@@ -7,7 +7,13 @@ import { kstToday } from '../util/kstDate';
 import { fetchLsAccount, fetchLsLedger } from './lsClient';
 
 const SYNC_FROM = '2015-01-01';
-/** 계좌번호와 원화 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
+/**
+ * Fetches the LS account number and KRW dividend candidates from the account ledger (cash in/out rows since 2015-01-01, bypassing caches); USD
+ * dividends are not included. `isTaxDeferred(accountId)` marks tax-deferred accounts. Returns `{ accountNo, candidates }`; it does not touch
+ * local storage. Unverified with real keys.
+ *
+ * 계좌번호와 원화 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다).
+ */
 export async function fetchLsDividendCandidates(isTaxDeferred: (accountId: string) => boolean) {
   const { accountNo } = await fetchLsAccount({ forceRefresh: true });
   const rows = await fetchLsLedger(SYNC_FROM, kstToday(), '1', { forceRefresh: true });

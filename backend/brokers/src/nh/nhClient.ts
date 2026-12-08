@@ -37,7 +37,12 @@ const CONTINUE_CODES = new Set(['00165', '00218', 'XA109']);
 /** 연속조회 상한 — 닿으면 **던진다**(조용히 끊으면 배당 동기화가 잘린 목록으로 기존 기록을 지운다, 2026-11-17 SDK 대조).
  *  SDK는 기본 무제한이다. 100건 안팎 페이지로 2000년부터 받는 거래내역도 넉넉히 들어가게 잡았다. */
 let MAX_PAGES = 200;
-/** 테스트 전용 — 상한에 닿는 경우를 200번 호출 없이 확인한다. */
+/**
+ * Test-only: overrides the NH continuation page cap (default 200) so tests can hit it without 200 calls. Not part of the public contract and
+ * outside semver.
+ *
+ * 테스트 전용 — 상한에 닿는 경우를 200번 호출 없이 확인한다.
+ */
 export function setNhMaxPagesForTest(n: number): void {
   MAX_PAGES = n;
 }
@@ -67,6 +72,12 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Returns true when NH credentials are stored (synchronous existence check). It does not validate the keys or issue a token; each token
+ * issuance makes NH send the account holder a security alert.
+ *
+ * NH투자증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isNhConfigured(): boolean {
   return brokerDeps().credentials.has('nh');
 }
@@ -291,6 +302,11 @@ export function rowsOf(body: NhBody, key: 'Output_0' | 'Output_1'): Record<strin
 const compact = (date: string) => date.replace(/-/g, '');
 
 // ── 계좌 ───────────────────────────────────────────────────────────────────────
+/**
+ * An NH account linked to the app key: `accountNo` (account number) and `type` (`01` regular, `02` order agent, `03` paper trading).
+ *
+ * 앱키에 연결된 NH 계좌 — 계좌번호와 계좌구분.
+ */
 export interface NhAccount {
   accountNo: string;
   /** 01 운영(일반) · 02 운영(주문대리인) · 03 모의투자. */
@@ -299,8 +315,13 @@ export interface NhAccount {
 
 export const isPaperType = (type: string) => type === '03';
 
-/** 계좌 목록(`/n2/acctinfo`) — 앱키에 연결된 실전(01 일반·02 주문대리인)과 모의투자(03) 계좌가 섞여 온다.
- *  기본은 실전만. `includePaper`면 모의투자도(보유·매매 화면의 계좌 선택용). 알 수 없는 구분은 버린다. */
+/**
+ * Lists NH accounts linked to the app key (`/n2/acctinfo`). Real accounts only by default; pass `includePaper` to include paper-trading (`03`)
+ * accounts. Unknown account types are dropped with a warning. Cached for 10 minutes.
+ *
+ * 계좌 목록(`/n2/acctinfo`) — 앱키에 연결된 실전(01 일반·02 주문대리인)과 모의투자(03) 계좌가 섞여 온다.
+ *  기본은 실전만. `includePaper`면 모의투자도. 알 수 없는 구분은 버린다.
+ */
 export async function fetchNhAccounts(opts: FetchOpts = {}, includePaper = false): Promise<NhAccount[]> {
   const all = await withCache(
     'nh:accounts',
@@ -455,7 +476,12 @@ export function fetchNhDepositWithdrawals(
 }
 
 // ── 공식 실현손익 ──────────────────────────────────────────────────────────────
-/** 국내 종목별실현손익현황(`/krstock/inquiry/v1/tradingPnl`, HTS 8229) — 기간 합계를 **종목별 한 줄**로 준다. */
+/**
+ * Fetches NH's official domestic realized P&L by stock (`/krstock/inquiry/v1/tradingPnl`) for `accountNo` between `from` and `to`
+ * (YYYY-MM-DD): one row per stock with the period total, in KRW. Pages until done; throws at the page cap.
+ *
+ * 국내 종목별실현손익현황(`/krstock/inquiry/v1/tradingPnl`, HTS 8229) — 기간 합계를 **종목별 한 줄**로 준다.
+ */
 export async function fetchNhDomesticTradingPnl(
   accountNo: string,
   from: string,

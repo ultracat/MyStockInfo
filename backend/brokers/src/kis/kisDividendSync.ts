@@ -58,8 +58,14 @@ export function classifyKisRights(
 }
 
 
-/** 계좌의 국내 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다).
- *  `isTaxDeferred(accountId)`: 그 계좌가 ISA·연금저축·IRP인가(쓰는 쪽이 아는 계좌 세금 유형). */
+/**
+ * Fetches the KIS account's domestic dividend candidates from the API (all period rights since 2000) and classifies them; it does not touch
+ * any local storage (replacing records is up to your code). `isTaxDeferred(accountId)` tells whether the account is tax-deferred (ISA, pension
+ * savings, IRP). Returns `{ accountId, candidates, upcoming }` where `upcoming` counts not-yet-paid rows; amounts are KRW.
+ *
+ * 계좌의 국내 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다).
+ *  `isTaxDeferred(accountId)`: 그 계좌가 ISA·연금저축·IRP인가(쓰는 쪽이 아는 계좌 세금 유형).
+ */
 export async function fetchKisDividendCandidates(
   isTaxDeferred: (accountId: string) => boolean
 ): Promise<{ accountId: string; candidates: KisDividendCandidate[]; upcoming: number }> {

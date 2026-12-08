@@ -10,6 +10,12 @@
 const MAX_DEPTH = 6;
 const MAX_KEYS = 40;
 
+/**
+ * Returns only the *shape* of a value for logging — key names, types, string lengths, array lengths and the first
+ * element's shape — dropping all values (depth limited to 6, up to 40 keys per object).
+ *
+ * 값은 버리고 모양만 남긴다(키 이름·타입·문자열 길이·배열 길이·첫 원소 모양) — 응답 형식 변화를 고칠 때 로그용.
+ */
 export function describeShape(value: unknown, depth = 0): unknown {
   if (value === null) return null;
   if (Array.isArray(value)) {
@@ -35,7 +41,11 @@ export function describeShape(value: unknown, depth = 0): unknown {
   }
 }
 
-/** 로그 한 줄용 — 모양을 JSON 문자열로. */
+/**
+ * `describeShape(value)` serialized as a JSON string, for a single log line.
+ *
+ * 로그 한 줄용 — 모양을 JSON 문자열로.
+ */
 export function shapeForLog(value: unknown): string {
   return JSON.stringify(describeShape(value));
 }
@@ -49,6 +59,13 @@ export function shapeForLog(value: unknown): string {
 const DIGIT_RUN = /\d(?:[\d,.-]*\d)?/g;
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
+/**
+ * Replaces every run with at least `minDigits` (default 6) digits — allowing `,` `.` `-` between digits, e.g. amounts,
+ * account numbers, dates, 6-digit stock codes — with `#` of the same length. Shorter numbers, versions and IPv4
+ * addresses are kept.
+ *
+ * 숫자가 `minDigits`(기본 6)개 이상인 숫자열(계좌번호·금액·날짜·종목코드)을 같은 길이의 `#`로 가린다. 짧은 숫자·버전·IPv4는 남긴다.
+ */
 export function maskDigitRuns(text: string, minDigits = 6): string {
   return text.replace(DIGIT_RUN, (m) => {
     let digits = 0;
@@ -58,6 +75,12 @@ export function maskDigitRuns(text: string, minDigits = 6): string {
   });
 }
 
+/**
+ * Redacts free text (e.g. an error response body) for logs: masks digit runs via `maskDigitRuns` and truncates to
+ * `maxLength` (default 500) characters, appending `…(+N)`.
+ *
+ * 오류 본문 같은 자유 텍스트를 로그용으로 가린다 — 숫자열을 가리고 `maxLength`(기본 500)자로 자른다.
+ */
 export function redactText(text: string, maxLength = 500): string {
   const masked = maskDigitRuns(text);
   return masked.length > maxLength ? `${masked.slice(0, maxLength)}…(+${masked.length - maxLength})` : masked;

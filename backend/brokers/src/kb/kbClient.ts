@@ -32,7 +32,12 @@ export class KbApiError extends Error {
   }
 }
 
-/** 매매내역 응답에 다음 페이지(`nxt_key`)가 있어 끝까지 받지 못했다 — 연속조회가 아직 없으므로, 쓰는 쪽이 기간을 나눠 다시 부르면 된다. */
+/**
+ * Thrown by `fetchKbTradeHistory` when the response has a next page (`nxt_key`) — continuation queries are not implemented, so the list could not be read to the end.
+ * `from`/`to` are the requested range; split the range and call again.
+ *
+ * 매매내역 응답에 다음 페이지(`nxt_key`)가 있어 끝까지 받지 못했다 — 연속조회가 아직 없으므로, 쓰는 쪽이 기간을 나눠 다시 부르면 된다.
+ */
 export class KbHasMorePagesError extends KbApiError {
   constructor(readonly from: string, readonly to: string) {
     super(`KB증권 매매내역(${from}~${to})에 다음 페이지가 있어 끝까지 받지 못했습니다(연속조회 미구현) — 조회 기간을 줄여 다시 시도하세요`, 200, '');
@@ -48,6 +53,11 @@ async function requireCredentials() {
   return creds;
 }
 
+/**
+ * Returns whether KB Securities credentials are stored (existence check only). Synchronous.
+ *
+ * KB증권 자격증명이 저장돼 있는지(있는지만 본다).
+ */
 export function isKbConfigured(): boolean {
   return brokerDeps().credentials.has('kb');
 }
@@ -55,6 +65,12 @@ export function isKbConfigured(): boolean {
 // accountId는 KB API로 보내는 값이 아니라(KB가 계좌번호를 요청 파라미터로 안
 // 받음) 쓰는 쪽이 "이 키의 결과를 어느 계좌로 볼지" 정하는 라벨이다 —
 // credentialFields.ts에 세 번째 필드로 등록해 뒀다.
+/**
+ * Returns the `accountId` label stored with the KB credentials (trimmed), or null if empty. KB app keys are bound to one account and the API never takes or
+ * returns an account number, so this value is only a label telling your code which account the results belong to.
+ *
+ * KB 자격증명에 저장된 `accountId` 라벨(없으면 null) — KB API로 보내는 값이 아니라 결과를 어느 계좌로 볼지 정하는 라벨.
+ */
 export async function getKbLinkedAccountId(): Promise<string | null> {
   const creds = await brokerDeps().credentials.get('kb');
   const accountId = creds?.accountId?.trim();
@@ -230,6 +246,16 @@ export function marketFromCurrency(currency: string): 'KR' | 'US' | null {
 // 비어 있어(실측, 2026-08-17) 0이 아닌 실제 값으로 필드 단위 검증은 못 했다 —
 // 특히 is_cd가 6자리 단축코드인지 12자리 표준(ISIN)코드인지 확인 불가라 있는
 // 그대로(trim만) symbol에 넣는다. 실제 보유종목이 들어오면 반드시 재검증할 것.
+/**
+ * Fetches the holdings of the single account bound to the KB app key (TR `SSQM2952`, account asset valuation). Numbers are parsed from strings;
+ * `market` is derived from the currency (KRW → KR, USD → US), `profitLossRate` is a fraction (API percentage / 100). Not cached.
+ * Field mapping is not yet verified with non-empty real data.
+ *
+ * KB 앱키에 묶인 계좌 하나의 보유 종목(SSQM2952 계좌자산평가). 시장은 통화로 정하고, 수익률은 백분율을 100으로 나눈다.
+ *
+ * @throws BrokerCredentialsMissingError when no KB credentials are stored.
+ * @throws KbApiError when the request fails, the response is not JSON, or it has no `dataBody`.
+ */
 export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
   const res = await kbPost('SSQM2952', {
     excg_mktpr_ccd: 'A',
@@ -277,6 +303,12 @@ export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
 // 권한이 없으면 호출이 거부될 수 있다**(SSQM0005가 그랬던 전례, notes/KB증권.md
 // 참고) — 그 경우도 예외를 던지지 않고 null을 돌려줘서 쓰는 쪽이 다음 대체 수단으로
 // 자연스럽게 넘어가게 한다.
+/**
+ * Looks up a stock's Korean name by code (TR `SIQM4900`, not account-scoped, e.g. "005930"). Returns null when not found or on any error
+ * (including a missing TR permission) — never throws, so your code can move on to another lookup.
+ *
+ * 종목코드로 한글 종목명을 조회(SIQM4900). 없거나 실패하면(권한 없음 포함) null — 예외를 던지지 않는다.
+ */
 export async function fetchKbStockName(symbol: string): Promise<string | null> {
   try {
     const res = await kbPost('SIQM4900', { stnd_is_cd: symbol });
@@ -287,6 +319,15 @@ export async function fetchKbStockName(symbol: string): Promise<string | null> {
   }
 }
 
+/**
+ * Fetches buy/sell trades of the bound account between `from` and `to` (YYYY-MM-DD, inclusive) from the account ledger (TR `SWQA2301`). Only rows whose summary
+ * is a buy or sell and that have a symbol are returned; `executedAt` is YYYY-MM-DD; currency is inferred from the currency name (default KRW). Reads one page only.
+ *
+ * 계좌원장(SWQA2301)에서 기간 내 매수·매도만 받는다. 한 페이지만 받으며, 다음 페이지가 있으면 잘린 목록 대신 오류를 던진다.
+ *
+ * @throws KbHasMorePagesError when the response has a next page — split the range and call again.
+ * @throws KbApiError when the request fails or the response is malformed.
+ */
 export async function fetchKbTradeHistory(from: string, to: string): Promise<TradeRecord[]> {
   // ⚠ 공식 명세(고정 기준 159480c)엔 연속조회 키 `nxt_key`(입력·출력)가 있다 — 연속조회는 아직 없다. 실제로 어떻게 오는지 확인하지 못해
   //   붙이지 않았고, 다음 페이지가 있으면 잘린 목록을 돌려주지 않고 오류를 던진다(`check:kb`로 nxt_key 동작을 보고 연속조회를 붙일 것).

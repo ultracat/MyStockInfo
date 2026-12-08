@@ -16,6 +16,7 @@ To check your own keys before wiring it in, see [try.en.md](try.en.md).
 - [Constraints you must know](#constraints-you-must-know)
 - [In your app's tests](#in-your-apps-tests)
 - [/util — dates, log redaction, timed requests](#util--dates-log-redaction-timed-requests)
+- [API reference](#api-reference)
 
 ## Installation and minimal example
 
@@ -264,3 +265,192 @@ redactText('account 12345678901'); // string with long digit runs masked
 shapeForLog(response);      // shape only (keys and types), no values — for inspecting response structure in logs
 await fetchWithTimeout(url, { timeoutMs: 10_000, label: 'price lookup' }); // FetchTimeoutError on timeout
 ```
+
+## API reference
+
+Every name exported from `@ultracat/korea-broker-api` and `/util`; hover in your editor for full JSDoc, which is English first and Korean below.
+Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.…`). Names marked test-only are outside the semver guarantee.
+
+### Common (configuration, adapters, stores, errors, types)
+
+| Name | Kind | Description |
+|---|---|---|
+| `configureBrokers` | function | Injects your credentials, token store and cache store; call it once at startup before any broker function (calling again replaces them). |
+| `isBrokersConfigured` | function | Returns `true` once `configureBrokers` has been called. |
+| `BrokersNotConfiguredError` | class | Thrown when a broker function runs before `configureBrokers` has been called. |
+| `resetBrokersConfigForTest` | function | Test-only: clears the injected dependencies so the package is unconfigured again; outside semver. |
+| `BrokerDeps` | type | What `configureBrokers` takes: `credentials`, `secretStore` (tokens) and `cacheStore` (re-fetchable data). |
+| `CredentialProvider` | type | Supplies each broker's credentials (`get` async, `has` sync); field names per broker are listed in `CREDENTIAL_FIELDS`. |
+| `AsyncKeyValueStore` | type | Async store for one secret value (access tokens); how it is stored or encrypted is up to you. |
+| `KeyValueStore` | type | Sync store for one re-fetchable cache value (e.g. market holidays); losing it is harmless. |
+| `getAdapter` | function | Returns the `BrokerAdapter` for `toss`, `kis`, `nh`, `kiwoom`, `ls` or `db`; KB has no adapter, so call its functions directly. |
+| `CREDENTIAL_FIELDS` | const | The credential fields each broker needs — enough to render an input form and validate input. |
+| `CredentialFieldSpec` | type | One credential input field: `key`, `label`, whether it is `secret`, an optional placeholder and `kind: 'account'` marker. |
+| `withCache` | function | Advanced: caches a fetcher's result under a key for a TTL and shares in-flight calls; failures are not cached, keys start with `'<broker>:'`. |
+| `invalidateCacheByPrefix` | function | Advanced: drops cached responses whose keys start with a prefix; after credential changes use `invalidateBrokerTokens` instead. |
+| `invalidateBrokerTokens` | function | Call after saving or deleting a broker's credentials: discards its tokens (memory and secret store) and its cached responses. |
+| `createEncryptedFileStore` | function | Creates an AES-256-GCM encrypted file store for `BrokerDeps.secretStore`; an undecryptable file reads as `null`, so the token is re-issued. |
+| `createPlainFileStore` | function | Creates unencrypted JSON file stores (`secretStore`, `cacheStore`) — for tests, development, or the cache store only. |
+| `EncryptedFileStoreOptions` | type | Options for `createEncryptedFileStore`: the token folder `dir` and the 32-byte `key`. |
+| `PlainFileStore` | type | Return type of `createPlainFileStore`: `secretStore` and `cacheStore` functions. |
+| `ApiBrokerId` | type | Broker id: `toss`, `kis`, `nh`, `kiwoom`, `ls`, `db` or `kb` (KB has sync functions only, no `BrokerAdapter`). |
+| `API_BROKER_IDS` | const | All `ApiBrokerId` values as a runtime list (including `'kb'`), e.g. for validating input. |
+| `DividendSyncKind` | type | Kind of a dividend candidate: `dividend`, `etfDistribution` or `taxRefund` (foreign tax refund). |
+| `BrokerAccount` | type | One brokerage account as returned by `BrokerAdapter.listAccounts`. |
+| `HoldingPosition` | type | One holding; monetary fields are in the position's `currency` (KRW for domestic, USD for US stocks). |
+| `PortfolioOverview` | type | Account summary plus holdings from `getPortfolio`; `*Krw` totals are KRW, `*Usd` totals USD or `null`. |
+| `ExchangeRate` | type | An exchange rate quoted by a broker (`BrokerAdapter.getExchangeRate`). |
+| `TradeRecord` | type | One executed trade (fill) from `BrokerAdapter.getTradeHistory`. |
+| `FetchOpts` | type | Common options for adapter methods: `forceRefresh` bypasses the response cache. |
+| `BrokerAdapter` | type | Common interface every broker implements (accounts, portfolio, trades, …); optional methods are absent when the broker's API lacks the data. |
+| `isBrokerApiError` | function | Type guard for broker API errors (numeric `status`, string `body`); `FetchTimeoutError` matches too. |
+| `BrokerApiError` | type | Shared shape of broker API errors: HTTP `status` and the raw response `body`. |
+| `BrokerCredentialsMissingError` | class | Thrown when no credentials are stored for a broker; `broker`, `label` and `fields` let you build your own guidance. |
+
+### Toss Securities
+
+| Name | Kind | Description |
+|---|---|---|
+| `isTossConfigured` | function | Returns whether Toss credentials are stored (sync existence check — nothing is decrypted). |
+| `fetchTossPrices` | function | Fetches current prices for KR and US symbols in one call (up to 200, not account-scoped); cached 5 seconds. |
+| `fetchTossStockInfo` | function | Fetches basic stock information (names etc.) for KR and US symbols in one call (up to 200, not account-scoped). |
+| `fetchTossExchangeRate` | function | Fetches the Toss exchange rate for a currency pair (e.g. USD→KRW) as numbers; cached 30 seconds. |
+| `tossDisplayName` | function | Returns the name to show for a Toss security: `name`, or `englishName` when `name` is just the ticker. |
+| `fetchTossDailyCandles` | function | Fetches daily candles (actual traded prices) for the last `days` days, oldest first; up to 3 pages, each cached 4 hours; throws on failure. |
+| `fetchTossPreviousClose` | function | Returns the previous trading day's close for a daily change rate; returns null instead of throwing on any failure. |
+| `fetchTossLatestMonthlyCloses` | function | Builds month-end closes (actual prices) from the latest page of daily candles (about 9 months); throws on failure. |
+| `fetchTossMonthlyClosesBack` | function | Pages back through daily candles to collect month-end closes for the last `months` months; `reachedStart` means no older data. |
+| `tossMonthlyCloseList` | function | Converts a month → close map into a list sorted by month ascending (pure function). |
+| `fetchTossMarketCalendar` | function | Fetches the KR or US market calendar: previous, current and next business day with session times (KST); cached 10 minutes. |
+| `fetchTossIndicatorDailyCandles` | function | Fetches daily candles of KOSPI, KOSDAQ or a KR_BOND_* series (no US indices), newest first, up to `pages` pages; cached 4 hours. |
+| `fetchTossStockWarnings` | function | Fetches the buy warnings for one symbol (empty array when none); cached 30 minutes. |
+| `fetchTossSectors` | function | Fetches Toss's own three-level industry sector list; not cached. |
+| `fetchTossSectorStocks` | function | Fetches the common stocks in a sector (sub-sectors included, no ETFs); not cached. |
+| `fetchTossSectorEtfs` | function | Fetches the ETFs filed under a sector (sub-sectors not included); not cached. |
+| `fetchTossCashFlows` | function | Summarizes invested principal (bank deposits, withdrawals, transfers) for every Toss account from full history; cached 1 hour, throws if incomplete. |
+| `fetchTossDividendCandidates` | function | Fetches and classifies dividend candidates for every Toss account (after tax); not cached, throws if any list is incomplete. |
+| `tossHeldShareClass` | function | Picks the symbol to store for a Toss dividend, since Toss pays preferred-share dividends under the common-share code (pure function). |
+| `TossDailyCandle` | type | One daily candle with actual (unadjusted) prices as numbers; `date` is the trading day. |
+| `MonthlyCloseMap` | type | Map from month (`YYYY-MM`) to the close of that month's last trading-day candle. |
+| `MonthlyClosePrice` | type | Closing price of a month: the close of its last trading day. |
+| `TossExchangeRateResponse` | type | Toss exchange rate for a currency pair, with numeric fields converted to numbers. |
+| `TossIndicatorCandle` | type | One daily candle of a market indicator; values are kept as Toss's strings. |
+| `TossSector` | type | A sector in Toss's own industry classification. |
+| `TossStockWarning` | type | A buy warning on a stock (e.g. liquidation trading, short-term overheating, investment warning, VI). |
+| `TossPriceItem` | type | Current price of one symbol, converted from Toss's decimal string to a number. |
+| `CashFlowSummary` | type | Invested-principal summary of one account: only cash that crossed the account boundary; transfers are counted, not valued. |
+| `CashFlowYear` | type | One calendar year (by settlement date) of external cash flows, in each currency. |
+| `TossAccountCashFlowsBase` | type | `CashFlowSummary` of one Toss account keyed by `accountSeq`; account aliases are up to you. |
+
+### Korea Investment & Securities (KIS)
+
+| Name | Kind | Description |
+|---|---|---|
+| `isKisConfigured` | function | Returns whether KIS credentials are stored (sync; no key validation or token issuance). |
+| `getKisAccountId` | function | Returns the KIS account id `CANO-productCode` (e.g. `12345678-01`) from the stored credentials; throws if not configured. |
+| `fetchKisDomesticPrice` | function | Returns the current KRW price of a Korean stock or ETF by 6-digit code (no account needed), or null; domestic only. |
+| `fetchKisDomesticBasePrice` | function | Returns a Korean stock's base price for the day's change rate (usually the previous KRX close), or null; cached 10 minutes. |
+| `fetchKisStockName` | function | Looks up a Korean stock or ETF name by 6-digit code from master data, or null; not cached. |
+| `fetchKisStockValuation` | function | Returns a Korean stock's valuation fields (PER, PBR, EPS, BPS, market cap, 52-week range, foreign ownership), or null; cached 1 minute. |
+| `fetchKisFinancialRatio` | function | Returns annual financial ratios for a Korean stock, newest first; KIS's finance endpoints were failing as of 2026-11-17 (throws `KisApiError`). |
+| `fetchKisInvestOpinion` | function | Returns analysts' opinions and target prices for a Korean stock within a date range; cached 6 hours. |
+| `fetchKisNewsTitles` | function | Returns the latest news and disclosure titles for a Korean stock (first page only); cached 10 minutes. |
+| `fetchKisEtfPrice` | function | Returns a Korean ETF/ETN quote (NAV, tracking error, net assets, distribution cycle), or null; cached 1 minute. |
+| `fetchKisEtfComponents` | function | Returns a Korean ETF's summary and component stocks with weights; cached 6 hours. |
+| `fetchKisBusinessDays` | function | Returns a date → business-day map for the Korean market; stored for the day and reused, throws at the page cap. |
+| `fetchKisDividendSchedule` | function | Fetches the market-wide Korean dividend schedule by record date (optionally one stock); throws after 10 pages. |
+| `fetchKisPeriodRights` | function | Fetches all of the account's rights rows (dividends, ETF distributions) in a date range; throws rather than return a truncated list. |
+| `fetchKisPeriodTradeProfit` | function | Fetches KIS-computed realized profit per domestic sell in a date range (KRW strings, sum the rows); throws at the page cap. |
+| `fetchKisOverseasPeriodProfit` | function | Fetches KIS-computed realized profit per US sell (KRW basis) in a date range; throws at the page cap. |
+| `fetchKisOverseasPriceDetail` | function | Returns US stock details (price, PER, PBR, market cap, 52-week range), trying NAS, NYS, then AMS; null if none; cached 10 minutes. |
+| `fetchKisOverseasDividendRights` | function | Fetches dividend rights for one US symbol by local record date, remembering which product type code works. |
+| `fetchKisOverseasIceRights` | function | Fetches the ICE rights calendar (incl. announced future dividends) for one US symbol; single request, at most 50 rows. |
+| `fetchKisDividendCandidates` | function | Fetches and classifies the KIS account's domestic dividend candidates (since 2000, KRW); returns `{ accountId, candidates, upcoming }`. |
+| `KisOverseasIceRight` | type | One row of the ICE rights calendar: dates as YYYYMMDD, Korean right type `ca_title`, no per-share amount. |
+| `KisOverseasPeriodRight` | type | One row of overseas period rights: per-share USD dividend, local record date, `dfnt_yn` N = not final. |
+| `KisRow` | type | Row type of a KIS TR response block, e.g. `KisRow<'TTTC8434R', 'output1'>`; amounts and quantities are strings. |
+
+### NH Investment & Securities
+
+| Name | Kind | Description |
+|---|---|---|
+| `isNhConfigured` | function | Returns whether NH credentials are stored (sync; no token issuance — each issuance sends the holder a security alert). |
+| `fetchNhAccounts` | function | Lists NH accounts linked to the app key (real only unless `includePaper`); cached 10 minutes. |
+| `fetchNhDomesticTradingPnl` | function | Fetches NH's official domestic realized P&L per stock for a date range (KRW); throws at the page cap. |
+| `fetchNhCashFlows` | function | Summarizes invested principal for every real NH account from history since 2000; cached 1 hour. |
+| `fetchNhDividendCandidates` | function | Fetches KRW and USD dividend candidates for every real NH account (bypassing caches); throws if either query fails. |
+| `nhDomesticSymbol` | function | Normalizes an NH Korean stock code (strips the `A` prefix, e.g. `A005930` → `005930`). |
+| `nhNum` | function | Parses an NH numeric field that may be a number or a string with zeros, commas or a sign; 0 if unreadable. |
+| `setNhMaxPagesForTest` | function | Test-only: overrides the NH continuation page cap (default 200); outside semver. |
+| `NhAccount` | type | An NH account: `accountNo` and `type` (`01` regular, `02` order agent, `03` paper trading). |
+| `NhAccountCashFlowsBase` | type | Principal summary of one NH account (KRW) plus `accountSeq`/`accountNo`; display labels are up to you. |
+
+### Kiwoom Securities
+
+Not yet verified with real keys.
+
+| Name | Kind | Description |
+|---|---|---|
+| `isKiwoomConfigured` | function | Returns whether Kiwoom credentials are stored (sync; no key validation or token issuance). |
+| `fetchKiwoomAccountNo` | function | Returns the single 10-digit account number bound to the Kiwoom app key; cached 1 hour. |
+| `fetchKiwoomTransactions` | function | Fetches consolidated transaction history by kind (`tp`) and product (`gdsTp`), split into yearly windows; cached 30 seconds. |
+| `fetchKiwoomDomesticRealized` | function | Fetches Kiwoom's official domestic realized P&L per sell for a date range (KRW); not cached. |
+| `fetchKiwoomUsRealized` | function | Fetches Kiwoom's official US realized P&L per sell for a date range (requested in KRW); not cached. |
+| `fetchKiwoomDividendCandidates` | function | Fetches the account number and KRW/USD dividend candidates from deposit rows since 2015 (bypassing caches). |
+| `mapKiwoomDomesticRealized` | function | Maps domestic realized P&L rows to `{ date, symbol, name, quantity, sellAmount, buyAmount, realized, fee, tax }` (after costs). |
+| `mapKiwoomUsRealized` | function | Maps US realized P&L rows to the same shape; `realized` is assumed to be after costs, `tax` is 0. |
+| `summarizeKiwoomCashFlows` | function | Builds a KRW principal summary from cash in/out rows, with transfer counts from securities in/out rows. |
+
+### LS Securities
+
+Not yet verified with real keys.
+
+| Name | Kind | Description |
+|---|---|---|
+| `isLsConfigured` | function | Returns whether LS credentials are stored (sync; no key validation or token issuance). |
+| `fetchLsDividendCandidates` | function | Fetches the account number and KRW dividend candidates from the ledger since 2015 (no USD dividends; bypassing caches). |
+
+### DB Securities
+
+Not yet verified with real keys.
+
+| Name | Kind | Description |
+|---|---|---|
+| `isDbConfigured` | function | Returns whether DB credentials are stored (sync; no key validation or token issuance). |
+| `fetchDbDividendCandidates` | function | Fetches the account id and KRW/USD dividend candidates from the domestic and overseas ledgers since 2015 (bypassing caches). |
+
+### KB Securities
+
+| Name | Kind | Description |
+|---|---|---|
+| `isKbConfigured` | function | Returns whether KB credentials are stored (sync existence check). |
+| `getKbLinkedAccountId` | function | Returns the `accountId` label stored with the KB credentials, or null — a label only, never sent to KB. |
+| `fetchKbPortfolio` | function | Fetches the holdings of the single account bound to the KB app key; not cached, field mapping not yet checked with real holdings. |
+| `fetchKbTradeHistory` | function | Fetches buy/sell trades in a date range from one ledger page; throws `KbHasMorePagesError` if there is a next page. |
+| `fetchKbStockName` | function | Looks up a stock's Korean name by code; returns null on any failure instead of throwing. |
+| `KbHasMorePagesError` | class | Thrown by `fetchKbTradeHistory` when more pages exist; `from`/`to` give the range to split and retry. |
+
+### `/util`
+
+| Name | Kind | Description |
+|---|---|---|
+| `kstToday` | function | Korean (KST) date of `now` as `YYYY-MM-DD`, regardless of the machine's time zone. |
+| `kstTodayCompact` | function | Korean (KST) date of `now` as `YYYYMMDD`, the format broker APIs expect. |
+| `kstHour` | function | Hour of day (0–23) of `now` in KST. |
+| `kstWeekday` | function | Day of week of `now` in KST (0 = Sunday … 6 = Saturday). |
+| `kstMinuteOfDay` | function | Minutes since midnight (0–1439) of `now` in KST, e.g. for market-hours checks. |
+| `kstMonthsAgo` | function | The month `n` months before today's KST date, as `YYYY-MM` (`0` = this month). |
+| `addDays` | function | Adds days (may be negative) to a `YYYY-MM-DD` or `YYYYMMDD` date and returns `YYYY-MM-DD`. |
+| `weekdayOf` | function | Day of week of a `YYYY-MM-DD` or `YYYYMMDD` date (0 = Sunday … 6 = Saturday). |
+| `daysInMonth` | function | Number of days in a month (`month` is 1–12). |
+| `compactYmd` | function | Converts `YYYY-MM-DD` to `YYYYMMDD`. |
+| `describeShape` | function | Returns only the shape of a value (keys, types, lengths) with all values dropped, for logging. |
+| `shapeForLog` | function | `describeShape(value)` as a JSON string for one log line. |
+| `maskDigitRuns` | function | Masks runs of at least `minDigits` (default 6) digits (account numbers, amounts, dates, codes) with `#`. |
+| `redactText` | function | Redacts free text such as an error body for logs: masks digit runs and truncates (default 500 characters). |
+| `fetchWithTimeout` | function | `fetch` with a time limit (default 15 s) covering the whole body; throws `FetchTimeoutError` on timeout. |
+| `isFetchTimeoutError` | function | Type guard for `FetchTimeoutError`. |
+| `FetchTimeoutError` | class | Thrown by `fetchWithTimeout` on timeout; `status` 0 and `body` `''`, and the message never contains the URL. |
+| `FetchWithTimeoutInit` | type | `RequestInit` plus `timeoutMs` and a `label` for error messages. |
+| `DEFAULT_FETCH_TIMEOUT_MS` | const | Default time limit of `fetchWithTimeout`, in milliseconds (15 s). |
+| `setDefaultFetchTimeoutForTest` | function | Test-only: overrides the default time limit (`null` restores 15 s); outside semver. |

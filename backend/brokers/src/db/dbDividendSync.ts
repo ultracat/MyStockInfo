@@ -34,7 +34,13 @@ export function classifyDbOverseasDividends(rows: OverseasLedgerRow[]): LedgerDi
 
 const SYNC_FROM = '2015-01-01';
 
-/** 계좌번호와 원화(국내 거래내역)·달러(해외 거래내역) 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
+/**
+ * Fetches the DB Securities account id and dividend candidates from the domestic ledger (KRW) and the overseas ledger (USD) since 2015-01-01,
+ * bypassing caches. `isTaxDeferred(accountId)` marks tax-deferred accounts (applied to KRW rows). Returns `{ accountId, candidates }`; it does
+ * not touch local storage. Unverified with real keys.
+ *
+ * 계좌번호와 원화(국내 거래내역)·달러(해외 거래내역) 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다).
+ */
 export async function fetchDbDividendCandidates(isTaxDeferred: (accountId: string) => boolean) {
   const accountId = await getDbAccountId();
   const today = kstToday();

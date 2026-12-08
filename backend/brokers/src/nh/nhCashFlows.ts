@@ -69,7 +69,12 @@ export function summarizeNhCashFlows(
   return s;
 }
 
-/** 계좌별 요약 — 계좌 별칭(`label`)은 모른다(쓰는 쪽이 붙인다). */
+/**
+ * Per-account cash-flow summary for NH (deposits, withdrawals, yearly and monthly totals, transfer counts in KRW) plus
+ * `accountSeq`/`accountNo` (both the NH account number). It carries no display label; your code adds one.
+ *
+ * 계좌별 요약 — 계좌 별칭(`label`)은 모른다(쓰는 쪽이 붙인다).
+ */
 export interface NhAccountCashFlowsBase extends CashFlowSummary {
   /** 계좌를 고르는 키 — 토스의 accountSeq 자리에 NH 계좌번호(어댑터 계좌 id)를 넣는다. */
   accountSeq: string;
@@ -78,7 +83,12 @@ export interface NhAccountCashFlowsBase extends CashFlowSummary {
 
 const FROM = '2000-01-01';
 
-/** 실전 계좌별 원금 요약(모의투자 제외). 1시간 캐시. */
+/**
+ * Fetches deposit/withdrawal and transfer history since 2000-01-01 for every real (non-paper) NH account and returns one principal summary per
+ * account. Cached for 1 hour.
+ *
+ * 실전 계좌별 원금 요약(모의투자 제외). 1시간 캐시.
+ */
 export function fetchNhCashFlows(opts: FetchOpts = {}): Promise<NhAccountCashFlowsBase[]> {
   return withCache(
     'nh:cash-flows',

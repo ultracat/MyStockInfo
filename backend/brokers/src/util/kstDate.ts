@@ -5,57 +5,97 @@
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
-/** 그 시각의 한국 날짜 'YYYY-MM-DD'. */
+/**
+ * Korean (KST, UTC+9) calendar date of `now` (default: current time) as `YYYY-MM-DD`, independent of the machine's time zone.
+ *
+ * 그 시각의 한국 날짜 'YYYY-MM-DD'.
+ */
 export function kstToday(now: number | Date = Date.now()): string {
   return new Date(+now + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** 그 시각의 한국 날짜 'YYYYMMDD'(증권사 요청 형식). */
+/**
+ * Korean (KST) date of `now` as `YYYYMMDD` — the format broker APIs expect in requests.
+ *
+ * 그 시각의 한국 날짜 'YYYYMMDD'(증권사 요청 형식).
+ */
 export function kstTodayCompact(now: number | Date = Date.now()): string {
   return kstToday(now).replace(/-/g, '');
 }
 
-/** 그 시각의 한국 '시'(0~23). */
+/**
+ * Hour of day (0–23) of `now` in Korean time (KST).
+ *
+ * 그 시각의 한국 '시'(0~23).
+ */
 export function kstHour(now: number | Date = Date.now()): number {
   return new Date(+now + KST_OFFSET_MS).getUTCHours();
 }
 
-/** 그 시각의 한국 요일(0=일 … 6=토). */
+/**
+ * Day of week of `now` in Korean time (KST): 0 = Sunday … 6 = Saturday.
+ *
+ * 그 시각의 한국 요일(0=일 … 6=토).
+ */
 export function kstWeekday(now: number | Date = Date.now()): number {
   return new Date(+now + KST_OFFSET_MS).getUTCDay();
 }
 
-/** 그 시각의 한국 자정부터 지난 분(0~1439) — "장이 열려 있을 시간인가" 같은 시각 비교용. */
+/**
+ * Minutes since midnight (0–1439) of `now` in Korean time (KST) — handy for checks such as whether the market is open.
+ *
+ * 그 시각의 한국 자정부터 지난 분(0~1439) — "장이 열려 있을 시간인가" 같은 시각 비교용.
+ */
 export function kstMinuteOfDay(now: number | Date = Date.now()): number {
   const d = new Date(+now + KST_OFFSET_MS);
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 }
 
-/** 그 시각의 한국 날짜 기준 n달 전의 'YYYY-MM'(n=0이면 이번 달). */
+/**
+ * The month `n` months before the KST date of `now`, as `YYYY-MM` (`n = 0` is the current month).
+ *
+ * 그 시각의 한국 날짜 기준 n달 전의 'YYYY-MM'(n=0이면 이번 달).
+ */
 export function kstMonthsAgo(n: number, now: number | Date = Date.now()): string {
   const [y, m] = kstToday(now).split('-').map(Number);
   const total = y * 12 + (m - 1) - n;
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 }
 
-/** 'YYYY-MM-DD'(또는 'YYYYMMDD')에 날짜 수를 더한 'YYYY-MM-DD' — 달력 계산이라 시간대와 무관. */
+/**
+ * Adds `days` (may be negative) to a `YYYY-MM-DD` or `YYYYMMDD` date and returns `YYYY-MM-DD`. Pure calendar math, time-zone independent.
+ *
+ * 'YYYY-MM-DD'(또는 'YYYYMMDD')에 날짜 수를 더한 'YYYY-MM-DD' — 달력 계산이라 시간대와 무관.
+ */
 export function addDays(ymd: string, days: number): string {
   const d = parseYmdUtc(ymd);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
-/** 그 날짜의 요일(0=일 … 6=토) — 달력 계산이라 시간대와 무관. */
+/**
+ * Day of week of a `YYYY-MM-DD` or `YYYYMMDD` date: 0 = Sunday … 6 = Saturday. Time-zone independent.
+ *
+ * 그 날짜의 요일(0=일 … 6=토) — 달력 계산이라 시간대와 무관.
+ */
 export function weekdayOf(ymd: string): number {
   return parseYmdUtc(ymd).getUTCDay();
 }
 
-/** 그 달의 일수(year, month 1~12). */
+/**
+ * Number of days in the given month (`month` is 1–12).
+ *
+ * 그 달의 일수(year, month 1~12).
+ */
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** 'YYYY-MM-DD' → 'YYYYMMDD'. */
+/**
+ * Converts a `YYYY-MM-DD` date to `YYYYMMDD` (removes the dashes).
+ *
+ * 'YYYY-MM-DD' → 'YYYYMMDD'.
+ */
 export function compactYmd(ymd: string): string {
   return ymd.replace(/-/g, '');
 }

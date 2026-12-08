@@ -14,15 +14,30 @@
 //   (NH 토큰 발급처럼 쿼리에 앱키가 실리는 요청이 있다).
 // - 매번 globalThis.fetch를 부른다(테스트의 가짜 서버가 fetch를 바꿔 끼운다).
 
+/**
+ * Default request timeout of `fetchWithTimeout`, in milliseconds (15 s).
+ *
+ * `fetchWithTimeout`의 기본 제한 시간(ms, 15초).
+ */
 export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
 let defaultTimeoutMs = DEFAULT_FETCH_TIMEOUT_MS;
 
-/** 테스트 전용 — 기본 제한 시간을 줄여 15초를 기다리지 않고 시간 초과 경로를 확인한다. */
+/**
+ * Test helper: overrides the default timeout (ms) so timeout paths can be tested quickly; `null` restores 15 s.
+ *
+ * 테스트 전용 — 기본 제한 시간을 줄여 15초를 기다리지 않고 시간 초과 경로를 확인한다.
+ */
 export function setDefaultFetchTimeoutForTest(ms: number | null): void {
   defaultTimeoutMs = ms ?? DEFAULT_FETCH_TIMEOUT_MS;
 }
 
+/**
+ * Thrown by `fetchWithTimeout` when the server did not deliver the full response within the time limit. Has
+ * `status` 0 and `body` `''`, so `isBrokerApiError` matches it; the message names `label` but never the URL.
+ *
+ * 제한 시간 안에 응답(본문까지)을 받지 못하면 던진다 — status 0·body ''라 `isBrokerApiError`에 걸린다. 메시지에 URL은 넣지 않는다.
+ */
 export class FetchTimeoutError extends Error {
   readonly status = 0;
   readonly body = '';
@@ -35,20 +50,39 @@ export class FetchTimeoutError extends Error {
   }
 }
 
+/**
+ * Type guard for `FetchTimeoutError`.
+ *
+ * `FetchTimeoutError`인지.
+ */
 export function isFetchTimeoutError(err: unknown): err is FetchTimeoutError {
   return err instanceof FetchTimeoutError;
 }
 
+/**
+ * `RequestInit` plus a timeout and a label for error messages.
+ *
+ * `RequestInit`에 제한 시간과 오류 메시지용 이름을 더한 것.
+ */
 export interface FetchWithTimeoutInit extends RequestInit {
-  /** 제한 시간(ms). 없으면 15초. */
+  /** Timeout in ms, covering headers and body; defaults to 15 s. / 제한 시간(ms). 없으면 15초. */
   timeoutMs?: number;
-  /** 오류 메시지에 쓰는 상대 이름(예: "토스증권", "시세 조회"). */
+  /** Name of the remote side used in the timeout message. / 오류 메시지에 쓰는 상대 이름(예: "토스증권", "시세 조회"). */
   label?: string;
 }
 
 // 본문을 가질 수 없는 상태 코드 — new Response(body, { status })가 이 상태에 본문을 주면 던진다.
 const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
+/**
+ * `fetch` with a time limit (default 15 s) that covers the whole body: the body is read fully and returned as a new
+ * `Response` with the same status and headers, so `res.text()`/`res.json()` work as usual (meant for JSON APIs, not
+ * large downloads). A caller `signal` is honored too; aborts from it rethrow the original error.
+ *
+ * 제한 시간(기본 15초)을 건 fetch — 본문까지 제한 시간 안에 받아 같은 상태·헤더의 Response로 돌려준다.
+ *
+ * @throws {FetchTimeoutError} when the time limit is reached.
+ */
 export async function fetchWithTimeout(input: string | URL, init: FetchWithTimeoutInit = {}): Promise<Response> {
   const { timeoutMs = defaultTimeoutMs, label = '외부', ...rest } = init;
   // AbortSignal.timeout()은 타이머가 unref라, 응답 없는 요청 하나만 남은 프로세스는 시간 초과 전에 끝나 버린다(오류 없이).

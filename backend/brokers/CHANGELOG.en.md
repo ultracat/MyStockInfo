@@ -14,7 +14,8 @@ First public release.
 - Live-server check tool `npm run check:<broker>` (a development tool in the repository, not in the npm package)
 - Repository development tools (not in the npm package): `npm run try -- <broker>` (try it with your own keys, `docs/try.en.md`), `npm run verify`, `npm run smoke:pack`
 - Docs: `docs/usage.en.md` (developer guide) and `docs/try.en.md` (test your keys with `npm run try` in the repository, or with a single script after installing the npm package)
-- Type declarations (`.d.ts`) include JSDoc descriptions, so editors show function and field docs (the JS output has no comments)
+- Type declarations (`.d.ts`) include JSDoc descriptions, so editors show function and field docs (English first, Korean original below; the JS output has no comments)
+- An API reference in the usage guide (`docs/usage.en.md`) listing every public name, grouped by broker
 - `kstMonthsAgo(n, now?)` in `/util` — the `YYYY-MM` n months ago by the Korean date
 - Broker function names carry the broker name (e.g. `tossDisplayName`, `fetchKisDomesticPrice`), so plain imports never collide without a namespace; date helpers are in `/util`
 - Missing credentials raise `BrokerCredentialsMissingError` (`broker`, `label`, `fields`) — use these values to write your own message for users

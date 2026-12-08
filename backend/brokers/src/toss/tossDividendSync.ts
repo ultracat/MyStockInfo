@@ -72,9 +72,15 @@ function companyKey(symbol: string): string {
   return /^\d{6}$/.test(s) ? `${s.slice(0, 5)}*` : s;
 }
 
-/** 저장할 종목 코드를 고른다. 토스는 우선주 배당을 보통주 코드로 주므로, 사용자가 실제로
+/**
+ * Picks the symbol to store for a Toss dividend. Toss pays preferred-share dividends under the common-share code, so if exactly one symbol of the same company
+ * (domestic 6-digit codes sharing the first 5 digits) appears in `positionSymbols` (held/traded), that one is used; otherwise `recordedSymbols` is tried the same way;
+ * if still ambiguous (none or more than one), the API symbol is returned. Non-6-digit symbols are returned unchanged. Pure function.
+ *
+ * 저장할 종목 코드를 고른다. 토스는 우선주 배당을 보통주 코드로 주므로, 사용자가 실제로
  *  **보유·매매한** 같은 회사 코드가 딱 하나면 그 코드를 쓴다. 보유·매매에 없으면 배당 기록에서
- *  같은 방법으로 찾고, 그래도 정할 수 없으면(없거나 둘 이상) API 코드를 그대로 쓴다. */
+ *  같은 방법으로 찾고, 그래도 정할 수 없으면(없거나 둘 이상) API 코드를 그대로 쓴다.
+ */
 export function tossHeldShareClass(
   apiSymbol: string,
   positionSymbols: ReadonlySet<string>,
@@ -89,8 +95,14 @@ export function tossHeldShareClass(
   return apiSymbol;
 }
 
-/** 모든 토스 계좌의 배당 후보를 API에서 받는다(계좌마다 거래내역 → `classifyTossTransactions`) — 로컬 저장소는 모른다
- *  (계좌 별칭·우선주 코드 보정·종목명·기록 교체는 쓰는 쪽이 한다). */
+/**
+ * Fetches dividend candidates for every Toss account: refreshes the account list, pages through each account's DIVIDEND and DEPOSIT transactions and classifies them
+ * (dividends, domestic ETF distributions, USD tax refunds). Amounts are after tax. `skipped` counts unsettled and cancelled transactions. Not cached.
+ * Throws if any transaction list cannot be fetched completely, so a truncated list is never returned. Account aliases, share-class fixes and storage are up to your code.
+ *
+ * 모든 토스 계좌의 배당 후보를 API에서 받는다(계좌마다 DIVIDEND·DEPOSIT 거래내역을 받아 배당·국내 ETF 분배금·달러 세금환급으로 분류).
+ *  금액은 세후. 하나라도 끝까지 받지 못하면 던진다. 로컬 저장소는 모른다(계좌 별칭·우선주 코드 보정·종목명·기록 교체는 쓰는 쪽이 한다).
+ */
 export async function fetchTossDividendCandidates(): Promise<{
   accounts: TossAccount[];
   perAccount: Array<{ account: TossAccount; candidates: TossDividendCandidate[]; skipped: number }>;

@@ -26,6 +26,11 @@
 
 실키로 확인해 주시면 큰 도움이 됩니다 — [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## 문서
+
+- **[내 키로 먼저 시험해 보기](docs/try.md)** — 앱에 붙이기 전에 이 저장소를 받아 `npm run try -- <증권사>` 한 줄로 내 키가 동작하는지 확인
+- **[개발자 사용법](docs/usage.md)** — `configureBrokers`·`BrokerAdapter`·증권사별 함수·오류 처리·제약·테스트 방법
+
 ## 설치
 
 ```bash
@@ -116,7 +121,9 @@ npm run check:kis            # -- --record 를 붙이면 응답 모양(값 없�
 
 ```bash
 npm ci
-npm run build && npm run lint && npm run typecheck:test && npm test   # PR 전에 — CI와 같습니다
+npm run verify       # PR 전에 — CI와 같은 검사(build·lint·typecheck:test·test) + 공개 전 자동 검사 + 배포본 확인
+npm run smoke:pack   # 배포본만: npm pack 결과를 빈 프로젝트에 설치해 require·import·타입 검사
+npm run try -- kis   # 내 키로 체험(docs/try.md)
 npm run spec:check   # 최신 공식 명세와 비교
 ```
 

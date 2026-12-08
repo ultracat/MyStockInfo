@@ -50,6 +50,10 @@ jobs:
       - name: 테스트
         run: npm test
 
+      # 배포본(npm pack)을 빈 프로젝트에 설치해 require·import·타입 검사 — 테스트는 소스를 보므로 exports·files 실수는 여기서만 드러난다.
+      - name: 배포본 확인(smoke:pack)
+        run: npm run smoke:pack -- --no-build
+
       # 런타임 의존성은 0개지만, 생기면 바로 걸리게 둔다.
       - name: 의존성 취약점(npm audit)
         run: npm audit --omit=dev --audit-level=high

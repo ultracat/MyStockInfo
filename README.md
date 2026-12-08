@@ -26,7 +26,7 @@
   - macOS(Apple 칩, macOS 13 이상) `.dmg`, Windows `.exe`(64비트), Linux `.deb`(Ubuntu·Debian 계열, Ubuntu 23.10 이후는 이것) · `.AppImage`(x86_64)
   - 릴리스마다 `SHA256SUMS.txt`가 함께 올라갑니다 — 받은 파일이 진짜인지 확인하는 방법은
     [매뉴얼의 "받은 파일 확인하기"](doc/user-manual.md#받은-파일-확인하기-선택)를 보세요.
-    다음 릴리스부터는 GitHub 빌드 출처 증명도 붙어 `gh attestation verify <파일> --repo ultracat/MyStockInfo`로 확인할 수 있습니다.
+    v1.6.2부터는 릴리스 파일마다 GitHub 빌드 출처 증명도 붙어 있어 `gh attestation verify <파일> --repo ultracat/MyStockInfo`로 확인할 수 있습니다.
 - **사용자 매뉴얼**: [`doc/user-manual.md`](doc/user-manual.md) — 화면별 사용법, API 키 발급 안내(증권사·Google·한국수출입은행), 백업/복원, 문제 해결.
 - **변경 내역**: [`CHANGELOG.md`](CHANGELOG.md) — 버전별 새 기능과 수정(최신 v1.6.3). 새 버전으로 바꿔 설치해도 데이터와 API 키는 그대로 남습니다
   ([매뉴얼의 "새 버전으로 업데이트"](doc/user-manual.md#새-버전으로-업데이트)).

@@ -69,7 +69,8 @@ Full text: [Main process](notes/메인-프로세스.md).
 
 - **When bumping the Electron major**: `.nvmrc` and `@types/node` (`ELECTRON_RUN_AS_NODE=1 npx electron -p process.versions.node`), minimum macOS (install tables in README and manual),
   and make sure the synchronous safeStorage API hasn't come back (removed in 46).
-- **Version bump**: `version.json` (single source) + `package-lock.json` + top section of `CHANGELOG.md` + the manual's `vX.Y.Z 기준` ("as of vX.Y.Z") line + `doc/images/10-about.png` — [Releases](notes/릴리스.md).
+- **Version bump**: `version.json` (single source) + `package-lock.json` + top section of `CHANGELOG.md` and `CHANGELOG.en.md` + the manual's `vX.Y.Z 기준` ("as of vX.Y.Z") line
+  and the "covers vX.Y.Z" line in `doc/user-manual.en.md` + the "latest vX.Y.Z" line in `README.md`/`README.en.md` (`최신 vX.Y.Z`) + `doc/images/10-about.png` — [Releases](notes/릴리스.md).
 - **External resources in the renderer**: `CSP` in `frontend/vite.config.ts`. **Logo**: `build/icon.svg` → `npm run generate:icons`.
 - **Runtime icon**: `APP_ICON_PATH` in `main.ts` + `electron/assets/**/*` in the root `build.files`.
 - **Adding an external action to a workflow**: pin it to a commit hash (`@<sha> # vX.Y.Z`) — `dependabot.yml` updates it.

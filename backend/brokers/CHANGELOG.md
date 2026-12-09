@@ -4,6 +4,14 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 0.1.1 — 2026-12-09
+
+배포 절차만 바뀌었다 — 라이브러리 코드와 공개 API는 0.1.0과 같다.
+
+- GitHub Actions의 trusted publishing(OIDC)으로 배포한 첫 버전(provenance 포함). 0.1.0은 소유자가 로컬에서 배포했다
+- 배포 워크플로(`release.yml`)가 npm 배포 뒤 CHANGELOG의 그 버전 섹션으로 GitHub Release를 만든다(쓰기 권한은 그 잡에만, npm은 실행하지 않음).
+  CHANGELOG에 그 버전 섹션이 없으면 npm에 올리기 전에 멈춘다
+
 ## 0.1.0 — 2026-12-09
 
 첫 공개 배포.

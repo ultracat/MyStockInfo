@@ -21,8 +21,9 @@ The root of the public repo `ultracat/korea-broker-api` = `backend/brokers/` in 
 - **It is a public repo** — never put real account numbers, amounts, holdings or real data counts in code, comments, docs, tests or **commit messages** (the sync makes MyStock commit messages public too).
   Examples use fake values (`123-45-678901`). gitleaks (`.gitleaks.toml`) only looks for key shapes.
 - The version (`package.json` version) is decided by the library repo. Publishing: `v*` tag → `release.yml` (trusted publishing, provenance; the tagged commit must be on `main`,
-  and a version already on npm is skipped — 0.1.0 is published locally by the owner first). Two jobs: `verify` (no OIDC — `npm ci`, `npm run verify`, `npm pack` → artifact)
-  and `publish` (`id-token: write` only here — no checkout, install or cache; publishes that tarball). Keep install scripts and caches out of the OIDC job.
+  and a version already on npm is skipped — 0.1.0 is published locally by the owner first). Three jobs: `verify` (no OIDC — `npm ci`, `npm run verify`, `npm pack` → artifact;
+  also stops if `CHANGELOG.md` has no `## <version> — ` section), `publish` (`id-token: write` only here — no checkout, install or cache; publishes that tarball)
+  and `github-release` (`contents: write` only here — never runs npm; GitHub Release from that CHANGELOG section, skipped if it exists). Keep install scripts and caches out of the OIDC job.
   `spec-watch.yml` is split the same way: `check` (read-only, no token, runs npm → patch artifact) and `open-pr` (write permissions, applies the patch, never runs npm/Node).
 
 ## Documentation languages

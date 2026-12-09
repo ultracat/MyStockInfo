@@ -68,13 +68,36 @@ test('release.yml: npm CLI는 고정 버전, main에 있는 커밋만, 이미 �
 
 test('release.yml: OIDC 권한은 publish 잡에만 — 의존성 설치·빌드·캐시는 권한 없는 verify 잡에서', () => {
   const text = read('.github/workflows/release.yml').replace(/^\s*#.*$/gm, ''); // 설명 주석은 빼고 본다
-  const [verify, publish] = text.split(/^  publish:$/m);
-  assert.ok(publish, 'publish 잡');
+  const [verify, rest] = text.split(/^  publish:$/m);
+  assert.ok(rest, 'publish 잡');
+  const publish = rest.split(/^  github-release:$/m)[0];
   assert.doesNotMatch(verify, /id-token/);
   assert.match(verify, /npm ci/);
   assert.match(publish, /needs: verify/);
   assert.match(publish, /id-token: write/);
   assert.doesNotMatch(publish, /npm ci|cache: npm|actions\/checkout|npm run /);
+});
+
+test('release.yml: 배포 전에 CHANGELOG에 그 버전 섹션이 있는지 verify 잡에서 확인한다', () => {
+  const text = read('.github/workflows/release.yml').replace(/^\s*#.*$/gm, '');
+  const verify = text.split(/^  publish:$/m)[0];
+  assert.match(verify, /CHANGELOG\.md/);
+});
+
+test('release.yml: npm 배포가 끝나면 github-release 잡이 CHANGELOG 섹션으로 GitHub Release를 만든다 — 쓰기 권한은 이 잡에만, npm·OIDC 없음', () => {
+  const text = read('.github/workflows/release.yml').replace(/^\s*#.*$/gm, '');
+  const [head, release] = text.split(/^  github-release:$/m);
+  assert.ok(release, 'github-release 잡');
+  assert.doesNotMatch(head, /contents: write/, '다른 잡은 읽기 전용');
+  assert.match(release, /needs: \[verify, publish\]/);
+  assert.match(release, /contents: write/);
+  assert.doesNotMatch(release, /id-token/);
+  assert.doesNotMatch(release, /\bnpm\b|\bnpx\b|setup-node|cache:/);
+  assert.match(release, /actions\/checkout@[0-9a-f]{40}[^\n]*\n\s+with:\n\s+persist-credentials: false/);
+  assert.match(release, /^ {10}GH_TOKEN: \$\{\{ github\.token \}\}/m, '토큰은 단계 env에만');
+  assert.match(release, /gh release create "\$GITHUB_REF_NAME"[^\n]*--verify-tag/, '새 태그를 만들지 않는다');
+  assert.match(release, /gh release view/, '이미 있으면 건너뛴다(다시 실행해도 안전)');
+  for (const m of text.matchAll(/uses: (\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
 });
 
 test('spec-watch.yml: 쓰기 토큰은 잡 전체가 아니라 PR 단계에만, checkout은 자격증명을 남기지 않는다', () => {

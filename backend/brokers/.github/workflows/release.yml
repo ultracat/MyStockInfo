@@ -1,4 +1,5 @@
-# npm 배포 — `v*` 태그를 push하면 검사(verify 잡) → npm publish(publish 잡, trusted publishing, provenance) → 레지스트리에 보일 때까지 확인.
+# npm 배포 — `v*` 태그를 push하면 검사(verify 잡) → npm publish(publish 잡, trusted publishing, provenance) → 레지스트리에 보일 때까지 확인
+#   → GitHub Release(github-release 잡, 노트는 CHANGELOG.md의 그 버전 섹션).
 # - 장기 npm 토큰을 쓰지 않는다: npmjs.com 패키지 설정의 trusted publisher(저장소 ultracat/korea-broker-api, 워크플로 release.yml)가
 #   publish 잡의 OIDC 토큰(id-token: write)을 받아 배포를 허락한다. 첫 버전(0.1.0)만 소유자가 로컬에서 직접 배포했다(trusted publisher는
 #   패키지가 npm에 있어야 등록할 수 있어서).
@@ -8,6 +9,8 @@
 # - trusted publishing은 npm CLI 11.5.1 이상이 필요하다 — OIDC 권한이 있는 잡이라 버전을 고정해 설치한다(Dependabot 대상 아님, 손으로 올림).
 # - 태그 커밋이 main에 있어야 하고, 그 버전이 이미 npm에 있으면(0.1.0처럼 로컬에서 먼저 배포) 배포를 건너뛴다.
 # - 외부 액션은 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다).
+# - GitHub Release 쓰기 권한(contents: write)은 github-release 잡에만. 그 잡은 npm·Node를 실행하지 않고 CHANGELOG에서 노트만 잘라 gh로 만든다.
+#   이미 Release가 있으면 건너뛴다(잡을 다시 실행해도 안전). 섹션이 없으면 npm 배포 전에 verify 잡이 멈춘다.
 name: Release
 
 on:
@@ -47,6 +50,14 @@ jobs:
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # npm에 올린 뒤에 노트가 없어 Release를 못 만드는 일이 없게, 배포 전에 확인한다.
+      - name: CHANGELOG.md에 그 버전 섹션이 있는지
+        run: |
+          if ! grep -q "^## ${{ steps.version.outputs.version }} — " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md에 '## ${{ steps.version.outputs.version }} — 날짜' 섹션이 없습니다"
+            exit 1
+          fi
 
       - name: 태그 커밋이 main에 있는지
         run: |
@@ -144,3 +155,40 @@ jobs:
           done
           echo "::error::10분이 지나도 npm에 @ultracat/korea-broker-api@${VERSION}이 보이지 않습니다"
           exit 1
+
+  # GitHub Release — 쓰기 권한은 이 잡에만. 저장소 코드·npm을 실행하지 않고 CHANGELOG.md에서 그 버전 섹션만 잘라 노트로 쓴다.
+  github-release:
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Release 만들기(이미 있으면 건너뜀)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "이미 있음: Release ${GITHUB_REF_NAME} — 건너뜁니다" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v head="## ${VERSION} — " 'index($0, head) == 1 { f = 1; next } /^## / { if (f) exit } f' CHANGELOG.md > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "::error::CHANGELOG.md의 ${VERSION} 섹션이 비어 있습니다"
+            exit 1
+          fi
+          {
+            echo
+            echo '---'
+            echo
+            echo "npmjs: https://www.npmjs.com/package/@ultracat/korea-broker-api/v/${VERSION} · English: [CHANGELOG.en.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.en.md)"
+          } >> "$notes"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$notes" --latest
+          echo "Release 만듦: ${GITHUB_REF_NAME}" | tee -a "$GITHUB_STEP_SUMMARY"

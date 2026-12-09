@@ -4,6 +4,14 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## 0.1.1 — 2026-12-09
+
+Release process changes only — the library code and public API are the same as 0.1.0.
+
+- First version published through GitHub Actions trusted publishing (OIDC), with provenance. 0.1.0 was published locally by the owner
+- The release workflow (`release.yml`) creates a GitHub Release from that version's CHANGELOG section after publishing to npm (write permission only in that job, which never runs npm).
+  It stops before publishing to npm if the CHANGELOG has no section for that version
+
 ## 0.1.0 — 2026-12-09
 
 First public release.

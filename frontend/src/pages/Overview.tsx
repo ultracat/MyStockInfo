@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import PurchaseMarketTile from '../components/PurchaseMarketTile';
-import { formatKrwValue, formatRatePct, ratioOf } from '../format';
+import { currentYear, formatKrwValue, formatRatePct, formatSignedKrw, ratioOf } from '../format';
+import { HELD_DIVIDEND_HELP, HELD_DIVIDEND_SCOPE, yearDividendBasis } from '../calc/dividendBasis';
+import { TileLabel, TileScope } from '../components/TileBasis';
 import {
   dividendMonthlyRows as dividendMonthlyRowsOf,
   heldDividendTotal,
@@ -76,6 +78,7 @@ export default function Overview() {
   const plWithDividendsRate = ratioOf(totalPlWithDividends, totalPurchaseKrw);
   const yearDividendRate = ratioOf(yearDividends.totalKrw, totalPurchaseKrw);
   const tileNote = { fontSize: 12, color: 'var(--text-muted)', marginTop: 2 } as const;
+  const yearBasis = yearDividendBasis(year, currentYear());
 
   return (
     <div>
@@ -128,27 +131,27 @@ export default function Overview() {
           <div style={tileNote}>수익률 {formatRatePct(plRate)}</div>
         </div>
         <div className="stat-tile">
-          <div className="label">총 손익금액 (배당 포함)</div>
-          <div
-            className="value"
-            style={{ color: totalPlWithDividends >= 0 ? 'var(--good)' : 'var(--critical)' }}
-            title={`평가손익 ${formatKrwValue(totalPl)} + 보유 종목 누적 배당금 ${formatKrwValue(heldDividends.totalKrw)}`}
-          >
+          <TileLabel badge="누적">총 손익금액 (배당 포함)</TileLabel>
+          <div className="value" style={{ color: totalPlWithDividends >= 0 ? 'var(--good)' : 'var(--critical)' }}>
             {totalPlWithDividends >= 0 ? '+' : ''}
             {formatKrwValue(totalPlWithDividends)}
+          </div>
+          {/* 더한 배당 금액을 화면에 직접 보인다 — 예전엔 title 툴팁에만 있어 Electron에서 볼 수 없었다(2026-12-09) */}
+          <div style={tileNote}>
+            평가손익 {formatSignedKrw(totalPl)} + 누적 배당 {formatKrwValue(heldDividends.totalKrw)}
           </div>
           <div style={tileNote}>
             수익률 {formatRatePct(plWithDividendsRate)}
             {heldDividends.totalKrw > 0 && ` · 배당 ${formatRatePct(ratioOf(heldDividends.totalKrw, totalPurchaseKrw), false)}`}
           </div>
-          {heldDividends.unconverted && (
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>일부 배당은 환율이 없어 빠짐</div>
-          )}
+          <TileScope text={HELD_DIVIDEND_SCOPE} help={HELD_DIVIDEND_HELP} />
+          {heldDividends.unconverted && <div style={tileNote}>일부 배당은 환율이 없어 빠짐</div>}
         </div>
         <div className="stat-tile">
-          <div className="label">{year}년 총 배당금</div>
+          <TileLabel badge={yearBasis.badge}>{yearBasis.title}</TileLabel>
           <div className="value">{formatKrwValue(yearDividends.totalKrw)}</div>
           <div style={tileNote}>투자금 대비 {formatRatePct(yearDividendRate, false)}</div>
+          <TileScope text={yearBasis.range} />
         </div>
       </div>
 

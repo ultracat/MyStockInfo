@@ -198,11 +198,12 @@ Further down the same screen you also set the following.
 The shortcuts at the top of the screen (holdings weights, sector weights, dividends, price, currency effect, effective ETF weights, returns, net worth trend) jump straight down to the card you want.
 
 - **Top cards** — every small % under an amount is **relative to the total purchase amount (the money invested in your current holdings)**.
+  Cards that include dividends show their period in a badge to the right of the title: **Cumulative** ("누적", everything so far) or **year N** ("N년", that year only).
   - **Total purchase amount / total market value**: shown side by side in one card. Under the market value you see how many % it's up (or down) versus cost.
   - **Total P&L (excluding dividends)**: market value − purchase amount. The return is shown below.
   - **Total P&L (including dividends)**: the value above plus the dividends your current holdings received **in that account**. Dividends from stocks you've sold completely aren't included.
-    Below it are the return including dividends and the share of it that comes from dividends.
-  - **Total dividends for year N**: the dividend total for the year selected in the **Monthly dividends** card below (this year by default). The "% of investment" below it is based on your **current** investment,
+    Below it you see the "unrealized P&L + cumulative dividends" amounts, the return including dividends and the share of it that comes from dividends, and "based on accounts you hold now" ("지금 보유 중인 계좌 기준"; hover over ⓘ for an explanation).
+  - **Dividends received this year (year N)** ("올해 받은 배당금"): the dividend total for the year selected in the **Monthly dividends** card below (this year by default). It includes every account and stocks you've sold completely; the period is shown in small text below ("Jan 1 – today"). If you pick a past year, the title becomes "Dividends received in year N". The "% of investment" below it is based on your **current** investment,
     so if you pick a past year it may differ from the return on what you actually had invested that year.
 - **Holdings weights, all accounts**: a donut of the top holdings by market value and the rest ("Other"). Click the **number in the middle** of the donut (total market value) to open a breakdown by stock/account.
   The dividend weights donut and monthly dividend bars open details the same way when clicked.
@@ -304,6 +305,8 @@ In **Returns by Stock** ("종목별 수익") in the sidebar, **combining all bro
   Stocks with no available exchange rate ("Exchange rate not applied", "환율 미적용") and stocks with no investment (so no percentage) always go last, whichever direction you sort.
 - **Include stocks I no longer hold but that have dividend records**: choose whether to include stocks you've sold completely but received dividends from in the totals. Those stocks are collapsed under the table; click **Expand** ("펼치기") to see them.
 - The difference: "P&L including dividends" on the Holdings screen is per account, while this screen is per **stock across everything**.
+- So **Total cumulative dividends** and **Total return** at the top of this screen can be larger than "Total P&L (including dividends)" on the Dashboard. This screen adds a stock's dividends from any account (and, by default, from stocks you've sold completely),
+  while the Dashboard adds only dividends from accounts that hold the stock now. Both cards carry a **Cumulative** badge and a scope line ("per stock · all accounts, incl. sold stocks", "different basis from the Dashboard ⓘ").
 - If holdings for some brokerages or accounts fail to load, the whole screen doesn't turn into an error; it shows the rest with a notice at the top saying "Couldn't load …, so it was left out of the totals".
 
 ---

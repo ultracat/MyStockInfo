@@ -5,7 +5,7 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
-## Next version (unreleased)
+## v1.7.0 — 2026-12-09
 
 - **Basis of dividend amounts shown**: cards that include dividends on the Dashboard, Returns by Stock and Holdings now carry a **Cumulative**/**year N** badge and a scope line ("based on accounts you hold now", "per stock · all accounts, incl. sold stocks"), so it's clear why the dividend amounts differ between screens.
   The Dashboard's "Total P&L (including dividends)" card now shows the dividend amount it adds (before, it was only in a mouse tooltip that didn't appear in the app). "Total dividends for year N" is renamed "Dividends received this year".
@@ -19,6 +19,13 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 - **Backup restore**: the "before restore" automatic backup is created only after the backup file is validated, and it no longer pushes out the daily automatic backups.
   Backup files with abnormal encryption parameters are rejected. A damaged API key file no longer stops the app, automatic backups or restore — the damaged file is set aside and Settings shows a notice; re-enter your keys or restore a password-protected backup.
 - **Token file save failures**: if an issued token can't be saved to a file, the session no longer breaks — the token keeps being used for the current run.
+- **English docs**: the README, user manual and changelog now have English versions (`.en.md`; Korean is the original).
+- **Brokerage integrations no longer show truncated lists**: for Kiwoom, LS and DB, when a response says "more pages" but the next-page key is empty, it shows an error instead of a partial list.
+  Errors that a brokerage sends as a normal (HTTP 200) response are treated as errors. If a Toss market-info response (buy cautions, indices, sectors) has an unexpected shape, it shows an error instead of hiding it as an empty list.
+- **KB Securities trades**: canceled/corrected rows and rows with zero quantity are no longer added to trade history.
+- **Korea Investment & Securities overseas dividend rights**: a single empty result no longer erases the remembered product type.
+- **Error messages**: values that look like keys or tokens are masked in dividend-sync, Google Sheets, backup and report error messages.
+- Development: Electron 45.6.1.
 - Development: the brokerage integration code (`backend/brokers/`) is now a separate public npm package, **`@ultracat/korea-broker-api`** (MIT, repo ultracat/korea-broker-api). The app builds the same source as a workspace, and the two repos sync both ways with `git subtree` (`npm run brokers:sync-status|push|pull`).
 - Development: releases now pass a brokerage-package gate first (`npm run brokers:release-check`) — the source matches the library's main, that version is published on npm, and the source build matches the published package.
 - Development: the live-server check logic moved into the package, so it can also run on its own from the package repo (`check:*` is unchanged).

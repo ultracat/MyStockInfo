@@ -1125,11 +1125,14 @@ a.stock-link:focus-visible {
 }
 
 /* 요약 타일의 기준 표시(components/TileBasis.tsx, 2026-12-09) — 기간 배지와 범위 한 줄. 배지는 상태색(--good/--critical)을 쓰지 않는다. */
+/* 좁은 타일에서 제목이 "배 / 당"처럼 말 중간에서 끊기지 않게 keep-all, 자리가 모자라면 배지가 다음 줄로 내려간다(2026-12-09 캡처에서 발견). */
 .stat-tile .label-with-badge {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+  word-break: keep-all;
 }
 .basis-badge {
   flex: none;
@@ -1144,6 +1147,7 @@ a.stock-link:focus-visible {
 }
 .tile-scope {
   margin-top: 2px;
+  word-break: keep-all;
   font-size: 12px;
   color: var(--text-muted);
 }

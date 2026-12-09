@@ -10,7 +10,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 > The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
 > label in quotes the first time it appears.
 >
-> This manual covers **v1.6.3**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
+> This manual covers **v1.7.0**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
 
 ## Contents
 
@@ -202,7 +202,7 @@ The shortcuts at the top of the screen (holdings weights, sector weights, divide
   - **Total purchase amount / total market value**: shown side by side in one card. Under the market value you see how many % it's up (or down) versus cost.
   - **Total P&L (excluding dividends)**: market value − purchase amount. The return is shown below.
   - **Total P&L (including dividends)**: the value above plus the dividends your current holdings received **in that account**. Dividends from stocks you've sold completely aren't included.
-    Below it you see the "unrealized P&L + cumulative dividends" amounts, the return including dividends and the share of it that comes from dividends, and "based on accounts you hold now" ("지금 보유 중인 계좌 기준"; hover over ⓘ for an explanation).
+    Below it you see the unrealized P&L and the cumulative dividends added to it (one line each), the return including dividends and the share of it that comes from dividends, and "based on accounts you hold now" ("지금 보유 중인 계좌 기준"; hover over ⓘ for an explanation).
   - **Dividends received this year (year N)** ("올해 받은 배당금"): the dividend total for the year selected in the **Monthly dividends** card below (this year by default). It includes every account and stocks you've sold completely; the period is shown in small text below ("Jan 1 – today"). If you pick a past year, the title becomes "Dividends received in year N". The "% of investment" below it is based on your **current** investment,
     so if you pick a past year it may differ from the return on what you actually had invested that year.
 - **Holdings weights, all accounts**: a donut of the top holdings by market value and the rest ("Other"). Click the **number in the middle** of the donut (total market value) to open a breakdown by stock/account.

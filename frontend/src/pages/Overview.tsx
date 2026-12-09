@@ -137,9 +137,9 @@ export default function Overview() {
             {formatKrwValue(totalPlWithDividends)}
           </div>
           {/* 더한 배당 금액을 화면에 직접 보인다 — 예전엔 title 툴팁에만 있어 Electron에서 볼 수 없었다(2026-12-09) */}
-          <div style={tileNote}>
-            평가손익 {formatSignedKrw(totalPl)} + 누적 배당 {formatKrwValue(heldDividends.totalKrw)}
-          </div>
+          {/* 두 줄로 — 한 줄이면 1280px 창에서 "+ 누적 / 배당"처럼 말 중간에서 줄이 바뀌었다 */}
+          <div style={tileNote}>평가손익 {formatSignedKrw(totalPl)}</div>
+          <div style={tileNote}>누적 배당 {formatSignedKrw(heldDividends.totalKrw)}</div>
           <div style={tileNote}>
             수익률 {formatRatePct(plWithDividendsRate)}
             {heldDividends.totalKrw > 0 && ` · 배당 ${formatRatePct(ratioOf(heldDividends.totalKrw, totalPurchaseKrw), false)}`}

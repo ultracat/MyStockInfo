@@ -91,13 +91,13 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - **Stay on TypeScript 6.0** (`typescript-eslint` supports only `typescript <6.1.0`, and 7.0 has no JS API for type-aware lint rules; Dependabot blocks `>=6.1.0`). When upgrading, first resolve peer conflicts with `rm -rf node_modules && npm ci`.
 
 **Tests**
-- **Import `test/setup.ts` first in every test file** — otherwise tests write to the real data in `backend/data/`.
+- **Import `test/setup.ts` first in every test file** — otherwise tests write to the real data in `backend/data/`. It also blocks `fetch` to any non-local host (stub `globalThis.fetch` to fake outside replies).
 - Tests run outside Electron, so `sealJson` produces a plaintext envelope — old-format backups build `{ data, encrypted: true }` by hand.
 - Brokerage tests (`brokers/test/`) live inside the package — they don't import app code (the package's lint blocks it).
 
 ## Don't touch / decided against
 
-- **Don't register KB Securities in `registry.ts`** — its app key is bound to one account so it doesn't fit `BrokerAdapter`; `routes/kb.ts` only syncs, using `kbClient.ts` directly. KB cash·dividends are not integrated.
+- **Don't register KB Securities in `registry.ts`** — its app key is bound to one account so it doesn't fit `BrokerAdapter`; `routes/kb.ts` only syncs, calling the package's KB functions (`fetchKbPortfolio`·`fetchKbTradeHistory`) directly; trade history is split by month when KB reports a next page (`src/kbTradeHistory.ts`). KB cash·dividends are not integrated.
 - Per-account cash is for API brokerages only — don't build a separate store·import for CSV-only brokerages (user decision, 2026-08-19).
 - No KIS overseas current-price fallback (don't guess exchange codes). KIS overseas dividends are manual since there's no per-account API.
 - No automatic update installation (no code signing) — **notify only** about new versions.

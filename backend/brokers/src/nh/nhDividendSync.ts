@@ -11,7 +11,13 @@ import { kstToday } from '../util/kstDate';
 const SYNC_FROM = '2000-01-01';
 
 
-/** 실전 계좌별 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다). */
+/**
+ * Fetches dividend candidates for every real NH account from the API (domestic total transactions and US daily transactions since 2000-01-01,
+ * bypassing caches), covering both KRW and USD dividends. Returns `{ accountId, candidates }` per account; it does not touch local storage. If
+ * either query fails, the whole call throws.
+ *
+ * 실전 계좌별 배당 후보를 API에서 받는다 — 로컬 저장소는 모른다(기록 교체는 쓰는 쪽이 한다).
+ */
 export async function fetchNhDividendCandidates(): Promise<Array<{ accountId: string; candidates: NhDividendCandidate[] }>> {
   const today = kstToday();
   const accounts = (await fetchNhAccounts({ forceRefresh: true })).map((a) => a.accountNo);

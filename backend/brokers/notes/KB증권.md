@@ -49,7 +49,14 @@ kbsecurities/kb-openapi(공식 레포, `example/python/README.md`·
   계좌원장이라 입출금·이자 같은 줄이 섞일 수 있어 **적요(`smry_nm`)에 "매수"/"매도"가 있고 종목코드(`stnd_is_cd`)가 있는 줄만** 거래로 본다.
   수수료·세금이 0이면 `null`로 돌려준다.
   연속조회 키 `nxt_key`(입출력)가 명세에 있는데 연속조회는 구현하지 않았다(0건이라 확인하지 못함) — 한 페이지만 받고, **응답에 `nxt_key`가 있으면
-  잘린 목록을 돌려주지 않고 `KbApiError`를 던진다**(조회 기간을 줄여 다시). `check:kb`도 `nxt_key`가 오면 WARN으로 알린다.
+  잘린 목록을 돌려주지 않고 `KbHasMorePagesError`를 던진다**(`KbApiError`의 하위 클래스로 공개 export, `from`·`to`를 담는다 — 쓰는 쪽이 기간을 나눠 다시 부른다).
+  `check:kb`도 `nxt_key`가 오면 WARN으로 알린다.
+
+## 결과(`dataBody`)가 없는 응답
+
+`kbPost`는 HTTP 200인데 `dataBody`가 없으면(업무 오류 봉투로 본다) `KbApiError`를 던진다. 예전엔 `?? []`로 넘겨 "보유 0건·거래 0건"이 됐고,
+저장하는 쪽이 기존 기록을 지울 수 있었다. 성공 응답엔 늘 `dataBody`가 있다(2026-11-17 실측 기록). `dataHeader.resultCode`의 성공 값은 공식 자료에 없어
+코드로 가르지 않는다 — 메시지에 결과 코드·문구를 `redactText`로 가려 붙인다.
 
 ## 공개 명세에서 계좌 TR이 빠졌다 (2026-09-14)
 

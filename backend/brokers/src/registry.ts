@@ -18,6 +18,14 @@ const registry: Partial<Record<ApiBrokerId, BrokerAdapter>> = {
   db: dbAdapter,
 };
 
+/**
+ * Returns the `BrokerAdapter` for a broker (`toss`, `kis`, `nh`, `kiwoom`, `ls`, `db`). KB is not registered — its app
+ * key is bound to a single account, so use its client directly.
+ *
+ * 증권사의 `BrokerAdapter`를 돌려준다. KB증권은 등록돼 있지 않다(앱키가 계좌 하나에 고정 — 클라이언트를 직접 쓴다).
+ *
+ * @throws {Error} when no adapter is registered for `broker`.
+ */
 export function getAdapter(broker: ApiBrokerId): BrokerAdapter {
   const adapter = registry[broker];
   if (!adapter) {

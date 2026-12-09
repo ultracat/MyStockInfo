@@ -18,6 +18,18 @@ ensureBrokersConfigured();
 
 process.on('exit', () => fs.rmSync(TEST_ROOT, { recursive: true, force: true }));
 
+// 테스트가 진짜 서버(증권사·Google·환율 등)를 부르지 못하게 막는다 — 이 PC 안(가짜 서버·테스트용 앱 서버)만 통과시킨다.
+// 바깥 응답을 흉내 내는 테스트는 globalThis.fetch를 직접 바꿔 끼운다(그 위에 덮이므로 이 가드와 부딪치지 않는다).
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const guardedFetch = globalThis.fetch;
+globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  if (!LOCAL_HOSTS.has(url.hostname)) {
+    return Promise.reject(new Error(`테스트에서 바깥 서버 요청 차단: ${url.origin} — 가짜 응답(globalThis.fetch 바꿔 끼우기)이나 127.0.0.1 가짜 서버를 쓰세요`));
+  }
+  return guardedFetch(input, init);
+}) as typeof fetch;
+
 /** 테스트 사이에 데이터 폴더를 비운다. JsonStore 캐시는 ENOENT를 보면 스스로 지운다. */
 export function resetDataDir(): void {
   for (const name of fs.readdirSync(DATA_DIR)) {

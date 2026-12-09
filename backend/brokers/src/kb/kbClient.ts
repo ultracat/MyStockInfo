@@ -3,6 +3,7 @@ import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
 import { fetchWithTimeout } from '../util/fetchWithTimeout';
+import { redactText } from '../util/logRedact';
 import type { HoldingPosition, TradeRecord } from '../types';
 import { noteResponse } from '../responseShape';
 import type { KbRequests, KbResponses } from './kbSpec.gen';
@@ -16,8 +17,8 @@ const BASE_URL = 'https://developer.kbsec.com:32484';
 
 // 공식 example 레포에 Rate limit 수치가 명시돼 있지 않다(가이드 페이지에도 "호출
 // 제한 정책"이라고만 언급되고 세부 수치는 없음) — 실제 응답 헤더에서 근거를 찾을
-// 때까지 KIS(4tps)보다 더 보수적인 값으로 시작한다. 429/제한 관련 에러가 실측되면
-// RateLimiter의 penalizeUntil로 자동 보정된다(kisLimiter와 같은 메커니즘).
+// 때까지 KIS(4tps)보다 더 보수적인 값으로 시작한다. 호출 제한 오류에 대한 재시도·감속(penalizeUntil)은
+// 아직 연결하지 않았다 — 제한에 걸리면 그 호출은 KbApiError로 실패한다(오류 형태가 실측되면 연결할 것).
 const kbLimiter = new RateLimiter({ tps: 2 }, 'KB');
 
 export class KbApiError extends Error {
@@ -31,14 +32,33 @@ export class KbApiError extends Error {
   }
 }
 
+/**
+ * Thrown by `fetchKbTradeHistory` when the response has a next page (`nxt_key`) — continuation queries are not implemented, so the list could not be read to the end.
+ * `from`/`to` are the requested range; split the range and call again.
+ *
+ * 매매내역 응답에 다음 페이지(`nxt_key`)가 있어 끝까지 받지 못했다 — 연속조회가 아직 없으므로, 쓰는 쪽이 기간을 나눠 다시 부르면 된다.
+ */
+export class KbHasMorePagesError extends KbApiError {
+  constructor(readonly from: string, readonly to: string) {
+    super(`KB증권 매매내역(${from}~${to})에 다음 페이지가 있어 끝까지 받지 못했습니다(연속조회 미구현) — 조회 기간을 줄여 다시 시도하세요`, 502, '');
+    this.name = 'KbHasMorePagesError';
+  }
+}
+
 async function requireCredentials() {
   const creds = await brokerDeps().credentials.get('kb');
-  if (!creds) {
+  // appKey·appSecret 중 하나라도 비면 없는 것과 같다 — 그대로 두면 키 해시(credentialKeyHash)가 TypeError로 터진다.
+  if (!creds?.appKey || !creds?.appSecret) {
     throw new BrokerCredentialsMissingError('kb', 'KB증권', 'appKey/appSecret');
   }
   return creds;
 }
 
+/**
+ * Returns whether KB Securities credentials are stored (existence check only). Synchronous.
+ *
+ * KB증권 자격증명이 저장돼 있는지(있는지만 본다).
+ */
 export function isKbConfigured(): boolean {
   return brokerDeps().credentials.has('kb');
 }
@@ -46,6 +66,12 @@ export function isKbConfigured(): boolean {
 // accountId는 KB API로 보내는 값이 아니라(KB가 계좌번호를 요청 파라미터로 안
 // 받음) 쓰는 쪽이 "이 키의 결과를 어느 계좌로 볼지" 정하는 라벨이다 —
 // credentialFields.ts에 세 번째 필드로 등록해 뒀다.
+/**
+ * Returns the `accountId` label stored with the KB credentials (trimmed), or null if empty. KB app keys are bound to one account and the API never takes or
+ * returns an account number, so this value is only a label telling your code which account the results belong to.
+ *
+ * KB 자격증명에 저장된 `accountId` 라벨(없으면 null) — KB API로 보내는 값이 아니라 결과를 어느 계좌로 볼지 정하는 라벨.
+ */
 export async function getKbLinkedAccountId(): Promise<string | null> {
   const creds = await brokerDeps().credentials.get('kb');
   const accountId = creds?.accountId?.trim();
@@ -105,13 +131,13 @@ const tokens = createTokenManager({
     try {
       parsed = JSON.parse(text);
     } catch {
-      throw new KbApiError('KB증권 토큰 발급 응답이 JSON이 아닙니다', res.status, text);
+      throw new KbApiError('KB증권 토큰 발급 응답이 JSON이 아닙니다', 502, text); // 여기선 res.ok — 성공 코드 200을 오류에 싣지 않는다
     }
 
     const body = parsed.dataBody ?? (parsed as unknown as KbTokenResponseBody);
     const accessToken = body.access_token ?? body.accessToken;
     if (!accessToken) {
-      throw new KbApiError('KB증권 토큰 발급 응답에서 access_token을 찾지 못했습니다', res.status, text);
+      throw new KbApiError('KB증권 토큰 발급 응답에서 access_token을 찾지 못했습니다', 502, text);
     }
 
     // expires_in이 응답에 없을 수 있어(공식 example에 명시 안 됨) 55분을 보수적
@@ -176,7 +202,14 @@ export async function kbPost<T extends KbTr>(
     try {
       parsed = JSON.parse(text) as KbEnvelope<KbResponses[T]>;
     } catch {
-      throw new KbApiError(`KB증권 API 응답이 JSON이 아닙니다 (${endpoint})`, res.status, text);
+      throw new KbApiError(`KB증권 API 응답이 JSON이 아닙니다 (${endpoint})`, 502, text); // 여기선 res.ok — 라이브러리가 정한 실패는 502
+    }
+    // 성공 응답엔 늘 dataBody가 있다(2026-11-17 실측 기록). 없으면 업무 오류 봉투로 본다 — `?? []`로 넘기면 "보유 0건·거래 0건"이
+    // 되어 저장하는 쪽이 기존 기록을 지운다. 결과 코드(dataHeader.resultCode)의 성공 값은 공식 자료에 없어 코드로 가르지 않는다.
+    if (!parsed || typeof parsed.dataBody !== 'object' || parsed.dataBody === null) {
+      const h = (parsed?.dataHeader ?? {}) as Record<string, unknown>;
+      const detail = [h.resultCode, h.resultMessage ?? h.processMessage].filter((v) => v !== undefined && v !== '').join(' ');
+      throw new KbApiError(`KB증권 API 응답에 결과(dataBody)가 없습니다 (${endpoint})${detail ? `: ${redactText(String(detail))}` : ''}`, 502, '');
     }
     noteResponse('kb', tr, parsed); // 응답 모양 관찰(값 없이) — kb-live.json과 비교·--record 기록
     return parsed;
@@ -210,10 +243,20 @@ export function marketFromCurrency(currency: string): 'KR' | 'US' | null {
 // 필드 매핑 근거: kbsecurities/kb-openapi(공식) frontend/src/app/openapi-test/
 // samples.generated.json의 SSQM2952(계좌자산평가) outputSpec — is_cd/is_nm/hld_q/
 // byng_amt/now_prc/byng_avr_prc/val_amt/val_pl/val_yld/crncy_cd/mkt_clsf. 실제
-// appKey로 호출해 요청 포맷(제약 파라미터)까지는 확인했지만, 연결된 계좌가 현재
-// 비어 있어(실측, 2026-08-17) 0이 아닌 실제 값으로 필드 단위 검증은 못 했다 —
+// appKey로 호출해 요청 포맷(제약 파라미터)까지는 확인했지만, 보유가 없는 계좌로만
+// 호출해 봐서(2026-08-17) 0이 아닌 실제 값으로 필드 단위 검증은 못 했다 —
 // 특히 is_cd가 6자리 단축코드인지 12자리 표준(ISIN)코드인지 확인 불가라 있는
 // 그대로(trim만) symbol에 넣는다. 실제 보유종목이 들어오면 반드시 재검증할 것.
+/**
+ * Fetches the holdings of the single account bound to the KB app key (TR `SSQM2952`, account asset valuation). Numbers are parsed from strings;
+ * `market` is derived from the currency (KRW → KR, USD → US), `profitLossRate` is a fraction (API percentage / 100). Not cached.
+ * Field mapping is not yet verified with non-empty real data.
+ *
+ * KB 앱키에 묶인 계좌 하나의 보유 종목(SSQM2952 계좌자산평가). 시장은 통화로 정하고, 수익률은 백분율을 100으로 나눈다.
+ *
+ * @throws BrokerCredentialsMissingError when no KB credentials are stored.
+ * @throws KbApiError when the request fails, the response is not JSON, or it has no `dataBody`.
+ */
 export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
   const res = await kbPost('SSQM2952', {
     excg_mktpr_ccd: 'A',
@@ -261,6 +304,12 @@ export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
 // 권한이 없으면 호출이 거부될 수 있다**(SSQM0005가 그랬던 전례, notes/KB증권.md
 // 참고) — 그 경우도 예외를 던지지 않고 null을 돌려줘서 쓰는 쪽이 다음 대체 수단으로
 // 자연스럽게 넘어가게 한다.
+/**
+ * Looks up a stock's Korean name by code (TR `SIQM4900`, not account-scoped, e.g. "005930"). Returns null when not found or on any error
+ * (including a missing TR permission) — never throws, so your code can move on to another lookup.
+ *
+ * 종목코드로 한글 종목명을 조회(SIQM4900). 없거나 실패하면(권한 없음 포함) null — 예외를 던지지 않는다.
+ */
 export async function fetchKbStockName(symbol: string): Promise<string | null> {
   try {
     const res = await kbPost('SIQM4900', { stnd_is_cd: symbol });
@@ -271,6 +320,15 @@ export async function fetchKbStockName(symbol: string): Promise<string | null> {
   }
 }
 
+/**
+ * Fetches buy/sell trades of the bound account between `from` and `to` (YYYY-MM-DD, inclusive) from the account ledger (TR `SWQA2301`). Only rows whose summary
+ * is a buy or sell (not a cancellation or correction), with a symbol, a positive quantity and an 8-digit trade date are returned; `executedAt` is YYYY-MM-DD; currency is inferred from the currency name (default KRW). Reads one page only.
+ *
+ * 계좌원장(SWQA2301)에서 기간 내 매수·매도만 받는다. 한 페이지만 받으며, 다음 페이지가 있으면 잘린 목록 대신 오류를 던진다.
+ *
+ * @throws KbHasMorePagesError when the response has a next page — split the range and call again.
+ * @throws KbApiError when the request fails or the response is malformed.
+ */
 export async function fetchKbTradeHistory(from: string, to: string): Promise<TradeRecord[]> {
   // ⚠ 공식 명세(고정 기준 159480c)엔 연속조회 키 `nxt_key`(입력·출력)가 있다 — 연속조회는 아직 없다. 실제로 어떻게 오는지 확인하지 못해
   //   붙이지 않았고, 다음 페이지가 있으면 잘린 목록을 돌려주지 않고 오류를 던진다(`check:kb`로 nxt_key 동작을 보고 연속조회를 붙일 것).
@@ -284,17 +342,24 @@ export async function fetchKbTradeHistory(from: string, to: string): Promise<Tra
   });
   // 다음 페이지가 있다고 오면 잘린 목록을 정상 결과처럼 돌려주지 않는다(다른 증권사의 연속조회 상한과 같은 원칙).
   if (strFromKb(res.dataBody?.nxt_key)) {
-    throw new KbApiError('KB증권 매매내역에 다음 페이지가 있어 끝까지 받지 못했습니다(연속조회 미구현) — 조회 기간을 줄여 다시 시도하세요', 200, '');
+    throw new KbHasMorePagesError(from, to);
   }
-  // 계좌원장이라 입출금·이자 같은 줄이 섞일 수 있다 — 적요가 매수·매도이고 종목이 있는 줄만 거래로 본다.
+  // 계좌원장이라 입출금·이자 같은 줄이 섞일 수 있다 — 적요가 매수·매도이고 종목이 있는 줄만 거래로 본다. 취소·정정 줄과 수량이 0 이하인 줄은
+  // 빼고(키움·LS·DB와 같은 규칙), 거래일이 8자리 숫자가 아닌 줄도 뺀다(`executedAt`은 늘 YYYY-MM-DD).
   const rows = (res.dataBody?.Record1 ?? []).filter((r) => {
     const smry = strFromKb(r.smry_nm);
-    return (smry.includes('매수') || smry.includes('매도')) && strFromKb(r.stnd_is_cd) !== '';
+    return (
+      (smry.includes('매수') || smry.includes('매도')) &&
+      !/취소|정정/.test(smry) &&
+      strFromKb(r.stnd_is_cd) !== '' &&
+      numFromKb(r.q) > 0 &&
+      /^\d{8}$/.test(strFromKb(r.dl_dt))
+    );
   });
 
   return rows.map((r) => {
     const dlDt = strFromKb(r.dl_dt);
-    const executedAt = dlDt.length === 8 ? `${dlDt.slice(0, 4)}-${dlDt.slice(4, 6)}-${dlDt.slice(6, 8)}` : dlDt;
+    const executedAt = `${dlDt.slice(0, 4)}-${dlDt.slice(4, 6)}-${dlDt.slice(6, 8)}`;
     const smryNm = strFromKb(r.smry_nm);
     const currencyName = strFromKb(r.crncy_clsf_nm);
 

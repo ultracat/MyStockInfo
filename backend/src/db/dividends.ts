@@ -160,10 +160,20 @@ export interface SyncReplaceResult {
 export function replaceSyncedDividends(
   broker: BrokerId,
   /** 이번 동기화가 교체할 기존 기록 — 범위 밖 기록(다른 계좌, KIS의 달러 기록 등)은 그대로 남는다. */
-  inScope: (record: { accountId: string | null; currency: string }) => boolean,
-  rows: NewDividendInput[]
+  scopeFilter: (record: { accountId: string | null; currency: string }) => boolean,
+  rows: NewDividendInput[],
+  /** `since`: 이번 API 조회의 시작일(YYYY-MM-DD). 그보다 이른 기록은 API가 보지 않은 기간이라 교체 범위에서 뺀다(남긴다) —
+   *  키움·LS·DB는 2015-01-01부터만 조회하므로 없으면 그 전 기록이 "API에 없다"고 지워진다. API가 since보다 이른 행을 돌려주면
+   *  (라이브러리 쪽 조회 시작일이 앞당겨진 경우) 그 날짜까지 범위를 넓혀 같은 기록이 두 번 생기지 않게 한다. 생략하면 전체 기간. */
+  opts: { since?: string } = {}
 ): SyncReplaceResult {
   const result: SyncReplaceResult = { added: 0, removed: 0, unchanged: 0 };
+  const since = rows.reduce<string | undefined>(
+    (min, r) => (min !== undefined && r.paidDate < min ? r.paidDate : min),
+    opts.since
+  );
+  const inScope = (record: { accountId: string | null; currency: string; paidDate: string }): boolean =>
+    scopeFilter(record) && (since === undefined || record.paidDate >= since);
   // 증권사가 일시적으로 "성공 + 0건"을 주면 그 계좌 배당 기록이 통째로 지워진다 — 이제 백그라운드 동기화(alerts.ts)도 무인으로 돌아서
   // 0건 응답으로는 기존 기록을 지우지 않는다(2026-11-17 점검). 정말 다 없어진 경우는 거의 없고, 남은 기록은 사용자가 지울 수 있다.
   if (rows.length === 0) {

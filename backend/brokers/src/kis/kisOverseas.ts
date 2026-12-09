@@ -10,8 +10,8 @@ import { asRows } from './kisStockDetail';
 // ---------------------------------------------------------------- 해외주식(미국, 계좌)
 // 공식 예제 examples_llm/overseas_stock/{inquire_present_balance,inquire_ccnl,inquire_period_profit}(2026-11-09 확인).
 // **미국(USD)만** 다룬다 — 이 패키지의 통화 모델이 KRW/USD뿐이라 홍콩·중국·일본·베트남은 넣지 않는다.
-// ⚠ 실데이터 검증 전: 연동 계좌에 해외 보유·거래가 없어(2026-11-09) 요청 형식(rt_cd 0, 빈 결과)까지만 확인했다.
-// 필드 매핑은 공식 예제의 COLUMN_MAPPING 그대로다 — 해외 거래가 생기면 화면 숫자를 증권사 앱과 대조할 것.
+// ⚠ 실데이터 검증 전: 해외 보유·거래가 없는 계좌로 요청 형식(rt_cd 0, 빈 결과)까지만 확인했다(2026-11-09).
+// 필드 매핑은 공식 예제의 COLUMN_MAPPING 그대로다 — 해외 보유·거래가 있는 계좌로 숫자를 증권사 앱과 대조할 것.
 
 /** FK200/NK200 + `tr_cont`로 끝까지 받는다(해외 계좌 TR 공통 연속조회 방식). `pick`이 페이지마다 행을 꺼낸다. */
 async function fetchAllPages200<T extends 'TTTS3035R' | 'TTTS3039R', R>(
@@ -152,8 +152,13 @@ export async function fetchKisOverseasTrades(from: string, to: string, opts: Fet
   );
 }
 
-/** 해외주식 기간손익(`TTTS3039R`, 미국 `NASD`, **원화 기준** `WCRC_FRCR_DVSN_CD=02`) — 매도 한 줄씩. 실현손익 화면의
- *  공식 값 비교용(쓰는 쪽 추정치도 원화라 바로 비교된다). `ovrs_rlzt_pfls_amt`는 제비용 차감 손익. */
+/**
+ * Fetches the KIS-computed realized profit of US stock sells (`TTTS3039R`, NASD, KRW basis) between `from` and `to` (YYYY-MM-DD, KST), one row
+ * per sell, following all pages. `ovrs_rlzt_pfls_amt` is profit after costs. Throws at the page cap.
+ *
+ * 해외주식 기간손익(`TTTS3039R`, 미국 `NASD`, **원화 기준** `WCRC_FRCR_DVSN_CD=02`) — 매도 한 줄씩, 모든 페이지.
+ *  증권사가 계산한 공식 실현손익이라 직접 계산한 값과 견줄 때 쓸 수 있다. `ovrs_rlzt_pfls_amt`는 제비용 차감 손익.
+ */
 export async function fetchKisOverseasPeriodProfit(from: string, to: string): Promise<KisRow<'TTTS3039R', 'output1'>[]> {
   const creds = await requireCredentials();
   const { rows } = await fetchAllPages200(
@@ -178,13 +183,25 @@ export async function fetchKisOverseasPeriodProfit(from: string, to: string): Pr
 
 // --- 해외주식 배당 일정(다가오는 배당) ---
 
-/** 해외주식 권리종합(`HHDFS78330900`, `overseas-price/v1/quotations/rights-by-ice`, 공식 예제
+/**
+ * One row of the KIS overseas rights calendar from ICE (`HHDFS78330900`): announced corporate actions for a US symbol, including future cash
+ * dividends. Dates are YYYYMMDD and the right type is the Korean text `ca_title`; there is no per-share amount field. At most 50 rows come
+ * back per request, so keep the range short.
+ *
+ * 해외주식 권리종합(`HHDFS78330900`, `overseas-price/v1/quotations/rights-by-ice`, 공식 예제
  *  `examples_llm/overseas_stock/rights_by_ice` 확인, 2026-11-16 실측) 한 행 — ICE 제공 권리 일정. **발표된 미래 배당이
  *  미리 들어온다**(O·SCHD는 한 달 뒤 지급분, 주간 분배 ETF는 그달 말까지). **주당 금액 필드는 없다.** 날짜는 YYYYMMDD,
  *  권리유형은 한글 `ca_title`(실측: 현금배당·공개매수·티커변경). 한 번에 최대 50건만 온다(400일 범위의 주간 분배 ETF가
- *  50건에서 잘렸다) — 기간을 짧게 잡는다. */
+ *  50건에서 잘렸다) — 기간을 짧게 잡는다.
+ */
 export type KisOverseasIceRight = KisRow<'HHDFS78330900', 'output1'>;
 
+/**
+ * Fetches the ICE rights calendar (`HHDFS78330900`) for one US `symbol` between `from` and `to` (YYYY-MM-DD). Single request, no paging: at
+ * most 50 rows, so use short ranges. Not tied to an account.
+ *
+ * 미국 종목 하나의 ICE 권리 일정(`from`~`to`) — 한 번 요청, 연속조회 없음(최대 50건이라 기간을 짧게).
+ */
 export async function fetchKisOverseasIceRights(symbol: string, from: string, to: string): Promise<KisOverseasIceRight[]> {
   const res = await kisGet('/uapi/overseas-price/v1/quotations/rights-by-ice', 'HHDFS78330900', {
     NCOD: 'US',
@@ -195,10 +212,16 @@ export async function fetchKisOverseasIceRights(symbol: string, from: string, to
   return asRows(res.output1);
 }
 
-/** 해외주식 기간별권리조회(`CTRGT011R`, `overseas-price/v1/quotations/period-rights`, 공식 예제
+/**
+ * One row of the KIS overseas period rights query (`CTRGT011R`): `alct_frcr_unpr` is the per-share dividend in foreign currency (USD),
+ * `acpl_bass_dt` the local record date, `rght_type_cd` 03 means dividend, and `dfnt_yn` = N means not final yet. Dividends tend to appear only
+ * around the record date.
+ *
+ * 해외주식 기간별권리조회(`CTRGT011R`, `overseas-price/v1/quotations/period-rights`, 공식 예제
  *  `examples_llm/overseas_stock/period_rights`) 한 행. `alct_frcr_unpr`=주당 배당(외화), `acpl_bass_dt`=현지 기준일,
  *  `rght_type_cd` 03=배당, `dfnt_yn`=확정 여부(N이면 바뀔 수 있음). **배당은 기준일 무렵에야 등록된다**(2026-11-16 실측 —
- *  ICE에 이미 있는 11월 말 기준일 건이 아직 없었다). */
+ *  ICE에 이미 있는 11월 말 기준일 건이 아직 없었다).
+ */
 export type KisOverseasPeriodRight = KisRow<'CTRGT011R', 'output'>;
 
 /** 미국 거래소 상품유형코드 — `CTRGT011R`은 `PDNO`만 주면 "조회된 자료가 없습니다"(`KIER2520`)이고 이 코드를 같이 줘야
@@ -215,7 +238,10 @@ async function fetchKisOverseasPeriodRightsFor(
   let fk = '';
   let nk = '';
   let trCont = '';
-  for (let page = 0; page < 10; page++) {
+  const seen = new Set<string>();
+  for (let page = 0; ; page++) {
+    // 배당 기록 동기화가 쓰는 목록 — 상한·키 반복에서 잘린 목록을 돌려주지 않고 던진다.
+    if (page >= MAX_PAGES) throw new Error(`한국투자증권 해외 권리가 ${MAX_PAGES}페이지를 넘어 끝까지 받지 못했습니다`);
     const res = await kisGet(
       '/uapi/overseas-price/v1/quotations/period-rights',
       'CTRGT011R',
@@ -236,6 +262,8 @@ async function fetchKisOverseasPeriodRightsFor(
     const ctx = res as unknown as Record<string, unknown>;
     fk = String(ctx.ctx_area_fk50 ?? '').trim();
     nk = String(ctx.ctx_area_nk50 ?? '').trim();
+    if (seen.has(nk)) throw new Error('한국투자증권 해외 권리 연속조회 키가 반복돼 끝까지 받지 못했습니다');
+    seen.add(nk);
     trCont = 'N';
   }
   return rows;
@@ -251,8 +279,16 @@ const productTypeStore = () =>
 const PRODUCT_TYPE_MISS_RETRY_DAYS = 7;
 
 /**
+ * Fetches dividend rights for one US `symbol` with local record dates from `from` to `to` (YYYY-MM-DD) via `CTRGT011R`. The exchange product
+ * type code is unknown, so it tries 512, 513, 529 and remembers the one that returns rows in the cache store. A remembered code that returns
+ * no rows triggers a search with the other codes (the symbol may have moved exchanges); if none returns rows either, the remembered code is
+ * kept and `[]` is returned, so the next call queries again. Only a symbol with no remembered code and no match is recorded as a miss and
+ * returns `[]` without retrying for 7 days. Throws at the page cap or on a repeated continuation key.
+ *
  * 한 미국 종목의 배당 권리(`from`~`to`, 현지 기준일) — 저장된 상품유형코드가 있으면 그것으로, 없으면 512→513→529 순서로
- * 결과가 나오는 코드를 찾아 저장한다. 저장된 코드로 0건이면(거래소 이전 등) 다시 찾는다.
+ * 결과가 나오는 코드를 찾아 캐시 저장소에 저장한다. 저장된 코드로 0건이면(거래소 이전 등) 다른 코드로 다시 찾고,
+ * 그래도 0건이면 저장된 코드를 그대로 두고 빈 배열을 돌려준다(그 기간에 배당이 없었을 뿐일 수 있어 다음 호출도 다시 조회한다).
+ * 저장된 코드가 없는데 어느 코드로도 없던 종목만 "못 찾음"으로 기록해 7일 동안 다시 찾지 않고 빈 배열을 돌려준다.
  */
 export async function fetchKisOverseasDividendRights(symbol: string, from: string, to: string): Promise<KisOverseasPeriodRight[]> {
   const today = kstToday();
@@ -276,7 +312,8 @@ export async function fetchKisOverseasDividendRights(symbol: string, from: strin
       return rows;
     }
   }
-  remember(null);
+  // 저장된 코드가 있으면 그 기간에 배당이 없었을 뿐일 수 있다 — "못 찾음"으로 덮어쓰지 않는다(덮어쓰면 7일 동안 어떤 기간도 빈 배열).
+  if (!saved?.code) remember(null);
   return [];
 }
 
@@ -284,7 +321,12 @@ export async function fetchKisOverseasDividendRights(symbol: string, from: strin
  *  한 행 — 미국 종목 정보(PER·PBR·EPS·BPS·시가총액·52주 고저, 2026-11-19). 계좌 무관 시세 TR. */
 export type KisOverseasPriceDetail = KisRow<'HHDFS76200200', 'output'>;
 
-/** 거래소 코드는 종목코드만으로 모르니 나스닥 → 뉴욕 → 아멕스 순서로 시도한다(현재가가 비어 있으면 다음 거래소). 10분 캐시. 못 찾으면 null. */
+/**
+ * Returns US stock details (`HHDFS76200200`: price, PER, PBR, EPS, BPS, market cap, 52-week range) for `symbol`, trying NAS, then NYS, then
+ * AMS until one reports a positive price. Null when none does. Cached for 10 minutes; not tied to an account.
+ *
+ * 거래소 코드는 종목코드만으로 모르니 나스닥 → 뉴욕 → 아멕스 순서로 시도한다(현재가가 비어 있으면 다음 거래소). 10분 캐시. 못 찾으면 null.
+ */
 export async function fetchKisOverseasPriceDetail(symbol: string): Promise<KisOverseasPriceDetail | null> {
   return withCache(`kis:overseasDetail:${symbol}`, 10 * 60 * 1000, async () => {
     for (const EXCD of ['NAS', 'NYS', 'AMS']) {

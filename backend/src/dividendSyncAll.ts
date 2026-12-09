@@ -12,6 +12,7 @@ import type { DividendSyncResult } from './dividendSyncTypes';
 import type { BrokerId } from './brokerIds';
 import { userErrorMessage } from './userErrorMessage';
 import { listDividends, type DividendRecord } from './db/dividends';
+import { redactText } from '@ultracat/korea-broker-api/util';
 
 export interface DividendSyncAllResult {
   results: DividendSyncResult[];
@@ -49,7 +50,8 @@ export function syncAllDividends(): Promise<DividendSyncAllResult> {
     const errors: Array<{ broker: BrokerId; error: string }> = [];
     settled.forEach((s, i) => {
       if (s.status === 'fulfilled') results.push(s.value);
-      else errors.push({ broker: jobs[i].broker, error: s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason) });
+      else errors.push({ broker: jobs[i].broker, error: redactText(s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason)) });
+      // ↑ 화면에 그대로 나간다 — 증권사 오류 본문의 계좌번호 같은 긴 숫자열을 가린다(handleBrokerApiError와 같은 기준).
     });
     const synced = new Set(jobs.map((j) => j.broker));
     const added = listDividends().filter((d) => synced.has(d.broker) && !before.has(contentKey(d)));

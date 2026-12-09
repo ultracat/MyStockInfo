@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { clearCredential, getCredentialFields, hasCredential, listInsecureBrokers, setCredentialFields } from '../credentials';
+import { clearCredential, credentialsResetNotice, getCredentialFields, hasCredential, listInsecureBrokers, setCredentialFields } from '../credentials';
 import { getSecureStorageState, SECURE_STORAGE_UNAVAILABLE_MESSAGE, SecureStorageUnavailableError } from '../secureStorage';
 import { hasInsecureTokens } from '../google/store';
 import { getSettings, setUsdKrwRate } from '../db/settings';
@@ -37,6 +37,8 @@ settingsRouter.get('/secure-storage', async (_req, res, next) => {
       linuxBackend: state.kind === 'unavailable' ? state.linuxBackend : null,
       insecureBrokers: await listInsecureBrokers(),
       insecureGoogle: await hasInsecureTokens().catch(() => false),
+      // 손상돼 격리된 키 파일 — 다시 입력하라는 안내(credentials.ts). 없으면 null.
+      credentialsResetNotice: credentialsResetNotice(),
     });
   } catch (err) {
     next(err);

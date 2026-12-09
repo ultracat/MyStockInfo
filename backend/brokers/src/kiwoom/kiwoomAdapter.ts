@@ -60,6 +60,8 @@ export const kiwoomAdapter: BrokerAdapter = {
       cashBalanceKrw: deposit ? kwNum(deposit.entr) : null,
       cashBalanceUsd: usdRow ? kwNum(usdRow.fc_entra) : null,
       positions: [...mapKiwoomDomesticPositions(domestic.items), ...usPositions],
+      // 미국 잔고 조회 실패 = 미국 종목이 빠진 부분 결과 — 저장하는 쪽이 미국 행을 지우지 않게 알린다(types.ts).
+      ...(us === null ? { failedMarkets: ['US'] } : {}),
     };
   },
 

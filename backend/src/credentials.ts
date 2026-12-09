@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { invalidateTokensFor, type BrokerId } from './brokerIds';
@@ -7,8 +8,37 @@ import { getSecureStorageState, openJson, sealJson, type StoredEnvelope } from '
 // 봉투 형식·암호화 가능 여부 판단은 secureStorage.ts가 한다(google/store.ts와 공용).
 type CredentialsFile = Partial<Record<BrokerId, StoredEnvelope>>;
 
+const FILE = 'credentials.json';
+
+// 손상되면 'reset'(2026-12-09) — 격리본(`credentials.json.cache-corrupt-<시각>`)은 남기고 "키 없음"으로 계속한다. 예전 기본값 'block'은
+// 사용자 데이터용인데, 이 파일엔 맞지 않았다: 격리 뒤 hasCredential까지 던져 대부분의 라우트가 500, 비밀번호 백업 복원도
+// listConfiguredBrokers에서 실패, 하루 자동 백업은 영영 멈췄다(정작 credentials.json은 자동 백업에 들어가지도 않는다).
+// 키는 사용자가 다시 입력하면 되는 값이고, 빈 상태로 덮어써도 잃는 데이터가 없다(격리본은 그대로) — credentialsResetNotice()가 안내한다.
 function store() {
-  return new JsonStore<CredentialsFile>('credentials.json', getDataDir(), {});
+  return new JsonStore<CredentialsFile>(FILE, getDataDir(), {}, { onCorrupt: 'reset' });
+}
+
+/** 손상돼 격리된 키 파일이 있고 지금 저장된 키가 하나도 없으면 다시 입력하라는 안내 문구(설정 화면 배너용, routes/settings.ts). 아니면 null.
+ *  예전 버전이 'block'으로 남긴 `.corrupt-` 격리본도 같이 본다. */
+export function credentialsResetNotice(): string | null {
+  if (listConfiguredBrokers().length > 0) return null;
+  let names: string[];
+  try {
+    names = fs.readdirSync(getDataDir());
+  } catch {
+    return null;
+  }
+  // 이름 전체로 정렬하면 접두사 때문에 `.cache-corrupt-`가 늘 `.corrupt-`보다 앞서(오래된 것으로) 잡힌다 — 뒤의 시각(compactTimestamp, 사전순 = 시간순)으로 고른다.
+  const stamp = (n: string) => n.slice(n.indexOf('corrupt-') + 'corrupt-'.length);
+  const quarantined = names
+    .filter((n) => n.startsWith(`${FILE}.corrupt-`) || n.startsWith(`${FILE}.cache-corrupt-`))
+    .sort((a, b) => stamp(a).localeCompare(stamp(b)))
+    .pop();
+  if (!quarantined) return null;
+  return (
+    `저장된 API 키 파일(${FILE})이 손상되어 읽을 수 없어 데이터 폴더에 ${quarantined}(으)로 옮겨 두었습니다. ` +
+    '설정 화면에서 증권사 API 키를 다시 입력해주세요.'
+  );
 }
 
 /**

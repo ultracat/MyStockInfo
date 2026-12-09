@@ -1,6 +1,7 @@
 // 토스증권 일봉 조회(월말 종가용 페이지 모으기·직전 거래일 종가·일봉 차트). 공통부는 tossCore.ts.
 // 확정된 달의 종가를 **디스크에 캐시**하는 일은 쓰는 쪽이 한다 — 이 패키지는 로컬 저장소를 모른다.
 import { shapeForLog } from '../util/logRedact';
+import { addDays, kstToday } from '../util/kstDate';
 import { withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import { toNum, tossFetch } from './tossCore';
@@ -29,10 +30,10 @@ export interface TossCandle {
  * 달마다 마지막 거래일 종가를 직접 뽑는다.
  */
 // 이미 지나간 달의 종가는 다시 바뀌지 않는다(오늘이 속한 달의 봉만 장중에
-// 계속 움직임) — 다른 broker 응답처럼 5초짜리 DEFAULT_TTL_MS를 쓰면 화면을
-// 새로고침할 때마다(또는 여러 종목이 겹칠 때마다) 매번 다시 받아오게 되고,
-// 종목 수만큼 호출이 늘어나는 이 엔드포인트 특성상(화면 진입·새로고침마다
-// 부르기 쉽다) 그 비용이 특히 크다. 몇 시간 단위로 넉넉히 캐싱해도
+// 계속 움직임) — 다른 broker 응답처럼 5초짜리 DEFAULT_TTL_MS를 쓰면 같은
+// 조회를 반복할 때마다(또는 여러 종목이 겹칠 때마다) 매번 다시 받아오게 되고,
+// 종목 수만큼 호출이 늘어나는 이 엔드포인트 특성상(반복 호출되기 쉽다)
+// 그 비용이 특히 크다. 몇 시간 단위로 넉넉히 캐싱해도
 // "오늘 달의 종가가 몇 시간 묵을 수 있다"는 정도의 오차만 생기고, 그마저도
 // 이미 fallback(오늘 현재가)이 있는 값이라 감수할 만하다.
 const CANDLE_CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4시간
@@ -77,21 +78,36 @@ export async function fetchTossDailyCandlesPage(
   );
 }
 
+/**
+ * Closing price of a month: the close of that month's last trading day.
+ *
+ * 한 달의 종가 — 그 달 마지막 거래일 종가.
+ */
 export interface MonthlyClosePrice {
-  /** "YYYY-MM" */
+  /** Month, "YYYY-MM". / 월. */
   month: string;
+  /** Close of the month's last trading day, in `currency`. / 그 달 마지막 거래일 종가. */
   closePrice: number;
+  /** Price currency, e.g. "KRW" or "USD". / 가격 통화. */
   currency: string;
 }
 
-/** 월 → 종가 맵을 월 오름차순 목록으로. */
+/**
+ * Converts a month → close map into a list sorted by month ascending. Pure function.
+ *
+ * 월 → 종가 맵을 월 오름차순 목록으로.
+ */
 export function tossMonthlyCloseList(byMonth: Map<string, { closePrice: number; currency: string }>): MonthlyClosePrice[] {
   return Array.from(byMonth.entries())
     .map(([month, c]) => ({ month, closePrice: c.closePrice, currency: c.currency }))
     .sort((a, b) => (a.month < b.month ? -1 : 1));
 }
 
-/** 월 → 그 달 마지막 거래일 봉의 종가(`timestamp`는 그 봉의 시각 — 같은 달 안에서 가장 늦은 것을 고른다). */
+/**
+ * Map from month ("YYYY-MM") to the close of that month's last trading-day candle; `timestamp` is that candle's time (the latest one within the month wins).
+ *
+ * 월 → 그 달 마지막 거래일 봉의 종가(`timestamp`는 그 봉의 시각 — 같은 달 안에서 가장 늦은 것을 고른다).
+ */
 export type MonthlyCloseMap = Map<string, { closePrice: number; currency: string; timestamp: string }>;
 
 function mergeCandles(byMonth: MonthlyCloseMap, candles: TossCandle[]): void {
@@ -104,7 +120,12 @@ function mergeCandles(byMonth: MonthlyCloseMap, candles: TossCandle[]): void {
   }
 }
 
-/** 최신 일봉 한 페이지(이번 달·지난달 포함, 약 9개월치)에서 달마다 마지막 거래일 종가를 뽑는다. 실패하면 던진다(호출부가 캐시로 대체). */
+/**
+ * Builds month-end closes from the latest page of daily candles (200 candles, about 9 months, including the current month), using actual traded prices
+ * (`adjusted=false`). The page is cached 4 hours. Throws on failure, so your code can fall back to its own cache.
+ *
+ * 최신 일봉 한 페이지(이번 달·지난달 포함, 약 9개월치)에서 달마다 마지막 거래일 종가를 뽑는다. 실패하면 던진다(호출부가 캐시로 대체).
+ */
 export async function fetchTossLatestMonthlyCloses(symbol: string, opts: FetchOpts = {}): Promise<MonthlyCloseMap> {
   const byMonth: MonthlyCloseMap = new Map();
   const { candles } = await fetchTossDailyCandlesPage(symbol, undefined, opts, false);
@@ -113,6 +134,10 @@ export async function fetchTossLatestMonthlyCloses(symbol: string, opts: FetchOp
 }
 
 /**
+ * Pages back through daily candles (actual prices, 200 per page, each page cached 4 hours) to collect month-end closes for the last `months` months,
+ * using each month's last trading day, so holidays don't matter. `reachedStart` is true when the listing start was reached (no older data).
+ * The page count is capped (5–80 depending on `months`). Throws on failure.
+ *
  * 일봉을 과거로 페이지네이션하며 최근 `months`개월치 월말 종가를 모은다 — 달마다 가장 최근(=timestamp가 가장 큰) 봉의 종가를 고른다.
  * 달력상 마지막 날이 아니라 "그 달 마지막 거래일" 기준이라 휴장일/공휴일과 무관하게 항상 값이 나온다. `reachedStart`는 상장 시작
  * 까지 내려갔는지(더 과거 데이터가 없다는 뜻 — 쓰는 쪽 캐시라면 `coveredFrom='0000-00'`처럼 기록할 수 있다). 실패하면 던진다.
@@ -170,7 +195,13 @@ export function previousCloseFrom(
   return best ? best.close : null;
 }
 
-/** 직전 거래일 종가 — 최신 일봉 한 페이지(4시간 캐시)를 쓴다. 토스 미연동·실패면 null. */
+/**
+ * Returns the previous trading day's close for a symbol, for computing a daily change rate (Toss's price API has no previous close).
+ * `priceTimeIso` is the time of the current price (now if null). Uses the latest daily-candle page (actual prices, cached 4 hours).
+ * Returns null when Toss is not configured or on any failure — never throws.
+ *
+ * 직전 거래일 종가 — 최신 일봉 한 페이지(4시간 캐시)를 쓴다. 토스 미연동·실패면 null.
+ */
 export async function fetchTossPreviousClose(symbol: string, priceTimeIso: string | null): Promise<number | null> {
   if (!isTossConfigured()) return null;
   try {
@@ -181,14 +212,25 @@ export async function fetchTossPreviousClose(symbol: string, priceTimeIso: strin
   }
 }
 
-/** 일봉 한 줄(2026-11-19). `date`는 그 거래일(YYYY-MM-DD). */
+/**
+ * One daily candle with actual (unadjusted) prices as numbers; `date` is the trading day (YYYY-MM-DD).
+ *
+ * 일봉 하나 — 실제 거래 가격(수정주가 아님)을 숫자로. `date`는 그 거래일(YYYY-MM-DD).
+ */
 export interface DailyCandle {
+  /** Trading day, YYYY-MM-DD. / 거래일. */
   date: string;
+  /** Open price. / 시가. */
   open: number;
+  /** High price. / 고가. */
   high: number;
+  /** Low price. / 저가. */
   low: number;
+  /** Close price. / 종가. */
   close: number;
+  /** Traded volume (shares). / 거래량. */
   volume: number;
+  /** Price currency, e.g. "KRW" or "USD". / 가격 통화. */
   currency: string;
 }
 
@@ -203,12 +245,16 @@ export function candleTradingDate(timestamp: string): string | null {
 }
 
 /**
+ * Fetches daily candles for the last `days` calendar days (counted from today in KST), using actual traded prices (`adjusted=false`).
+ * Pages back 200 candles at a time, at most 3 pages (about 2.5 years); each page is cached 4 hours. Sorted by date ascending; zero-close candles are dropped.
+ * Throws when Toss is not configured or the request fails.
+ *
  * 최근 `days`일(달력 기준)의 일봉 — 한 페이지 200봉(약 9개월)씩 과거로 넘긴다(최대 3페이지 ≈ 2년 반). 페이지마다 4시간 캐시.
- * **실제 가격(`adjusted=false`)** — 토스 기본은 수정주가라 분배금 많은 ETF의 과거 가격이 내 매수가·52주 고저와 어긋났다(2026-11-19).
- * 날짜 오름차순, 종가 0인 봉은 뺀다. 토스 미연동·실패면 예외(호출부가 409/502로 알린다).
+ * **실제 거래 가격(`adjusted=false`)** — 토스 기본은 수정주가라, 분배금이 많은 ETF는 과거 가격이 실제 체결가와 크게 다르다.
+ * 날짜 오름차순, 종가 0인 봉은 뺀다. 토스 자격증명이 없거나 조회가 실패하면 예외를 던진다.
  */
 export async function fetchTossDailyCandles(symbol: string, days: number): Promise<DailyCandle[]> {
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const since = addDays(kstToday(), -days); // 한국 날짜 기준(UTC로 자르면 한국 0~9시에 하루 이른 날이 된다)
   const byDate = new Map<string, DailyCandle>();
   let before: string | undefined;
   for (let page = 0; page < 3; page++) {

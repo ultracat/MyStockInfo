@@ -148,7 +148,7 @@ This is done in **Settings** ("설정") in the sidebar.
 
 1. Check whether each brokerage is connected in the **Brokerage connection status** ("증권사 연동 상태") table. CSV-only brokerages show as "CSV only" ("CSV 전용").
 2. In **Register API key** ("API 키 등록"), pick a brokerage and the fields it needs appear automatically. At first a brokerage you haven't connected yet is selected; brokerages already connected show "(Connected)" ("(연결됨)") next to their name.
-   The shortcut buttons at the top of the Settings screen jump straight down to each card (exchange rate, notifications, Google Sheets, account nicknames, backup).
+   The shortcut buttons at the top of the Settings screen jump straight down to each card (brokerage connections, API keys, exchange rate, notifications, Google Sheets, account nicknames & tax types, backup).
 
    | Brokerage | What to enter |
    |---|---|
@@ -693,7 +693,7 @@ The app automatically keeps a copy of your data on this PC **once a day** and **
 ### Using the screens
 - The gray description on a card shows **only one line** at first. Click **More** ("자세히") on the right to expand it fully (PDF reports always print the full text).
 - Screens with many cards (Dashboard, Dividends, Realized Gains, Analysis, Settings) have **shortcut** buttons at the top that jump down to that card.
-- When a table is wider than the window, a **shadow** appears on the overflowing edge — scroll the table sideways to see the remaining columns. Long stock names are shortened; hover to see the full name.
+- When a table is wider than the window, a **shadow** appears on the overflowing edge — scroll the table sideways to see the remaining columns. In narrow cells such as Upcoming dividends, long stock names are shortened; hover to see the full name.
 - On the Holdings and Returns by Stock tables, **click a column header to sort** — sortable columns show ↕; amounts start largest first (▼), stocks and accounts start in alphabetical (Korean ga-na-da) order (▲), and clicking again reverses it.
   For columns with both an amount and a percentage, click the small text under the header (e.g. return) to sort by the percentage. Your chosen sort stays when you switch menus.
 - The **Stock** column of tables shows the stock code in regular text and the full stock name in small text below it (long names wrap instead of being cut). The dashboard detail popups are the same.
@@ -736,6 +736,8 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 
 - **API keys, brokerage access tokens, the Korea Eximbank exchange rate API key, and the Google OAuth client and connection** are encrypted with the OS keychain (macOS Keychain, Windows Data Protection (DPAPI), Linux keyring).
   On Linux without a keyring, the app refuses to save keys rather than leave them in plain text, and doesn't write access tokens to disk (they're fetched again when you restart the app).
+- If the saved API key file is damaged and can't be read, the app moves it aside in the data folder and keeps running with no keys.
+  A red notice then appears in **Settings → Register API key** — enter your brokerage API keys again (the notice disappears once you save; if you don't use API keys, delete or move the file with `corrupt` in its name out of the data folder to clear it).
 - The data folder holding **holdings, trades and dividend records** is set so that only your account on this PC can read and write it.
 - The app's screens load nothing except the app's own files and the MyStock backend on this PC. External links open in your browser.
 - In the installed app, developer tools don't open, and if it's started with remote debugging options (`--remote-debugging-port`, etc.) it quits immediately —
@@ -772,6 +774,7 @@ If a brokerage server **doesn't respond within 15 seconds**, you see "…the ser
 |---|---|---|
 | Toss Securities | Holdings and account queries fail (IP not allowed) | Register this PC's public IP in **Settings > Open API > Allowed IP management** in the Toss Securities WTS. If your IP changes, as with home internet, register it again each time it changes. |
 | Kiwoom Securities | Queries fail with error code **8010** (different from the IP the token was issued to) or a message about the IP | Add this PC's IP in **Account APP Key management** in the Kiwoom OpenAPI portal (you can register several). If your IP changes, the app fetches a new token automatically, but it keeps failing if the IP isn't in the portal. Error codes **8001 and 8002** mean the app key or secret key is wrong, so save them again in Settings. ⚠ The Kiwoom connection hasn't been confirmed with a real account yet, so if you get an error not listed here, please let us know. |
+| KB Securities | Trade sync fails with an error saying there's more than one page | When the trades in the period span more than one page, the app automatically fetches them again month by month, and day by day for a month that still does. Only in the rare case where a single day's trades still span more than one page does it show this error instead of saving a truncated list — there's nothing more to do in the app, so please report it as a GitHub issue. |
 | NH | You receive a **security notification** (access token issued) from NH | This is normal. NH sends a notification every time a new access token is issued. MyStock stores the token for 24 hours and reuses it, so you usually get about one a day. Changing the app key triggers one more as a new token is fetched. If you get a notification when you weren't using the app, reissue your app key in the NH portal. |
 
 > You can find this PC's public IP by searching "what is my IP" in a browser.

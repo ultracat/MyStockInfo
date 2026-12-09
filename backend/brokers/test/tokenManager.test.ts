@@ -137,7 +137,7 @@ test('관리자: 발급 도중 무효화되면 그 결과를 캐시·파일에 �
   const { m, issuedCount } = fakeManager({ persist: true, delayMs: 100 });
   const pending = m.getToken();
   await sleep(20);
-  invalidateBrokerTokens('kb'); // 자격증명 저장/삭제 — 진행 중인 발급은 이전 키로 시작한 것
+  await invalidateBrokerTokens('kb'); // 자격증명 저장/삭제 — 진행 중인 발급은 이전 키로 시작한 것
   assert.equal(await pending, 't1', '기다리던 호출은 결과를 받는다');
   assert.equal(hasStoredSecret('kb-token.json'), false, '파일에 쓰지 않는다');
   assert.equal(await m.getToken(), 't2', '다음 호출은 새로 받는다');
@@ -195,4 +195,27 @@ test('KIS: 앱시크릿만 바꿔도 이전 토큰(메모리·kis-token.json)을
   clearTestCredentials('kis');
   assert.equal(hasStoredSecret('kis-token.json'), false, '키를 지우면 디스크에 토큰이 남지 않는다');
   await assert.rejects(kisCall, BrokerCredentialsMissingError);
+});
+
+test('관리자: 발급은 됐는데 토큰 파일 저장이 실패해도 그 토큰을 돌려준다(경고만) — 실패로 알리면 다시 시도해 발급이 겹친다', async () => {
+  const { configureBrokers } = await import('../src/config');
+  configureBrokers({
+    credentials: { get: async () => null, has: () => false },
+    secretStore: () => ({
+      read: async () => null,
+      write: async () => {
+        throw new Error('디스크 가득 참');
+      },
+      remove: () => {},
+    }),
+    cacheStore: <T,>(_f: string, initial: T) => ({ read: () => initial, write: () => {} }),
+  });
+  try {
+    const { m, issuedCount } = fakeManager({ persist: true });
+    assert.equal(await m.getToken(), 't1');
+    assert.equal(await m.getToken(), 't1', '메모리에 둔 토큰을 다시 쓴다');
+    assert.equal(issuedCount(), 1);
+  } finally {
+    useMemoryBrokers();
+  }
 });

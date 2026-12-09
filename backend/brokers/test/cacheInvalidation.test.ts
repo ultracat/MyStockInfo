@@ -14,7 +14,7 @@ test('invalidateBrokerTokens: 그 증권사 키(<broker>:)의 응답 캐시만 �
   assert.equal(await withCache('kis:price:005930', 30_000, fetcher), 2);
   assert.equal(await withCache('toss:holdings:1', 30_000, fetcher), 1, '캐시 적중');
 
-  invalidateBrokerTokens('toss');
+  await invalidateBrokerTokens('toss');
 
   assert.equal(await withCache('toss:holdings:1', 30_000, fetcher), 3, '토스는 다시 받는다');
   assert.equal(await withCache('kis:price:005930', 30_000, fetcher), 2, '다른 증권사는 그대로');

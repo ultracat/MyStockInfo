@@ -73,6 +73,10 @@ test('tossHeldShareClass: API의 보통주 코드를 사용자가 보유·매매
   assert.equal(tossHeldShareClass('123450', new Set(), new Set(['123455'])), '123455');
   // 보통주·우선주를 둘 다 매매했으면 어느 쪽인지 알 수 없어 그대로 둔다
   assert.equal(tossHeldShareClass('123450', new Set(['123450', '123455'])), '123450');
+  // 보유·매매에 둘 이상이면 배당 기록은 보지 않는다
+  assert.equal(tossHeldShareClass('123450', new Set(['123450', '123455']), new Set(['123455'])), '123450');
+  // 보유·매매에 없고 배당 기록에도 둘 이상이면 그대로
+  assert.equal(tossHeldShareClass('123450', new Set(), new Set(['123450', '123455'])), '123450');
   // 해외 티커·모르는 종목은 그대로
   assert.equal(tossHeldShareClass('AAPL', new Set(['AAPL1'])), 'AAPL');
   assert.equal(tossHeldShareClass('123450', new Set()), '123450');

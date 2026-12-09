@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import fs from 'node:fs';
+import { redactText } from '@ultracat/korea-broker-api/util';
 
 // 보고서 PDF 저장(2026-11-17) — 화면(보고서 화면)이 인쇄용 모양을 갖춘 뒤 부른다. 앱 창을 그대로 `printToPDF`로 찍어(인쇄 CSS가 사이드바·
 // 버튼·줌을 걷어 낸다, frontend styles.css `@media print`) 저장 대화상자로 받은 경로에 쓴다. Electron 밖(단독 실행·테스트)이면 501.
@@ -34,7 +35,7 @@ reportRouter.post('/pdf', async (req, res) => {
     fs.writeFileSync(filePath, pdf);
     res.json({ saved: filePath });
   } catch (err) {
-    res.status(500).json({ error: `PDF를 만들지 못했습니다: ${(err as Error).message}` });
+    res.status(500).json({ error: redactText(`PDF를 만들지 못했습니다: ${(err as Error).message}`) });
   } finally {
     printing = false;
   }

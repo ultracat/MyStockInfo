@@ -41,13 +41,13 @@ function changed(prev: Record<string, string> | undefined, next: Record<string, 
 export function setTestCredentials(broker: ApiBrokerId, fields: Record<string, string>): void {
   const didChange = changed(credentials.get(broker), fields);
   credentials.set(broker, { ...fields });
-  if (didChange) invalidateBrokerTokens(broker);
+  if (didChange) void invalidateBrokerTokens(broker); // 메모리 저장소의 remove는 동기라 이 줄에서 끝난다
 }
 
 /** 쓰는 쪽의 자격증명 삭제와 같게 — 지우면 토큰도 버린다. */
 export function clearTestCredentials(broker: ApiBrokerId): void {
   credentials.delete(broker);
-  invalidateBrokerTokens(broker);
+  void invalidateBrokerTokens(broker); // 메모리 저장소의 remove는 동기라 이 줄에서 끝난다
 }
 
 /** 메모리 비밀 저장소(토큰 파일)의 값 — 없으면 null. 봉투 형식 검사는 쓰는 쪽 테스트가 맡는다. */

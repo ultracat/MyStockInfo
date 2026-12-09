@@ -7,6 +7,10 @@ import type { DividendSyncResult } from '../dividendSyncTypes';
 // brokers/src/db/dbDividendSync.ts가 받는다. NH처럼 **원화·달러 모두 동기화 소유**. 해외 조회가 실패하면 동기화를 통째로 실패시킨다
 // (일부만 받은 채 교체하면 달러 배당이 지워진다). ⚠ 실키 미검증 — `npm run check:db`가 판정한다.
 
+// 라이브러리가 배당 후보를 조회하는 시작일(brokers/src/db/dbDividendSync.ts의 SYNC_FROM과 같아야 한다) — 이보다 이른 기록은 API가 보지 않은
+// 기간이라 교체 범위에서 뺀다(replaceSyncedDividends의 since). 라이브러리 쪽이 앞당겨져도 API가 준 가장 이른 날짜까지 범위가 넓어진다.
+const SYNC_SINCE = '2015-01-01';
+
 let inFlight: Promise<DividendSyncResult> | null = null;
 
 export function syncDbDividends(): Promise<DividendSyncResult> {
@@ -21,6 +25,8 @@ async function runSync(): Promise<DividendSyncResult> {
     byKind[c.kind]++;
     return { broker: 'db', accountId, symbol: c.symbol, name: c.name, currency: c.currency, amount: c.amount, tax: c.tax, paidDate: c.paidDate, memo: null };
   });
-  const r = replaceSyncedDividends('db', (rec) => rec.accountId === null || rec.accountId === accountId, inputs);
+  const r = replaceSyncedDividends('db', (rec) => rec.accountId === null || rec.accountId === accountId, inputs, {
+    since: SYNC_SINCE,
+  });
   return { broker: 'db', ...r, total: inputs.length, byKind, skipped: 0 };
 }

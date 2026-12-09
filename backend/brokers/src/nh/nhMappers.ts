@@ -4,7 +4,11 @@ import type { HoldingPosition, TradeRecord } from '../types';
 // NH 응답 → 패키지 공통 모양. 네트워크·자격증명과 무관한 순수 함수라 테스트(test/nhMappers.test.ts)가 직접 부른다.
 // 필드 뜻은 www.nhplug.com/openapi-docs/{krstock,gbstock,common}/openapi.json 명세 그대로다.
 
-/** 명세 타입은 number지만 문자열(앞자리 0·쉼표·부호 포함)로 와도 읽는다. 못 읽으면 0. */
+/**
+ * Parses an NH numeric field that may arrive as a number or a string with leading zeros, commas or a sign. Returns 0 when it cannot be read.
+ *
+ * 명세 타입은 number지만 문자열(앞자리 0·쉼표·부호 포함)로 와도 읽는다. 못 읽으면 0.
+ */
 export function nhNum(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   if (typeof value !== 'string') return 0;
@@ -28,7 +32,11 @@ export function nhYmd(v: unknown): string {
   return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : '';
 }
 
-/** 국내 종목코드 — HTS 계열은 `A005930`처럼 접두어를 붙여 주기도 해서 떼어 낸다(6자리 코드만). */
+/**
+ * Normalizes a Korean stock code from NH: strips the `A` prefix from values like `A005930` and upper-cases the rest.
+ *
+ * 국내 종목코드 — HTS 계열은 `A005930`처럼 접두어를 붙여 주기도 해서 떼어 낸다(6자리 코드만).
+ */
 export function nhDomesticSymbol(v: unknown): string {
   const s = str(v).toUpperCase();
   return /^A[0-9A-Z]{6}$/.test(s) ? s.slice(1) : s;
@@ -173,7 +181,7 @@ function dividendKind(summary: string): NhDividendCandidate['kind'] | null {
 
 /** 국내 배당 — 종합거래내역 입출금(`act_trd_dtl_cd=01`) 중 배당·분배 적요. 원화만.
  *  ⚠ 가정: `trd_amt`(거래금액)는 계좌에 실제로 들어온 **세후** 금액, `tax_sum`이 원천징수 세금이다(종합거래내역은
- *  예수금 변동을 적는 화면이라). 실데이터로 세전이 확인되면 여기서 세금을 빼야 한다. */
+ *  예수금 변동을 적는 내역이라). 실데이터로 세전이 확인되면 여기서 세금을 빼야 한다. */
 export function classifyNhDomesticDividends(rows: NhRow<'/common/inquiry/v1/totalTransaction', 'Output_0'>[]): NhDividendCandidate[] {
   const out: NhDividendCandidate[] = [];
   for (const r of rows) {

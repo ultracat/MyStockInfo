@@ -70,3 +70,24 @@ test('가져오기: API 동기화 증권사(키가 있는 토스)의 배당 행�
   assert.ok(!all.some((d) => d.symbol === 'SYNC2'), '토스 행은 가져오지 않는다');
   assert.equal(all.find((d) => d.symbol === 'MANUAL')?.tax, 46);
 });
+
+test('replaceSyncedDividends: since보다 이른 기록은 API가 조회하지 않은 기간이라 남긴다', () => {
+  const old = addDividend({ broker: 'kiwoom', accountId: 'A1', symbol: 'OLD', name: 'o', currency: 'KRW', amount: 10, paidDate: '2014-12-31', tax: 0 });
+  addDividend({ broker: 'kiwoom', accountId: 'A1', symbol: 'GONE', name: 'g', currency: 'KRW', amount: 20, paidDate: '2015-01-01', tax: 0 });
+
+  const r = replaceSyncedDividends('kiwoom', ({ accountId }) => accountId === 'A1', [
+    { broker: 'kiwoom', accountId: 'A1', symbol: 'NEW', name: 'n', currency: 'KRW', amount: 30, tax: 0, paidDate: '2026-01-01' },
+  ], { since: '2015-01-01' });
+  assert.deepEqual(r, { added: 1, removed: 1, unchanged: 0 });
+  const syms = listDividends().map((d) => d.symbol).sort();
+  assert.deepEqual(syms, ['NEW', 'OLD']);
+  assert.ok(listDividends().some((d) => d.id === old.id));
+});
+
+test('replaceSyncedDividends: API가 since보다 이른 행을 주면 그 날짜까지 교체 범위를 넓힌다(중복 방지)', () => {
+  addDividend({ broker: 'kiwoom', accountId: 'A1', symbol: 'OLD', name: 'o', currency: 'KRW', amount: 10, paidDate: '2014-06-01', tax: 0 });
+  replaceSyncedDividends('kiwoom', ({ accountId }) => accountId === 'A1', [
+    { broker: 'kiwoom', accountId: 'A1', symbol: 'OLD', name: 'o', currency: 'KRW', amount: 10, tax: 0, paidDate: '2014-06-01' },
+  ], { since: '2015-01-01' });
+  assert.equal(listDividends().filter((d) => d.symbol === 'OLD').length, 1);
+});

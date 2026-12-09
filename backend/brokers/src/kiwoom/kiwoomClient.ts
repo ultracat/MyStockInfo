@@ -1,4 +1,5 @@
 import { brokerDeps } from '../config';
+import { redactText } from '../util/logRedact';
 import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
@@ -41,13 +42,19 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Returns true when Kiwoom credentials are stored (synchronous existence check). It does not validate the keys or issue a token.
+ *
+ * 키움증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isKiwoomConfigured(): boolean {
   return brokerDeps().credentials.has('kiwoom');
 }
 
 async function requireCredentials() {
   const creds = await brokerDeps().credentials.get('kiwoom');
-  if (!creds) throw new BrokerCredentialsMissingError('kiwoom', '키움증권', '앱키/시크릿키');
+  // 앱키·시크릿키 중 하나라도 비면 없는 것과 같다 — 그대로 두면 키 해시(credentialKeyHash)가 TypeError로 터진다.
+  if (!creds?.appKey || !creds?.appSecret) throw new BrokerCredentialsMissingError('kiwoom', '키움증권', '앱키/시크릿키');
   return creds;
 }
 
@@ -87,7 +94,8 @@ const tokens = createTokenManager({
     }
     const code = returnCodeOf(data);
     if (!res.ok || (code !== null && code !== 0) || typeof data.token !== 'string') {
-      throw new KiwoomApiError(`키움증권 토큰 발급 실패${code ? ` (${code})` : ''}: ${data.return_msg ?? res.status}`, res.status, text, code);
+      // HTTP 200인 업무 오류·형식 오류는 502(성공 코드 200을 오류에 싣지 않는다 — 조회 오류와 같은 관례).
+      throw new KiwoomApiError(`키움증권 토큰 발급 실패${code ? ` (${code})` : ''}: ${data.return_msg != null ? redactText(String(data.return_msg)) : res.status}`, res.ok ? 502 : res.status, text, code);
     }
     // 만료 1분 전부터는 새로 받는다.
     return { accessToken: data.token, expiresAt: parseKiwoomExpiry(data.expires_dt) - 60_000 };
@@ -162,7 +170,7 @@ export async function kiwoomPost<A extends KiwoomApiId>(
       try {
         json = JSON.parse(text);
       } catch {
-        if (res.ok) throw new KiwoomApiError(`키움증권 응답 파싱 실패: ${apiId}`, res.status, text);
+        if (res.ok) throw new KiwoomApiError(`키움증권 응답 파싱 실패: ${apiId}`, 502, text);
       }
 
       if (stale === undefined && needsNewToken(res.status, json)) {
@@ -178,7 +186,7 @@ export async function kiwoomPost<A extends KiwoomApiId>(
       const code = returnCodeOf(json);
       if (!res.ok || (code !== null && code !== 0)) {
         throw new KiwoomApiError(
-          `키움증권 API 오류 ${apiId}${code !== null ? ` (${code})` : ''}: ${json.return_msg ?? res.status}`,
+          `키움증권 API 오류 ${apiId}${code !== null ? ` (${code})` : ''}: ${json.return_msg != null ? redactText(String(json.return_msg)) : res.status}`,
           res.ok ? 502 : res.status,
           text,
           code
@@ -194,7 +202,7 @@ export async function kiwoomPost<A extends KiwoomApiId>(
   });
 }
 
-/** 연속조회를 끝까지(`cont-yn=Y`인 동안). 같은 next-key가 다시 오면 멈춘다(무한루프 방지). */
+/** 연속조회를 끝까지(`cont-yn=Y`인 동안). 같은 next-key가 다시 오면 멈춘다(무한루프 방지). Y인데 next-key가 비면 던진다(잘린 목록 방지). */
 export async function kiwoomPostAll<A extends KiwoomApiId>(path: string, apiId: A, body: KiwoomRequests[A]): Promise<KiwoomBody[]> {
   const pages: KiwoomBody[] = [];
   const seen = new Set<string>();
@@ -202,7 +210,8 @@ export async function kiwoomPostAll<A extends KiwoomApiId>(path: string, apiId: 
   for (let i = 0; i < MAX_PAGES; i++) {
     const page = await kiwoomPost(path, apiId, body, cont);
     pages.push(page.body);
-    if ((page.contYn ?? '').toUpperCase() !== 'Y' || !page.nextKey) return pages;
+    if ((page.contYn ?? '').toUpperCase() !== 'Y') return pages;
+    if (!page.nextKey) throw new KiwoomApiError(`키움증권 연속조회 응답이 다음 페이지가 있다면서(cont-yn=Y) next-key를 주지 않았습니다: ${apiId}`, 502, '');
     // 이미 받은 next-key로 되돌아오면 멈춘다(A→B→A 순환까지, NH와 같은 방어).
     if (seen.has(page.nextKey)) return pages;
     seen.add(page.nextKey);
@@ -227,7 +236,12 @@ const DOMESTIC = '/api/dostk/acnt';
 const US = '/api/us/acnt';
 
 // ── 계좌 ───────────────────────────────────────────────────────────────────────
-/** 계좌번호조회(ka00001) — 앱키에 묶인 계좌 하나. 10자리(뒤 2자리는 키움 내부 분류값). */
+/**
+ * Returns the single account number bound to the Kiwoom app key (`ka00001`, 10 digits; the last two are a Kiwoom internal class). Throws
+ * `KiwoomApiError` when the response has no account number. Cached for 1 hour.
+ *
+ * 계좌번호조회(ka00001) — 앱키에 묶인 계좌 하나. 10자리(뒤 2자리는 키움 내부 분류값).
+ */
 export function fetchKiwoomAccountNo(opts: FetchOpts = {}): Promise<string> {
   return withCache(
     'kiwoom:account',
@@ -294,9 +308,15 @@ export function fetchKiwoomUsDeposit(opts: FetchOpts = {}) {
 }
 
 // ── 위탁종합거래내역(kt00015) — 매매·배당·입출금의 원천 ──────────────────────────
-/** `tp`: 1 입출금 · 2 입출고 · 4 매수 · 5 매도 · 6 입금 · 7 출금. `gds_tp`: 0 전체 · 1 국내주식 · 3 해외주식.
+/**
+ * Fetches Kiwoom consolidated transaction history (`kt00015`) from `from` to `to` (YYYY-MM-DD), split into calendar-year windows, oldest
+ * first. `tp` selects the kind (1 cash in/out, 2 securities in/out, 4 buy, 5 sell, 6 deposit, 7 withdrawal) and `gdsTp` the product (0 all, 1
+ * domestic, 3 overseas). Pages until done; cached for 30 seconds.
+ *
+ * `tp`: 1 입출금 · 2 입출고 · 4 매수 · 5 매도 · 6 입금 · 7 출금. `gds_tp`: 0 전체 · 1 국내주식 · 3 해외주식.
  *  조회 기간 제한이 명세에 없다 — 긴 기간은 1년 단위로 나눠 부른다(제한이 있어도 한 번에 1년이면 안전하리라 보는 가정,
- *  실키로 확인). 과거거래순(2). */
+ *  실키로 확인). 과거거래순(2).
+ */
 export function fetchKiwoomTransactions(
   from: string,
   to: string,
@@ -344,13 +364,23 @@ export function yearWindows(from: string, to: string): Array<[string, string]> {
 }
 
 // ── 공식 실현손익 ──────────────────────────────────────────────────────────────
-/** 일자별종목별실현손익_기간(ka10073) — 매도 건(일자·종목)별 `dt_stk_rlzt_pl`. */
+/**
+ * Fetches Kiwoom's official domestic realized P&L per sell (date and stock) between `from` and `to` (YYYY-MM-DD) via `ka10073`, in KRW. Pages
+ * until done; not cached.
+ *
+ * 일자별종목별실현손익_기간(ka10073) — 매도 건(일자·종목)별 `dt_stk_rlzt_pl`.
+ */
 export async function fetchKiwoomDomesticRealized(from: string, to: string): Promise<KiwoomListRow<'ka10073', 'dt_stk_rlzt_pl'>[]> {
   const pages = await kiwoomPostAll(DOMESTIC, 'ka10073', { stk_cd: '', strt_dt: compact(from), end_dt: compact(to) });
   return typedList('ka10073', pages, 'dt_stk_rlzt_pl');
 }
 
-/** 미국주식 실현손익(ust21530) — **원화(1)** 기준, 매도 건별 `result_list`. */
+/**
+ * Fetches Kiwoom's official US realized P&L per sell between `from` and `to` (YYYY-MM-DD) via `ust21530`, requested in KRW. Pages until done;
+ * not cached.
+ *
+ * 미국주식 실현손익(ust21530) — **원화(1)** 기준, 매도 건별 `result_list`.
+ */
 export async function fetchKiwoomUsRealized(from: string, to: string): Promise<KiwoomListRow<'ust21530', 'result_list'>[]> {
   const pages = await kiwoomPostAll(US, 'ust21530', { strt_dt: compact(from), end_dt: compact(to), fc_krw_tp: '1' });
   return typedList('ust21530', pages, 'result_list');

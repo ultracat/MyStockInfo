@@ -1,7 +1,7 @@
 import { readStoredCache, readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers, writeStoredSecret } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../src';
+import { fetchKisBusinessDays, fetchKisDividendSchedule, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../src';
 import { KisApiError } from '../src/kis/kisClient';
 import { kisAdapter } from '../src/kis/kisAdapter';
 
@@ -243,6 +243,25 @@ test('KIS 해외 기간별권리: 어느 코드로도 없으면 저장해 두고
   assert.equal(pathCalls(OVERSEAS_RIGHTS).length, 0);
 });
 
+test('KIS 해외 기간별권리: 저장된 코드로도 다른 코드로도 0건이면 저장된 코드를 지우지 않고, 다음 호출도 다시 조회한다', async () => {
+  // 그 기간에 배당이 없었을 뿐인 종목 — "못 찾음"으로 덮어쓰면 7일 동안 어떤 기간을 물어도 빈 배열이 된다.
+  handlers[OVERSEAS_RIGHTS] = (call) =>
+    call.query.get('PRDT_TYPE_CD') === '513'
+      ? { body: ok({ output: [{ pdno: 'KEEP', rght_type_cd: '03', acpl_bass_dt: '20261112', alct_frcr_unpr: '0.1', crcy_cd: 'USD', dfnt_yn: 'Y' }] }) }
+      : { body: { rt_cd: '0', msg_cd: 'KIER2520', msg1: '조회된 자료가 없습니다', output: [] } };
+  assert.equal((await fetchKisOverseasDividendRights('KEEP', '2026-01-01', '2026-12-31')).length, 1);
+  assert.equal(readStoredCache<Record<string, { code: string | null }>>('kis-overseas-product-types.json')!.KEEP.code, '513');
+
+  handlers[OVERSEAS_RIGHTS] = () => ({ body: { rt_cd: '0', msg_cd: 'KIER2520', msg1: '조회된 자료가 없습니다', output: [] } });
+  calls = [];
+  assert.deepEqual(await fetchKisOverseasDividendRights('KEEP', '2020-01-01', '2020-03-31'), []);
+  assert.equal(readStoredCache<Record<string, { code: string | null }>>('kis-overseas-product-types.json')!.KEEP.code, '513');
+
+  calls = [];
+  assert.deepEqual(await fetchKisOverseasDividendRights('KEEP', '2020-01-01', '2020-03-31'), []);
+  assert.equal(pathCalls(OVERSEAS_RIGHTS)[0]?.query.get('PRDT_TYPE_CD'), '513', '다음 호출도 저장된 코드로 다시 조회한다');
+});
+
 test('KIS 토큰 응답에 access_token이 없으면 KisApiError로 멈추고 저장하지 않는다', async () => {
   handlers['/oauth2/tokenP'] = () => ({ body: { error_description: '잠시 후 다시 시도하세요', error_code: 'EGW00133' } });
   await assert.rejects(kisAdapter.getPortfolio('12345678-01', { forceRefresh: true }), (err: unknown) => err instanceof KisApiError && /access_token/.test(err.message));
@@ -257,4 +276,52 @@ test('KIS 토큰 만료가 HTTP 200 + msg_cd EGW00123으로 오면(공식 예제
   const tokens = calls.filter((c) => c.path === '/oauth2/tokenP').length;
   assert.equal(tokens, 2, '처음 + 만료 뒤 재발급');
   assert.equal(calls.filter((c) => c.path === BALANCE).length, 2);
+});
+
+test('KIS 국내 잔고는 연속조회(tr_cont M/F)로 끝까지 받는다 — 첫 페이지만 받으면 빠진 종목이 매도된 것으로 보인다', async () => {
+  const summary = [{ pchs_amt_smtl_amt: '0', evlu_amt_smtl_amt: '0', evlu_pfls_smtl_amt: '0', scts_evlu_amt: '0', dnca_tot_amt: '0', tot_evlu_amt: '0' }];
+  const row = (pdno: string) => ({ pdno, prdt_name: '가짜', hldg_qty: '1', ord_psbl_qty: '1', pchs_avg_pric: '1', pchs_amt: '1', prpr: '1', evlu_amt: '1', evlu_pfls_amt: '0', evlu_pfls_rt: '0' });
+  handlers[BALANCE] = (_call, nth) =>
+    nth === 1
+      ? { body: ok({ output1: [row('000001')], output2: summary, ctx_area_fk100: 'FK1', ctx_area_nk100: 'NK1' }), headers: { tr_cont: 'M' } }
+      : { body: ok({ output1: [row('000002')], output2: summary, ctx_area_fk100: 'FK2', ctx_area_nk100: 'NK2' }), headers: { tr_cont: 'D' } };
+  const p = await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
+  assert.deepEqual(p.positions.filter((x) => x.market === 'KR').map((x) => x.symbol).sort(), ['000001', '000002']);
+  const balanceCalls = calls.filter((c) => c.path === BALANCE);
+  assert.equal(balanceCalls.length, 2);
+  assert.equal(balanceCalls[1].headers['tr_cont'], 'N');
+  assert.equal(balanceCalls[1].query.get('CTX_AREA_NK100'), 'NK1');
+});
+
+test('KIS 국내 잔고 연속조회 키가 반복되면 잘린 목록 대신 던진다', async () => {
+  const summary = [{ pchs_amt_smtl_amt: '0', evlu_amt_smtl_amt: '0', evlu_pfls_smtl_amt: '0', scts_evlu_amt: '0', dnca_tot_amt: '0', tot_evlu_amt: '0' }];
+  handlers[BALANCE] = () => ({ body: ok({ output1: [], output2: summary, ctx_area_fk100: 'FK', ctx_area_nk100: 'SAME' }), headers: { tr_cont: 'M' } });
+  await assert.rejects(kisAdapter.getPortfolio('12345678-01', { forceRefresh: true }), /끝까지 받지 못했습니다/);
+});
+
+test('KIS 휴장일·배당일정·해외 권리: 연속조회가 끝나지 않으면(키 반복) 잘린 결과 대신 던진다', async () => {
+  handlers['/uapi/domestic-stock/v1/quotations/chk-holiday'] = () => ({
+    body: ok({ output: [{ bass_dt: '20260105', bzdy_yn: 'Y' }], ctx_area_fk: 'F', ctx_area_nk: 'SAME' }),
+    headers: { tr_cont: 'M' },
+  });
+  await assert.rejects(fetchKisBusinessDays('2026-01-05', '2026-12-31'), /끝까지 받지 못했습니다/);
+  assert.equal(readStoredCache('kis-holidays.json'), null, '덜 받은 휴장일을 오늘 것으로 저장하지 않는다');
+
+  handlers['/uapi/domestic-stock/v1/ksdinfo/dividend'] = (_c, nth) => ({ body: ok({ output1: [] }), headers: { tr_cont: nth > 300 ? 'D' : 'M' } });
+  await assert.rejects(fetchKisDividendSchedule('2026-01-01', '2026-12-31'), /끝까지 받지 못했습니다/);
+
+  handlers['/uapi/overseas-price/v1/quotations/period-rights'] = () => ({
+    body: ok({ output: [{ pdno: 'AAA' }], ctx_area_fk50: 'F', ctx_area_nk50: 'SAME' }),
+    headers: { tr_cont: 'M' },
+  });
+  await assert.rejects(fetchKisOverseasDividendRights('AAA', '2026-01-01', '2026-12-31'), /끝까지 받지 못했습니다/);
+});
+
+test('KIS 업무 오류 메시지(msg1)에 섞인 긴 숫자열(계좌번호 등)은 가려서 message에 담는다', async () => {
+  handlers[BALANCE] = () => ({ body: { rt_cd: '1', msg_cd: 'OPSQ0002', msg1: '계좌 1234567890123 확인' } });
+  await assert.rejects(kisAdapter.getPortfolio('12345678-01', { forceRefresh: true }), (err: unknown) => {
+    assert.ok(err instanceof KisApiError);
+    assert.doesNotMatch(err.message, /1234567890123/);
+    return true;
+  });
 });

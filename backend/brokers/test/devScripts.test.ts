@@ -18,7 +18,9 @@ test('package.json: verify·smoke:pack·try 명령, 체험 도구는 npm 패키�
 });
 
 test('verify: CI와 같은 순서(build → lint → typecheck:test → test) + 공개 전 자동 검사 + 배포본 확인', () => {
-  assert.deepEqual(verify.STEPS.map((s) => s.name), ['build', 'lint', 'typecheck:test', 'test', 'audit:public(자동)', 'smoke:pack']);
+  assert.deepEqual(verify.STEPS.map((s) => s.name), [
+    'build', 'lint', 'typecheck:test', 'test', 'spec:types(생성 파일 최신)', 'kis:verify(오프라인)', 'audit:public(자동)', 'smoke:pack',
+  ]);
   assert.deepEqual(verify.STEPS.find((s) => s.name === 'audit:public(자동)')!.args.slice(-1), ['--auto-only']);
 });
 

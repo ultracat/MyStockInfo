@@ -1,6 +1,7 @@
 // 한국투자증권 Open API 공통부 — 기본 URL·속도 제한·토큰(파일 캐시, 하루 발급 제한 보호)·요청 함수(kisGet).
 // kisClient.ts를 2026-11-17 네 파일로 나눴다(kisCore·kisDomestic·kisStockDetail·kisOverseas). 다른 코드는 계속 kisClient.ts에서 import한다.
 import { brokerDeps } from '../config';
+import { redactText } from '../util/logRedact';
 import { BrokerCredentialsMissingError } from '../errors';
 import { RateLimiter } from '../rateLimiter';
 import { createTokenManager } from '../tokenManager';
@@ -13,7 +14,13 @@ export type KisTrId = keyof KisResponses;
 /** 그 TR의 요청 파라미터 — 공식 예제에 없는 이름을 보내면 컴파일 오류다. */
 export type KisParams<T extends KisTrId> = Partial<Record<KisParamNames[T], string>>;
 type Elem<V> = V extends readonly (infer E)[] ? E : V;
-/** 그 TR 응답 블록의 한 줄(배열이면 원소). 실측한 블록은 필드가 필수, 실측 전 블록은 선택. */
+/**
+ * One row of a KIS TR response block: `KisRow<'TTTC8434R', 'output1'>` is the element type of that block (the block itself when KIS returns a
+ * single object). Field types come from the generated spec; fields of blocks verified against live responses are required, others optional.
+ * KIS amounts and quantities are strings.
+ *
+ * 그 TR 응답 블록의 한 줄(배열이면 원소). 실측한 블록은 필드가 필수, 실측 전 블록은 선택.
+ */
 export type KisRow<T extends KisTrId, B extends keyof KisResponses[T]> = Elem<NonNullable<KisResponses[T][B]>>;
 
 // koreainvestment/open-trading-api (examples_user/kis_auth.py, checked
@@ -45,7 +52,7 @@ export const kisLimiter = new RateLimiter({ tps: 4 }, 'KIS');
 // notes/공통-토스-KIS.md 참고) — 토큰/잔고조회와 한 페이싱을 공유하면 이 TR 하나 때문에
 // 계정 전체가 더 자주 걸리므로, 토스 클라이언트가 TR/엔드포인트 그룹별로 별도
 // RateLimiter를 두는 것(rateLimitGroups.ts)과 같은 방식으로 이 TR 전용 인스턴스를
-// 분리해 더 보수적으로(1건/초) 페이싱한다. 페이지네이션(최대 50페이지) + "3개월
+// 분리해 더 보수적으로(1건/초) 페이싱한다. 페이지네이션(최대 MAX_PAGES=200페이지) + "3개월
 // 이내/이전" TR 분할로 짧은 시간에 여러 번 연속 호출되는 TR이라 재시도 여유도 더
 // 필요해서, kisGet 호출 시 maxAttempts도 이 TR만 늘려서 넘긴다.
 /** 연속조회 상한 — 닿으면 던진다(조용히 끊으면 배당 동기화·저장소 갱신이 잘린 목록으로 기존 기록을 지운다, 2026-11-17). */
@@ -147,21 +154,23 @@ const tokens = createTokenManager({
 });
 
 /**
- * KIS reports application-level errors inside a 200 response body
- * (`rt_cd`/`msg_cd`/`msg1`), not via HTTP status — confirmed against
- * examples_user/kis_auth.py's APIResp wrapper. `EGW00201` is the
- * documented "초당 거래건수 초과" (per-second call count exceeded) code, so
- * that's what triggers our backoff-and-retry here (1s, 2s, 4s + jitter),
- * separate from the Toss client's HTTP-429/header-based approach.
- */
-/**
- * `trCont` is KIS's continuation flag for paginated (연속조회) TRs — pass ''
- * on the first call and 'N' on follow-ups, echoing back the `ctx_area_fk100`/
- * `ctx_area_nk100` values the previous page returned in its body (per
- * examples_user/kis_auth.py's `_url_fetch`/`smart_sleep` pattern). The
- * response's own `tr_cont` header (returned here) is 'M' or 'F' when another
- * page is available. inquire-balance (this file's only other caller) never
- * pages, so it just omits the param and gets the default ''.
+ * Calls a KIS GET TR and returns its body plus the response's `tr_cont` header as `trCont`. KIS reports application-level
+ * errors inside a 200 response body (`rt_cd`/`msg_cd`/`msg1`), not via HTTP status — confirmed against
+ * examples_user/kis_auth.py's APIResp wrapper — so `msg_cd` is checked before `res.ok`. `EGW00201` is the documented
+ * per-second call count exceeded code: it triggers backoff-and-retry here (1s, 2s, 4s + jitter) and pushes the limiter's
+ * future pacing out, separate from the Toss client's HTTP-429/header-based approach.
+ *
+ * `trCont` is KIS's continuation flag for paginated TRs — pass '' on the first call and 'N' on follow-ups, echoing back
+ * the continuation keys (`ctx_area_fk100`/`ctx_area_nk100` or the TR's equivalent) the previous page returned in its body
+ * (per examples_user/kis_auth.py's `_url_fetch`/`smart_sleep` pattern). The returned `trCont` is 'M' or 'F' when another
+ * page is available. Callers that page (including the domestic balance `inquire-balance`) loop on it and throw at
+ * `MAX_PAGES` — most also on a repeated continuation key — rather than return a truncated list; single-page TRs omit it.
+ *
+ * KIS GET TR 호출 — 본문과 응답 헤더 `tr_cont`(`trCont`)를 돌려준다. KIS는 업무 오류를 HTTP 200 본문(`rt_cd`/`msg_cd`/`msg1`)으로
+ * 알려서 `res.ok`보다 `msg_cd`를 먼저 본다. `EGW00201`(초당 거래건수 초과)이면 1·2·4초+지터로 다시 시도하고 이후 호출 간격도 늦춘다.
+ * `trCont`는 연속조회 표시 — 첫 호출은 '', 다음 페이지는 'N'과 함께 앞 페이지 본문의 연속조회 키를 넘긴다. 돌려준 `trCont`가
+ * 'M'·'F'면 다음 페이지가 있다. 국내 잔고(`inquire-balance`)를 포함해 여러 페이지를 받는 쪽은 `MAX_PAGES`에서(대부분 키 반복에서도)
+ * 잘린 목록 대신 던진다.
  */
 export async function kisGet<T extends KisTrId>(
   path: string,
@@ -247,7 +256,7 @@ export async function kisGet<T extends KisTrId>(
           await sleep(backoffMs);
           continue;
         }
-        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${json.msg1}`, res.status, text);
+        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${redactText(String(json.msg1 ?? ''))}`, res.status, text);
       }
 
       if (!res.ok) {
@@ -257,7 +266,7 @@ export async function kisGet<T extends KisTrId>(
         throw new KisApiError(`한국투자증권 API 응답 파싱 실패: ${path}`, res.status, text);
       }
       if (json.rt_cd !== '0') {
-        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${json.msg1}`, res.status, text);
+        throw new KisApiError(`한국투자증권 API 오류 (${json.msg_cd}): ${redactText(String(json.msg1 ?? ''))}`, res.status, text);
       }
 
       // 응답 모양 관찰(값 없이) — 기록(kis-live.json)과 필드가 달라졌으면 로그 파일에 한 번 경고, kis:record면 모양을 모은다.
@@ -267,6 +276,12 @@ export async function kisGet<T extends KisTrId>(
   });
 }
 
+/**
+ * Returns true when KIS credentials are stored (synchronous existence check through the injected credentials store). It does not validate the
+ * keys or issue a token.
+ *
+ * 한국투자증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isKisConfigured(): boolean {
   // Existence check only — see the matching comment in tossClient.ts.
   return brokerDeps().credentials.has('kis');

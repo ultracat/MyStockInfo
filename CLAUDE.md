@@ -51,7 +51,7 @@ npm run dev              # runs frontend (Vite) + electron together
 - **During `npm run dev`, editing `backend/src/**`·`electron/src/**` rebuilds and relaunches Electron automatically** (`scripts/dev-electron.cjs` —
   whenever `tsc -w` reports 0 errors; with errors it keeps the current app. Each relaunch gets a fresh Toss token). `frontend/src/**` uses Vite HMR.
   Using the backend outside dev (live-server checks `check:*` etc.) still needs `npm run build:backend`.
-- The backend listens on `127.0.0.1` only. Port 4317 by default, moving to a free port if taken (dev Vite 5173 too) — `electron/notes/메인-프로세스.md` section `포트는 고정이 아니다` ("the port is not fixed").
+- The backend listens on `127.0.0.1` only; ports aren't fixed — [electron/CLAUDE.md](electron/CLAUDE.md) "Ports are not fixed".
 - Verify the full build with `npm run build` (backend → frontend → electron).
 - `npm test` (backend + frontend pure functions + Electron log redaction), `npm run lint` (ESLint — not style; only missing `await`·Promise conditions·React hook
   rules·banning `toISOString().slice` in the frontend, `eslint.config.mjs`), `npm run typecheck:test` (type-checks tests too — `tsx --test` doesn't check types).
@@ -62,8 +62,7 @@ npm run dev              # runs frontend (Vite) + electron together
   and MyStock receives it with `brokers:pull` (running it on both sides makes generated files conflict).
   Everything on spec watching·automated tests: [Verification, spec watch, tests](backend/notes/검증-명세감시-테스트.md).
 - **The app icon's single source is `build/icon.svg`** — after editing, `npm run generate:icons`; never edit the generated files ([App icon](electron/notes/앱-아이콘.md)).
-- **Screen zoom is CSS `transform: scale` (magnifier zoom)** — not page zoom. The sidebar is outside the scale; zooming in scrolls without reflow. The single source of the scale is
-  `frontend/src/useZoom.ts` — [Screen zoom](frontend/notes/화면-줌.md)·[Logs, notifications, zoom](electron/notes/로그-알림-줌.md).
+- **Screen zoom is magnifier zoom (CSS `transform: scale`), not page zoom** — [frontend/CLAUDE.md](frontend/CLAUDE.md) "Screen zoom".
 - **Releases run on GitHub Actions** (Apple Silicon can't cross-build Windows·Linux): bump only `version.json`, then `npm run release:tag` →
   `release:build` (builds for three OSes + a **draft** release, notes from `CHANGELOG.md`). Local artifacts: `npm run package:mac|linux|win`. No code signing →
   Gatekeeper·SmartScreen warnings — [Releases](electron/notes/릴리스.md)·[Distribution builds](electron/notes/배포-빌드.md).
@@ -99,14 +98,12 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
   ⚠ On 2026-11-26 an "e.g." value in a comment was a real Toss account number and **shipped in the installers** → the whole history was rewritten to remove it and comments
   are now stripped from the build (`removeComments`). gitleaks (CI `secrets` job, `.gitleaks.toml`) only sees key·token shapes, so humans must stop personal data.
 - Dividends: **for Toss·KIS·NH·Kiwoom·LS·DB Securities the API is the source** — entering the Dividends screen replaces that account's dividend records wholesale with the API data
-  (no manual edits·imports, **except KIS·LS USD dividends, which are manual**); other brokerages are entered manually. `amount` is **after tax**, `tax` is withholding tax (pre-tax = sum)
-  — [Dividends](backend/notes/배당.md).
+  (no manual edits·imports, **except KIS·LS USD dividends, which are manual**); other brokerages are entered manually — [Dividends](backend/notes/배당.md), amount/tax fields: `backend/CLAUDE.md`.
 - Account-independent **API extras** (market status·buy warnings·indices·sectors, upcoming dividends, KIS official realized P&L, stock info·ETF composition, Toss·NH·Kiwoom invested principal) and
   **KIS overseas stocks·NH (unverified with real data, paper trading excluded from totals)·Kiwoom (unverified with real keys)**: see the matching note in the `backend/CLAUDE.md` notes table.
 - **User plans·target values (monthly dividend goal·ISA/pension contributions and limits·target weights·alerts·target prices·retirement simulation·installment buying) live in one `planner.json`**;
   OS notifications and report PDFs are produced by the backend in the main process — [Plans, alerts, app info](backend/notes/계획-알림-앱정보.md). Tax-law limit defaults are the finalized 2025 values.
-- **Shared screen components** (2026-11-18 UX cleanup): `Hint`·`ActionMenu`·`SectionNav`·`SortButton`·`StockCell`·`AccountCell`·`useContainerWidth`, `cell-sub` inside
-  amount cells — new screens·cards use these too. [UX cleanup](frontend/notes/화면-UX-정리.md).
+- **New screens·cards use the shared screen components** — list and rules in [frontend/CLAUDE.md](frontend/CLAUDE.md).
 - **Security hardening** (CSP·fuses·remote-debugging block) — bringing external resources into the renderer breaks **only in packaged builds** ([Security hardening](electron/notes/보안-하드닝.md)).
 - Per-broker details (auth·rate limits·constraints) are in `README.md` and `backend/notes/`. Integration checks: `npm test` (fake servers) + `npm run check:<broker>` (live servers).
 

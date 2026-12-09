@@ -7,6 +7,7 @@
   "homepage": "https://github.com/ultracat/MyStockInfo",
   "desktopName": "mystock.desktop",
   "license": "AGPL-3.0-only",
+  "repository": "github:ultracat/MyStockInfo",
   "main": "electron/dist/main.js",
   "workspaces": [
     "backend",

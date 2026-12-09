@@ -1,7 +1,7 @@
 import { readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { NhApiError, fetchNhDomesticBalance, fetchNhOverseasBalance } from '../src/nh/nhClient';
+import { NhApiError, fetchNhDepositWithdrawals, fetchNhDomesticBalance, fetchNhOverseasBalance, setNhMaxPagesForTest } from '../src/nh/nhClient';
 import { nhAdapter } from '../src/nh/nhAdapter';
 import { FetchTimeoutError } from '../src/util/fetchWithTimeout';
 
@@ -316,4 +316,28 @@ test('계좌 목록: 모르는 계좌구분은 버리되 경고를 남긴다', a
     console.warn = orig;
   }
   assert.ok(warned.some((w) => /알 수 없는 계좌구분.*09/.test(w)));
+});
+
+test('NH 조회가 시간 초과면 연결 오류로 감싸지 않고 FetchTimeoutError 그대로', async () => {
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  handlers['/krstock/inquiry/v1/balance'] = () => { throw new FetchTimeoutError('NH투자증권', 15_000); };
+  await assert.rejects(nhAdapter.getPortfolio(LIVE, { forceRefresh: true }), FetchTimeoutError);
+});
+
+test('연속조회: 매번 새 cts가 와서 상한에 닿으면 잘린 목록 대신 NhApiError로 던진다', async () => {
+  handlers['/common/inquiry/v1/depositWithdrawal'] = (_c, nth) => ({
+    body: { rsp_cd: '00000', Output_0: [] },
+    headers: { cts: `NEXT-${nth}`, cts_flag: 'Y' },
+  });
+  setNhMaxPagesForTest(2);
+  try {
+    await nhAdapter.listAccounts({ forceRefresh: true });
+    await assert.rejects(
+      fetchNhDepositWithdrawals(LIVE, '2026-01-01', '2026-01-31'),
+      (err: unknown) => err instanceof NhApiError && /2페이지를 넘어 끝까지 받지 못했습니다/.test(err.message)
+    );
+    assert.equal(apiCalls('/common/inquiry/v1/depositWithdrawal').length, 2);
+  } finally {
+    setNhMaxPagesForTest(200);
+  }
 });

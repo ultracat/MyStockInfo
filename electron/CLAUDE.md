@@ -26,7 +26,7 @@ whenever a file in this folder is read, so it holds only a summary and pitfalls 
 
 ### Ports are not fixed
 
-(2026-11-09) For the backend, `findFreeBackendPort()` picks a free port among 20 starting at 4317 and passes it to the renderer in the URL hash (`#token=…&port=…`);
+(2026-11-09) The backend listens on `127.0.0.1` only. For the backend, `findFreeBackendPort()` picks a free port among 20 starting at 4317 and passes it to the renderer in the URL hash (`#token=…&port=…`);
 for dev Vite, `scripts/dev.cjs` picks one starting at 5173 and passes it as `MYSTOCK_VITE_PORT` to both Vite and Electron. The dev origin is added to CORS via `extraOrigins`.
 ⚠ Giving Vite only `strictPort: false` still leaves Electron opening 5173 (someone else's app). ⚠ The free-port check must cover **both** 127.0.0.1 and **::1**.
 Full text: [Main process](notes/메인-프로세스.md).
@@ -44,7 +44,7 @@ Full text: [Main process](notes/메인-프로세스.md).
 - **Distributed builds carry no comments** (2026-11-26, `removeComments`) — an "e.g." value in a comment was real data and shipped inside app.asar. Use only fake example values.
 - **The View zoom items in the Mac menu are removed on purpose**, and `setZoomFactor(1)` runs on every `did-finish-load` — page zoom and the CSS scale **multiply** (page zoom is remembered on disk per origin).
 - **No `new Notification` in the renderer** — `denyAllPermissions()` rejects it. Notifications and PDF are done by the backend via `require('electron')` (no separate IPC).
-- **The digit-run rule for log redaction is changed only in the backend's `maskDigitRuns`** — the backend must be built before `redact.test.ts`.
+- **The digit-run rule for log redaction is changed only in the library's `maskDigitRuns`** (`backend/brokers/src/util/logRedact.ts`, imported via `@ultracat/korea-broker-api/util`; after changing it, `npm run brokers:push`). `test:electron` reads the source (`@ultracat/source`), so no build is needed.
 - **No secrets are baked into builds** — v1.0.0–v1.2.2 were template builds because Secrets weren't registered, and nobody noticed because it only left a `::warning::`. If secrets are ever added again, check the run log warnings too.
 - **Pushing a tag doesn't run the build** (2026-11-09) — run `npm run release:build` separately. A manual run uses the workflow file **of that ref**.
 - **No Windows/Linux cross-builds on Apple Silicon** (`rcedit` and `mksquashfs` are x86_64) — build on CI runners.

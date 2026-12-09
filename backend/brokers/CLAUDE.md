@@ -21,13 +21,15 @@ The root of the public repo `ultracat/korea-broker-api` = `backend/brokers/` in 
 - **It is a public repo** — never put real account numbers, amounts, holdings or real data counts in code, comments, docs, tests or **commit messages** (the sync makes MyStock commit messages public too).
   Examples use fake values (`123-45-678901`). gitleaks (`.gitleaks.toml`) only looks for key shapes.
 - The version (`package.json` version) is decided by the library repo. Publishing: `v*` tag → `release.yml` (trusted publishing, provenance; the tagged commit must be on `main`,
-  and a version already on npm is skipped — 0.1.0 is published locally by the owner first).
+  and a version already on npm is skipped — 0.1.0 is published locally by the owner first). Two jobs: `verify` (no OIDC — `npm ci`, `npm run verify`, `npm pack` → artifact)
+  and `publish` (`id-token: write` only here — no checkout, install or cache; publishes that tarball). Keep install scripts and caches out of the OIDC job.
+  `spec-watch.yml` is split the same way: `check` (read-only, no token, runs npm → patch artifact) and `open-pr` (write permissions, applies the patch, never runs npm/Node).
 
 ## Documentation languages
 
 - Korean originals + English versions `<name>.en.md` (README, CHANGELOG, `docs/`, `notes/`, `spec/`). Each links to the other on line 3. Change both **in the same commit** —
   `test/docsLanguages.test.ts` checks that every pair exists and cross-links.
-- `CONTRIBUTING.md` and this `CLAUDE.md` are English-only (no `.en.md`; the test rejects Hangul outside code and link targets).
+- `CONTRIBUTING.md`, `SECURITY.md` and this `CLAUDE.md` are English-only (no `.en.md`; the test rejects Hangul outside code and link targets).
 
 ## Layout
 
@@ -67,15 +69,18 @@ can't use two accounts at once, and two copies of the package get split config.
 - Korean dates **only via `util/kstDate.ts`** — no `getDate`/`getDay`, no inline `+9*3600_000`.
 - All tokens go through **`createTokenManager`** (shares concurrent issuance, retries once, detects key changes). `withCache` keys **start with `'<broker>:'`**. Don't cache failures or partial successes with a long TTL.
 - Toss amounts, quantities and ratios are **strings** — convert at the client boundary with `toNum()`/`parsePrice()`. For KIS, **check `msg_cd` before `res.ok`** (rate limits can also come as HTTP 500).
-- Continuation queries **throw** at the page cap (200) (Toss, KIS, NH, Kiwoom, LS, DB — Toss and KIS also throw on a repeated cursor; NH, Kiwoom, LS and DB stop on a repeated key) — so a truncated list
-  is never returned as if it were complete. KB trade history fetches one page and **throws if a next page (`nxt_key`) exists** (continuation not implemented); it skips ledger rows that aren't trades.
+- Continuation queries **throw** at the page cap (200) (Toss, KIS — incl. the domestic balance `TTTC8434R`, NH, Kiwoom, LS, DB — Toss and KIS also throw on a repeated cursor; NH, Kiwoom, LS and DB
+  deliberately stop on a repeated key, as NH's official SDK does — it may be the normal end signal, unverified with real keys) — so a truncated list is never returned as if it were complete.
+  New loops follow the same rule (no silent `for (page < N)` stop). KB: `kbPost` throws when a 200 response has no `dataBody` (error envelope — `?? []` would read as "0 holdings");
+  trade history fetches one page and throws the exported `KbHasMorePagesError` (`from`/`to`) if `nxt_key` exists (continuation not implemented); it skips ledger rows that aren't trades.
 - KIS reports an expired token as HTTP 200 + `msg_cd` `EGW00123` too, not only 401 — treated like a 401 (reissue once, retry). Token responses without `access_token` (or non-JSON) throw (KIS, Toss).
 - Toss daily candles use **`adjusted=false`** (actual traded prices).
 - JS is built with `removeComments: true` (`tsconfig.json`), but declarations are built separately **with comments** (`tsconfig.types.json`; `npm run build` runs both) —
   so **src JSDoc ships in the npm package's `.d.ts` and is public text** (never put real data or consumer-specific wording in it). `smoke:pack` checks that `.d.ts` has JSDoc and JS has none.
   The build deletes `dist` first (so stale files don't get published).
 - Public names carry the broker prefix (`tossDisplayName`, not `displayNameOf`); generic date helpers live in `/util` (`kstMonthsAgo`) — `test/publicApi.test.ts`.
-- TypeScript is **pinned exactly** (currently 6.0.3) — same source + same version = same `dist` (the consumer can byte-compare against the npm package). 7.0 is not supported by `typescript-eslint`.
+- Every public export needs a JSDoc whose **first paragraph is English** (Korean original below it) and a row in the API reference tables of `docs/usage.md` and `docs/usage.en.md` — `test/publicDocs.test.ts`. Start the JSDoc with what it returns or does, not background.
+- TypeScript is **pinned exactly** (currently 6.0.3) — same source + same version = same `dist` (the consumer can byte-compare against the npm package). `typescript-eslint` 8.x supports only `<6.1.0` (its peer range), so Dependabot ignores `typescript >=6.1.0` (`.github/dependabot.yml`) — lift both together.
 - Don't hand-edit generated files (`*Spec.gen.ts`, `liveFields.gen.ts`) — `npm run spec:types`; CI checks with `git diff`.
 - Confirm broker API fields and endpoints **against the official docs** — never guess. Don't pull in the official Python libraries ([spec watch notes](notes/명세감시.en.md)).
 
@@ -90,6 +95,6 @@ can't use two accounts at once, and two copies of the package get split config.
 
 ## Commands
 
-`npm run verify` (before a PR — build, lint, typecheck:test, test + `audit:public --auto-only` + `smoke:pack`), `smoke:pack` (packs the package locally with `npm pack`, installs that tarball into an empty project and checks it),
+`npm run verify` (before a PR — same steps as CI: build, lint, typecheck:test, test, `spec:types` + `git diff --exit-code` on generated files, `kis:verify --offline`, then `audit:public --auto-only` + `smoke:pack`; keep `scripts/verify.cjs` and `ci.yml` in step), `smoke:pack` (packs the package locally with `npm pack`, installs that tarball into an empty project and checks it),
 `try -- <broker>` (developers try it with their own keys — `scripts/try/`, not in the npm package, `docs/try.md`), `spec:check|update|types`, `kis:verify|catalog|types|record`,
 `check:<broker>` (live server — mind real keys and tokens, [spec watch notes](notes/명세감시.en.md)), `audit:public` (pre-publication check).

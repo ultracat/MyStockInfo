@@ -2,7 +2,7 @@
 // KIS API 검증 묶음(KIS API Verification Suite) — 한국투자증권은 기계가 읽을 명세가 없어서 세 가지를 맞대어 본다(2026-11-17):
 //   ① 공식 예제 카탈로그  spec/kis-catalog.json  — 공식 저장소 examples_llm 전체(API 334개)의 주소·TR·요청 파라미터·응답 필드
 //   ② 실제 응답 기록      spec/snapshots/kis-live.json — `npm run kis:record`가 실제 키로 쓰는 TR을 불러 남긴 블록별 필드(값 없음)
-//   ③ 앱 코드             src/kis/ — 쓰는 TR, 그리고 ①②로 만든 타입(kisSpec.gen.ts)으로 읽는 필드
+//   ③ 라이브러리 코드     src/kis/ — 쓰는 TR, 그리고 ①②로 만든 타입(kisSpec.gen.ts)으로 읽는 필드
 //
 //   npm run kis:verify             ①②③을 맞대어 PASS/WARN/FAIL로 보고(최신 공식 예제를 받아 ①과도 비교). FAIL이면 종료 코드 1
 //   npm run kis:verify -- --offline   네트워크 없이(받아 오는 비교만 건너뜀) — CI 매 푸시용
@@ -125,7 +125,7 @@ function writeTypes() {
 }
 
 // ── 검증 ────────────────────────────────────────────────────────────────────
-/** 앱 코드가 부르는 KIS TR — 주석을 뺀 코드의 따옴표('…'·"…") 안 TR ID 모양 문자열(생성 파일 제외). 주석의 `TTTS3012R` 같은
+/** 라이브러리 코드가 부르는 KIS TR — 주석을 뺀 코드의 따옴표('…'·"…") 안 TR ID 모양 문자열(생성 파일 제외). 주석의 `TTTS3012R` 같은
  *  언급이나 오류 코드는 세지 않는다. */
 function trIdsInCode() {
   const found = new Set();
@@ -147,7 +147,7 @@ async function verify({ offline }) {
     const icon = { PASS: '✔', FAIL: '✖', WARN: '!', SKIP: '-', INFO: 'i' }[status];
     console.log(`${icon} [${status}] ${name}${detail ? ` — ${detail}` : ''}`);
   };
-  console.log('KIS API 검증 묶음 — 공식 예제 · 실제 응답 기록 · 앱 코드\n');
+  console.log('KIS API 검증 묶음 — 공식 예제 · 실제 응답 기록 · 라이브러리 코드\n');
   const cat = readJson(CATALOG, null);
   const live = readJson(LIVE, { recordedAt: null, trs: {} });
   const used = watch().trIds;

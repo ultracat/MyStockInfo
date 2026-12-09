@@ -1,4 +1,4 @@
-// 문서 언어 규칙 — 기본은 한국어 원본 + 영문판(`<이름>.en.md`)을 따로 둔다. CONTRIBUTING.md·CLAUDE.md는 영어로만 관리한다.
+// 문서 언어 규칙 — 기본은 한국어 원본 + 영문판(`<이름>.en.md`)을 따로 둔다. CONTRIBUTING.md·CLAUDE.md·SECURITY.md는 영어로만 관리한다.
 // 원본과 영문판은 서로 맨 위에서 링크한다(한쪽만 고치고 잊지 않게).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ function mdIn(dir: string): string[] {
 
 /** 한국어 원본(영문판을 따로 두는 문서) */
 const KOREAN_DOCS = ['README.md', 'CHANGELOG.md', ...mdIn('docs'), ...mdIn('notes'), ...mdIn('spec')];
-const ENGLISH_ONLY = ['CONTRIBUTING.md', 'CLAUDE.md'];
+const ENGLISH_ONLY = ['CONTRIBUTING.md', 'CLAUDE.md', 'SECURITY.md'];
 
 const head = (f: string) => fs.readFileSync(path.join(PKG, f), 'utf8').split('\n').slice(0, 12).join('\n');
 const en = (f: string) => f.replace(/\.md$/, '.en.md');
@@ -31,7 +31,7 @@ test('한국어 문서마다 영문판(.en.md)이 있고, 서로 맨 위에서 �
   assert.deepEqual(problems, []);
 });
 
-test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md)는 본문에 한글이 없다(링크 주소·코드 제외)', () => {
+test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md·SECURITY.md)는 본문에 한글이 없다(링크 주소·코드 제외)', () => {
   for (const f of ENGLISH_ONLY) {
     assert.ok(!fs.existsSync(path.join(PKG, en(f))), `${en(f)}는 두지 않는다`);
     const text = fs.readFileSync(path.join(PKG, f), 'utf8')

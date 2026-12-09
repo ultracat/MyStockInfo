@@ -158,13 +158,24 @@ function toStoredHolding(row: UpsertHoldingInput, now: string): StoredHolding {
   };
 }
 
-export function replaceHoldingsFromImport(rows: UpsertHoldingInput[]): void {
+/** `keep`: 이번 가져오기에서 **실패한** 행의 (broker, accountId, symbol) — 교체되는 계좌라도
+ *  이 종목의 기존 저장 행은 남긴다. 실패 행(일시적인 종목명 조회 실패·형식 오류)은 "이번 CSV에서
+ *  빠진 종목"이 아니라 "이번에 읽지 못한 종목"이라, 계좌 통째 교체에 휩쓸려 지워지면 안 된다. */
+export function replaceHoldingsFromImport(
+  rows: UpsertHoldingInput[],
+  keep: ReadonlyArray<{ broker: string; accountId: string; symbol: string }> = []
+): void {
   const now = new Date().toISOString();
   const touchedAccounts = new Set(rows.map((r) => `${r.broker}:${r.accountId}`));
+  const keepKeys = new Set(keep.map((k) => `${k.broker}:${k.accountId}:${k.symbol.toUpperCase()}`));
   const fresh: StoredHolding[] = rows.map((row) => toStoredHolding(row, now));
 
   store().update((current) => [
-    ...current.filter((h) => !touchedAccounts.has(`${h.broker}:${h.accountId}`)),
+    ...current.filter(
+      (h) =>
+        !touchedAccounts.has(`${h.broker}:${h.accountId}`) ||
+        keepKeys.has(`${h.broker}:${h.accountId}:${h.symbol.toUpperCase()}`)
+    ),
     ...fresh,
   ]);
 }

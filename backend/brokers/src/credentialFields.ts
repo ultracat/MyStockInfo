@@ -1,11 +1,23 @@
 import type { ApiBrokerId } from './types';
 
+/**
+ * Describes one credential input field for a broker — enough to render an input form and validate it.
+ *
+ * 증권사 자격증명 입력 필드 하나의 설명 — 이것만으로 입력 폼을 그리고 검사할 수 있다.
+ */
 export interface CredentialFieldSpec {
+  /** Key in the credential map returned by `CredentialProvider.get` (e.g. `appKey`). / 자격증명 맵의 키. */
   key: string;
+  /** Human-readable label (mostly Korean with the official English term). / 사람이 읽는 라벨. */
   label: string;
+  /** `true` for secrets (app secret) that should be masked and never shown back. / 가려야 하는 비밀 값이면 `true`. */
   secret: boolean;
+  /** Example input shown as a placeholder (fake values only). / 입력 예시(가짜 값). */
   placeholder?: string;
-  /** "이 필드가 계좌 정보다" 표시 — appKey/Client ID 같은 비밀 아닌 다른 필드와
+  /** Marks the field as account information (account number etc.), so the consumer can show which account is linked
+   *  without exposing API key strings.
+   *
+   *  "이 필드가 계좌 정보다" 표시 — appKey/Client ID 같은 비밀 아닌 다른 필드와
    *  구분해서, 쓰는 쪽이 연동 상태를 보여 줄 때 API 키 문자열까지 노출하지 않고
    *  계좌번호류만 골라 보여 줄 수 있게. */
   kind?: 'account';
@@ -15,6 +27,8 @@ export interface CredentialFieldSpec {
  * The credentials each broker needs — callers can build an input form and
  * validate input from this alone. Add a broker here (and to registry.ts) and
  * callers that render these fields need no change.
+ *
+ * 증권사별로 받아야 하는 자격증명 필드 — 이것만 보고 입력 폼을 그리고 검사할 수 있다.
  */
 export const CREDENTIAL_FIELDS: Record<ApiBrokerId, CredentialFieldSpec[]> = {
   toss: [

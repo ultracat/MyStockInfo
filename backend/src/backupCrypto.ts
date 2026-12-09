@@ -58,10 +58,31 @@ export async function sealSecrets(json: string, password: string): Promise<Seale
   };
 }
 
+// 파일에서 읽은 KDF 파라미터의 상한 — 백업 파일은 밖에서 오므로, 조작된 N·r·p로 scrypt가 수 GB를 잡거나 몇 분씩 돌지 않게
+// 키를 만들기 **전에** 거른다. 앱이 쓰는 값(DEFAULT_PARAMS: N=2^16, r=8, p=1)과 나중에 한 단계 올릴 여유(N=2^17, r=16)까지만 받는다.
+// 최악 128·N·r = 256MB. 기본값을 이보다 올리면 이 상한도 같이 올린다.
+const MAX_N = 2 ** 17;
+const MIN_N = 2 ** 10;
+const MAX_R = 16;
+const MAX_P = 4;
+
+function kdfParamsInBounds(s: { N: unknown; r: unknown; p: unknown }): boolean {
+  const { N, r, p } = s;
+  const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+  return (
+    isInt(N) && N >= MIN_N && N <= MAX_N && (N & (N - 1)) === 0 &&
+    isInt(r) && r >= 1 && r <= MAX_R &&
+    isInt(p) && p >= 1 && p <= MAX_P
+  );
+}
+
 /** 비밀번호가 틀리면 GCM 인증 태그 검증이 실패한다 — 그걸 BackupPasswordError로 바꾼다. */
 export async function openSecrets(sealed: SealedSecrets, password: string): Promise<string> {
   if (sealed.version !== 1 || sealed.kdf !== 'scrypt') {
     throw new Error('지원하지 않는 백업 암호화 형식입니다. 앱을 최신 버전으로 업데이트해주세요.');
+  }
+  if (!kdfParamsInBounds(sealed)) {
+    throw new Error('지원하지 않는 백업 암호화 형식입니다(암호화 파라미터가 허용 범위를 벗어남). MyStock 백업 파일이 맞는지 확인해주세요.');
   }
   const key = await deriveKey(password, Buffer.from(sealed.salt, 'base64'), sealed);
   const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(sealed.iv, 'base64'));

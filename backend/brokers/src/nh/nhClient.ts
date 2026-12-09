@@ -13,9 +13,10 @@ import { noteResponse } from '../responseShape';
 // (www.nhplug.com/openapi-docs/{common,krstock,gbstock}/openapi.json, 2026-11-06 개정판 기준)과 공식 SDK
 // github.com/PLUG-OpenAPI/nhplug-sdk(nhplug/client.py·auth.py). 필드명은 전부 그 명세에서 가져왔다.
 //
-// ⚠ **실데이터로 검증하지 못했다** — 개발자에게 나무증권 계좌가 없어 키를 발급받을 수 없다(2026-11-09).
-//   요청 형식·필드는 명세 그대로이고, 응답 해석(적요 문구로 매수/매도·배당 판별, 금액이 세전/세후인지)은
-//   명세에 없는 부분이라 가정이다. 가정한 곳마다 "⚠ 가정"으로 표시해 두었다(nhMappers.ts).
+// ⚠ **응답 행 해석은 실데이터로 검증하지 못했다** — 실키로 토큰 발급·인증과 모의투자 도메인 조회가 통하는 것은 확인했지만
+//   (2026-11-09), 실제 거래·배당이 담긴 응답으로 행을 대조해 보지는 못했다. 요청 형식·필드는 명세 그대로이고,
+//   응답 해석(적요 문구로 매수/매도·배당 판별, 금액이 세전/세후인지)은 명세에 없는 부분이라 가정이다.
+//   가정한 곳마다 "⚠ 가정"으로 표시해 두었다(nhMappers.ts).
 //
 // 규약(명세 「공통 규약」):
 // - REST는 전부 `POST` + JSON `{ "Input_0": {...} }`, 응답은 `Output_0`/`Output_1` + `rsp_cd`/`rsp_msg`.
@@ -37,11 +38,16 @@ const CONTINUE_CODES = new Set(['00165', '00218', 'XA109']);
 /** 연속조회 상한 — 닿으면 **던진다**(조용히 끊으면 배당 동기화가 잘린 목록으로 기존 기록을 지운다, 2026-11-17 SDK 대조).
  *  SDK는 기본 무제한이다. 100건 안팎 페이지로 2000년부터 받는 거래내역도 넉넉히 들어가게 잡았다. */
 let MAX_PAGES = 200;
-/** 테스트 전용 — 상한에 닿는 경우를 200번 호출 없이 확인한다. */
+/**
+ * Test-only: overrides the NH continuation page cap (default 200) so tests can hit it without 200 calls. Not part of the public contract and
+ * outside semver.
+ *
+ * 테스트 전용 — 상한에 닿는 경우를 200번 호출 없이 확인한다.
+ */
 export function setNhMaxPagesForTest(n: number): void {
   MAX_PAGES = n;
 }
-/** 요청 하나의 제한 시간 — SDK는 10초. 응답이 없으면 같은 키로 기다리는 화면(withCache 공유)이 전부 멈춘다. */
+/** 요청 하나의 제한 시간 — SDK는 10초. 응답이 없으면 같은 키로 기다리는 호출(withCache 공유)이 전부 멈춘다. */
 const REQUEST_TIMEOUT_MS = 15_000;
 
 // ── 공식 명세에서 생성한 요청·응답 모양(nhSpec.gen.ts, `npm run spec:types`) ─────────────────────
@@ -67,6 +73,12 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Returns true when NH credentials are stored (synchronous existence check). It does not validate the keys or issue a token; each token
+ * issuance makes NH send the account holder a security alert.
+ *
+ * NH투자증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isNhConfigured(): boolean {
   return brokerDeps().credentials.has('nh');
 }
@@ -217,6 +229,7 @@ export async function nhPost<P extends NhPath>(
         });
         text = await res.text();
       } catch (err) {
+        if (isFetchTimeoutError(err)) throw err; // 시간 초과는 그대로 — 쓰는 쪽이 isFetchTimeoutError로 가른다
         throw new NhApiError(`NH투자증권 API 연결 오류: ${path} (${(err as Error).message})`, 0, '');
       }
 
@@ -290,6 +303,11 @@ export function rowsOf(body: NhBody, key: 'Output_0' | 'Output_1'): Record<strin
 const compact = (date: string) => date.replace(/-/g, '');
 
 // ── 계좌 ───────────────────────────────────────────────────────────────────────
+/**
+ * An NH account linked to the app key: `accountNo` (account number) and `type` (`01` regular, `02` order agent, `03` paper trading).
+ *
+ * 앱키에 연결된 NH 계좌 — 계좌번호와 계좌구분.
+ */
 export interface NhAccount {
   accountNo: string;
   /** 01 운영(일반) · 02 운영(주문대리인) · 03 모의투자. */
@@ -298,8 +316,13 @@ export interface NhAccount {
 
 export const isPaperType = (type: string) => type === '03';
 
-/** 계좌 목록(`/n2/acctinfo`) — 앱키에 연결된 실전(01 일반·02 주문대리인)과 모의투자(03) 계좌가 섞여 온다.
- *  기본은 실전만. `includePaper`면 모의투자도(보유·매매 화면의 계좌 선택용). 알 수 없는 구분은 버린다. */
+/**
+ * Lists NH accounts linked to the app key (`/n2/acctinfo`). Real accounts only by default; pass `includePaper` to include paper-trading (`03`)
+ * accounts. Unknown account types are dropped with a warning. Cached for 10 minutes.
+ *
+ * 계좌 목록(`/n2/acctinfo`) — 앱키에 연결된 실전(01 일반·02 주문대리인)과 모의투자(03) 계좌가 섞여 온다.
+ *  기본은 실전만. `includePaper`면 모의투자도. 알 수 없는 구분은 버린다.
+ */
 export async function fetchNhAccounts(opts: FetchOpts = {}, includePaper = false): Promise<NhAccount[]> {
   const all = await withCache(
     'nh:accounts',
@@ -435,7 +458,12 @@ export function fetchNhOverseasTransactions(
   );
 }
 
-/** 입출금내역(`/common/inquiry/v1/depositWithdrawal`, HTS 8207) — 전체(01). 입금 기준 투자원금 카드용. */
+/**
+ * Returns all deposit and withdrawal rows (type 01) of an account from `from` to `to` (YYYY-MM-DD) via
+ * `/common/inquiry/v1/depositWithdrawal` (HTS 8207) — source data for deposit-based invested-principal calculations. Cached 1 hour; throws at the page cap.
+ *
+ * 입출금내역(`/common/inquiry/v1/depositWithdrawal`, HTS 8207) — 전체(01). 입금 기준 투자원금 계산의 원천 데이터.
+ */
 export function fetchNhDepositWithdrawals(
   accountNo: string,
   from: string,
@@ -454,7 +482,12 @@ export function fetchNhDepositWithdrawals(
 }
 
 // ── 공식 실현손익 ──────────────────────────────────────────────────────────────
-/** 국내 종목별실현손익현황(`/krstock/inquiry/v1/tradingPnl`, HTS 8229) — 기간 합계를 **종목별 한 줄**로 준다. */
+/**
+ * Fetches NH's official domestic realized P&L by stock (`/krstock/inquiry/v1/tradingPnl`) for `accountNo` between `from` and `to`
+ * (YYYY-MM-DD): one row per stock with the period total, in KRW. Pages until done; throws at the page cap.
+ *
+ * 국내 종목별실현손익현황(`/krstock/inquiry/v1/tradingPnl`, HTS 8229) — 기간 합계를 **종목별 한 줄**로 준다.
+ */
 export async function fetchNhDomesticTradingPnl(
   accountNo: string,
   from: string,

@@ -5,10 +5,16 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { AsyncKeyValueStore } from '../config';
 import { assertPlainFileName, readFileOrNull, removeFile, writeFileAtomic } from './fsUtil';
 
+/**
+ * Options for `createEncryptedFileStore`: the folder for token files and the 32-byte AES-256-GCM key.
+ *
+ * `createEncryptedFileStore` 옵션 — 토큰 파일 폴더와 32바이트 AES-256-GCM 키.
+ */
 export interface EncryptedFileStoreOptions {
-  /** 토큰 파일을 둘 폴더(없으면 0700으로 만든다). */
+  /** Folder for the token files (created with mode 0700 if missing). / 토큰 파일을 둘 폴더(없으면 0700으로 만든다). */
   dir: string;
-  /** 32바이트 키 — Buffer 또는 base64 문자열. 토큰 파일 옆에 두지 말 것(환경변수·비밀 관리 서비스). */
+  /** 32-byte key as a Buffer or base64 string. Keep it away from the token files (env var, secret manager).
+   *  32바이트 키 — Buffer 또는 base64 문자열. 토큰 파일 옆에 두지 말 것(환경변수·비밀 관리 서비스). */
   key: Buffer | string;
 }
 
@@ -51,7 +57,15 @@ function decrypt(key: Buffer, text: string): unknown {
   return JSON.parse(plain.toString('utf8'));
 }
 
-/** 암호화 파일 저장소를 만든다 — 돌려준 함수를 `BrokerDeps.secretStore`로 넣는다. */
+/**
+ * Creates an encrypted file store (AES-256-GCM, random IV per file, auth tag rejects tampering) and returns a function
+ * to pass as `BrokerDeps.secretStore`. Files are written atomically with mode 0600. A file that cannot be decrypted
+ * (key changed or file corrupt) reads as `null`, so the token is simply re-issued.
+ *
+ * 암호화 파일 저장소를 만든다 — 돌려준 함수를 `BrokerDeps.secretStore`로 넣는다.
+ *
+ * @throws {TypeError} when `key` is not 32 bytes (Buffer or base64), or later when a file name contains a path.
+ */
 export function createEncryptedFileStore(opts: EncryptedFileStoreOptions): <T extends object>(fileName: string) => AsyncKeyValueStore<T> {
   const key = toKey(opts?.key);
   const dir = opts.dir;

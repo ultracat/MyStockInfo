@@ -14,11 +14,11 @@
 // - 속도: TR별 `transactionPerSec`(t0424 2, C계열 1) — TR마다 리미터.
 import { RateLimiter } from '../rateLimiter';
 import { redactText } from '../util/logRedact';
-import { fetchWithTimeout } from '../util/fetchWithTimeout';
+import { fetchWithTimeout, isFetchTimeoutError } from '../util/fetchWithTimeout';
 import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import { noteResponse } from '../responseShape';
 import type { FetchOpts } from '../types';
-import { compactDate, createXingTokenCache, xStr, yearWindows } from '../xingFamily';
+import { classifyXingFailure, compactDate, createXingTokenCache, xStr, yearWindows } from '../xingFamily';
 import { kstToday } from '../util/kstDate';
 import { brokerDeps } from '../config';
 import type { LsRequests, LsResponses } from './lsSpec.gen';
@@ -49,6 +49,11 @@ export class LsApiError extends Error {
   }
 }
 
+/**
+ * Returns true when LS Securities credentials are stored (synchronous existence check). It does not validate the keys or issue a token.
+ *
+ * LS증권 자격증명이 저장돼 있는지만 본다(키 검증·토큰 발급 없음).
+ */
 export function isLsConfigured(): boolean {
   return brokerDeps().credentials.has('ls');
 }
@@ -85,23 +90,26 @@ export async function lsPost<T extends LsTr>(tr: T, input: LsRequests[T], cont?:
         });
         text = await res.text();
       } catch (err) {
+        if (isFetchTimeoutError(err)) throw err; // 시간 초과는 그대로 — 쓰는 쪽이 isFetchTimeoutError로 가른다
         throw new LsApiError(`LS증권 API 연결 오류: ${tr} (${(err as Error).message})`, 0, '');
-      }
-      if (res.status === 401 && stale === undefined) {
-        stale = token;
-        continue;
-      }
-      if (res.status === 429 && attempt < 3) {
-        await sleep(2 ** attempt * 1000);
-        continue;
       }
       let body: Record<string, unknown> = {};
       try {
         body = JSON.parse(text);
       } catch {
-        if (res.ok) throw new LsApiError(`LS증권 API 응답 해석 실패: ${tr}`, res.status, text);
+        if (res.ok) throw new LsApiError(`LS증권 API 응답 해석 실패: ${tr}`, 502, text);
       }
       const code = xStr(body.rsp_cd);
+      // 재발급·재시도 판정은 DB와 같은 게이트웨이 코드(IGW…)까지 본다 — xingFamily.classifyXingFailure. ⚠ LS 실키 미검증.
+      const failure = classifyXingFailure(res.status, code, text);
+      if (failure === 'staleToken' && stale === undefined) {
+        stale = token;
+        continue;
+      }
+      if (failure === 'rateLimited' && attempt < 3) {
+        await sleep(2 ** attempt * 1000 + Math.random() * 250);
+        continue;
+      }
       if (!res.ok || (code && !code.startsWith('0'))) {
         const msg = redactText(xStr(body.rsp_msg), 120);
         throw new LsApiError(`LS증권 API 오류 ${tr}${code ? ` (${code})` : ` (HTTP ${res.status})`}${msg ? `: ${msg}` : ''}`, res.ok ? 502 : res.status, text);
@@ -112,7 +120,10 @@ export async function lsPost<T extends LsTr>(tr: T, input: LsRequests[T], cont?:
   });
 }
 
-/** C계열 연속조회 — 응답 헤더 `tr_cont=Y`인 동안 `tr_cont_key`로 다음 페이지. 같은 키로 되돌아오면 멈추고, 상한에서는 던진다. */
+/**
+ * C계열 연속조회 — 응답 헤더 `tr_cont=Y`인 동안 `tr_cont_key`로 다음 페이지. 같은 키로 되돌아오면 멈추고(공통 규칙), 상한에서는 던진다.
+ * "다음 있음"(Y)인데 키가 비어 있으면 다음 페이지를 부를 방법이 없다 — 잘린 목록을 돌려주지 않고 던진다.
+ */
 export async function lsPostAll<T extends LsTr>(tr: T, input: LsRequests[T]): Promise<LsResponses[T][]> {
   const pages: LsResponses[T][] = [];
   const seen = new Set<string>();
@@ -120,7 +131,9 @@ export async function lsPostAll<T extends LsTr>(tr: T, input: LsRequests[T]): Pr
   for (let i = 0; i < MAX_PAGES; i++) {
     const page = await lsPost(tr, input, cont);
     pages.push(page.body);
-    if (page.trCont.toUpperCase() !== 'Y' || !page.trContKey || seen.has(page.trContKey)) return pages;
+    if (page.trCont.toUpperCase() !== 'Y') return pages;
+    if (!page.trContKey) throw new LsApiError(`LS증권 연속조회 응답이 다음 페이지가 있다면서(tr_cont=Y) 키(tr_cont_key)를 주지 않았습니다: ${tr}`, 502, '');
+    if (seen.has(page.trContKey)) return pages;
     seen.add(page.trContKey);
     cont = { key: page.trContKey };
   }
@@ -177,16 +190,23 @@ export function fetchLsDomesticBalance(opts: FetchOpts = {}) {
   );
 }
 
-/** 해외주식 종합잔고평가(COSOQ00201) — OutBlock3 통화별(외화예수금 `FcurrDps`), OutBlock4 종목. 기준일은 오늘(KST). */
+/**
+ * 해외주식 종합잔고평가(COSOQ00201) — OutBlock3 통화별(외화예수금 `FcurrDps`), OutBlock4 종목. 기준일은 오늘(KST).
+ * 명세가 TR별로 연속조회 여부를 적지 않지만 C계열 공통 헤더(`tr_cont`·`tr_cont_key`)가 있어 다른 C계열처럼 끝까지 받는다(종목이 많으면
+ * 한 페이지로 잘려 올 수 있다). 종목은 페이지마다 합치고, 통화별 줄은 페이지마다 되풀이될 수 있어 통화마다 처음 것 하나만 둔다.
+ */
 export function fetchLsOverseasBalance(opts: FetchOpts = {}) {
   return withCache(
     'ls:overseas-balance',
     PORTFOLIO_TTL_MS,
     async () => {
-      const { body } = await lsPost('COSOQ00201', {
+      const pages = await lsPostAll('COSOQ00201', {
         COSOQ00201InBlock1: { RecCnt: 1, BaseDt: compactDate(kstToday()), CrcyCode: 'ALL', AstkBalTpCode: '00' },
       });
-      return { currencies: rowsOf(body.COSOQ00201OutBlock3), items: rowsOf(body.COSOQ00201OutBlock4) };
+      const currencies = pages
+        .flatMap((p) => rowsOf(p.COSOQ00201OutBlock3))
+        .filter((c, i, all) => all.findIndex((x) => xStr(x.CrcyCode) === xStr(c.CrcyCode)) === i);
+      return { currencies, items: pages.flatMap((p) => rowsOf(p.COSOQ00201OutBlock4)) };
     },
     opts
   );

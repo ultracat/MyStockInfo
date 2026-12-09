@@ -126,7 +126,9 @@ function parseImportRowShape(body: unknown): { input: ImportRowShape } | { error
 // 필수지만 현재가는 부가 정보라 없다고 가져오기 자체를 막을 이유가 없다.
 // 가져오기는 "덮어쓰기"다 — replaceHoldingsFromImport 참고: CSV에 등장한
 // (broker,accountId)마다 기존 저장 행을 전부 지우고 이번 CSV로 교체한다.
-// 같은 CSV를 여러 번 가져와도 계속 누적되지 않는다.
+// 같은 CSV를 여러 번 가져와도 계속 누적되지 않는다. 단 실패한 행의 종목은 기존
+// 저장 행을 남긴다(failedKeys) — 이번에 못 읽은 종목이 교체에 휩쓸려 지워지지 않게.
+// 단 같은 종목의 다른 행이 이번에 성공했으면 남기지 않는다(이중 집계 방지).
 //
 // google/sheetsSync.ts도 Sheets에서 읽은 행을 이 함수에 그대로 넘겨 재사용한다
 // (검증/자동조회 로직을 두 곳에 중복시키지 않기 위해 라우트 핸들러에서 분리) —
@@ -146,6 +148,20 @@ export async function importHoldingsRecords(
   const failed: Array<{ row: number; error: string }> = shapeResults
     .filter((r): r is { row: number; error: string } => 'error' in r)
     .map(({ row, error }) => ({ row, error }));
+  // 실패한 행이 가리키는 종목 — CSV 부분 병합에서 그 종목의 기존 행을 지우지 않게 모은다.
+  // 형식 오류 행도 broker·accountId·symbol 문자열만 읽히면 포함한다.
+  const failedKeys: Array<{ broker: string; accountId: string; symbol: string }> = [];
+  shapeResults.forEach((r, i) => {
+    if (!('error' in r)) return;
+    const { broker, accountId, symbol, market } = (records[i] ?? {}) as Record<string, unknown>;
+    if (typeof broker === 'string' && typeof accountId === 'string' && typeof symbol === 'string' && symbol) {
+      failedKeys.push({
+        broker,
+        accountId,
+        symbol: normalizeSymbol(symbol, typeof market === 'string' ? market : null),
+      });
+    }
+  });
 
   const uniqueSymbols = Array.from(new Set(validRows.map((r) => r.input.symbol)));
   const [{ namesBySymbol, unresolved }, { pricesBySymbol }] = await Promise.all([
@@ -158,6 +174,7 @@ export async function importHoldingsRecords(
     const key = input.symbol.toUpperCase();
     const name = namesBySymbol[key];
     if (!name) {
+      failedKeys.push({ broker: input.broker, accountId: input.accountId, symbol: input.symbol });
       failed.push({
         row,
         error:
@@ -207,7 +224,12 @@ export async function importHoldingsRecords(
     return { added: toUpsert.length, failed, skipped };
   }
 
-  replaceHoldingsFromImport(toUpsert);
+  // 이번 가져오기에서 성공한 행이 하나라도 있는 종목은 남기지 않는다 — 한 종목이 여러
+  // 행(IRP 개인·회사 부담분 등)으로 나뉘어 일부만 실패하면, 기존 행을 남기고 새 행까지
+  // 더해 같은 종목이 이중으로 잡힌다. 그 종목은 성공한 새 행으로 교체되고 실패 행은 failed로 알린다.
+  const importedKeys = new Set(toUpsert.map((h) => `${h.broker}:${h.accountId}:${h.symbol.toUpperCase()}`));
+  const keep = failedKeys.filter((k) => !importedKeys.has(`${k.broker}:${k.accountId}:${k.symbol.toUpperCase()}`));
+  replaceHoldingsFromImport(toUpsert, keep);
   return { added: toUpsert.length, failed, skipped };
 }
 

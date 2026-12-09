@@ -1,7 +1,7 @@
 import { resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { TossApiError, fetchTossTransactions } from '../src/toss/tossClient';
+import { TossApiError, fetchTossIndicatorDailyCandles, fetchTossOrders, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockWarnings, fetchTossTransactions } from '../src/toss/tossClient';
 import { tossAdapter } from '../src/toss/tossAdapter';
 import { invalidateBrokerTokens } from '../src/tokenManager';
 
@@ -195,7 +195,57 @@ test('토스 거래내역(배당·입출금 원천): 종류 필터·커서 페�
 });
 
 test('토스 토큰 응답에 access_token이 없으면 TossApiError로 멈춘다(undefined 토큰을 캐시하지 않음)', async () => {
-  invalidateBrokerTokens('toss'); // 앞 테스트가 받아 둔 메모리 토큰을 버린다
+  await invalidateBrokerTokens('toss'); // 앞 테스트가 받아 둔 메모리 토큰을 버린다
   handlers['/oauth2/token'] = () => ({ body: { token_type: 'Bearer' } });
   await assert.rejects(tossAdapter.listAccounts({ forceRefresh: true }), (err: unknown) => err instanceof TossApiError && /access_token/.test(err.message));
+});
+
+test('토스 주문 내역: 커서가 반복되면 잘린 목록 대신 던진다', async () => {
+  handlers['/api/v1/orders'] = () => ({ body: { result: { orders: [], nextCursor: 'SAME', hasNext: true } } });
+  await assert.rejects(fetchTossOrders(1, '2026-01-01', '2026-01-31', { forceRefresh: true }), /끝까지 받지 못했습니다/);
+});
+
+test('토스 시장 정보(유의사항·지표 일봉·섹터): 응답 모양이 다르면 빈 배열로 캐시하지 않고 던진다, 진짜 빈 배열은 []', async () => {
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    handlers['/api/v1/stocks/AAA/warnings'] = () => ({ body: { result: { unexpected: true } } });
+    await assert.rejects(fetchTossStockWarnings('AAA'), /응답 형식이 예상과 다릅니다/);
+    handlers['/api/v1/stocks/AAA/warnings'] = () => ({ body: { result: [] } });
+    assert.deepEqual(await fetchTossStockWarnings('AAA'), [], '앞의 실패를 캐시하지 않았다');
+
+    handlers['/api/v1/market-indicators/KOSPI/candles'] = () => ({ body: { result: { unexpected: true } } });
+    await assert.rejects(fetchTossIndicatorDailyCandles('KOSPI', 1), /응답 형식이 예상과 다릅니다/);
+    handlers['/api/v1/market-indicators/KOSPI/candles'] = () => ({ body: { result: { candles: [], nextBefore: null } } });
+    assert.deepEqual(await fetchTossIndicatorDailyCandles('KOSPI', 1), []);
+
+    handlers['/api/v1/sectors'] = () => ({ body: { result: { unexpected: true } } });
+    await assert.rejects(fetchTossSectors(), /응답 형식이 예상과 다릅니다/);
+    handlers['/api/v1/sectors'] = () => ({ body: { result: { sectors: [] } } });
+    assert.deepEqual(await fetchTossSectors(), []);
+
+    handlers['/api/v1/sectors/S1/stocks'] = () => ({ body: { result: {} } });
+    await assert.rejects(fetchTossSectorStocks('S1', 'KR'), /응답 형식이 예상과 다릅니다/);
+    handlers['/api/v1/sectors/S1/stocks'] = () => ({ body: { result: { stocks: [] } } });
+    assert.deepEqual(await fetchTossSectorStocks('S1', 'KR'), []);
+
+    handlers['/api/v1/sectors/S1/etfs'] = () => ({ body: { result: {} } });
+    await assert.rejects(fetchTossSectorEtfs('S1', 'KR'), /응답 형식이 예상과 다릅니다/);
+    handlers['/api/v1/sectors/S1/etfs'] = () => ({ body: { result: { etfs: [] } } });
+    assert.deepEqual(await fetchTossSectorEtfs('S1', 'KR'), []);
+  } finally {
+    console.error = quiet;
+  }
+});
+
+test('토스 거래내역·매매내역: 매번 새 커서로 200페이지 상한에 닿으면 잘린 목록 대신 던진다', async () => {
+  // 서버가 X-RateLimit-Limit을 크게 알려 주면 리미터가 그 속도로 간격을 맞춘다 — 200페이지를 몇 초 안에 돈다.
+  const fast = { 'X-RateLimit-Limit': '1000' };
+  handlers['/api/v1/transactions'] = (_c, nth) => ({ body: { result: { transactions: [], nextCursor: `C${nth}`, hasNext: true } }, headers: fast });
+  await assert.rejects(fetchTossTransactions(1, { types: ['DIVIDEND'] }), /끝까지 받지 못했습니다/);
+  assert.equal(pathCalls('/api/v1/transactions').length, 200);
+
+  handlers['/api/v1/orders'] = (_c, nth) => ({ body: { result: { orders: [], nextCursor: `C${nth}`, hasNext: true } }, headers: fast });
+  await assert.rejects(fetchTossOrders(1, '2026-01-01', '2026-01-31', { forceRefresh: true }), /끝까지 받지 못했습니다/);
+  assert.equal(pathCalls('/api/v1/orders').length, 200);
 });

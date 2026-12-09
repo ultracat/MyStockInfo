@@ -1,4 +1,4 @@
-// DB증권 어댑터 — 앱키가 **계좌 하나에 묶이고** API가 계좌번호를 알려주지 않아(dbClient.ts) 계좌는 설정에 적은 번호 하나다.
+// DB증권 어댑터 — 앱키가 **계좌 하나에 묶이고** API가 계좌번호를 알려주지 않아(dbClient.ts) 계좌는 자격증명에 적은 번호 하나다.
 // 해외 잔고·예수금은 국내와 독립(실패해도 국내는 보인다). ⚠ 실키 미검증 — dbClient.ts 머리 주석.
 import type { BrokerAccount, BrokerAdapter, FetchOpts, HoldingPosition, PortfolioOverview, TradeRecord } from '../types';
 import { krSymbol, mapLedgerTrades, xNum, xStr, ymdDash } from '../xingFamily';
@@ -73,9 +73,18 @@ export function mapDbUsPositions(rows: OverseasRow[]): HoldingPosition[] {
     });
 }
 
-/** 해외 매매내역(CAZCQ00200 건별) → 체결. 방향은 `AstkBnsTpCode`(1 매도·2 매수, 공식 예제 주석), 없으면 `BnsTpNm` 낱말. USD만. */
+/**
+ * 해외 매매내역(CAZCQ00200 건별) → 체결. 방향은 `AstkBnsTpCode`(1 매도·2 매수, 공식 예제 주석), 없으면 `BnsTpNm` 낱말. USD만.
+ * - id = `db-ovrs-<주문일>-<주문번호>-<결제일 SettDt>-q<체결수량>-p<체결단가>` — 체결 줄 **자신의 필드**로만 만든다(명세 Out에 체결 순번·체결일 필드가 없다).
+ *   응답 속 순서에 기대지 않으므로 조회 기간이나 줄 순서가 달라도 같은 체결은 같은 id라, id로 덮어쓰는(upsert) 쪽에서 체결을 잃거나 겹치지 않는다.
+ *   한 주문의 부분 체결은 수량·단가·결제일이 다르면 서로 다른 id. 그 필드까지 **모두 같은 줄**만 둘째부터 `-2`, `-3`…을 붙여 가른다
+ *   (그런 줄이 조회 기간 경계에 걸쳐 일부만 오면 번호가 달라질 수 있다 — 명세로는 더 가를 필드가 없다).
+ * - `executedAt`은 **주문일(`OrdDt`)** — 명세 Out에 체결일 필드가 없다(있는 날짜는 주문일·결제일 `SettDt` 등). 요청은 매매일 기준(BaseDdTpCode 1)
+ *   이지만, 여러 날에 걸친 주문이면 실제 체결일과 다를 수 있다.
+ */
 export function mapDbOverseasTrades(rows: OverseasTradeRow[]): TradeRecord[] {
   const out: TradeRecord[] = [];
+  const seen = new Map<string, number>();
   for (const r of rows) {
     const code = xStr(r.AstkBnsTpCode);
     const name = xStr(r.BnsTpNm);
@@ -84,13 +93,17 @@ export function mapDbOverseasTrades(rows: OverseasTradeRow[]): TradeRecord[] {
     const date = ymdDash(r.OrdDt);
     if (!side || quantity <= 0 || !date || xStr(r.CrcyCode).toUpperCase() !== 'USD') continue;
     const fee = xNum(r.AstkExecCmsn);
+    const price = xNum(r.AstkExecPrc);
+    const fillKey = `${xStr(r.OrdDt)}-${xStr(r.OrdNo)}-${xStr(r.SettDt)}-q${quantity}-p${price}`;
+    const dup = (seen.get(fillKey) ?? 0) + 1;
+    seen.set(fillKey, dup);
     out.push({
-      id: `db-ovrs-${xStr(r.OrdDt)}-${xStr(r.OrdNo)}`,
+      id: dup === 1 ? `db-ovrs-${fillKey}` : `db-ovrs-${fillKey}-${dup}`,
       symbol: xStr(r.SymCode) || xStr(r.AstkIsuNo).replace(/\.US$/i, ''),
       name: xStr(r.AstkHanglIsuNm) || null,
       side,
       quantity,
-      price: xNum(r.AstkExecPrc),
+      price,
       amount: xNum(r.AstkExecAmt),
       currency: 'USD',
       commission: fee > 0 ? fee : null,

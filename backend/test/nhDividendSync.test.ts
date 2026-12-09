@@ -138,3 +138,28 @@ test('연속조회 상한에 닿으면 조용히 끊지 않고 던진다 — 배
     setNhMaxPagesForTest(200);
   }
 });
+
+test('배당 동기화: 0건을 받은 계좌는 계좌별로 기존 기록을 남긴다(다른 계좌에 기록이 있어도)', async () => {
+  handlers['/common/inquiry/v1/totalTransaction'] = (call) => ({
+    body: {
+      Output_0:
+        call.input?.act_no === LIVE
+          ? [{ trd_dt: '20260415', iem_cd: 'A005930', iem_nm: '가짜전자', sps_cd_krl_anm: '배당금입금', cur_cd: 'KRW', trd_amt: 846, tax_sum: 154 }]
+          : [],
+    },
+  });
+  // 해외는 두 계좌 다 0건 → 주문대리인 계좌(AGENT)는 이번에 0건
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'dividends.json'),
+    JSON.stringify([
+      { id: 'agent-old', broker: 'nh', accountId: AGENT, symbol: 'AAPL', name: '애플', currency: 'USD', amount: 1, tax: 0, paidDate: '2025-01-01', memo: null },
+      { id: 'null-acct', broker: 'nh', accountId: null, symbol: 'MSFT', name: '마소', currency: 'USD', amount: 1, tax: 0, paidDate: '2025-01-01', memo: null },
+    ])
+  );
+
+  const r = await syncNhDividends();
+  assert.deepEqual([r.added, r.removed, r.total], [1, 0, 1]);
+  const ids = listDividends().map((d) => d.id);
+  assert.ok(ids.includes('agent-old'), '0건 계좌의 기존 기록은 남는다');
+  assert.ok(ids.includes('null-acct'), '계좌가 둘 이상이면 계좌 칸이 빈 기록은 어느 계좌 것인지 몰라 남긴다');
+});

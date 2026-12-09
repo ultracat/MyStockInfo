@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { getDataDir } from './paths';
+import { writeFileDurably } from './jsonStore';
 import { APP_VERSION } from './generated/appInfo';
 import { BackupPasswordError, MIN_BACKUP_PASSWORD_LENGTH, openSecrets, sealSecrets, type SealedSecrets } from './backupCrypto';
 import { clearCredential, getCredentialFields, listConfiguredBrokers, setCredentialFields } from './credentials';
@@ -36,7 +37,7 @@ export const SAFE_FILENAME_RE = /^[\w.-]+\.(json|sqlite)$/;
 // 이름 규칙(`<브로커>-token.json`)으로 고른다 — 새 브로커 토큰 파일도 이 이름이면 자동으로 빠진다.
 const ACCESS_TOKEN_FILE_RE = /^[a-z0-9]+-token\.json$/;
 const isAccessTokenFile = (name: string) => ACCESS_TOKEN_FILE_RE.test(name);
-const KEYCHAIN_FILES = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, GOOGLE_CLIENT_FILE]);
+export const KEYCHAIN_FILES: ReadonlySet<string> = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, GOOGLE_CLIENT_FILE]);
 const SECRETS_ENTRY = 'secrets.enc.json';
 
 interface SecretsPayload {
@@ -134,7 +135,7 @@ export async function createBackupZip(password?: string): Promise<{ buffer: Buff
 }
 
 /** 백업 zip을 데이터 폴더에 풀어 넣는다 — 기존 파일은 덮어쓴다. 비밀번호 확인을
- *  **파일을 쓰기 전에** 끝낸다(틀리면 아무것도 안 바뀜). 직접 `fs.writeFileSync`로 쓰고
+ *  **파일을 쓰기 전에** 끝낸다(틀리면 아무것도 안 바뀜). 원자적으로(writeFileDurably) 직접 쓰고
  *  열린 SQLite 핸들·토큰 메모리 캐시는 그대로라, 복원 뒤에는 앱을 다시 시작한다
  *  (routes/backup.ts — 패키징된 앱은 자동 재시작). */
 // 복원 입력 상한(2026-11-16 보안 재검토) — 백업 파일은 사용자가 고르지만, 조작된 파일 하나로 앱이 멈추거나
@@ -169,9 +170,20 @@ function isEncryptedEnvelopeFile(value: unknown): boolean {
   );
 }
 
-export async function restoreBackupZip(buf: Buffer, password?: string): Promise<RestoreResult> {
+export interface RestoreOptions {
+  /** 검사(zip 형식·크기·비밀번호 복호화)를 모두 통과하고 **쓰기 직전**에 한 번 부른다 — 라우트가 복원 직전 자동 백업을 여기서 만든다.
+   *  검사 전에 만들면 실패한 시도마다 자동 백업이 쌓인다. 쓸 것이 하나도 없으면 부르지 않는다. */
+  beforeWrite?: () => Promise<void>;
+}
+
+export async function restoreBackupZip(buf: Buffer, password?: string, options: RestoreOptions = {}): Promise<RestoreResult> {
   const dataDir = getDataDir();
-  const zip = new AdmZip(buf);
+  let zip: AdmZip;
+  try {
+    zip = new AdmZip(buf);
+  } catch {
+    throw new BackupRequestError('백업 파일(zip)을 열 수 없습니다. MyStock 백업 파일이 맞는지 확인해주세요.');
+  }
   const entries = zip.getEntries().filter((e) => !e.isDirectory);
   // 풀기 전에 선언된 크기로 먼저 거른다(압축 폭탄). 실제로 푼 크기는 아래에서 다시 본다.
   if (entries.length > MAX_RESTORE_ENTRIES) throw new BackupRequestError('백업 파일에 항목이 너무 많습니다. MyStock 백업 파일이 맞는지 확인해주세요.');
@@ -188,8 +200,16 @@ export async function restoreBackupZip(buf: Buffer, password?: string): Promise<
         '이 백업에는 비밀번호로 암호화한 API 키가 들어 있습니다. 백업할 때 정한 비밀번호를 입력해주세요.'
       );
     }
-    const sealed = JSON.parse(secretsEntry.getData().toString('utf-8')) as SealedSecrets;
-    payload = parseSecretsPayload(await openSecrets(sealed, password));
+    let opened: string;
+    try {
+      const sealed = JSON.parse(secretsEntry.getData().toString('utf-8')) as SealedSecrets;
+      opened = await openSecrets(sealed, password);
+    } catch (err) {
+      if (err instanceof BackupPasswordError) throw err;
+      // 형식 오류(깨진 JSON·지원하지 않는 버전·범위를 벗어난 KDF 파라미터)는 사용자 입력 문제라 400.
+      throw new BackupRequestError((err as Error).message);
+    }
+    payload = parseSecretsPayload(opened);
   }
 
   const restored: string[] = [];
@@ -212,14 +232,19 @@ export async function restoreBackupZip(buf: Buffer, password?: string): Promise<
     }
     toWrite.push({ name, data });
   }
+  // 비밀 정보는 키체인을 쓸 수 있을 때만 복원한다 — 못 쓰면 쓸 것이 데이터 파일뿐이다.
+  const secretsWritable = payload !== null && (await getSecureStorageState()).kind !== 'unavailable';
   // 검사를 모두 통과한 뒤에 쓴다 — 중간에 형식이 틀린 항목이 있어도 일부만 덮어쓰지 않게.
+  // 실제로 쓸 것이 없으면 beforeWrite(복원 직전 자동 백업)도 부르지 않는다.
+  if (toWrite.length > 0 || secretsWritable) await options.beforeWrite?.();
+  // JsonStore와 같은 원자적 쓰기(임시 파일 + fsync + rename, 0600) — 쓰는 도중 꺼져도 반쯤 쓴 파일이 남지 않게.
   for (const { name, data } of toWrite) {
-    fs.writeFileSync(path.join(dataDir, name), data, { mode: 0o600 });
+    writeFileDurably(path.join(dataDir, name), data);
     restored.push(name);
   }
 
   if (!payload) return { restored, skipped, secrets: 'not-in-backup' };
-  if ((await getSecureStorageState()).kind === 'unavailable') return { restored, skipped, secrets: 'keyring-unavailable' };
+  if (!secretsWritable) return { restored, skipped, secrets: 'keyring-unavailable' };
 
   // 백업의 비밀 정보가 기준이다 — 백업에 없는 브로커 키는 지운다.
   for (const broker of listConfiguredBrokers()) {

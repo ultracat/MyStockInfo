@@ -5,6 +5,11 @@ import { PORTFOLIO_TTL_MS, withCache } from '../responseCache';
 import type { FetchOpts } from '../types';
 import type { components } from './tossSpec.gen';
 import { RawTossHoldingsOverviewResponse, TossAccountsResponse, TossHoldingsOverviewResponse, parseHoldingsItem, parsePrice, toNum, tossFetch } from './tossCore';
+/**
+ * Returns whether Toss credentials are stored (existence check only — nothing is decrypted). Synchronous.
+ *
+ * 토스증권 자격증명이 저장돼 있는지(있는지만 보고 복호화하지 않는다).
+ */
 export function isTossConfigured(): boolean {
   // Existence check only — decrypting (credentials.get) isn't needed
   // just to answer "is this set up", and doing it here meant every

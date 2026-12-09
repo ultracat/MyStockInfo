@@ -49,7 +49,14 @@ Only those among the 93 confirmed in practice to be callable without an account 
   Because it is an account ledger, rows such as deposits, withdrawals and interest can be mixed in, so **only rows whose `smry_nm` contains "매수"/"매도" and that have a stock code (`stnd_is_cd`)**
   count as trades. Zero fees or taxes are returned as `null`.
   The continuation key `nxt_key` (input/output) is in the spec, but continuation isn't implemented (with 0 rows it couldn't be confirmed) — a single page is fetched, and **if the response
-  has an `nxt_key`, it throws `KbApiError` instead of returning a truncated list** (query a shorter period). `check:kb` also warns (WARN) if an `nxt_key` arrives.
+  has an `nxt_key`, it throws `KbHasMorePagesError` instead of returning a truncated list** (a publicly exported subclass of `KbApiError` carrying `from`/`to` — the consumer splits the period and calls again).
+  `check:kb` also warns (WARN) if an `nxt_key` arrives.
+
+## Responses without a result (`dataBody`)
+
+`kbPost` throws `KbApiError` when an HTTP 200 response has no `dataBody` (treated as an error envelope). It used to fall through `?? []` and read as "0 holdings, 0 trades",
+which could make the consumer delete existing records. Successful responses always carry `dataBody` (recorded 2026-11-17). The success value of `dataHeader.resultCode` isn't in the
+official material, so it isn't used as a check — the message carries the result code and text, masked with `redactText`.
 
 ## Account TRs dropped from the public spec (2026-09-14)
 

@@ -4,7 +4,7 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
-## 0.1.0 — 2026-12-08
+## 0.1.0 — 2026-12-09
 
 First public release.
 

@@ -7,6 +7,8 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Next version (unreleased)
 
+- **Basis of dividend amounts shown**: cards that include dividends on the Dashboard, Returns by Stock and Holdings now carry a **Cumulative**/**year N** badge and a scope line ("based on accounts you hold now", "per stock · all accounts, incl. sold stocks"), so it's clear why the dividend amounts differ between screens.
+  The Dashboard's "Total P&L (including dividends)" card now shows the dividend amount it adds (before, it was only in a mouse tooltip that didn't appear in the app). "Total dividends for year N" is renamed "Dividends received this year".
 - **KB Securities trade sync**: when the trades in the period span more than one page, they're fetched again month by month (and day by day for a month that still does) — if a single day still spans more than one page, it shows an error instead of saving a truncated list. A response without a body is treated as an error instead of an empty list.
 - **Korea Investment & Securities domestic balance**: when holdings don't all come back at once, the rest is fetched to the end via continuation queries (before, only the first batch could show up).
 - **Kiwoom US balance**: if only the US balance lookup fails, that market's previous records are kept (same as other brokerages).

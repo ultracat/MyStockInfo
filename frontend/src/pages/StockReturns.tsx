@@ -8,6 +8,8 @@ import { useStockLinkResolver } from '../components/StockNameLink';
 import StockCell from '../components/StockCell';
 import { formatKrwValue, formatRatePct, formatSignedKrw, qtyFmt } from '../format';
 import Hint from '../components/Hint';
+import { TileLabel, TileScope } from '../components/TileBasis';
+import { STOCK_RETURNS_DIVIDEND_HELP, stockReturnsDividendScope } from '../calc/dividendBasis';
 import SortButton, { ariaSort } from '../components/SortButton';
 import { sortStockReturnRows, type StockReturnSortKey, type SymbolRow } from '../calc/stockReturns';
 
@@ -309,18 +311,20 @@ export default function StockReturns() {
               </div>
             </div>
             <div className="stat-tile">
-              <div className="label">총 누적배당금</div>
+              <TileLabel badge="누적">총 누적배당금</TileLabel>
               <div className="value">
                 {formatKrwValue(totals.dividendKrw)}
                 <span style={{ fontSize: 13 }}> ({formatRatePct(totalDividendRate, false)})</span>
               </div>
+              <TileScope text={stockReturnsDividendScope(includeSoldOut)} />
             </div>
             <div className="stat-tile">
-              <div className="label">총 수익(평가손익 + 배당)</div>
+              <TileLabel badge="누적">총 수익(평가손익 + 배당)</TileLabel>
               <div className={`value ${toneOf(totalReturn)}`}>
                 {formatSignedKrw(totalReturn)}
                 <span style={{ fontSize: 13 }}> ({formatRatePct(totalReturnRate)})</span>
               </div>
+              <TileScope text="대시보드와 기준이 다름" help={STOCK_RETURNS_DIVIDEND_HELP} />
             </div>
           </div>
 

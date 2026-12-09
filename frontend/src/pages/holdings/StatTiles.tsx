@@ -1,4 +1,5 @@
 import { formatKrw, usdFmt } from '../../format';
+import { TileLabel } from '../../components/TileBasis';
 
 const SMALL_LINE = { fontSize: 12, fontWeight: 400 as const, color: 'var(--text-muted)', marginTop: 2 };
 
@@ -19,8 +20,11 @@ export function AmountTile({
   fxRate,
   signed = false,
   note,
+  badge,
 }: {
   label: string;
+  /** 제목 오른쪽 기간 배지(예: `누적`) — components/TileBasis.tsx. */
+  badge?: string;
   /** null이면 "아직 데이터가 없다"는 뜻(예: 예수금을 한 번도 입력/조회 못한
    *  CSV 전용 계좌) — 0원과 구분해 "정보 없음"으로 보여준다. */
   krwAmount: number | null;
@@ -32,6 +36,7 @@ export function AmountTile({
   note?: string;
 }) {
   const noteLine = note ? <div style={SMALL_LINE}>{note}</div> : null;
+  const labelEl = badge ? <TileLabel badge={badge}>{label}</TileLabel> : <div className="label">{label}</div>;
   const sign = (v: number) => (signed && v >= 0 ? '+' : '');
   const fmt = (v: number) => `${sign(v)}${formatKrw(v)}`;
   const tone = (v: number) => (signed ? (v >= 0 ? 'text-good' : 'text-critical') : '');
@@ -39,7 +44,7 @@ export function AmountTile({
   if (!hasUsd) {
     return (
       <div className="stat-tile">
-        <div className="label">{label}</div>
+        {labelEl}
         {krwAmount === null ? (
           <div className="value" style={{ color: 'var(--text-muted)' }}>
             정보 없음
@@ -56,7 +61,7 @@ export function AmountTile({
   const totalKrw = (krwAmount ?? 0) + (fxRate ? usd * fxRate : 0);
   return (
     <div className="stat-tile">
-      <div className="label">{label}</div>
+      {labelEl}
       {/* 0인 통화 줄은 뺀다 — 달러만 있는 계좌에 "+0원" 줄이 붙어 같은 값이 두 번 보였다(2026-11-18). */}
       {(krwAmount ?? 0) !== 0 && <div style={SMALL_LINE}>{fmt(krwAmount ?? 0)}</div>}
       {usd !== 0 && (

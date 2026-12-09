@@ -7,6 +7,7 @@
 ### 2026-11-18 화면 UX 정리 — 새 화면·카드를 만들 때 이것부터 쓴다
 - **설명 문단은 `components/Hint.tsx`**(한 줄 + "자세히", 인쇄 땐 전부) — `<p style={{color:muted,fontSize:13}}>` 긴 문단을 새로 쓰지 말 것. 화면 맨 위 단독 안내는 `<Hint card>`.
 - **CSV·Google Sheets 같은 버튼 묶음은 `components/ActionMenu.tsx`**(`<details>` 메뉴, 버튼을 누르면 닫힘, 바깥 클릭·Esc). 결과 문구는 메뉴 **밖**에(닫히면 안 보임).
+- **요약 타일의 기간·범위 표시는 `components/TileBasis.tsx`**(2026-12-09) — 제목 오른쪽 배지(`누적`·`N년`, 상태색 금지)와 값 아래 범위 한 줄(+ⓘ `help-tip`, 오른쪽 끝 타일도 넘치지 않게 `name-tip-below-end`). 같은 이름의 금액이 화면마다 기준이 다르면 이걸로 드러낸다.
   패널은 `position:absolute`라 줌 포털 불필요. 줄 왼쪽에 놓이면 `align="left"`.
 - **표 열 정렬은 `components/SortButton.tsx`**(2026-11-20 — 보유 종목·종목별 수익). 금액 열은 처음 ▼, 글자 열(`text`)은 ▲(가나다), 비활성 열은 흐린 ↕.
   금액·비율이 한 칸인 열은 `small` 버튼을 제목 아래에 하나 더(손익률 등 — 칸 모양과 같은 위/아래). `<th aria-sort={ariaSort(...)}>`를 같이 단다.

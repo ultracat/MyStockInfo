@@ -266,6 +266,7 @@ export default function Dashboard() {
             />
             <AmountTile
               label="총 손익금액 (배당 포함)"
+              badge="누적"
               krwAmount={portfolio.totalProfitLossKrw + dividendTotals.krw}
               usdAmount={(portfolio.totalProfitLossUsd ?? 0) + dividendTotals.usd}
               hasUsd={hasUsdHoldings}

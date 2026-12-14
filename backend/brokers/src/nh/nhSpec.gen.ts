@@ -885,11 +885,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/x-www-form-urlencoded": Record<string, never>;
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -897,7 +893,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        access_token: string;
+                        access_token?: string;
+                        /** Format: int64 */
                         expires_in?: number;
                         scope?: string;
                         token_type?: string;

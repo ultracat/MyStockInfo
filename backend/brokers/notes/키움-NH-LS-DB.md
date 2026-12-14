@@ -57,7 +57,8 @@
 
 **⚠ 실데이터 미검증(행 해석)** — 실키로 인증·계좌 목록·모든 조회 엔드포인트(실전·모의투자)가 정상 응답하는 것까지
 확인했지만(2026-11-09) 연동 계좌에 보유·거래·입출금 기록이 없었다. 거래가 생기면 `npm run check:nh`로 다시 확인한다.
-명세 정본: 포털 `llms-full.txt` + `www.nhplug.com/openapi-docs/{common,krstock,gbstock}/openapi.json`(2026-11-06), 공식 SDK
+명세 정본: 포털 `llms-full.txt` + 자산군별 `www.nhplug.com/openapi-docs/{common,krstock,gbstock}/llms-full.txt`·`README.md`(2026-12-03 개정 —
+그전의 자산군별 `openapi.json`은 이때 사라졌고, 명세 감시는 Markdown을 읽는다. 쓰는 API의 필드는 그대로였다), 공식 SDK
 `github.com/PLUG-OpenAPI/nhplug-sdk`(`nhplug/client.py`·`auth.py`). 필드명은 전부 거기서.
 
 - **규약**: 전부 `POST` + `{"Input_0": {...}}`, 응답 `Output_0`/`Output_1`(객체일 수도 배열일 수도, 0건이면 블록이 없다 —

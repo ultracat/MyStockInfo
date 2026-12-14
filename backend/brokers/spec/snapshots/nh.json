@@ -4,7 +4,7 @@
   },
   "info": {
     "title": "NH Investment & Securities Open API (used by korea-broker-api)",
-    "version": "{\"common\":\"v1\",\"krstock\":\"v1\",\"gbstock\":\"v1\"}"
+    "version": "{\"common\":\"b0c02c6b0d6b\",\"krstock\":\"ddf849c66432\",\"gbstock\":\"c8ce72fcc1f7\"}"
   },
   "openapi": "3.0.3",
   "paths": {
@@ -1567,16 +1567,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          },
-          "required": false
-        },
         "responses": {
           "200": {
             "content": {
@@ -1587,6 +1577,7 @@
                       "type": "string"
                     },
                     "expires_in": {
+                      "format": "int64",
                       "type": "integer"
                     },
                     "scope": {
@@ -1596,9 +1587,6 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "access_token"
-                  ],
                   "type": "object"
                 }
               }

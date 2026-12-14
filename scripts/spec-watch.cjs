@@ -12,7 +12,7 @@
 //
 // 출처별:
 // - 토스: OpenAPI 3.1 → snapshots/toss.json → src/toss/tossSpec.gen.ts (openapi-typescript)
-// - NH:   OpenAPI 3.0 세 개(common·krstock·gbstock) → 하나로 합친 snapshots/nh.json → src/nh/nhSpec.gen.ts
+// - NH:   자산군별 Markdown(llms-full.txt·README.md — common·krstock·gbstock) → OpenAPI 모양으로 합친 snapshots/nh.json → src/nh/nhSpec.gen.ts
 // - 키움: 저장소의 kiwoom_api_spec.json(자체 형식) → 필드 목록 snapshots/kiwoom.json → src/kiwoom/kiwoomSpec.gen.ts
 // - KIS:  기계가 읽을 명세가 없다 → 공식 예제 전체를 카탈로그(spec/kis-catalog.json)로 만들고, 쓰는 TR의 주소·TR ID·
 //         요청 파라미터·응답 필드를 snapshots/kis.json으로 비교한다. 실제 응답 기록·KIS 타입은 scripts/kis-verify.cjs(KIS 검증 묶음).
@@ -168,25 +168,100 @@ async function buildToss() {
   };
 }
 
-async function buildNh() {
-  const merged = { paths: {}, schemas: {}, missing: new Set(watch.nh.operations), versions: {} };
-  for (const [name, url] of Object.entries(watch.nh.specs)) {
-    const spec = await getJson(url);
-    const s = slimOpenApi(spec, watch.nh.operations);
-    merged.versions[name] = spec.info?.version ?? '';
-    Object.assign(merged.paths, s.paths);
-    for (const [k, v] of Object.entries(s.schemas)) {
-      if (merged.schemas[k] && JSON.stringify(merged.schemas[k]) !== JSON.stringify(v)) throw new Error(`NH 명세끼리 스키마 이름이 겹칩니다: ${k}`);
-      merged.schemas[k] = v;
+// NH는 2026-12-03 문서 개정 때 자산군별 openapi.json을 내리고 Markdown만 남겼다(llms-full.txt = 필드 정본, README.md = operationId 표).
+// 그 Markdown을 예전과 같은 slim OpenAPI 모양으로 옮겨 snapshots/nh.json·nhSpec.gen.ts의 형식을 유지한다.
+//   ### 이름 — `POST /경로`
+//   환경: … · 연속조회: 응답 헤더 `cts`·`cts_flag` → 다음 요청 헤더 `cts`
+//   - 요청 쿼리: `appkey`* 설명, …          - 요청 `Input_0`: `act_no`* 계좌번호 / 길이 11, `x`(정수) …
+//   - 응답 `Output_1` (배열): `f`(실수) …    - 응답: `access_token` …(최상위 필드)
+// 표기: `필드`* = 필수, (정수)/(실수) = 숫자, 표기 없으면 문자열. 응답 봉투 rsp_cd·rsp_msg는 공통 규약(llms.txt)이라 OAuth 외 모든 API에 붙인다.
+const NH_TYPES = { 정수: { type: 'integer', format: 'int64' }, 실수: { type: 'number', format: 'double' } };
+function parseNhFields(text) {
+  const fields = [];
+  const re = /(?:^|, )`([A-Za-z0-9_]+)`(\*)?(?:\((정수|실수)\))?(?= |,|$)/g;
+  for (let m; (m = re.exec(text)); ) fields.push({ name: m[1], required: !!m[2], schema: NH_TYPES[m[3]] ?? { type: 'string' } });
+  if (!fields.length) throw new Error(`NH 명세 필드 줄을 읽지 못했습니다: ${text.slice(0, 80)}`);
+  return fields;
+}
+const nhObject = (fields) => {
+  const o = { type: 'object', properties: Object.fromEntries(fields.map((f) => [f.name, f.schema])) };
+  const req = fields.filter((f) => f.required).map((f) => f.name).sort();
+  if (req.length) o.required = req;
+  return o;
+};
+/** README 표의 `| 이름 | POST | `/경로` | operationId |` 줄 → { 경로: operationId } */
+const crlf = (t) => t.replace(/\r\n?/g, '\n'); // NH 문서는 CRLF로 온다 — 그대로면 줄 끝 정규식이 빗나가 필드를 하나도 못 읽는다
+function nhOperationIds(readme) {
+  readme = crlf(readme);
+  const ids = {};
+  for (const m of readme.matchAll(/^\|[^|]*\|\s*(GET|POST|PUT|DELETE)\s*\|\s*`([^`]+)`\s*\|\s*([A-Za-z0-9_]+)\s*\|/gm)) ids[`${m[1].toLowerCase()} ${m[2]}`] = m[3];
+  return ids;
+}
+function parseNhDoc(doc, ids) {
+  doc = crlf(doc);
+  const paths = {};
+  const sections = doc.split(/^(?=#{2,3} )/m).filter((x) => x.startsWith('### '));
+  for (const sec of sections) {
+    const head = /^### .*?— `(GET|POST|PUT|DELETE) (\/[^`]+)`/.exec(sec);
+    if (!head) continue;
+    const method = head[1].toLowerCase();
+    const p = head[2];
+    const operationId = ids[`${method} ${p}`];
+    if (!operationId) continue;
+    const lines = sec.split('\n');
+    const op = { operationId };
+    const params = [];
+    if (/연속조회:[^\n]*다음 요청 헤더 `cts`/.test(sec)) params.push({ name: 'cts', in: 'header', required: false, schema: { type: 'string' } });
+    let input = null;
+    const outProps = {};
+    let topFields = [];
+    for (const line of lines) {
+      let m;
+      if ((m = /^- 요청 쿼리: (.*)$/.exec(line))) {
+        for (const f of parseNhFields(m[1])) params.push({ name: f.name, in: 'query', required: f.required, schema: f.schema });
+      } else if ((m = /^- 요청 `Input_0`: (.*)$/.exec(line))) {
+        input = nhObject(parseNhFields(m[1]));
+      } else if ((m = /^- 응답 `(Output_\d+)` \((객체|배열)\): (.*)$/.exec(line))) {
+        const obj = nhObject(parseNhFields(m[3]));
+        delete obj.required; // 응답 필드는 전부 선택(블록·필드가 없을 수 있다)
+        outProps[m[1]] = m[2] === '배열' ? { type: 'array', items: obj } : obj;
+      } else if ((m = /^- 응답: (.*)$/.exec(line))) {
+        topFields = topFields.concat(parseNhFields(m[1]).map((f) => ({ ...f, required: false })));
+      }
     }
-    for (const p of Object.values(s.paths)) for (const op of Object.values(p)) merged.missing.delete(op.operationId);
+    if (params.length) op.parameters = params.sort((a, b) => `${a.in}:${a.name}`.localeCompare(`${b.in}:${b.name}`));
+    const oauth = p.startsWith('/oauth2/');
+    if (!oauth) {
+      op.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', properties: { Input_0: input ?? { type: 'object', properties: {} } } } } } };
+    }
+    const resProps = { ...Object.fromEntries(topFields.map((f) => [f.name, f.schema])), ...outProps };
+    if (!oauth) Object.assign(resProps, { rsp_cd: { type: 'string' }, rsp_msg: { type: 'string' } });
+    op.responses = { 200: { description: '', content: { 'application/json': { schema: { type: 'object', properties: resProps } } } } };
+    (paths[p] ??= {})[method] = op;
+  }
+  return paths;
+}
+
+async function buildNh() {
+  const wanted = new Set(watch.nh.operations);
+  const merged = { paths: {}, missing: new Set(wanted), versions: {} };
+  for (const [name, base] of Object.entries(watch.nh.docs)) {
+    const [doc, readme] = await Promise.all([getText(`${base}llms-full.txt`), getText(`${base}README.md`)]);
+    merged.versions[name] = /hash `([0-9a-f]+)`/.exec(doc)?.[1] ?? '';
+    for (const [p, item] of Object.entries(parseNhDoc(doc, nhOperationIds(readme)))) {
+      for (const [method, op] of Object.entries(item)) {
+        if (!wanted.has(op.operationId)) continue;
+        (merged.paths[p] ??= {})[method] = op;
+        merged.missing.delete(op.operationId);
+      }
+    }
   }
   return {
     snapshot: {
       openapi: '3.0.3',
       info: { title: 'NH Investment & Securities Open API (used by korea-broker-api)', version: JSON.stringify(merged.versions) },
       paths: merged.paths,
-      components: { schemas: merged.schemas },
+      components: { schemas: {} },
       'x-missing-operations': [...merged.missing],
     },
   };
@@ -472,8 +547,8 @@ async function compare() {
     const now = sortKeys(built.snapshot);
     if (!old) { report.push(`## ${name}: 스냅샷 없음 — npm run spec:update`); changedBrokers.push(name); continue; }
     let lines = diff(old, now);
-    // 구조와 무관한 변경(명세 버전 문자열)은 참고로만.
-    const notes = lines.filter((l) => /(^|\.)info\.version/.test(l));
+    // 구조와 무관한 변경(명세 버전 문자열 — OpenAPI info.version, LS 최상위 version)은 참고로만. diff 줄은 "~ 경로: 이전 → 이후" 모양.
+    const notes = lines.filter((l) => /^~ (info\.)?version: /.test(l));
     lines = lines.filter((l) => !notes.includes(l));
     const missing = now['x-missing-operations'] ?? Object.entries(now).filter(([, v]) => v?.missing).map(([k]) => k);
     if (lines.length) changedBrokers.push(name);
@@ -508,7 +583,7 @@ async function check() {
 async function writeAll(out) {
   fs.mkdirSync(snapDir, { recursive: true });
   for (const [name, built] of Object.entries(out)) fs.writeFileSync(path.join(snapDir, `${name}.json`), stable(built.snapshot));
-  fs.writeFileSync(TOSS_EXAMPLES, stable(out.toss.examples));
+  if (out.toss) fs.writeFileSync(TOSS_EXAMPLES, stable(out.toss.examples)); // 토스를 못 받았으면 예시도 그대로
   if (kisCatalogCache) fs.writeFileSync(path.join(specDir, 'kis-catalog.json'), kisVerify.serializeCatalog(kisCatalogCache));
   console.log('스냅샷 갱신:', Object.keys(out).map((n) => `snapshots/${n}.json`).join(', '), '+', path.relative(root, TOSS_EXAMPLES));
   await genTypes();
@@ -518,20 +593,24 @@ async function writeAll(out) {
  * 자동 업데이트(.github/workflows/spec-watch.yml) — 바뀐 게 있으면 스냅샷·타입을 갱신하고 PR 본문용 보고서(Markdown)를 쓴다.
  * 라이브러리 코드는 고치지 않는다: 코드가 쓰는 필드가 사라졌으면 그 PR의 빌드(타입 검사)가 실패하고, 그게 고칠 곳이다.
  * 실행 중 필드를 추측해 바꿔 읽는 방식은 금액을 조용히 틀리게 할 수 있어 하지 않는다(2026-11-17 결정).
- * GITHUB_OUTPUT에 changed·kis_used_changed를 적는다. 받기 실패면 종료 코드 2(워크플로 실패 → 메일).
+ * GITHUB_OUTPUT에 changed·kis_used_changed·fetch_failed를 적는다. 받기 실패는 그 증권사만 건너뛰고 fetch_failed=true(워크플로가 마지막에 실패 → 메일).
  */
 async function auto() {
   const reportFile = process.argv[3];
   const r = await compare();
   const setOutput = (k, v) => process.env.GITHUB_OUTPUT && fs.appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
   console.log(r.report);
-  if (r.errors.length) process.exit(2);
+  // 한 곳을 못 받아도 나머지 증권사의 갱신은 진행한다(2026-12-14 — NH가 명세 JSON을 내린 날 토스·LS 변경까지 묻혔다).
+  // 못 받은 곳은 스냅샷을 그대로 두고, fetch_failed=true로 워크플로 마지막 잡을 실패시켜 메일은 그대로 받는다.
+  setOutput('fetch_failed', r.errors.length ? 'true' : 'false');
   if (!r.changed) {
     setOutput('changed', 'false');
     return;
   }
   await writeAll(r.out);
-  const md = [`바뀐 증권사: ${[...r.changedBrokers, ...(r.kisCatalogDiff && !r.changedBrokers.includes('kis') ? ['kis(카탈로그만)'] : [])].join(', ')}`, ''];
+  const md = [];
+  if (r.errors.length) md.push(`> ⚠ **명세를 못 받은 곳이 있어 그 증권사는 이번 갱신에서 빠졌습니다** — ${r.errors.join(' · ')}`, '');
+  md.push(`바뀐 증권사: ${[...r.changedBrokers, ...(r.kisCatalogDiff && !r.changedBrokers.includes('kis') ? ['kis(카탈로그만)'] : [])].join(', ')}`, '');
   md.push('<details><summary>구조 비교(스냅샷)</summary>', '', '```', r.report, '```', '</details>', '');
   if (r.kisCatalogDiff) {
     const { saved, fresh, diff: d } = r.kisCatalogDiff;
@@ -551,7 +630,7 @@ async function update() {
   await writeAll(out);
 }
 
-module.exports = { genLiveFields };
+module.exports = { genLiveFields, parseNhDoc, nhOperationIds };
 if (require.main === module) {
   const cmd = process.argv[2];
   const run = { check, update, auto, types: genTypes }[cmd];

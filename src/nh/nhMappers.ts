@@ -2,7 +2,7 @@ import type { NhRow } from './nhClient';
 import type { HoldingPosition, TradeRecord } from '../types';
 
 // NH 응답 → 패키지 공통 모양. 네트워크·자격증명과 무관한 순수 함수라 테스트(test/nhMappers.test.ts)가 직접 부른다.
-// 필드 뜻은 www.nhplug.com/openapi-docs/{krstock,gbstock,common}/openapi.json 명세 그대로다.
+// 필드 뜻은 www.nhplug.com/openapi-docs/{krstock,gbstock,common}/llms-full.txt 명세 그대로다.
 
 /**
  * Parses an NH numeric field that may arrive as a number or a string with leading zeros, commas or a sign. Returns 0 when it cannot be read.

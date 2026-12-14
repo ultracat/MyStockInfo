@@ -57,7 +57,8 @@ request/response examples) + the official SDK `kiwoom/core/client.py` and `auth.
 
 **⚠ Not verified with real data (row interpretation)** — with a real key, authentication, the account list and every query endpoint (live and paper trading) were confirmed to respond normally
 (2026-11-09), but the linked accounts had no holdings, trades or deposit/withdrawal records. Recheck with `npm run check:nh` once trades exist.
-Spec sources of truth: portal `llms-full.txt` + `www.nhplug.com/openapi-docs/{common,krstock,gbstock}/openapi.json` (2026-11-06), official SDK
+Spec sources of truth: portal `llms-full.txt` + per-asset-class `www.nhplug.com/openapi-docs/{common,krstock,gbstock}/llms-full.txt` and `README.md` (2026-12-03 revision —
+the per-asset-class `openapi.json` files were removed then, so the spec watch reads the Markdown; the fields of the APIs in use were unchanged), official SDK
 `github.com/PLUG-OpenAPI/nhplug-sdk` (`nhplug/client.py`, `auth.py`). All field names come from there.
 
 - **Conventions**: everything is `POST` + `{"Input_0": {...}}`, responses `Output_0`/`Output_1` (may be an object or an array; with 0 rows the block is absent —

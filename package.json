@@ -94,12 +94,12 @@
     "access": "public"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "eslint": "^10.16.0",
     "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
     "openapi-typescript": {

@@ -9,8 +9,8 @@ import { redactText } from '../util/logRedact';
 import type { paths } from './nhSpec.gen';
 import { noteResponse } from '../responseShape';
 
-// NH투자증권 나무(Namuh) Open API — "NHPLUG". 정본은 포털의 `llms-full.txt`와 자산군별 `openapi.json`
-// (www.nhplug.com/openapi-docs/{common,krstock,gbstock}/openapi.json, 2026-11-06 개정판 기준)과 공식 SDK
+// NH투자증권 나무(Namuh) Open API — "NHPLUG". 정본은 포털의 `llms-full.txt`와 자산군별 문서
+// (www.nhplug.com/openapi-docs/{common,krstock,gbstock}/llms-full.txt — 2026-12-03 개정 전엔 같은 자리의 openapi.json)과 공식 SDK
 // github.com/PLUG-OpenAPI/nhplug-sdk(nhplug/client.py·auth.py). 필드명은 전부 그 명세에서 가져왔다.
 //
 // ⚠ **응답 행 해석은 실데이터로 검증하지 못했다** — 실키로 토큰 발급·인증과 모의투자 도메인 조회가 통하는 것은 확인했지만

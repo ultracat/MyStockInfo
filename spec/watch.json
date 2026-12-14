@@ -23,10 +23,10 @@
     ]
   },
   "nh": {
-    "specs": {
-      "common": "https://www.nhplug.com/openapi-docs/common/openapi.json",
-      "krstock": "https://www.nhplug.com/openapi-docs/krstock/openapi.json",
-      "gbstock": "https://www.nhplug.com/openapi-docs/gbstock/openapi.json"
+    "docs": {
+      "common": "https://www.nhplug.com/openapi-docs/common/",
+      "krstock": "https://www.nhplug.com/openapi-docs/krstock/",
+      "gbstock": "https://www.nhplug.com/openapi-docs/gbstock/"
     },
     "operations": [
       "commonAuthIssueToken",

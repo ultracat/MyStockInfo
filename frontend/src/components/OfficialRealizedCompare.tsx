@@ -8,7 +8,7 @@ import StockCell from './StockCell';
 
 // 증권사가 직접 계산한 매도 실현손익과 이 앱의 이동평균 추정치를 종목별로 나란히 보여준다.
 // - 한국투자증권: 국내 기간별매매손익현황(TTTC8715R, 매도 건별), 해외 기간손익(TTTS3039R, 원화 기준)
-// - NH투자증권: 국내·해외 통합 종목별실현손익현황(common tradingPnl)의 국내분(종목별 기간 합계 — 실전 계좌 전부). 해외는 아직 없음.
+// - NH투자증권: 국내·해외 통합 종목별실현손익현황(common tradingPnl)의 국내분·해외(미국, 원화 기준)분 — 종목별 기간 합계, 실전 계좌 전부.
 // - 키움증권: 국내 일자별종목별실현손익(ka10073, 매도 건별), 미국 실현손익(ust21530, 원화 기준) — 실키 미검증.
 // 키가 없으면(409) 카드를 안 그린다. 증권사 값은 수수료·세금을 뺀 손익이고 매입원가도 증권사 장부 기준이라,
 // 앱 매매내역이 다 모이지 않았거나 원가 기준이 다르면 차이가 난다.
@@ -45,7 +45,7 @@ export default function OfficialRealizedCompare({
   broker?: 'kis' | 'nh' | 'kiwoom';
   /** 그 증권사의 앱 추정 매도(이름은 처음 KIS 전용일 때 그대로). */
   kisSales: AppSaleLite[];
-  /** domestic = 국내 매도, overseas = 미국 매도(원화 기준, KIS만). */
+  /** domestic = 국내 매도, overseas = 미국 매도(원화 기준 — KIS·NH·키움). */
   market?: 'domestic' | 'overseas';
 }) {
   const overseas = market === 'overseas';

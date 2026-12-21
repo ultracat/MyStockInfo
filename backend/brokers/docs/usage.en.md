@@ -378,6 +378,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `isNhConfigured` | function | Returns whether NH credentials are stored (sync; no token issuance — each issuance sends the holder a security alert). |
 | `fetchNhAccounts` | function | Lists NH accounts linked to the app key (real only unless `includePaper`); cached 10 minutes. |
 | `fetchNhDomesticTradingPnl` | function | Fetches NH's official domestic realized P&L per stock for a date range (KRW, the domestic part of the combined domestic/overseas API — rows have the `Output_0` shape); throws at the page cap. |
+| `fetchNhOverseasTradingPnl` | function | Fetches NH's official overseas (US) realized P&L per stock for a date range (converted to KRW, the overseas part of the combined API — `iem_cd` is the ticker); throws at the page cap. |
 | `fetchNhCashFlows` | function | Summarizes invested principal for every real NH account from history since 2000; cached 1 hour. |
 | `fetchNhDividendCandidates` | function | Fetches KRW and USD dividend candidates for every real NH account (bypassing caches); throws if either query fails. |
 | `nhDomesticSymbol` | function | Normalizes an NH Korean stock code (strips the `A` prefix, e.g. `A005930` → `005930`). |

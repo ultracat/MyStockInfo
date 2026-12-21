@@ -67,11 +67,21 @@ export function OfficialCompareCards({ year, broker, yearSales }: { year: number
       )}
 
       {(broker === 'ALL' || broker === 'nh') && (
-        <OfficialRealizedCompare
-          year={year}
-          broker="nh"
-          kisSales={yearSales.filter((s) => s.broker === 'nh' && s.currency === 'KRW')}
-        />
+        <>
+          <OfficialRealizedCompare
+            year={year}
+            broker="nh"
+            kisSales={yearSales.filter((s) => s.broker === 'nh' && s.currency === 'KRW')}
+          />
+          {yearSales.some((s) => s.broker === 'nh' && s.currency !== 'KRW') && (
+            <OfficialRealizedCompare
+              year={year}
+              broker="nh"
+              market="overseas"
+              kisSales={yearSales.filter((s) => s.broker === 'nh' && s.currency !== 'KRW')}
+            />
+          )}
+        </>
       )}
 
       {(broker === 'ALL' || broker === 'kiwoom') && (

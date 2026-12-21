@@ -4,6 +4,12 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 0.3.0 — 2026-12-21
+
+- `fetchNhOverseasTradingPnl` 추가 — NH 공식 해외(미국) 종목별 실현손익(국내·해외 통합 `/common/inquiry/v1/tradingPnl`의 해외분, 원화 환산, `iem_cd`는 티커).
+  예전 해외 기간손익(주문일 단위)에는 없던 종목별 값이다. NH 공식 문서: 수수료율을 가정해 계산하므로 실제와 차이가 날 수 있다
+- NH 실제 응답 기록 갱신: 통합 손익 API가 목록 `Output_0`(배열)·합계 `Output_1`(객체)로 응답함을 실키로 확인(목록 줄은 아직 실측 전)
+
 ## 0.2.0 — 2026-12-21
 
 NH투자증권이 국내·해외 손익 API를 통합 API로 옮긴 데 맞췄다 — **호환 깨짐**: `fetchNhDomesticTradingPnl`이 돌려주는 줄의 필드 이름이 바뀌었다.

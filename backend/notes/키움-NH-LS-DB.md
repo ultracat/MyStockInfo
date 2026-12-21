@@ -22,10 +22,10 @@
   - write-through 안 함(notes/로컬저장소-CSV.md), 배당 동기화·원금·공식 실현손익은 실전 계좌만(`fetchNhAccounts()` 기본값). 화면은 실전을 앞에(첫 계좌가 기본 선택).
 - **배당 동기화**(분류 `brokers/src/nh/nhDividendSync.ts`, 저장 `src/dividendSync/*`): 국내·해외 **원화·달러 모두 동기화 소유**(`isDividendSyncOwned`, KIS와 다름). 해외 조회 실패 시 그 동기화를 통째로 실패시킨다 —
   일부만 받은 채 계좌 배당 기록을 교체하면 달러 배당이 지워진다.
-- **공식 실현손익**(`GET /api/nh/realized`): 국내는 기간 합계가 종목별 한 줄이라(KIS는 매도 건별) 비교 카드도 종목별로 합쳐서 그대로 맞는다. 해외는 아직 `overseasRows: null`.
+- **공식 실현손익**(`GET /api/nh/realized`): 국내는 기간 합계가 종목별 한 줄이라(KIS는 매도 건별) 비교 카드도 종목별로 합쳐서 그대로 맞는다. 해외(미국)도 같은 통합 API의 해외분(`fetchNhOverseasTradingPnl`, 원화 환산·종목별 기간 합계, 2026-12-21) — 계좌 하나라도 실패하면 `overseasRows: null`(국내는 보여줌).
   - 2026-12-21 NH가 손익 API를 국내·해외 통합 API(`/common/inquiry/v1/tradingPnl`)로 옮겨 라이브러리 0.2.0에서 따라갔다(줄 필드 이름이 바뀜 — 라이브러리 노트).
     새 API엔 매도분 장부금액·세금 단독 필드가 없어 `buyAmount`=그 기간 매수금액(`byn_dcp_cns_amt`), `fee`=매도비용 합계(`sll_xns_amt`), `tax`=0 — 카드는 종목·수량·실현손익(`rzt_pls_amt`)만 쓴다.
-  - 통합 API는 해외로 부르면 종목별 줄도 주므로, 해외 비교 카드를 붙일 수 있게 됐다(라이브러리 함수 추가 필요, 아직 안 함).
+  - 화면: 그 해 NH 달러 매도가 있으면 해외 비교 카드가 보인다(`SalesSections.tsx`, KIS·키움과 같은 패턴).
 - **입금 기준 원금**(`GET /api/nh/cash-flows`): 토스와 같은 `CashFlowSummary` 모양이라 카드 공용.
 
 ## LS증권·DB증권 (배당 저장 `src/dividendSync/*`)

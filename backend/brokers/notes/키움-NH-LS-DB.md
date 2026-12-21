@@ -106,7 +106,8 @@
     예전과 반대다. 필수 입력에 잔고유형(`bnc_tp_cd`)·국내해외구분·조회구분(`iqr_dit`)·국가코드가 늘었고 필드 이름도 바뀌었다
     (`sll_qty`→`sll_dcp_cns_qty`, `sll_amt`→`sll_dcp_cns_amt`, `pls_amt`→`rzt_pls_amt` 실현손익 / `sby_pls_amt` 매매손익, 세금 단독 필드는 없고
     `sll_xns_amt` 매도비용·`sdr_xps1` 제비용). 공식 문서: 수수료율을 가정해 계산하므로 실제와 차이가 날 수 있다.
-  - 통합 `tradingPnl`은 해외(`2`)로 부르면 **해외도 종목별 줄**을 준다(예전 해외 `periodPnl`엔 없던 것) — 아직 함수로 내보내지 않음.
+  - 통합 `tradingPnl`은 해외(`2`)로 부르면 **해외도 종목별 줄**을 준다(예전 해외 `periodPnl`엔 없던 것) — `fetchNhOverseasTradingPnl`(0.3.0, 미국·USD·원화 기준, `iem_cd`=티커).
+  - 2026-12-21 실키 기록: 통합 `tradingPnl`·`periodPnl` 모두 `Output_0` 배열·`Output_1` 객체로 응답(합계 필드 9개가 문서와 일치). 목록 줄은 매도 0건이라 아직 실측 전.
   - 예전 경로가 서버에서 아직 응답하는지, 새 API의 실제 응답 모양은 실키로 확인 전(`check:nh -- --record`).
 - **입금 기준 원금**: 입출금내역(`depositWithdrawal`, HTS 8207)의 입금·출금 — 유형명(`act_trd_tp_nm`)·적요에 배당·분배·이자·환급·
   세금·수수료·이용료·취소·정정이 들어가면 제외(⚠ 가정), 통화 필드가 없어 원화로 본다. 타사 입고 건수는 종합거래내역 입출고(`02`)의

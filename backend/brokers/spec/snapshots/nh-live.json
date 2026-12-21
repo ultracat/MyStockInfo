@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-17",
+  "recordedAt": "2026-12-21",
   "trs": {
     "/common/inquiry/v1/depositWithdrawal": {
       "Output_0": {
@@ -8,11 +8,55 @@
         "seenRows": false
       }
     },
+    "/common/inquiry/v1/periodPnl": {
+      "Output_0": {
+        "fields": {},
+        "kind": "array",
+        "seenRows": false
+      },
+      "Output_1": {
+        "fields": {
+          "dcp_byn_qty": "number",
+          "dcp_sll_qty": "number",
+          "fc_byn_amt_sum": "number",
+          "fc_rzt_pft_rt": "number",
+          "fc_rzt_pls_sum": "number",
+          "fc_sby_pft_rt": "number",
+          "fc_sby_pls_sum": "number",
+          "fc_sdr_xps_sum": "number",
+          "fc_sll_amt_sum": "number"
+        },
+        "kind": "object",
+        "seenRows": true
+      }
+    },
     "/common/inquiry/v1/totalTransaction": {
       "Output_0": {
         "fields": {},
         "kind": "array",
         "seenRows": false
+      }
+    },
+    "/common/inquiry/v1/tradingPnl": {
+      "Output_0": {
+        "fields": {},
+        "kind": "array",
+        "seenRows": false
+      },
+      "Output_1": {
+        "fields": {
+          "dcp_byn_qty": "number",
+          "dcp_sll_qty": "number",
+          "fc_byn_amt_sum": "number",
+          "fc_rzt_pft_rt": "number",
+          "fc_rzt_pls_sum": "number",
+          "fc_sby_pft_rt": "number",
+          "fc_sby_pls_sum": "number",
+          "fc_sdr_xps_sum": "number",
+          "fc_sll_amt_sum": "number"
+        },
+        "kind": "object",
+        "seenRows": true
       }
     },
     "/gbstock/inquiry/v1/balance": {

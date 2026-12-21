@@ -106,7 +106,8 @@ the per-asset-class `openapi.json` files were removed then, so the spec watch re
     the reverse of before. Required inputs grew (balance type `bnc_tp_cd`, domestic/overseas code, query basis `iqr_dit`, country code) and field names changed
     (`sll_qty`→`sll_dcp_cns_qty`, `sll_amt`→`sll_dcp_cns_amt`, `pls_amt`→`rzt_pls_amt` realized P&L / `sby_pls_amt` trading P&L; there is no separate tax field —
     `sll_xns_amt` sell costs, `sdr_xps1` total costs). Official docs: computed from assumed fee rates, so it can differ from the actual figures.
-  - Called with overseas (`2`), the combined `tradingPnl` also returns **per-stock overseas rows** (the old overseas `periodPnl` had none) — not exported as a function yet.
+  - Called with overseas (`2`), the combined `tradingPnl` also returns **per-stock overseas rows** (the old overseas `periodPnl` had none) — `fetchNhOverseasTradingPnl` (0.3.0, US, USD, KRW basis, `iem_cd` = ticker).
+  - 2026-12-21 real-key record: both combined `tradingPnl` and `periodPnl` answer with an `Output_0` array and an `Output_1` object (the 9 total fields match the docs). List rows not measured yet (no sells).
   - Whether the old paths still answer on the server, and the new APIs' real response shape, are not yet checked with real keys (`check:nh -- --record`).
 - **Deposit-based principal**: deposits and withdrawals from the deposit/withdrawal history (`depositWithdrawal`, HTS 8207) — excluded if the type name (`act_trd_tp_nm`) or description contains dividend, distribution, interest, refund,
   tax, fee, usage fee, cancellation or correction (⚠ assumption); there's no currency field, so it's treated as KRW. The count of transfers in from other brokers comes from the

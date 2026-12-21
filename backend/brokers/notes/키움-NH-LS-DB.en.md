@@ -99,8 +99,15 @@ the per-asset-class `openapi.json` files were removed then, so the spec watch re
   per account too, so both KRW and USD can be fetched via the API (unlike KIS). ⚠ Assumption: `trd_amt`/`fc_trd_amt` is the after-tax deposit amount,
   `tax_sum`/`fc_tax_sum` is the tax — `check:nh` pairs them with rights status (pre-tax `rit_aloc_amt` from `rightsHeld`) and judges automatically.
   If the overseas query fails, the whole dividend query fails (returning a partial result as normal would drop the dollar dividends).
-- **Official realized P&L**: domestic `tradingPnl` (HTS 8229) — **one row per stock with the period total** (KIS is per sell). The overseas `periodPnl` response has no symbol
-  (it's per order date and country), so per-stock comparison is impossible.
+- **Official realized P&L**: the combined domestic/overseas `/common/inquiry/v1/tradingPnl` (HTS 8229), queried for domestic only (domestic/overseas code `1`, country `000`) —
+  **one row per stock with the period total** (KIS is per sell). Overseas period P&L is the combined `/common/inquiry/v1/periodPnl` (HTS 8224, per order date, no symbol).
+  - On 2026-12-21 NH removed domestic `/krstock/inquiry/v1/tradingPnl` and overseas `/gbstock/inquiry/v1/periodPnl` from its docs and moved them to the combined APIs
+    (spec watch flagged them as "not found in the spec", library issue #12). ⚠ In the combined APIs **the list is `Output_0` (array) and the totals are `Output_1` (object)** —
+    the reverse of before. Required inputs grew (balance type `bnc_tp_cd`, domestic/overseas code, query basis `iqr_dit`, country code) and field names changed
+    (`sll_qty`→`sll_dcp_cns_qty`, `sll_amt`→`sll_dcp_cns_amt`, `pls_amt`→`rzt_pls_amt` realized P&L / `sby_pls_amt` trading P&L; there is no separate tax field —
+    `sll_xns_amt` sell costs, `sdr_xps1` total costs). Official docs: computed from assumed fee rates, so it can differ from the actual figures.
+  - Called with overseas (`2`), the combined `tradingPnl` also returns **per-stock overseas rows** (the old overseas `periodPnl` had none) — not exported as a function yet.
+  - Whether the old paths still answer on the server, and the new APIs' real response shape, are not yet checked with real keys (`check:nh -- --record`).
 - **Deposit-based principal**: deposits and withdrawals from the deposit/withdrawal history (`depositWithdrawal`, HTS 8207) — excluded if the type name (`act_trd_tp_nm`) or description contains dividend, distribution, interest, refund,
   tax, fee, usage fee, cancellation or correction (⚠ assumption); there's no currency field, so it's treated as KRW. The count of transfers in from other brokers comes from the
   "입고" (securities in) description in securities in/out (`02`) of the consolidated transaction history. Same `CashFlowSummary` shape as Toss.

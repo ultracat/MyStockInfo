@@ -4,6 +4,15 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## 0.2.0 — 2026-12-21
+
+Follows NH Investment & Securities moving its domestic and overseas P&L APIs to combined APIs — **breaking**: the field names of the rows `fetchNhDomesticTradingPnl` returns changed.
+
+- `fetchNhDomesticTradingPnl`: queries the combined domestic/overseas `/common/inquiry/v1/tradingPnl` for domestic only, replacing the removed `/krstock/inquiry/v1/tradingPnl`.
+  Row fields follow the new spec — e.g. `sll_qty`→`sll_dcp_cns_qty`, `sll_amt`→`sll_dcp_cns_amt`, `pls_amt`→`rzt_pls_amt` (realized P&L).
+  There is no separate tax field anymore (`sll_xns_amt` sell costs, `sdr_xps1` total costs). NH's official docs: computed from assumed fee rates, so it can differ from the actual figures
+- Spec watch (`spec/watch.json`) NH list: `krstockInquiryTradingPnl` and `gbstockInquiryPeriodPnl` → `commonInquiryTradingPnl` and `commonInquiryPeriodPnl`
+
 ## 0.1.1 — 2026-12-09
 
 Release process changes only — the library code and public API are the same as 0.1.0.

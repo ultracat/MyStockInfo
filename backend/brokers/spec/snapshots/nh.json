@@ -4,7 +4,7 @@
   },
   "info": {
     "title": "NH Investment & Securities Open API (used by korea-broker-api)",
-    "version": "{\"common\":\"b0c02c6b0d6b\",\"krstock\":\"ddf849c66432\",\"gbstock\":\"c8ce72fcc1f7\"}"
+    "version": "{\"common\":\"f2243a914626\",\"krstock\":\"54fb27169ba5\",\"gbstock\":\"4230c5d6fc73\"}"
   },
   "openapi": "3.0.3",
   "paths": {
@@ -99,6 +99,212 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "rsp_cd": {
+                      "type": "string"
+                    },
+                    "rsp_msg": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/common/inquiry/v1/periodPnl": {
+      "post": {
+        "operationId": "commonInquiryPeriodPnl",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "cts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "Input_0": {
+                    "properties": {
+                      "act_no": {
+                        "type": "string"
+                      },
+                      "bnc_tp_cd": {
+                        "type": "string"
+                      },
+                      "cur_cd": {
+                        "type": "string"
+                      },
+                      "dmt_ose_dit_cd": {
+                        "type": "string"
+                      },
+                      "fc_sec_trd_nat_cd": {
+                        "type": "string"
+                      },
+                      "iem_cd": {
+                        "type": "string"
+                      },
+                      "iqr_dit": {
+                        "type": "string"
+                      },
+                      "iqr_end_dt": {
+                        "type": "string"
+                      },
+                      "iqr_sta_dt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "act_no",
+                      "bnc_tp_cd",
+                      "dmt_ose_dit_cd",
+                      "fc_sec_trd_nat_cd",
+                      "iqr_dit",
+                      "iqr_end_dt",
+                      "iqr_sta_dt"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "Output_0": {
+                      "items": {
+                        "properties": {
+                          "byn_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "cur_cd": {
+                            "type": "string"
+                          },
+                          "fc_sec_trd_nat_cd_nm": {
+                            "type": "string"
+                          },
+                          "orr_dt": {
+                            "type": "string"
+                          },
+                          "rzt_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "rzt_pls_pft_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sdr_xps1": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "Output_1": {
+                      "properties": {
+                        "dcp_byn_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "dcp_sll_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_byn_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sdr_xps_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sll_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
                     },
                     "rsp_cd": {
                       "type": "string"
@@ -275,6 +481,215 @@
         }
       }
     },
+    "/common/inquiry/v1/tradingPnl": {
+      "post": {
+        "operationId": "commonInquiryTradingPnl",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "cts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "Input_0": {
+                    "properties": {
+                      "act_no": {
+                        "type": "string"
+                      },
+                      "bnc_tp_cd": {
+                        "type": "string"
+                      },
+                      "cur_cd": {
+                        "type": "string"
+                      },
+                      "dmt_ose_dit_cd": {
+                        "type": "string"
+                      },
+                      "fc_sec_trd_nat_cd": {
+                        "type": "string"
+                      },
+                      "iem_cd": {
+                        "type": "string"
+                      },
+                      "iqr_dit": {
+                        "type": "string"
+                      },
+                      "iqr_end_dt": {
+                        "type": "string"
+                      },
+                      "iqr_sta_dt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "act_no",
+                      "bnc_tp_cd",
+                      "dmt_ose_dit_cd",
+                      "fc_sec_trd_nat_cd",
+                      "iqr_dit",
+                      "iqr_end_dt",
+                      "iqr_sta_dt"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "Output_0": {
+                      "items": {
+                        "properties": {
+                          "byn_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "cur_cd": {
+                            "type": "string"
+                          },
+                          "fc_sec_trd_nat_cd_nm": {
+                            "type": "string"
+                          },
+                          "iem_cd": {
+                            "type": "string"
+                          },
+                          "iem_nm": {
+                            "type": "string"
+                          },
+                          "rzt_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "rzt_pls_pft_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sdr_xps1": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "Output_1": {
+                      "properties": {
+                        "dcp_byn_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "dcp_sll_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_byn_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sdr_xps_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sll_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "rsp_cd": {
+                      "type": "string"
+                    },
+                    "rsp_msg": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/gbstock/inquiry/v1/balance": {
       "post": {
         "operationId": "gbstockInquiryBalance",
@@ -391,8 +806,8 @@
                           "type": "number"
                         },
                         "ptps_ttn_amt1": {
-                          "format": "double",
-                          "type": "number"
+                          "format": "int64",
+                          "type": "integer"
                         },
                         "tot_aet_amt": {
                           "format": "int64",
@@ -405,15 +820,15 @@
                       "items": {
                         "properties": {
                           "byn_cns_qty": {
-                            "format": "int64",
-                            "type": "integer"
+                            "format": "double",
+                            "type": "number"
                           },
                           "cfd_lon_cd_nm": {
                             "type": "string"
                           },
                           "cns_bse_bnc_qty": {
-                            "format": "int64",
-                            "type": "integer"
+                            "format": "double",
+                            "type": "number"
                           },
                           "cur_cd": {
                             "type": "string"
@@ -454,9 +869,6 @@
                             "format": "double",
                             "type": "number"
                           },
-                          "fc_mkt_dit_cd": {
-                            "type": "string"
-                          },
                           "fc_phs_uit_pr": {
                             "format": "double",
                             "type": "number"
@@ -483,10 +895,6 @@
                             "format": "double",
                             "type": "number"
                           },
-                          "fc_stk_lws_sby_fee": {
-                            "format": "double",
-                            "type": "number"
-                          },
                           "fc_tax_amt": {
                             "format": "double",
                             "type": "number"
@@ -497,7 +905,7 @@
                           "iem_nm": {
                             "type": "string"
                           },
-                          "krw_abk_amt1": {
+                          "krw_abk_amt": {
                             "format": "int64",
                             "type": "integer"
                           },
@@ -548,17 +956,13 @@
                             "format": "double",
                             "type": "number"
                           },
-                          "sby_fee_rt": {
+                          "sll_cns_qty": {
                             "format": "double",
                             "type": "number"
                           },
-                          "sll_cns_qty": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_pbl_qty1": {
-                            "format": "int64",
-                            "type": "integer"
+                          "sll_pbl_qty": {
+                            "format": "double",
+                            "type": "number"
                           },
                           "tdt_sby_bse_xcg_rt": {
                             "format": "double",
@@ -852,190 +1256,6 @@
         }
       }
     },
-    "/gbstock/inquiry/v1/periodPnl": {
-      "post": {
-        "operationId": "gbstockInquiryPeriodPnl",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "cts",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "Input_0": {
-                    "properties": {
-                      "act_no": {
-                        "type": "string"
-                      },
-                      "end_orr_dt": {
-                        "type": "string"
-                      },
-                      "fc_sec_trd_nat_cd": {
-                        "type": "string"
-                      },
-                      "iem_cd": {
-                        "type": "string"
-                      },
-                      "iqr_dit": {
-                        "type": "string"
-                      },
-                      "sta_orr_dt": {
-                        "type": "string"
-                      },
-                      "trd_cur_cd": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "act_no",
-                      "end_orr_dt",
-                      "iqr_dit",
-                      "sta_orr_dt"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "Output_0": {
-                      "properties": {
-                        "byn_qty_sum": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "fc_byn_amt_sum": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "fc_rzt_pft_rt": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "fc_rzt_pls_sum": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "fc_sby_pft_rt": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "fc_sby_pls_sum": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "fc_sdr_xps_sum": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "fc_sll_amt_sum": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "sll_qty_sum": {
-                          "format": "int64",
-                          "type": "integer"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "Output_1": {
-                      "items": {
-                        "properties": {
-                          "byn_qty": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "byn_uit_pr": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_byn_amt1": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_rzt_pft_rt": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_rzt_pls": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_sby_pft_rt": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_sby_pls": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_sdr_xps": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "fc_sec_trd_nat_cd": {
-                            "type": "string"
-                          },
-                          "fc_sec_trd_nat_nm": {
-                            "type": "string"
-                          },
-                          "fc_sll_amt": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "orr_dt": {
-                            "type": "string"
-                          },
-                          "sll_qty": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_uit_pr": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "trd_cur_cd": {
-                            "type": "string"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "rsp_cd": {
-                      "type": "string"
-                    },
-                    "rsp_msg": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": ""
-          }
-        }
-      }
-    },
     "/krstock/inquiry/v1/balance": {
       "post": {
         "operationId": "krstockInquiryBalance",
@@ -1269,187 +1489,6 @@
                           },
                           "xrn_dt": {
                             "type": "string"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "rsp_cd": {
-                      "type": "string"
-                    },
-                    "rsp_msg": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": ""
-          }
-        }
-      }
-    },
-    "/krstock/inquiry/v1/tradingPnl": {
-      "post": {
-        "operationId": "krstockInquiryTradingPnl",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "cts",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "Input_0": {
-                    "properties": {
-                      "act_no": {
-                        "type": "string"
-                      },
-                      "iqr_end_dt": {
-                        "type": "string"
-                      },
-                      "iqr_sta_dt": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "act_no",
-                      "iqr_end_dt",
-                      "iqr_sta_dt"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "Output_0": {
-                      "properties": {
-                        "byn_amt": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "byn_cnt": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "byn_fee": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "byn_qty": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "pft_rt": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "pls_amt": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "sll_abk_amt": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "sll_amt": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "sll_cnt": {
-                          "format": "int64",
-                          "type": "integer"
-                        },
-                        "sll_qty": {
-                          "format": "double",
-                          "type": "number"
-                        },
-                        "sll_tax_sum": {
-                          "format": "int64",
-                          "type": "integer"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "Output_1": {
-                      "items": {
-                        "properties": {
-                          "byn_amt": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "byn_cnt": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "byn_fee": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "byn_qty": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "byn_uit_pr": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "iem_cd": {
-                            "type": "string"
-                          },
-                          "iem_nm": {
-                            "type": "string"
-                          },
-                          "pft_rt": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "pls_amt": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_abk_amt": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_amt": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_cnt": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_qty": {
-                            "format": "double",
-                            "type": "number"
-                          },
-                          "sll_tax_sum": {
-                            "format": "int64",
-                            "type": "integer"
-                          },
-                          "sll_uit_pr": {
-                            "format": "double",
-                            "type": "number"
                           }
                         },
                         "type": "object"

@@ -99,8 +99,15 @@
   계좌 기준으로 줘서 원화·달러 모두 API로 받을 수 있다(KIS와 다름). ⚠ 가정: `trd_amt`/`fc_trd_amt`가 세후 입금액,
   `tax_sum`/`fc_tax_sum`이 세금 — `check:nh`가 권리현황(`rightsHeld`의 세전 `rit_aloc_amt`)과 짝지어 자동 판정한다.
   해외 조회가 실패하면 배당 조회 전체를 실패시킨다(일부만 받은 결과를 정상으로 돌려주면 달러 배당이 빠진다).
-- **공식 실현손익**: 국내 `tradingPnl`(HTS 8229) — **기간 합계가 종목별 한 줄**(KIS는 매도 건별). 해외 `periodPnl` 응답엔 종목코드가
-  없어(주문일·국가 단위) 종목별 비교가 불가능하다.
+- **공식 실현손익**: 국내·해외 통합 `/common/inquiry/v1/tradingPnl`(HTS 8229)을 국내만(국내해외구분 `1`·국가코드 `000`) 조회 —
+  **기간 합계가 종목별 한 줄**(KIS는 매도 건별). 해외 기간손익은 통합 `/common/inquiry/v1/periodPnl`(HTS 8224, 주문일 단위·종목코드 없음).
+  - 2026-12-21 NH가 국내 `/krstock/inquiry/v1/tradingPnl`·해외 `/gbstock/inquiry/v1/periodPnl`을 문서에서 없애고 통합 API로 옮겼다
+    (명세 감시가 "명세에서 못 찾은 항목"으로 잡음, 라이브러리 이슈 #12). ⚠ 통합 API는 **목록이 `Output_0`(배열), 합계가 `Output_1`(객체)** —
+    예전과 반대다. 필수 입력에 잔고유형(`bnc_tp_cd`)·국내해외구분·조회구분(`iqr_dit`)·국가코드가 늘었고 필드 이름도 바뀌었다
+    (`sll_qty`→`sll_dcp_cns_qty`, `sll_amt`→`sll_dcp_cns_amt`, `pls_amt`→`rzt_pls_amt` 실현손익 / `sby_pls_amt` 매매손익, 세금 단독 필드는 없고
+    `sll_xns_amt` 매도비용·`sdr_xps1` 제비용). 공식 문서: 수수료율을 가정해 계산하므로 실제와 차이가 날 수 있다.
+  - 통합 `tradingPnl`은 해외(`2`)로 부르면 **해외도 종목별 줄**을 준다(예전 해외 `periodPnl`엔 없던 것) — 아직 함수로 내보내지 않음.
+  - 예전 경로가 서버에서 아직 응답하는지, 새 API의 실제 응답 모양은 실키로 확인 전(`check:nh -- --record`).
 - **입금 기준 원금**: 입출금내역(`depositWithdrawal`, HTS 8207)의 입금·출금 — 유형명(`act_trd_tp_nm`)·적요에 배당·분배·이자·환급·
   세금·수수료·이용료·취소·정정이 들어가면 제외(⚠ 가정), 통화 필드가 없어 원화로 본다. 타사 입고 건수는 종합거래내역 입출고(`02`)의
   "입고" 적요. 토스와 같은 `CashFlowSummary` 모양이다.

@@ -1,3 +1,4 @@
+import { clearRevoked, markRevoked, parseRevoked } from './brokerSession';
 import { markDataChanged } from './pageActivity';
 import type {
   AccountLabel,
@@ -71,6 +72,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (method !== 'GET' && !BACKGROUND_WRITES.some((re) => re.test(path.split('?')[0]))) markDataChanged();
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
+    // "다른 기기에서 사용 중"(409 BROKER_TOKEN_REVOKED) — 배너에 표시만 하고 오류는 그대로 던진다(호출부 동작은 그대로).
+    const revokedBroker = parseRevoked(res.status, body);
+    if (revokedBroker) markRevoked(revokedBroker);
     const message = body.error ?? `요청 실패: ${res.status}`;
     throw new Error(body.detail ? `${message}\n\n[상세] ${body.detail}` : message);
   }
@@ -109,13 +113,16 @@ export const api = {
   // "증권사 연동 상태" 표에 계좌번호 같은 비밀 아닌 입력값을 보여주기 위한 조회 —
   // secret:true인 필드(appSecret 등)는 서버가 애초에 응답에서 뺀다.
   getCredentialInfo: () => request<Partial<Record<BrokerId, Record<string, string>>>>('/settings/credential-info'),
+  // 키를 저장·삭제하면 백엔드가 "밀려남"도 푼다(invalidateBrokerTokens) — 배너도 같이 지운다.
   setCredential: (broker: BrokerId, fields: Record<string, string>) =>
     request<void>(`/settings/credentials/${broker}`, {
       method: 'POST',
       body: JSON.stringify({ fields }),
-    }),
+    }).then(() => clearRevoked(broker)),
   clearCredential: (broker: BrokerId) =>
-    request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }),
+    request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }).then(() => clearRevoked(broker)),
+  // "다른 기기에서 사용 중"을 풀고 다음 조회가 새로 발급하게 한다 — 버튼·창 포커스 때만(brokerReconnect.ts).
+  reconnectBroker: (broker: BrokerId) => request<void>(`/accounts/${broker}/reconnect`, { method: 'POST' }),
 
   getFxRate: () => request<{ usdKrwRate: number | null }>('/settings/fx-rate'),
   setFxRate: (usdKrwRate: number | null) =>

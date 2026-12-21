@@ -5,6 +5,9 @@ import { PageActivity } from './pageActivity';
 import { QuickSearch } from './components/QuickSearch';
 import { PageErrorBoundary } from './components/PageErrorBoundary';
 import { api } from './api';
+import RevokedBanner from './components/RevokedBanner';
+import { revokedBrokers } from './brokerSession';
+import { reconnectRevoked } from './brokerReconnect';
 
 // 처음 뜨는 대시보드(Overview)만 바로 싣고 나머지 화면은 처음 열 때 불러온다(2026-11-26 — 한 덩어리 622KB라 빌드가 500KB 경고를
 // 냈고, 시작할 때 안 쓰는 화면 코드까지 전부 읽었다). 화면 파일은 dist/assets의 별도 조각(같은 출처 'self'라 CSP와 무관, file://에서도 동작 확인).
@@ -383,6 +386,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // "다른 기기에서 사용 중"으로 끊긴 증권사가 있으면 창이 포커스를 받을 때 다시 연결한다(배너 버튼과 함께 두 경로뿐 —
+  // 저절로 주기적으로 부르면 다른 기기와 서로 밀어낸다). 밀려난 동안의 1분 자동 새로고침은 백엔드가 증권사에 닿지 않고 바로 409를 준다.
+  useEffect(() => {
+    const onFocus = () => {
+      if (revokedBrokers().length > 0) void reconnectRevoked();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
   function goTo(next: Page) {
     if (next === page) return;
     scrollByPage.current[page] = viewportRef.current?.scrollTop ?? 0;
@@ -448,6 +461,7 @@ export default function App() {
           style={{ height: mainHeight > 0 ? mainHeight * zoom : undefined }}
         >
           <main className="main" ref={mainRef}>
+            <RevokedBanner />
             {visited.map((id) => (
               <PageSlot key={id} id={id} active={id === page} />
             ))}

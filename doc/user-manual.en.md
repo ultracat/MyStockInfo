@@ -188,6 +188,19 @@ Further down the same screen you also set the following.
   - Toss Securities accounts show their account number as something like "1", so it helps to enter the real account number here for display.
   - NH paper-trading accounts are labeled "(Paper trading)" ("(모의투자)") and their tax type is "Not applicable" ("해당 없음") (they aren't included in realized gains). You can still give them a nickname.
 
+### When "In use on another device" appears (Toss Securities)
+
+Toss Securities allows only one access token per key. **If another PC or device using the same key (MyStock running elsewhere, your own program, etc.) gets a new token,**
+this app's token becomes invalid. MyStock then does not fetch a new token right away — doing so would cut off the other side, which would fetch again and cut this side off,
+in an endless back-and-forth. Instead it tells you:
+
+- A banner at the top of the screen says **"Disconnected from Toss Securities because it is in use on another device."** ("다른 기기에서 사용 중이라 토스증권 연결이 끊어졌습니다."), and a **Disconnected** ("연결 끊김") notification
+  appears once in your computer's notification center (only once until you reconnect, and with this wording even when **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") is on — it contains no stocks or amounts).
+- While disconnected, Toss Securities holdings and account queries show as failed, and the 1-minute auto refresh doesn't send requests to Toss Securities either.
+- To use it on this PC again, click **Reconnect** ("다시 연결") in the banner. **Coming back to the MyStock window and clicking it (giving it focus)** also reconnects automatically.
+  Reconnecting makes this PC get a new token, so this time the other device is cut off.
+- Saving or deleting the Toss Securities key in Settings also clears the disconnected state.
+
 ---
 
 ## 3. Dashboard

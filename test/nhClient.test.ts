@@ -7,6 +7,7 @@ import {
   fetchNhDomesticBalance,
   fetchNhDomesticTradingPnl,
   fetchNhOverseasBalance,
+  fetchNhOverseasTradingPnl,
   fetchNhOverseasPeriodPnl,
   setNhMaxPagesForTest,
 } from '../src/nh/nhClient';
@@ -391,4 +392,21 @@ test('해외 기간손익: 통합 API를 해외(2)·미국(200)·USD·원화 기
     act_no: LIVE, iqr_sta_dt: '20260101', iqr_end_dt: '20260131', bnc_tp_cd: '0', dmt_ose_dit_cd: '2', iqr_dit: '2', fc_sec_trd_nat_cd: '200', cur_cd: 'USD',
   });
   assert.deepEqual(rows.map((r) => [r.orr_dt, r.rzt_pls_amt]), [['20260115', 1200]]);
+});
+
+test('해외 실현손익: 통합 tradingPnl을 해외(2)·미국(200)·USD·원화 기준으로 조회하고 종목별 줄(Output_0)을 돌려준다', async () => {
+  handlers['/common/inquiry/v1/tradingPnl'] = () => ({
+    body: {
+      rsp_cd: '00166',
+      Output_0: [{ iem_cd: 'AAPL', iem_nm: '가짜애플', sll_dcp_cns_qty: 2, rzt_pls_amt: 30000 }],
+      Output_1: { dcp_sll_qty: 2, fc_rzt_pls_sum: 30000 },
+    },
+  });
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  const rows = await fetchNhOverseasTradingPnl(LIVE, '2026-01-01', '2026-06-30');
+
+  assert.deepEqual(apiCalls('/common/inquiry/v1/tradingPnl')[0].input, {
+    act_no: LIVE, iqr_sta_dt: '20260101', iqr_end_dt: '20260630', bnc_tp_cd: '0', dmt_ose_dit_cd: '2', iqr_dit: '2', fc_sec_trd_nat_cd: '200', cur_cd: 'USD',
+  });
+  assert.deepEqual(rows.map((r) => [r.iem_cd, r.sll_dcp_cns_qty, r.rzt_pls_amt]), [['AAPL', 2, 30000]]);
 });

@@ -510,6 +510,32 @@ export async function fetchNhDomesticTradingPnl(
   return typedRows('/common/inquiry/v1/tradingPnl', pages, 'Output_0');
 }
 
+/**
+ * Fetches NH's official overseas (US) realized P&L by stock (`/common/inquiry/v1/tradingPnl`, overseas only) for `accountNo` between `from` and `to`
+ * (YYYY-MM-DD): one row per stock with the period total, **converted to KRW** (`iqr_dit=2`). `iem_cd` is the ticker. NH computes fees and taxes
+ * from assumed rates, so the figures can differ slightly from the actual ones. Pages until done; throws at the page cap.
+ *
+ * 국내·해외 통합 종목별실현손익현황(`/common/inquiry/v1/tradingPnl`, HTS 8229)을 해외(`2`)·미국(`200`)·USD로 조회 — 기간 합계를 **종목별 한 줄**로,
+ * **원화 기준(2)**으로 준다. 예전 해외 기간손익(주문일 단위)엔 없던 종목별 값이다. 수수료율을 가정한 계산값(공식 문서).
+ */
+export async function fetchNhOverseasTradingPnl(
+  accountNo: string,
+  from: string,
+  to: string
+): Promise<NhRow<'/common/inquiry/v1/tradingPnl', 'Output_0'>[]> {
+  const pages = await nhPostAll('/common/inquiry/v1/tradingPnl', {
+    act_no: accountNo,
+    iqr_sta_dt: compact(from),
+    iqr_end_dt: compact(to),
+    bnc_tp_cd: '0',
+    dmt_ose_dit_cd: '2', // 해외
+    iqr_dit: '2', // 원화 기준
+    fc_sec_trd_nat_cd: '200', // 미국
+    cur_cd: 'USD',
+  }, await baseFor(accountNo));
+  return typedRows('/common/inquiry/v1/tradingPnl', pages, 'Output_0');
+}
+
 /** 해외 기간손익(통합 `/common/inquiry/v1/periodPnl`, HTS 8224) — 해외(`2`)·미국(`200`)·USD, **원화 기준(2)**. 주문일 단위 줄(종목코드 없음). */
 export async function fetchNhOverseasPeriodPnl(
   accountNo: string,

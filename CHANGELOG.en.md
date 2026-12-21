@@ -4,6 +4,12 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## 0.3.0 — 2026-12-21
+
+- Added `fetchNhOverseasTradingPnl` — NH's official overseas (US) realized P&L per stock (the overseas part of the combined `/common/inquiry/v1/tradingPnl`, converted to KRW, `iem_cd` is the ticker).
+  The old overseas period P&L (per order date) had no per-stock values. NH's official docs: computed from assumed fee rates, so it can differ from the actual figures
+- Updated the NH real-response record: confirmed with real keys that the combined P&L APIs answer with a list `Output_0` (array) and totals `Output_1` (object) (list rows not measured yet)
+
 ## 0.2.0 — 2026-12-21
 
 Follows NH Investment & Securities moving its domestic and overseas P&L APIs to combined APIs — **breaking**: the field names of the rows `fetchNhDomesticTradingPnl` returns changed.

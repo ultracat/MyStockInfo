@@ -796,6 +796,32 @@ export const LIVE_FIELDS: Record<string, { recordedAt: string; fields: Record<st
   },
   "nh": {
     "fields": {
+      "/common/inquiry/v1/periodPnl": {
+        "Output_1": [
+          "dcp_byn_qty",
+          "dcp_sll_qty",
+          "fc_byn_amt_sum",
+          "fc_rzt_pft_rt",
+          "fc_rzt_pls_sum",
+          "fc_sby_pft_rt",
+          "fc_sby_pls_sum",
+          "fc_sdr_xps_sum",
+          "fc_sll_amt_sum"
+        ]
+      },
+      "/common/inquiry/v1/tradingPnl": {
+        "Output_1": [
+          "dcp_byn_qty",
+          "dcp_sll_qty",
+          "fc_byn_amt_sum",
+          "fc_rzt_pft_rt",
+          "fc_rzt_pls_sum",
+          "fc_sby_pft_rt",
+          "fc_sby_pls_sum",
+          "fc_sdr_xps_sum",
+          "fc_sll_amt_sum"
+        ]
+      },
       "/gbstock/inquiry/v1/balance": {
         "Output_0": [
           "abk_amt",
@@ -891,7 +917,7 @@ export const LIVE_FIELDS: Record<string, { recordedAt: string; fields: Record<st
         ]
       }
     },
-    "recordedAt": "2026-11-17"
+    "recordedAt": "2026-12-21"
   },
   "toss": {
     "fields": {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 배포본 확인 — `npm pack`으로 만든 tarball을 빈 임시 프로젝트에 설치해서, npm에서 받은 사람이 겪을 그대로 확인한다. `npm run smoke:pack`.
 // 테스트는 소스(src)를 보므로 exports·files·.d.ts 실수는 여기서만 드러난다(같은 버전은 npm에 다시 올릴 수 없다).
-//   ① 패키지에 dist·공개 문서만 있는가  ② 두 입구를 require·import로 불러지는가  ③ 깊은 경로는 막히는가  ④ .d.ts로 타입 검사가 되는가
+//   ① 패키지에 dist·공개 문서만 있는가  ② 세 입구를 require·import로 불러지는가  ③ 깊은 경로는 막히는가  ④ .d.ts로 타입 검사가 되는가
 //   (skipLibCheck 없이 @types/node와 함께 .d.ts 자체도 검사 — 문서가 TypeScript 사용자에게 @types/node를 안내한다)
 // --no-build: 빌드를 건너뛴다(npm run verify가 이미 빌드했을 때).
 'use strict';
@@ -29,8 +29,13 @@ function run(cmd, args, cwd, input) {
 const CJS_CHECK = `
 const lib = require('${NAME}');
 const util = require('${NAME}/util');
-for (const n of ['configureBrokers', 'getAdapter', 'CREDENTIAL_FIELDS', 'createEncryptedFileStore', 'createPlainFileStore', 'BrokerCredentialsMissingError', 'isBrokerApiError'])
+const stores = require('${NAME}/stores');
+for (const n of ['configureBrokers', 'getAdapter', 'CREDENTIAL_FIELDS', 'BrokerCredentialsMissingError', 'isBrokerApiError'])
   if (lib[n] === undefined) throw new Error('입구에 없음: ' + n);
+for (const n of ['createEncryptedFileStore', 'createPlainFileStore']) {
+  if (stores[n] === undefined) throw new Error('/stores에 없음: ' + n);
+  if (lib[n] !== undefined) throw new Error('대표 입구에 파일 저장소가 남아 있음: ' + n);
+}
 for (const n of ['kstToday', 'redactText', 'fetchWithTimeout']) if (util[n] === undefined) throw new Error('/util에 없음: ' + n);
 try { require('${NAME}/dist/registry'); throw new Error('깊은 경로가 열려 있음'); }
 catch (e) { if (e.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw e; }
@@ -39,12 +44,15 @@ console.log('ok');
 const ESM_CHECK = `
 import { configureBrokers, getAdapter } from '${NAME}';
 import { kstToday } from '${NAME}/util';
+import { createPlainFileStore } from '${NAME}/stores';
+if (typeof createPlainFileStore !== 'function') throw new Error('ESM /stores 가져오기 실패');
 if (typeof configureBrokers !== 'function' || typeof getAdapter !== 'function' || typeof kstToday !== 'function') throw new Error('ESM 이름 가져오기 실패');
 console.log('ok');
 `;
 const TS_CHECK = `
 import { configureBrokers, getAdapter, type BrokerAdapter, type PortfolioOverview } from '${NAME}';
 import { kstToday } from '${NAME}/util';
+import { createEncryptedFileStore, type EncryptedFileStoreOptions } from '${NAME}/stores';
 configureBrokers({
   credentials: { get: async () => null, has: () => false },
   secretStore: () => ({ read: async () => null, write: async () => {}, remove: () => {} }),
@@ -52,7 +60,7 @@ configureBrokers({
 });
 const a: BrokerAdapter = getAdapter('kis');
 const total = async (): Promise<number> => ((await a.getPortfolio('x')) satisfies PortfolioOverview).totalMarketValueKrw;
-void total; void kstToday;
+void total; void kstToday; void createEncryptedFileStore; void (null as EncryptedFileStoreOptions | null);
 `;
 
 function main() {
@@ -85,7 +93,7 @@ function main() {
 
     const cjs = run(process.execPath, ['-e', CJS_CHECK], proj);
     if (cjs.out !== 'ok') problems.push(`require 확인 실패: ${cjs.err.split('\n').find((l) => /Error/.test(l)) || cjs.err.slice(-300)}`);
-    else step('✔ ② require — 두 입구의 주요 이름 / ③ 깊은 경로는 막힘');
+    else step('✔ ② require — 세 입구의 주요 이름 / ③ 깊은 경로는 막힘');
     const esm = run(process.execPath, ['--input-type=module', '-e', ESM_CHECK], proj);
     if (esm.out !== 'ok') problems.push(`import(ESM) 확인 실패: ${esm.err.split('\n').find((l) => /Error/.test(l)) || esm.err.slice(-300)}`);
     else step('✔ ② import(ESM) — 이름으로 가져오기');
@@ -106,7 +114,7 @@ function main() {
     );
     const t10 = run(process.execPath, [tsc, '-p', path.join(proj, 'tsconfig.node10.json')], proj);
     if (!t10.ok) problems.push(`.d.ts 타입 검사 실패(node10 — module: commonjs 기본):\n${(t10.out || t10.err).slice(0, 1500)}`);
-    else step('✔ ④ TypeScript — 예전 해석 방식(node10)에서도 두 입구의 타입');
+    else step('✔ ④ TypeScript — 예전 해석 방식(node10)에서도 세 입구의 타입');
     // skipLibCheck 없이 — .d.ts가 Node 타입(Buffer·RequestInit·URL·Response)을 쓰므로 @types/node를 둔 사용자 프로젝트를 흉내 낸다.
     // 네트워크 없이: 이 패키지의 개발 의존성 @types/node를 임시 프로젝트의 node_modules/@types/node로 링크한다.
     const typesNode = path.dirname(require.resolve('@types/node/package.json', { paths: [ROOT] }));

@@ -67,11 +67,14 @@ export function holdingsFailureMessage(
 
 let cached: { at: number; value: AllHoldings } | null = null;
 let pending: Promise<AllHoldings> | null = null;
+// 비운 횟수 — 비우기 전에 시작한 받기는 끝나도 캐시에 쓰지 않는다(다시 연결 직전에 409로 실패한 결과가 비운 뒤 캐시에 남지 않게).
+let generation = 0;
 
-/** 테스트용 — 캐시를 비운다. */
+/** 캐시를 비운다 — 다시 연결(brokerReconnect.ts)·테스트. 진행 중이던 받기는 그걸 기다리던 호출부에만 결과를 주고 캐시에는 쓰지 않는다. */
 export function resetAllHoldingsCache(): void {
   cached = null;
   pending = null;
+  generation++;
 }
 
 /**
@@ -81,15 +84,18 @@ export function resetAllHoldingsCache(): void {
 export function loadAllHoldings(opts: { forceRefresh?: boolean; skipCache?: boolean } = {}): Promise<AllHoldings> {
   if (!opts.forceRefresh && !opts.skipCache && cached && Date.now() - cached.at < 30_000) return Promise.resolve(cached.value);
   if (pending && !opts.forceRefresh) return pending;
-  pending = fetchAllHoldings({ forceRefresh: opts.forceRefresh })
+  const gen = generation;
+  const p: Promise<AllHoldings> = fetchAllHoldings({ forceRefresh: opts.forceRefresh })
     .then((value) => {
-      cached = { at: Date.now(), value };
+      if (gen === generation) cached = { at: Date.now(), value };
       return value;
     })
     .finally(() => {
-      pending = null;
+      // 그 사이 비웠거나 새로고침이 새 받기를 시작했으면 그건 건드리지 않는다
+      if (pending === p) pending = null;
     });
-  return pending;
+  pending = p;
+  return p;
 }
 
 async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHoldings> {

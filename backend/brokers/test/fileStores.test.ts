@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createEncryptedFileStore, createPlainFileStore } from '../src';
+import { createEncryptedFileStore, createPlainFileStore } from '../src/stores';
 
 // 바로 쓸 수 있는 토큰 저장소 — 쓰는 쪽이 configureBrokers의 secretStore·cacheStore 자리에 그대로 넣는다.
 const POSIX = process.platform !== 'win32';

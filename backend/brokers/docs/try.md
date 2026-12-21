@@ -140,7 +140,8 @@ npm install @ultracat/korea-broker-api
 ```js
 // try.mjs — 내 키로 계좌 목록·보유 종목 수만 조회한다(읽기 전용, 계좌번호·금액은 찍지 않음).
 // 실행: node try.mjs kis   (증권사: toss | kis | nh | kiwoom | ls | db — KB증권은 docs/usage.md의 kb 함수로)
-import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter, CREDENTIAL_FIELDS } from '@ultracat/korea-broker-api';
+import { configureBrokers, getAdapter, CREDENTIAL_FIELDS } from '@ultracat/korea-broker-api';
+import { createEncryptedFileStore, createPlainFileStore } from '@ultracat/korea-broker-api/stores';
 
 /** @type {import('@ultracat/korea-broker-api').ApiBrokerId} */
 const broker = /** @type {any} */ (process.argv[2] ?? 'kis');

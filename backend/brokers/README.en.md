@@ -55,7 +55,8 @@ Call `configureBrokers` **once**, before any broker function, to supply credenti
 The examples assume top-level `await` in ESM (`.mjs`, `.mts` or `"type": "module"`) — if you compile to CommonJS, wrap them in `async function main() { … }`.
 
 ```ts
-import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
+import { configureBrokers, getAdapter } from '@ultracat/korea-broker-api';
+import { createEncryptedFileStore, createPlainFileStore } from '@ultracat/korea-broker-api/stores';
 
 const creds: Record<string, Record<string, string>> = {
   kis: {

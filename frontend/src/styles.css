@@ -630,6 +630,26 @@ button.ghost:disabled {
   margin-bottom: 16px;
 }
 
+/* "다른 기기에서 사용 중" 배너(components/RevokedBanner.tsx) — 메인 영역 맨 위. 상태색(--critical)은 손익 전용이라 쓰지 않는다. */
+.revoked-banner {
+  color: var(--text-primary);
+}
+
+.revoked-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.revoked-banner-failed {
+  color: var(--text-secondary);
+}
+
+.revoked-banner-row + .revoked-banner-row {
+  margin-top: 8px;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;

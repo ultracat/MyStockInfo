@@ -61,7 +61,7 @@ How to get and register keys is in the [manual's appendix](doc/user-manual.en.md
 
 | Brokerage | Notes |
 |---|---|
-| **Toss Securities** | You must **register allowed IPs** in the Open API settings of the WTS. There is only one access token per account, so getting one elsewhere invalidates the app's token (the app gets a new one). |
+| **Toss Securities** | You must **register allowed IPs** in the Open API settings of the WTS. There is only one access token per account, so getting one elsewhere invalidates the app's token — to avoid the two sides cutting each other off, the app doesn't fetch a new one right away but shows an "in use on another device" banner and notification, and fetches a new one when you click **Reconnect** or click back into the app window. |
 | **Korea Investment & Securities** | There is no account-list API, so you **enter the account number and product code yourself**. Live trading only; overseas stocks are US only. Dividends on US stocks are recorded by hand. |
 | **NH Investment & Securities** | No account number needed; paper-trading accounts are shown too (excluded from totals). NH sends a security alert each time a token is issued. ⚠ Not yet verified with real data |
 | **Kiwoom Securities** | The app key is tied to one account; you must **register allowed IPs**. ⚠ Not yet confirmed with a real key — once you register a key, start with `npm run check:kiwoom`. |

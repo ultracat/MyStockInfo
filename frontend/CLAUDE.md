@@ -31,6 +31,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - `src/brokers.ts` — broker names, order, `API_BROKER_IDS`, `CSV_ONLY_BROKER_IDS`. `src/accountLabels.ts` — account aliases and display numbers.
 - `src/dividendOwnership.ts`·`dividendMatch.ts` — dividend row ownership rules, dividend ↔ holding-account matching. `src/kbSync.ts` — KB integration status.
 - `src/csv.ts`·`importResult.ts` — CSV parser/serializer (formula-injection safe), import result messages. `src/stockLinks.ts` — resolves external stock links.
+- `src/brokerSession.ts` — "in use on another device" (409 `BROKER_TOKEN_REVOKED`) state, pure + tested; `brokerReconnect.ts` reconnects (button or window focus only), `components/RevokedBanner.tsx` shows it.
 - `src/marketInsights.ts` — buy-caution and market-status hooks. `src/usePlanner.ts` — plan and target values. `src/allHoldings.ts` — holdings of all accounts (`loadAllHoldings`).
 - `src/calc/` — pure calculations (tests in `frontend/test/`). Screen files hold only state, fetching and rendering.
 - `src/components/` — shared parts (`Hint`, `ActionMenu`, `SortButton`, `StockCell`, `AccountCell`, `SectionNav`, `CollapseToggle`, `QuickSearch`) and charts.

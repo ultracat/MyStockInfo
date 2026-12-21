@@ -13,12 +13,20 @@
 // 4. **자격증명 저장·삭제 훅(`invalidateBrokerTokens`)** — 쓰는 쪽이 자격증명을 저장·삭제할 때 부른다.
 //    그 브로커의 메모리 캐시·진행 중 발급 결과를 버리고 `<브로커>-token.json`을 지운다(키를 지운 뒤 디스크에 토큰이 남지 않게,
 //    앱키는 같고 시크릿만 바꾼 경우도 새로 받게). 클라이언트 모듈이 아직 로드되지 않았어도 파일은 이름 규칙으로 지운다.
-//    발급 도중에 무효화되면(세대 번호 `generation`이 바뀜) 그 결과는 캐시·파일에 남기지 않는다.
+//    발급 도중에 무효화되면(세대 번호 `generation`이 바뀜) 그 결과는 캐시·파일에 남기지 않는다. 세대는 `getToken`을 시작할 때
+//    잡는다 — 자격증명을 읽은 뒤·발급을 시작하기 전에 무효화돼도 이전 키로 받은 토큰이 새 세대에 남지 않게.
+// 5. **토큰 무효화 정책(`BrokerDeps.tokenRevocation`)** — 증권사별 `'reissue'`(기본, 위 2대로 다시 발급) 또는 `'throw'`.
+//    `throw`면 아직 만료 전인 지금 토큰이 무효라는 보고(`getToken(staleToken)`)를 "다른 곳(다른 기기·프로세스)이 같은 키로
+//    새로 발급해 밀려났다"로 보고 `BrokerTokenRevokedError`를 던진다 — 다시 발급하면 그쪽 토큰을 죽여 서로 밀어내는 핑퐁이
+//    되기 때문이다(토스는 재발급하면 이전 토큰이 바로 죽는다). 그 뒤 호출도 자격증명 읽기·발급·네트워크 없이 같은 오류로
+//    끊고, 쓰는 쪽이 `invalidateBrokerTokens`를 부르면(= 다시 연결) 풀린다. 우리 만료 시각이 이미 지난 토큰의 401은 진짜 만료라
+//    정책과 관계없이 다시 발급한다. 정책은 호출마다 `brokerDeps()`에서 읽는다(`configureBrokers`를 다시 부르면 바로 반영).
+//    밀려남 상태는 토큰 관리자마다 따로 들고 있고, 증권사마다 관리자는 정확히 하나다 — 그래서 증권사별로 풀리고 막힌다.
 //
 // 브로커별 차이는 호출부가 넘긴다: 발급 요청 모양·만료 계산(버퍼 포함)·리미터는 `issue`, 파일 저장 여부는 `persist`
 // (토스는 메모리만 — 실행마다 새로 받는다, KIS·KB·NH·키움·LS·DB는 파일), 어떤 응답을 "토큰 무효"로 볼지는 각 요청 함수.
-import crypto from 'node:crypto';
 import { brokerDeps } from './config';
+import { BrokerTokenRevokedError } from './errors';
 import { invalidateCacheByPrefix } from './responseCache';
 import type { ApiBrokerId } from './types';
 
@@ -52,8 +60,10 @@ export interface TokenManager<C> {
   creds(): Promise<C>;
 }
 
-export function credentialKeyHash(key: string): string {
-  return crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
+/** 앱키의 sha256 hex 앞 16자 — Web Crypto라 브라우저·모바일 WebView에서도 돈다(node:crypto 없음). */
+export async function credentialKeyHash(key: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 
 export function tokenFileName(broker: ApiBrokerId): string {
@@ -85,6 +95,8 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
   let cached: (IssuedToken & { keyHash: string }) | null = null;
   let inFlight: { hash: string; gen: number; promise: Promise<string> } | null = null;
   let generation = 0;
+  /** 다른 곳의 새 발급으로 밀려났다(위 5) — `invalidateBrokerTokens`가 풀 때까지 getToken은 바로 던진다. */
+  let revoked = false;
 
   const set = resetters.get(opts.broker) ?? new Set<() => void>();
   resetters.set(opts.broker, set);
@@ -92,11 +104,11 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
     generation++;
     cached = null;
     inFlight = null;
+    revoked = false;
   });
 
-  async function readPersisted(hash: string): Promise<(IssuedToken & { keyHash: string }) | null> {
+  async function readPersisted(hash: string, gen: number): Promise<(IssuedToken & { keyHash: string }) | null> {
     if (!opts.persist) return null;
-    const gen = generation;
     const p = await store().read();
     if (gen !== generation || !p || typeof p.accessToken !== 'string' || !(p.expiresAt > Date.now())) return null;
     if (p.keyHash !== undefined && p.keyHash !== hash) return null;
@@ -105,8 +117,7 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
     return token;
   }
 
-  function startIssue(creds: C, hash: string): Promise<string> {
-    const gen = generation;
+  function startIssue(creds: C, hash: string, gen: number): Promise<string> {
     const promise = (async () => {
       const t = await opts.issue(creds);
       if (gen === generation) {
@@ -135,21 +146,38 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
     return promise;
   }
 
-  return {
-    creds: opts.loadCreds,
-    async getToken(staleToken?: string): Promise<string> {
-      const creds = await opts.loadCreds();
-      const hash = credentialKeyHash(opts.keyOf(creds));
-      if (!cached || cached.keyHash !== hash || !(cached.expiresAt > Date.now())) {
-        cached = null;
-        const persisted = await readPersisted(hash);
-        // 파일을 읽는 사이 다른 요청의 발급이 끝나 cached가 채워졌으면 그쪽(더 새 것)을 둔다.
-        if (!cached) cached = persisted;
-      }
-      if (cached && cached.accessToken !== staleToken) return cached.accessToken;
-      // 진행 중인 발급이 같은 키·같은 세대면 같이 기다린다 — 그 결과는 staleToken과 다른 새 토큰이다.
-      if (inFlight && inFlight.hash === hash && inFlight.gen === generation) return inFlight.promise;
-      return startIssue(creds, hash);
-    },
-  };
+  async function getToken(staleToken?: string): Promise<string> {
+    // 밀려난 동안은 자격증명 읽기·발급·네트워크 없이 끊는다(위 5).
+    if (revoked) throw new BrokerTokenRevokedError(opts.broker);
+    // 세대는 맨 앞에서 잡는다 — 아래 await 사이에 무효화되면 이전 키로 받은 토큰을 캐시·파일에 남기지 않게(위 4).
+    const gen = generation;
+    const creds = await opts.loadCreds();
+    const hash = await credentialKeyHash(opts.keyOf(creds));
+    if (!cached || cached.keyHash !== hash || !(cached.expiresAt > Date.now())) {
+      cached = null;
+      const persisted = await readPersisted(hash, gen);
+      // 파일을 읽는 사이 다른 요청의 발급이 끝나 cached가 채워졌으면 그쪽(더 새 것)을 둔다.
+      if (!cached) cached = persisted;
+    }
+    // 그사이 무효화됐다 — 읽은 자격증명이 이전 것일 수 있으니 처음부터 다시(새 키로 읽고, 이전 키로 발급하지 않게).
+    if (gen !== generation) return getToken(staleToken);
+    // 기다리는 사이 다른 요청이 밀려남을 확인했다 — 발급하지 않는다.
+    if (revoked) throw new BrokerTokenRevokedError(opts.broker);
+    if (cached && cached.accessToken !== staleToken) return cached.accessToken;
+    // 만료 전인 지금 토큰이 무효라는 보고 — 정책이 throw면 다시 발급하지 않고 밀려남으로 끊는다(위 5).
+    if (
+      staleToken !== undefined &&
+      cached?.accessToken === staleToken &&
+      cached.expiresAt > Date.now() &&
+      brokerDeps().tokenRevocation?.[opts.broker] === 'throw'
+    ) {
+      revoked = true;
+      throw new BrokerTokenRevokedError(opts.broker);
+    }
+    // 진행 중인 발급이 같은 키·같은 세대면 같이 기다린다 — 그 결과는 staleToken과 다른 새 토큰이다.
+    if (inFlight && inFlight.hash === hash && inFlight.gen === gen) return inFlight.promise;
+    return startIssue(creds, hash, gen);
+  }
+
+  return { creds: opts.loadCreds, getToken };
 }

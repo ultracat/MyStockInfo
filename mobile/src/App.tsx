@@ -1,30 +1,10 @@
-import { useEffect, useState } from 'react';
-import { api } from '@frontend/api';
-import type { BrokerSummary } from '@frontend/types';
+import { Settings } from './pages/Settings';
 
-// 임시 화면(6단계 골격) — 앱 안 전송으로 증권사 목록을 받아 보이기만 한다. 실제 화면은 7단계.
+// 임시 셸 — 지금은 설정 화면 하나. 하단 탭(설정·보유·대시보드·배당)과 Android 뒤로 가기 연결은 7단계 Task 2.
 export function App() {
-  const [brokers, setBrokers] = useState<BrokerSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.listBrokers().then(setBrokers, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
-
   return (
     <main>
-      <h1>MyStock</h1>
-      {error && <p role="alert">{error}</p>}
-      {brokers === null && !error && <p>불러오는 중…</p>}
-      {brokers && (
-        <ul>
-          {brokers.map((b) => (
-            <li key={b.id}>
-              {b.displayName} — {b.configured ? '연결됨' : '키 없음'}
-            </li>
-          ))}
-        </ul>
-      )}
+      <Settings />
     </main>
   );
 }

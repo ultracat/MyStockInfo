@@ -176,3 +176,44 @@ test('쓰기 실패는 기록만 하고 다음 쓰기를 막지 않는다', asyn
   assert.equal(errors.length, 1);
   assert.doesNotMatch(errors[0], /42|disk full/);
 });
+
+test('실패한 쓰기는 새 쓰기가 없어도 다음 flush()에서 마지막 값으로 다시 쓴다 — flush()는 던지지 않는다', async () => {
+  const { backend, files, state } = memoryBackend();
+  const stores = await loadStores(backend);
+  const s = stores.store<number>('a.json', 0);
+  const errors = await captureErrors(async () => {
+    state.failWrites = true;
+    s.write(41);
+    s.write(42);
+    await stores.flush(); // 실패 — 기록만
+    assert.equal(files.has('a.json'), false);
+    await stores.flush(); // 또 실패(다시 시도했지만 아직 디스크가 가득) — 기록만
+    state.failWrites = false;
+    await stores.flush();
+  });
+  assert.equal(files.get('a.json'), '42');
+  assert.equal(errors.length, 2);
+  for (const line of errors) assert.doesNotMatch(line, /41|42|disk full/);
+  // 다시 성공한 뒤에는 더 쓰지 않는다
+  files.delete('a.json');
+  await stores.flush();
+  assert.equal(files.has('a.json'), false);
+});
+
+test('백엔드가 동기로 던져도(격리 이름 바꾸기) 큐가 멈추지 않고 다음 쓰기가 간다', async () => {
+  const { backend, files } = memoryBackend({ 'c.json': '{broken' });
+  backend.rename = (from, to) => {
+    if (from === 'c.json') throw new Error('sync boom');
+    files.set(to, files.get(from)!);
+    files.delete(from);
+    return Promise.resolve();
+  };
+  const stores = await loadStores(backend);
+  const errors = await captureErrors(async () => {
+    const s = stores.store<number>('c.json', 0, { onCorrupt: 'reset' });
+    s.write(7);
+    await stores.flush();
+  });
+  assert.equal(files.get('c.json'), '7');
+  assert.equal(errors.filter((l) => l.includes('격리 실패')).length, 1);
+});

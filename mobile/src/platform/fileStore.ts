@@ -48,10 +48,15 @@ function compactTimestamp(d: Date): string {
   return d.toISOString().replace(/[-:.]/g, '');
 }
 
-/** 파일 하나의 직렬 쓰기 큐. 아직 시작 안 한 쓰기는 마지막 값으로 합친다. 실패는 기록만 하고 다음 작업을 막지 않는다. */
+/**
+ * 파일 하나의 직렬 쓰기 큐. 아직 시작 안 한 쓰기는 마지막 값으로 합친다. 실패는 기록만 하고 다음 작업을 막지 않는다
+ * (백엔드가 동기로 던져도 — 작업을 then 안에서 부른다). 실패한 쓰기는 그 값을 기억해 두고, 그 뒤 새 쓰기가 없으면 다음 flush()에서 다시 쓴다.
+ */
 class FileQueue {
   tail: Promise<void> = Promise.resolve();
   private queuedWrite: { data: string } | null = null;
+  /** 마지막으로 실패한 쓰기의 값 — 새 쓰기가 오면 버린다(그 값이 더 새롭다). */
+  private failedData: string | null = null;
 
   constructor(
     private readonly backend: FileBackend,
@@ -59,15 +64,14 @@ class FileQueue {
   ) {}
 
   enqueue(what: string, op: () => Promise<void>): void {
-    this.tail = this.tail.then(() =>
-      op().catch((err: unknown) => {
-        // 내용·경로는 남기지 않는다(금액·계좌가 들어 있을 수 있다) — 파일 이름과 오류 종류만.
-        console.error(`[fileStore] ${this.name} ${what} 실패:`, err instanceof Error ? err.name : typeof err);
-      })
-    );
+    this.tail = this.tail.then(op).catch((err: unknown) => {
+      // 내용·경로는 남기지 않는다(금액·계좌가 들어 있을 수 있다) — 파일 이름과 오류 종류만.
+      console.error(`[fileStore] ${this.name} ${what} 실패:`, err instanceof Error ? err.name : typeof err);
+    });
   }
 
   write(data: string): void {
+    this.failedData = null;
     if (this.queuedWrite) {
       this.queuedWrite.data = data;
       return;
@@ -77,9 +81,19 @@ class FileQueue {
     this.enqueue('쓰기', async () => {
       if (this.queuedWrite === job) this.queuedWrite = null;
       const tmp = `${this.name}.tmp`;
-      await this.backend.write(tmp, job.data);
-      await this.backend.rename(tmp, this.name);
+      try {
+        await this.backend.write(tmp, job.data);
+        await this.backend.rename(tmp, this.name);
+      } catch (err) {
+        if (this.queuedWrite === null) this.failedData = job.data;
+        throw err;
+      }
     });
+  }
+
+  /** 실패한 채 남은 쓰기가 있으면 다시 큐에 넣는다(flush()가 부른다). */
+  retryFailed(): void {
+    if (this.failedData !== null && this.queuedWrite === null) this.write(this.failedData);
   }
 }
 
@@ -164,7 +178,9 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
     };
   }
 
+  /** 실패한 쓰기는 한 번 다시 시도한다 — 또 실패해도 던지지 않고 기록만 남는다(다음 flush()에서 또 시도). */
   async function flush(): Promise<void> {
+    for (const q of queues.values()) q.retryFailed();
     // 기다리는 동안 새 쓰기가 붙을 수 있다 — 큐 끝이 더 바뀌지 않을 때까지.
     for (;;) {
       const tails = [...queues.values()].map((q) => q.tail);

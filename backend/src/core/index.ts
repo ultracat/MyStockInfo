@@ -25,8 +25,11 @@ export {
   type StockNameEntry,
 } from './platform';
 export { matchRoute, validateRoutes, parseQuery, type RouteDef, type CoreRequest, type CoreReply, type CoreHandler } from './http';
-export { toErrorReply, unhandledErrorReply } from './errors';
+export { toErrorReply, unhandledErrorReply, tokenRevokedReply } from './errors';
 export { createMemoryPlatform, type MemoryPlatformOptions } from './memoryPlatform';
 export { platformBrokerCredentials, BROKER_TOKEN_REVOCATION } from './brokerConfig';
 // 모바일 CredentialsPort는 저장·삭제 뒤 이 규칙대로 토큰을 버린다(데스크톱 credentials.ts와 같게).
 export { invalidatesTokensOnSave, invalidateTokensFor, isApiBrokerId, type BrokerId } from '../brokerIds';
+// 모바일 시작(mobile/src/boot.ts)이 증권사 모듈을 직접 설정하고(데스크톱 brokerSetup.ts와 같은 값), 로그에 남기는 오류 문구를 가린다.
+export { configureBrokers, isBrokersConfigured, type BrokerDeps } from '@ultracat/korea-broker-api';
+export { redactText } from '@ultracat/korea-broker-api/util';

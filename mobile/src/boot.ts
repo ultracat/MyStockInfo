@@ -1,0 +1,66 @@
+import { App as CapacitorApp } from '@capacitor/app';
+import { CapacitorHttp } from '@capacitor/core';
+import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
+import {
+  BROKER_TOKEN_REVOCATION,
+  configureBrokers,
+  phase1Routes,
+  platformBrokerCredentials,
+  setPlatform,
+} from '@mystock/backend/core';
+import { setTransport } from '@frontend/api';
+import { createInAppTransport } from './inAppTransport';
+import { capacitorFileBackend, loadStores } from './platform/fileStore';
+import { createMobilePlatform } from './platform/mobilePlatform';
+import { createNativeFetch } from './platform/nativeFetch';
+import { createSecureCredentials, secureStorageFromPlugin, type SecureStorage } from './platform/secureCredentials';
+
+// 앱 시작 순서 — 이 순서를 바꾸지 않는다:
+//  1. 저장 파일을 모두 메모리로 읽는다(코어 저장소는 동기).
+//  2. setPlatform — 코어가 저장소·자격증명을 쓸 수 있게.
+//  3. configureBrokers — 자격증명 포트의 set/clear가 토큰을 무효화할 때 설정된 증권사 모듈이 필요하다(화면이 부르기 전에 끝나야 한다).
+//     자격증명·밀려남 정책은 데스크톱 backend/src/brokerSetup.ts와 같은 코어 상수, HTTP는 네이티브(nativeFetch.ts).
+//  4. setTransport — 이때부터 화면의 api.*가 코어 라우트로 간다. 그다음 main.tsx가 렌더한다.
+// 노트: mobile/notes/ (6단계)
+
+const SECRET_FILE_PREFIX = 'secret-file:';
+
+/** 증권사 토큰 저장소(`<broker>-token.json` 등) — 보안 저장소 `secret-file:<파일 이름>`에 JSON. 깨진 값은 없는 것으로(토큰은 다시 받는다). */
+function secretFileStore<T extends object>(storage: SecureStorage, fileName: string) {
+  const key = SECRET_FILE_PREFIX + fileName;
+  return {
+    async read(): Promise<T | null> {
+      const raw = await storage.get(key);
+      if (raw === null) return null;
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return null;
+      }
+    },
+    write: (value: T) => storage.set(key, JSON.stringify(value)),
+    remove: () => storage.remove(key),
+  };
+}
+
+export async function boot(): Promise<void> {
+  const stores = await loadStores(capacitorFileBackend());
+  const storage = secureStorageFromPlugin(SecureStoragePlugin);
+  const credentials = await createSecureCredentials(storage);
+  setPlatform(createMobilePlatform({ stores, credentials }));
+
+  configureBrokers({
+    credentials: platformBrokerCredentials,
+    secretStore: <T extends object>(fileName: string) => secretFileStore<T>(storage, fileName),
+    cacheStore: <T,>(fileName: string, initial: T) => stores.store<T>(fileName, initial, { onCorrupt: 'reset' }),
+    tokenRevocation: BROKER_TOKEN_REVOCATION,
+    fetch: createNativeFetch((opts) => CapacitorHttp.request(opts)),
+  });
+
+  setTransport(createInAppTransport(phase1Routes));
+
+  // 백그라운드로 가면 대기 중인 파일 쓰기를 끝낸다 — 그 뒤 시스템이 앱을 끝내도 마지막 값이 남게. 실패는 fileStore가 기록한다.
+  void CapacitorApp.addListener('pause', () => {
+    void stores.flush();
+  });
+}

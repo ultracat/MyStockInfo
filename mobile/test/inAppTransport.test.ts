@@ -64,11 +64,41 @@ test('핸들러가 던지면 데스크톱 전역 처리기와 같은 500 — 긴
       },
     },
   ];
-  const res = await createInAppTransport(routes)('GET', '/boom', undefined);
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => logged.push(args.map(String).join(' '));
+  let res;
+  try {
+    res = await createInAppTransport(routes)('GET', '/boom', undefined);
+  } finally {
+    console.error = original;
+  }
   assert.equal(res.status, 500);
   const { error } = res.json as { error: string };
   assert.ok(!error.includes('12345678901'), error);
   assert.match(error, /^계좌 .+ 조회 실패$/);
+  // 로그도 남기되(데스크톱 `[server] Unhandled error:`처럼) 긴 숫자열은 가린다
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /^\[mobile\] Unhandled error: .*조회 실패/);
+  assert.ok(!logged[0].includes('12345678901'), logged[0]);
+});
+
+test("'#' 뒤의 '?'는 쿼리가 아니다", async () => {
+  const seen: unknown[] = [];
+  const routes: RouteDef[] = [
+    {
+      method: 'GET',
+      path: '/q',
+      handler: async (req) => {
+        seen.push(req.query);
+        return { status: 204 };
+      },
+    },
+  ];
+  const transport = createInAppTransport(routes);
+  await transport('GET', '/q#frag?broker=kb', undefined);
+  await transport('GET', '/q?broker=kb#frag?x=1', undefined);
+  assert.deepEqual(seen, [{}, { broker: 'kb' }]);
 });
 
 test('경로 매개변수·본문·쿼리가 핸들러에 넘어간다', async () => {

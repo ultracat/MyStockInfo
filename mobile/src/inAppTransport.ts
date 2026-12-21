@@ -1,9 +1,18 @@
-import { matchRoute, parseQuery, unhandledErrorReply, validateRoutes, type CoreReply, type RouteDef } from '@mystock/backend/core';
+import {
+  matchRoute,
+  parseQuery,
+  redactText,
+  tokenRevokedReply,
+  unhandledErrorReply,
+  validateRoutes,
+  type CoreReply,
+  type RouteDef,
+} from '@mystock/backend/core';
 import type { Transport, TransportResponse } from '@frontend/api';
 
 // 앱 안 전송 — 화면(frontend/src/api.ts)의 요청을 HTTP 없이 코어 라우트 표에서 찾아 바로 부른다.
 // 데스크톱 Express 어댑터(backend/src/expressAdapter.ts)와 같은 규칙: 쿼리는 parseQuery(문자열 하나인 키만), 던진 오류는 unhandledErrorReply
-// (밀려남 409, 그 밖 500 + 긴 숫자열 가림). 본문·응답은 JSON으로 한 번 복사한다 — HTTP를 거치던 때처럼 화면이 받은 값을 고쳐도
+// (밀려남 409, 그 밖 500 + 긴 숫자열 가림 — 로그 `[mobile] Unhandled error:`도 가린다: 기기 로그(logcat)는 다른 앱·도구가 볼 수 있다). 본문·응답은 JSON으로 한 번 복사한다 — HTTP를 거치던 때처럼 화면이 받은 값을 고쳐도
 // 저장소 값(read()가 돌려준 객체)이 바뀌지 않게.
 
 const UNSUPPORTED: CoreReply = { status: 404, json: { error: '모바일에서는 지원하지 않는 기능입니다.' } };
@@ -34,12 +43,17 @@ export function createInAppTransport(routes: RouteDef[]): Transport {
     try {
       const m = matchRoute(routes, method, path) ?? matchRoute(silentSkipRoutes, method, path);
       if (!m) return toResponse(UNSUPPORTED);
-      const q = path.indexOf('?');
       const hash = path.indexOf('#');
-      const search = q === -1 ? '' : path.slice(q, hash > q ? hash : undefined);
+      const beforeHash = hash === -1 ? path : path.slice(0, hash);
+      const q = beforeHash.indexOf('?');
+      const search = q === -1 ? '' : beforeHash.slice(q);
       const reply = await m.route.handler({ params: m.params, query: parseQuery(search), body: copyJson(body) });
       return toResponse(reply);
     } catch (err) {
+      // 밀려남(다른 기기가 같은 키로 새로 발급)은 예상한 상태라 로그를 남기지 않는다 — 데스크톱 expressErrorHandler와 같게.
+      const revoked = tokenRevokedReply(err);
+      if (revoked) return toResponse(revoked);
+      console.error('[mobile] Unhandled error:', redactText(err instanceof Error ? (err.stack ?? err.message) : String(err)));
       return toResponse(unhandledErrorReply(err));
     }
   };

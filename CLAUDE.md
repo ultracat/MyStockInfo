@@ -23,6 +23,7 @@ npm workspaces monorepo. Each folder's `CLAUDE.md` holds only **a map + pitfalls
 | `backend/brokers/` | [backend/brokers/CLAUDE.md](backend/brokers/CLAUDE.md) | Brokerage API integration = public npm package `@ultracat/korea-broker-api` (MIT, subtree-synced with repo `ultracat/korea-broker-api` — see "Broker extension points" below) |
 | `frontend/` | [frontend/CLAUDE.md](frontend/CLAUDE.md) | React + Vite renderer UI, screen zoom, shared components |
 | `electron/` | [electron/CLAUDE.md](electron/CLAUDE.md) | Main process — runs the backend in the same process, distribution builds·releases·security hardening |
+| `mobile/` | [mobile/CLAUDE.md](mobile/CLAUDE.md) | Capacitor Android app (step 6 skeleton) — core bundled into the WebView, in-app transport, file/secure storage, native HTTP, Android build only in CI (`mobile-android.yml`) |
 | `doc/` | `doc/user-manual.md`, `doc/user-manual.en.md` | User manual (Korean original + English version) + screenshots (`images/`). Per-version changes are in the root `CHANGELOG.md`/`CHANGELOG.en.md` |
 
 - The `AGENTS.md` in each folder is a symlink to `CLAUDE.md` (so other agents read the same instructions) — **edit only `CLAUDE.md`.**

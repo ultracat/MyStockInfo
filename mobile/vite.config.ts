@@ -26,8 +26,35 @@ function forbidNodeBuiltins(): Plugin {
   };
 }
 
+// WebView CSP — 빌드 결과(mobile/dist/index.html)에만 <meta>로 넣는다. 앱 안 파일은 Capacitor 로컬 서버가 주는데 우리가 응답 헤더를
+// 붙일 곳이 없어 <meta>뿐이다. dev(`vite`)에는 넣지 않는다 — React Refresh가 인라인 스크립트를 쓴다(데스크톱 frontend/vite.config.ts와 같은 이유).
+// - connect-src 'self': 증권사 호출은 네이티브 HTTP(src/platform/nativeFetch.ts)라 WebView 연결 허용이 필요 없다.
+// - Capacitor 브리지 스크립트는 WebView의 문서 시작 스크립트(addDocumentStartJavaScript)로 들어가 CSP와 무관하다. 그 기능이 없는
+//   아주 오래된 WebView에선 Capacitor가 HTML에 인라인 <script>로 끼워 넣는데 이 CSP가 막는다 — 노트 "실기기 점검 목록".
+// 바꾸면 mobile/notes/모바일-골격.md와 electron/notes/보안-하드닝.md의 CSP 설명을 같이 본다.
+const MOBILE_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-src 'none'",
+].join('; ');
+
+function cspMeta(): Plugin {
+  return {
+    name: 'mystock-mobile-csp-meta',
+    apply: 'build',
+    transformIndexHtml() {
+      return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: MOBILE_CSP }, injectTo: 'head-prepend' }];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [forbidNodeBuiltins(), react()],
+  plugins: [forbidNodeBuiltins(), react(), cspMeta()],
   // Capacitor는 앱 안 파일을 https://localhost/ 아래에서 연다 — 상대 경로로 둔다.
   base: './',
   resolve: {

@@ -1,0 +1,72 @@
+# 모바일 앱(mobile/) Android 디버그 빌드 — 개발자 PC에는 Java·Android SDK를 두지 않아서 Android 빌드 확인은 여기서만 한다(2026-12-22).
+# - 웹 번들(mobile/dist) → `npx cap sync android`(웹 파일·플러그인 목록을 android/로 복사) → Gradle `assembleDebug`.
+# - 웹 쪽 빌드·테스트(타입 검사·린트·tsx 테스트)는 ci.yml이 이미 돈다 — 여기는 네이티브 빌드가 깨지지 않는지만 본다.
+# - 서명·배포(Play 스토어)는 아직 없다. 디버그 APK는 올리지 않는다(실기기 점검은 로컬 받기 대신 나중에 따로 정한다).
+# - 경로 필터: 모바일 번들에 들어가는 소스 전부 — 화면(frontend/src), 코어와 그 import(backend/src), 증권사 패키지 소스(backend/brokers/src,
+#   `@ultracat/source` 조건으로 소스를 번들), 의존성(package-lock.json).
+# - 외부 액션은 ci.yml·release.yml과 같이 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다). 노트: mobile/notes/모바일-골격.md
+name: Mobile Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'frontend/src/**'
+      - 'backend/src/**'
+      - 'backend/brokers/src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/mobile-android.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'frontend/src/**'
+      - 'backend/src/**'
+      - 'backend/brokers/src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/mobile-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Capacitor 9 Android 템플릿은 Java 21로 컴파일한다(mobile/android/app/capacitor.build.gradle). Android SDK는 ubuntu 러너에 들어 있다.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - run: npm ci
+
+      - name: 모바일 웹 번들
+        run: npm run build --workspace @mystock/mobile
+
+      - name: Capacitor sync(웹 파일·플러그인 → android/)
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: Android 디버그 빌드
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace

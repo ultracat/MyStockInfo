@@ -10,6 +10,7 @@
     "test": "tsx --conditions=@ultracat/source --test \"test/*.test.ts\""
   },
   "dependencies": {
+    "@capacitor/android": "9.2.0",
     "@capacitor/app": "9.0.2",
     "@capacitor/core": "9.2.0",
     "@capacitor/filesystem": "9.0.0",
@@ -19,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

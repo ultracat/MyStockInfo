@@ -67,7 +67,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -240,7 +241,8 @@ button.m-row {
   color: var(--text-secondary);
 }
 
-.m-field input {
+.m-field input,
+.m-field select {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   background: var(--surface-1);
@@ -291,4 +293,105 @@ button.ghost {
 button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* ---- 보유 화면 ----------------------------------------------------------------------------------------------------- */
+
+.m-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.m-page-head .m-page-title {
+  margin: 0;
+}
+
+.m-selects {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.m-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.m-empty p {
+  margin: 0;
+}
+
+.m-summary-value {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.m-sort {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+
+button.m-chip {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+button.m-chip.active {
+  border-color: var(--series-1);
+  color: var(--series-1);
+  font-weight: 600;
+}
+
+.m-holding {
+  padding: 0.625rem 1rem;
+}
+
+.m-holding-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.m-holding-sub {
+  font-size: 0.8125rem;
+  margin-top: 0.125rem;
+}
+
+.m-holding-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.m-holding-value {
+  flex-shrink: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* StockCell(데스크톱 부품)이 쓰는 이름 — 코드는 한 줄, 전체 종목명은 아래 작은 글씨 */
+.cell-name-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-sub {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }

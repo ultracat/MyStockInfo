@@ -34,7 +34,10 @@ function useCapacitorListener(register: () => Promise<PluginListenerHandle>, nam
   }, [name]);
 }
 
-const PAGES: Record<Exclude<MobileTab, 'settings'>, () => ReactNode> = {
+/** 화면은 다른 탭으로 옮길 수 있다(예: 키가 없을 때 보유 화면의 "설정으로" 버튼). 쓰지 않는 화면은 props를 받지 않아도 된다. */
+type PageProps = { goTo: (tab: MobileTab) => void };
+
+const PAGES: Record<Exclude<MobileTab, 'settings'>, (props: PageProps) => ReactNode> = {
   overview: Overview,
   holdings: Holdings,
   dividends: Dividends,
@@ -109,7 +112,7 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
             {id === 'settings' ? (
               <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />
             ) : (
-              <TabPage id={id} />
+              <TabPage id={id} goTo={goTo} />
             )}
           </TabSlot>
         ))}
@@ -131,7 +134,7 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
   );
 }
 
-function TabPage({ id }: { id: Exclude<MobileTab, 'settings'> }) {
+function TabPage({ id, goTo }: { id: Exclude<MobileTab, 'settings'> } & PageProps) {
   const Page = PAGES[id];
-  return <Page />;
+  return <Page goTo={goTo} />;
 }

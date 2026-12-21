@@ -33,11 +33,11 @@
       "commonAccountList",
       "commonInquiryTotalTransaction",
       "commonInquiryDepositWithdrawal",
+      "commonInquiryTradingPnl",
+      "commonInquiryPeriodPnl",
       "krstockInquiryBalance",
-      "krstockInquiryTradingPnl",
       "gbstockInquiryBalance",
-      "gbstockInquiryDailyTransaction",
-      "gbstockInquiryPeriodPnl"
+      "gbstockInquiryDailyTransaction"
     ]
   },
   "kiwoom": {

@@ -4,8 +4,6 @@ import { ensureBrokersConfigured } from './brokerSetup';
 import { ensureDesktopPlatform } from './desktopPlatform';
 import cors from 'cors';
 import { settingsRouter } from './routes/settings';
-import { accountsRouter } from './routes/accounts';
-import { holdingsRouter } from './routes/holdings';
 import { holdingsStoreRouter } from './routes/holdingsStore';
 import { dividendsRouter } from './routes/dividends';
 import { marketInfoRouter } from './routes/marketInfo';
@@ -21,7 +19,6 @@ import { portfolioSnapshotsRouter } from './routes/portfolioSnapshots';
 import { createBackupRouter } from './routes/backup';
 import { accountTaxTypesRouter } from './routes/accountTaxTypes';
 import { kisReportsRouter } from './routes/kisReports';
-import { tossReportsRouter } from './routes/tossReports';
 import { nhReportsRouter } from './routes/nhReports';
 import { kiwoomReportsRouter } from './routes/kiwoomReports';
 import { stockLinksRouter } from './routes/stockLinks';
@@ -29,6 +26,7 @@ import { plannerRouter } from './routes/planner';
 import { reportRouter } from './routes/report';
 import { expressErrorHandler, mountCoreRoutes } from './expressAdapter';
 import { storeRoutes } from './core/routes/stores';
+import { brokerRoutes } from './core/routes/brokers';
 
 // 127.0.0.1에만 리슨해도 **같은 머신의 브라우저에서 열린 아무 웹페이지**가 이 서버로
 // fetch할 수 있다(로컬 리슨은 다른 머신만 막는다) — 예전엔 `cors()`가 모든 origin을
@@ -78,21 +76,18 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   });
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
-  // 코어 라우트(Express 없이 도는 1단계 GET — core/routes/*.ts)를 '/api' 아래, 같은 경로의 남은 Express 라우터들보다 먼저 꽂는다 —
+  // 코어 라우트(Express 없이 도는 1단계 라우트 — core/routes/*.ts: 저장소 GET, 증권사 계좌·보유·입출금 등)를 '/api' 아래, 같은 경로의 남은 Express 라우터들보다 먼저 꽂는다 —
   // 예전엔 각 라우터의 첫 GET이었으므로 우선순위가 같다(다른 마운트 접두어는 세그먼트 단위라 '/api/holdings'가 '/api/holdings-store'를 가로채지 않는다).
   const coreRouter = express.Router();
-  mountCoreRoutes(coreRouter, storeRoutes);
+  mountCoreRoutes(coreRouter, [...storeRoutes, ...brokerRoutes]);
   app.use('/api', coreRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/planner', plannerRouter);
   app.use('/api/report', reportRouter);
-  app.use('/api/accounts', accountsRouter);
-  app.use('/api/holdings', holdingsRouter);
   app.use('/api/holdings-store', holdingsStoreRouter);
   app.use('/api/dividends', dividendsRouter);
   app.use('/api/market-info', marketInfoRouter);
   app.use('/api/kis', kisReportsRouter);
-  app.use('/api/toss', tossReportsRouter);
   app.use('/api/nh', nhReportsRouter);
   app.use('/api/kiwoom', kiwoomReportsRouter);
   app.use('/api/trades', tradesRouter);

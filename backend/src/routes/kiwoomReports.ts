@@ -1,8 +1,6 @@
 import { Router } from 'express';
-import { fetchKiwoomAccountNo, fetchKiwoomDomesticRealized, fetchKiwoomTransactions, fetchKiwoomUsRealized, isKiwoomConfigured, mapKiwoomDomesticRealized, mapKiwoomUsRealized, summarizeKiwoomCashFlows, withCache } from '@ultracat/korea-broker-api';
+import { fetchKiwoomAccountNo, fetchKiwoomDomesticRealized, fetchKiwoomUsRealized, isKiwoomConfigured, mapKiwoomDomesticRealized, mapKiwoomUsRealized, withCache } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
-import { kstToday } from '@ultracat/korea-broker-api/util';
-import { listAccountLabels } from '../db/accountLabels';
 
 export const kiwoomReportsRouter = Router();
 
@@ -32,29 +30,4 @@ kiwoomReportsRouter.get('/realized', async (req, res) => {
     handleBrokerApiError(err, res);
   }
 });
-
-// 입금 기준 투자원금 — 위탁종합거래내역 입출금(tp 1) + 입출고(tp 2, 타사 입고 건수). 토스·NH와 같은 모양(계좌 하나).
-kiwoomReportsRouter.get('/cash-flows', async (req, res) => {
-  if (!isKiwoomConfigured()) return res.status(409).json({ error: NOT_CONFIGURED });
-  const forceRefresh = req.query.refresh === 'true';
-  try {
-    const result = await withCache(
-      'kiwoom:cash-flows',
-      3600_000,
-      async () => {
-        const today = kstToday();
-        const accountId = await fetchKiwoomAccountNo();
-        const [flows, transfers] = await Promise.all([
-          fetchKiwoomTransactions('2015-01-01', today, '1', '0'),
-          fetchKiwoomTransactions('2015-01-01', today, '2', '0'),
-        ]);
-        const label = listAccountLabels('kiwoom').find((l) => l.accountId === accountId)?.label ?? null;
-        return [{ accountSeq: accountId, accountNo: accountId, label, ...summarizeKiwoomCashFlows(flows, transfers) }];
-      },
-      { forceRefresh }
-    );
-    res.json(result);
-  } catch (err) {
-    handleBrokerApiError(err, res);
-  }
-});
+// GET /cash-flows는 코어로 옮겼다(core/routes/brokers.ts).

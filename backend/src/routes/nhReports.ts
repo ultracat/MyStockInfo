@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { fetchNhAccounts, fetchNhDomesticTradingPnl, fetchNhOverseasTradingPnl, isNhConfigured, nhDomesticSymbol, nhNum, withCache } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
-import { getNhCashFlows } from '../cashFlows/nh';
 
 export const nhReportsRouter = Router();
 
@@ -74,13 +73,4 @@ nhReportsRouter.get('/realized', async (req, res) => {
     handleBrokerApiError(err, res);
   }
 });
-
-// NH 실전 계좌별 입출금 요약(입금 기준 투자원금) — 보유 종목 화면 카드. 토스 /api/toss/cash-flows와 같은 모양.
-nhReportsRouter.get('/cash-flows', async (req, res) => {
-  if (!isNhConfigured()) return res.status(409).json({ error: NOT_CONFIGURED });
-  try {
-    res.json(await getNhCashFlows({ forceRefresh: req.query.refresh === 'true' }));
-  } catch (err) {
-    handleBrokerApiError(err, res);
-  }
-});
+// GET /cash-flows는 코어로 옮겼다(core/routes/brokers.ts).

@@ -9,7 +9,7 @@ export interface KnownBrokerInfo {
 }
 
 // 브로커 목록/표시 이름의 단일 소스 — routes/dividends.ts, routes/holdingsStore.ts,
-// routes/tradesStore.ts, routes/settings.ts, routes/accounts.ts가 전부 여기서
+// routes/tradesStore.ts, routes/settings.ts, core/routes/brokers.ts(/accounts)가 전부 여기서
 // BROKER_IDS를 가져다 쓴다. 새 브로커를 추가할 때(API 연동이든 CSV 전용이든) 여기
 // 한 줄만 추가하면 위 라우트들의 검증/목록에 자동으로 반영된다.
 export const KNOWN_BROKERS: KnownBrokerInfo[] = [

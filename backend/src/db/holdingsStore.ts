@@ -71,13 +71,13 @@ function sameHoldingsIgnoringUpdatedAt(a: StoredHolding[], b: StoredHolding[]): 
   return JSON.stringify(a.map(strip)) === JSON.stringify(b.map(strip));
 }
 
-/** 실시간 동기화(routes/holdings.ts)용 — 해당 (broker,accountId)의 기존 행을 전부
+/** 실시간 동기화(core/routes/brokers.ts `/holdings/:broker/:accountId`)용 — 해당 (broker,accountId)의 기존 행을 전부
  *  지우고 방금 받아온 포지션으로 교체한다. 보유종목은 "현재 상태"의 스냅샷이지
  *  누적 히스토리가 아니므로, 팔아서 사라진 종목이 로컬 DB에 유령처럼 남지 않게
  *  이렇게 전체 교체한다.
  *
  *  **내용이 전과 같으면 쓰기 자체를 건너뛴다** — 이 함수는 보유종목 화면을 열
- *  때마다(`routes/holdings.ts`의 write-through) 호출되는데, 30초 캐시
+ *  때마다(`core/routes/brokers.ts`(`/holdings/:broker/:accountId`)의 write-through) 호출되는데, 30초 캐시
  *  (`responseCache.ts`의 `PORTFOLIO_TTL_MS`) 때문에 짧은 시간 안에 화면을 오가면
  *  같은 데이터로 반복 호출된다. 그때마다 전체 파일을 다시 stringify+쓰기 하는 건
  *  이 백엔드가 Electron 메인 프로세스 안에서 돈다는 점(루트 CLAUDE.md 참고)을

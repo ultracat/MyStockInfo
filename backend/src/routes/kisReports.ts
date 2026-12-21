@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { asyncRoute } from './asyncRoute';
 import { fetchKisEtfComponents, fetchKisEtfPrice, fetchKisFinancialRatio, fetchKisStockValuation, fetchKisInvestOpinion, fetchKisNewsTitles, fetchKisOverseasPeriodProfit, fetchKisPeriodTradeProfit, getKisAccountId, isKisConfigured, withCache } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 import { kstToday } from '@ultracat/korea-broker-api/util';
+import { DOMESTIC_RE, num, settle } from '../core/routes/brokers';
 
 export const kisReportsRouter = Router();
 
@@ -73,11 +73,8 @@ kisReportsRouter.get('/realized', async (req, res) => {
 // 주식이면 연간 재무비율·최근 6개월 증권사 투자의견. 뉴스·공시 제목은 둘 다. 부분 실패는 그 칸만 null(나머지는 보여줌).
 // ETF 판정: ETF 현재가 TR의 구성 종목 수(`etf_cnfg_issu_cnt`)가 0보다 크면 ETF(주식이면 NAV 등이 전부 0으로 온다, 실측).
 
-const DOMESTIC_RE = /^[0-9A-Z]{6}$/;
-const num = (v: string | undefined) => (v !== undefined && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 const ymdDash = (s: string) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : s);
 const nonZero = (v: number | null) => (v === null || v === 0 ? null : v);
-const settle = async <T>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
 // `etf_dvdn_cycl` 코드표는 문서에 없다 — 실측 KODEX 200(분기 분배)이 '3'. 모르는 값은 그대로 둔다.
 const DIVIDEND_CYCLE: Record<string, string> = { '0': '없음', '1': '월', '2': '반기', '3': '분기', '4': '연' };
@@ -180,23 +177,4 @@ kisReportsRouter.get('/stock-detail/:symbol', async (req, res) => {
   }
 });
 
-// ETF 구성 종목(상위 30, `FHKST121600C0`) 여러 개 — 대시보드 "ETF 포함 실질 보유 비중" 카드가 보유 국내 ETF의 구성을 펼쳐 같은 종목을
-// 합친다(화면 calc/lookThrough.ts). 주식이면 구성이 비어 와서 그 종목은 응답에서 빠진다. 종목마다 따로 실패해도 나머지는 준다.
-// 구성은 6시간 캐시(kisStockDetail.ts). 국내 6자리만, 한 번에 60종목까지.
-kisReportsRouter.get('/etf-lookthrough', asyncRoute(async (req, res) => {
-  if (!isKisConfigured()) return res.status(409).json({ error: '한국투자증권 API 키가 설정되지 않았습니다.' });
-  const symbols = [...new Set(String(req.query.symbols ?? '').split(',').map((s) => s.trim().toUpperCase()))]
-    .filter((s) => DOMESTIC_RE.test(s))
-    .slice(0, 60);
-  const etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>> = {};
-  await Promise.all(
-    symbols.map(async (symbol) => {
-      const comp = await settle(fetchKisEtfComponents(symbol));
-      const rows = (comp?.components ?? [])
-        .map((c) => ({ symbol: (c.stck_shrn_iscd ?? '').trim(), name: (c.hts_kor_isnm ?? '').trim(), weight: num(c.etf_cnfg_issu_rlim) ?? 0 }))
-        .filter((c) => c.symbol && c.weight > 0);
-      if (rows.length) etfs[symbol] = rows;
-    })
-  );
-  res.json({ etfs });
-}));
+// GET /etf-lookthrough는 코어로 옮겼다(core/routes/brokers.ts).

@@ -59,6 +59,15 @@ export interface Platform {
   notify(title: string, body: string): void;
 }
 
+/** 자격증명·비밀값을 안전하게 암호화할 수 없어 저장을 거부했다(데스크톱: 키링 없는 Linux 등 — secureStorage.ts가 문구를 정해 던진다).
+ *  설정 라우트가 409 + 이 문구로 바꾼다. 코어가 secureStorage.ts(electron·process)를 import하지 않게 여기 둔다. */
+export class SecureStorageUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SecureStorageUnavailableError';
+  }
+}
+
 export class PlatformNotConfiguredError extends Error {
   constructor() {
     super('Platform이 설정되지 않았습니다 — 데스크톱은 ensureDesktopPlatform()(createApp이 부름), 모바일은 setPlatform()을 먼저 부르세요.');

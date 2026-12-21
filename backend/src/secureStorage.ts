@@ -1,3 +1,5 @@
+import { SecureStorageUnavailableError } from './core/platform';
+
 type SafeStorage = typeof import('electron').safeStorage;
 
 /** 자격증명(credentials.ts)·Google 토큰(google/store.ts)·접속 토큰·사용자 입력 키를 디스크에 쓸 때 쓸 수 있는
@@ -61,12 +63,8 @@ export const SECURE_STORAGE_UNAVAILABLE_MESSAGE =
       '`--password-store=gnome-libsecret`(KDE는 `--password-store=kwallet6`) 옵션으로 실행해보세요.'
     : 'OS 키체인을 사용할 수 없어 API 키를 암호화할 수 없습니다. 평문으로 남지 않도록 저장을 막았습니다.';
 
-export class SecureStorageUnavailableError extends Error {
-  constructor() {
-    super(SECURE_STORAGE_UNAVAILABLE_MESSAGE);
-    this.name = 'SecureStorageUnavailableError';
-  }
-}
+// 오류 클래스는 코어(core/platform.ts)에 있다 — 코어 설정 라우트가 이 파일(electron·process)을 import하지 않고도 409로 바꾸게. 문구는 여기서 정한다.
+export { SecureStorageUnavailableError };
 
 export interface StoredEnvelope {
   // base64 — `encrypted`면 safeStorage 암호문, 아니면 JSON 원문(standalone 실행이나
@@ -87,7 +85,7 @@ export function isEnvelope(v: unknown): v is StoredEnvelope {
 /** 봉투로 감싼다 — 안전한 암호화가 없으면(standalone 제외) 던진다. */
 export async function sealJson(json: string): Promise<StoredEnvelope> {
   const state = await getSecureStorageState();
-  if (state.kind === 'unavailable') throw new SecureStorageUnavailableError();
+  if (state.kind === 'unavailable') throw new SecureStorageUnavailableError(SECURE_STORAGE_UNAVAILABLE_MESSAGE);
   if (state.kind === 'standalone') {
     console.warn('[secureStorage] Electron 밖에서 실행 중 — 암호화 없이 저장합니다(dev/테스트 전용 경로).');
     return { data: Buffer.from(json, 'utf-8').toString('base64'), encrypted: false };

@@ -126,10 +126,28 @@ test('credentialKeyHash는 sha256 hex 앞 16자 — 예전(node:crypto) 값과 �
 
 ---
 
+### Task 4a (라이브러리): 선택적 `fetch` 주입 *(Task 1 조사 결과로 추가 — Capacitor 네이티브 HTTP는 POST에서 AbortSignal·시간 제한을 무시)*
+
+**Files:**
+- Modify: `src/config.ts`(`BrokerDeps.fetch`), 라이브러리의 모든 HTTP 호출 지점(`src/util/fetchWithTimeout.ts`와 그 밖에 전역 `fetch`를 직접 부르는 곳 — `grep -rn "fetch(" src`로 찾는다)
+- Modify: `docs/usage.md`·`docs/usage.en.md`(옵션 한 줄)
+- Test: `test/fetchWithTimeout.test.ts` 또는 새 `test/fetchInjection.test.ts`
+
+**Interfaces:**
+- Produces: `BrokerDeps.fetch?: typeof fetch` — 주어지면 라이브러리의 모든 HTTP 요청이 이것을 쓰고, 없으면 `globalThis.fetch`(지금 동작). 부를 때마다 `brokerDeps().fetch ?? globalThis.fetch`로 읽는다(모듈 로드 시점 고정 금지 — 테스트가 전역 fetch를 바꿔 끼운다).
+
+- [ ] **Step 1: 실패하는 테스트** — `fetch`를 주입하면 전역 `fetch`는 한 번도 불리지 않고 주입한 함수가 토큰 발급·조회 요청을 모두 받는다(토스 `tossFetch` 한 번으로 확인: 주입 함수 호출 2회 — `/oauth2/token`과 조회). 주입하지 않으면 전역 `fetch`가 불린다. 주입한 `fetch`에도 `fetchWithTimeout`의 `signal`이 전달된다.
+- [ ] **Step 2: 실행해 실패 확인.**
+- [ ] **Step 3: 구현.** 전역 `fetch`를 직접 부르는 곳이 `src/` 안에 남지 않게 한다(`platformNeutral.test.ts`에 "`src/` 안의 `fetch(` 직접 호출은 주입 지점 한 곳뿐" 단언을 추가해도 좋다 — 빌더 선택).
+- [ ] **Step 4: 전체 검증** — `npm run verify` 통과.
+- [ ] **Step 5: 커밋** — `feat: BrokerDeps.fetch — HTTP 구현을 주입할 수 있게(WebView 네이티브 HTTP 등)`
+
+---
+
 ### Task 5 (라이브러리): 0.4.0 배포
 
 **Files:**
-- Modify: `package.json`(`"version": "0.4.0"`), `CHANGELOG.md`·`CHANGELOG.en.md`(0.4.0 — **깨지는 변경**: stores 하위 경로 이동과 옮기는 법 한 줄; 추가: `tokenRevocation`·`BrokerTokenRevokedError`; 바뀜: 키 해시 Web Crypto, Node 전용 모듈 없이 대표 진입점 사용 가능)
+- Modify: `package.json`(`"version": "0.4.0"`), `CHANGELOG.md`·`CHANGELOG.en.md`(0.4.0 — **깨지는 변경**: stores 하위 경로 이동과 옮기는 법 한 줄; 추가: `tokenRevocation`·`BrokerTokenRevokedError`·`BrokerDeps.fetch`; 바뀜: 키 해시 Web Crypto, Node 전용 모듈 없이 대표 진입점 사용 가능)
 
 - [ ] **Step 1:** 버전·CHANGELOG 수정 → `npm run verify` 통과.
 - [ ] **Step 2:** 브랜치 `feat/0.4.0-platform-neutral`로 푸시, PR 생성(본문은 공개 — 앱 언급 없이). CI 통과 확인.

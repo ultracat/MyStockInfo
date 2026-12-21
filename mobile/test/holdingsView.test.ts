@@ -67,7 +67,7 @@ test('holdingCard: 손익 0이면 flat', () => {
 
 test('summaryLine: 원화만 — 증권사가 준 손익률을 그대로', () => {
   const s = summaryLine(portfolio({}), null);
-  assert.deepEqual(s, { valueText: '120,000원', plText: '+20,000원', rateText: '+20.00%', tone: 'good' });
+  assert.deepEqual(s, { valueText: '120,000원', plText: '+20,000원', rateText: '+20.00%', tone: 'good', fxMissing: false });
 });
 
 test('summaryLine: 달러가 섞이면 환율로 원화 합계, 손익률도 환산 합계로', () => {
@@ -77,12 +77,12 @@ test('summaryLine: 달러가 섞이면 환율로 원화 합계, 손익률도 환
     totalProfitLossUsd: -10,
   });
   // 평가 120,000 + 90×1000 = 210,000 · 손익 20,000 − 10,000 = 10,000 · 매수 100,000 + 100,000 = 200,000 → +5.00%
-  assert.deepEqual(summaryLine(p, 1000), { valueText: '210,000원', plText: '+10,000원', rateText: '+5.00%', tone: 'good' });
+  assert.deepEqual(summaryLine(p, 1000), { valueText: '210,000원', plText: '+10,000원', rateText: '+5.00%', tone: 'good', fxMissing: false });
 });
 
-test('summaryLine: 달러가 섞였는데 환율이 없으면 합계를 내지 않고 "환율 미적용"', () => {
+test('summaryLine: 달러가 섞였는데 환율이 없으면 합계를 내지 않고 값 칸은 "-"(안내는 화면의 "환율 미적용" 한 줄 — fxMissing)', () => {
   const p = portfolio({ totalPurchaseAmountUsd: 100, totalMarketValueUsd: 90, totalProfitLossUsd: -10 });
-  assert.deepEqual(summaryLine(p, null), { valueText: '환율 미적용', plText: '환율 미적용', rateText: '-', tone: 'flat' });
+  assert.deepEqual(summaryLine(p, null), { valueText: '-', plText: '-', rateText: '-', tone: 'flat', fxMissing: true });
 });
 
 test('keyedBrokers: 키가 있는 API 증권사 + KB 키가 있으면 KB (CSV 전용 삼성·미래에셋은 늘 configured라 뺀다)', () => {
@@ -120,4 +120,6 @@ test('emptyReason: 다섯 경우', () => {
   // 보여 줄 종목이 있으면 빈 상태 아님(1분 자동 새로고침 중이어도)
   assert.equal(emptyReason(['toss'], true, null, 3), null);
   assert.equal(emptyReason(['toss'], false, null, 3), null);
+  // 키가 없어도 기록이 있으면 그것을 보인다(배당 화면 — Sheets로 받은 기록)
+  assert.equal(emptyReason([], false, null, 3), null);
 });

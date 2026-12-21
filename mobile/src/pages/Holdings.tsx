@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { findAccountLabel, formatAccountOption } from '@frontend/accountLabels';
 import { ALL_ACCOUNTS, failedMarketsNotice, holdingRows, sortHoldingRows, type HoldingSortKey } from '@frontend/calc/portfolio';
 import StockCell from '@frontend/components/StockCell';
-import { getKbLinkStatus } from '@frontend/kbSync';
-import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { useHoldings } from '@frontend/pages/holdings/useHoldings';
 import type { BrokerId } from '@frontend/types';
+import { KeyStatusGate } from '../KeyStatusGate';
+import { useKeyedBrokers } from '../useKeyedBrokers';
 import { emptyReason, holdingCard, keyedBrokers, summaryLine } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
 
@@ -20,53 +20,17 @@ const SORTS: { key: HoldingSortKey; label: string; asc: boolean }[] = [
 ];
 
 /**
- * 바깥 — KB 키 여부(`kbKey`)를 갖고, 안쪽(useHoldings를 부르는 화면)을 `key={String(kbKey)}`로 그린다.
+ * 바깥 — KB 키 여부(useKeyedBrokers의 `kbKey`)를 갖고, 안쪽(useHoldings를 부르는 화면)을 `key={String(kbKey)}`로 그린다.
  * useHoldings는 KB 연동 상태(kbLink)를 마운트 때 한 번만 읽으므로, 설정에서 KB 키를 넣고·지우고 돌아오면 안쪽을 다시 마운트해
  * 훅이 새 상태로 처음부터 받게 한다(데스크톱 훅은 고치지 않는다). 다른 증권사 키 변경은 훅의 다시 볼 때 갱신이 반영한다.
  */
 export function Holdings({ goTo }: { goTo: (tab: MobileTab) => void }) {
-  // `/accounts`는 KB를 CSV 전용이라 늘 configured로 주므로 KB 키는 따로 본다. null = 아직 모름(첫 조회 중 또는 실패).
-  const [kbKey, setKbKey] = useState<boolean | null>(null);
-  const [kbFailed, setKbFailed] = useState(false);
-  const loadKb = useCallback(() => {
-    setKbFailed(false);
-    getKbLinkStatus()
-      .then((s) => setKbKey(s.configured))
-      .catch(() => setKbFailed(true)); // "키 없음"으로 보지 않는다 — KB 키만 있는 사용자에게 설정 안내가 뜨면 안 된다
-  }, []);
-  useEffect(loadKb, [loadKb]);
-  // 다시 볼 때 — 실패하면 이전 값을 둔다(이미 아는 값이 있으면 화면은 그대로).
-  useResumeRefresh(
-    () =>
-      getKbLinkStatus()
-        .then((s) => {
-          setKbFailed(false);
-          setKbKey(s.configured);
-        })
-        .catch(() => {}),
-    RESUME_REFRESH_MS,
+  const status = useKeyedBrokers();
+  return (
+    <KeyStatusGate title="보유" status={status}>
+      {({ kbKey }) => <HoldingsBody key={String(kbKey)} kbKey={kbKey} goTo={goTo} />}
+    </KeyStatusGate>
   );
-
-  if (kbKey === null) {
-    return (
-      <section className="m-page">
-        <h1 className="m-page-title">보유</h1>
-        {kbFailed ? (
-          <div className="m-card m-empty">
-            <p className="text-critical" role="alert">
-              증권사 연결 상태를 불러오지 못했습니다.
-            </p>
-            <button type="button" className="ghost" onClick={loadKb}>
-              다시 시도
-            </button>
-          </div>
-        ) : (
-          <p className="text-muted">불러오는 중...</p>
-        )}
-      </section>
-    );
-  }
-  return <HoldingsBody key={String(kbKey)} kbKey={kbKey} goTo={goTo} />;
 }
 
 function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) => void }) {
@@ -145,12 +109,12 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
         <h1 className="m-page-title">보유</h1>
         {isCurrentBrokerApi && (
           <button type="button" className="ghost" onClick={() => void handleRefresh()} disabled={refreshing}>
-            {refreshing ? '새로고침 중...' : '새로고침'}
+            {refreshing ? '새로고침 중…' : '새로고침'}
           </button>
         )}
         {isKbSyncable && (
           <button type="button" className="ghost" onClick={() => void triggerKbSync()} disabled={kbSyncing}>
-            {kbSyncing ? '동기화 중...' : '새로고침'}
+            {kbSyncing ? '동기화 중…' : '새로고침'}
           </button>
         )}
       </div>
@@ -204,7 +168,7 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
         <p className="notice">모의투자 계좌입니다 — 가상 자산이라 대시보드·배당 합계에는 넣지 않고 이 화면에서만 보여줍니다.</p>
       )}
       {refreshNotice && <p className="notice">{refreshNotice}</p>}
-      {kbSyncing && <p className="notice">KB증권 최신 데이터를 백그라운드에서 가져오는 중...</p>}
+      {kbSyncing && <p className="notice">KB증권 최신 데이터를 백그라운드에서 가져오는 중…</p>}
       {kbSyncNotice && <p className="notice text-critical">{kbSyncNotice}</p>}
       {failedNotice && <p className="notice text-critical">{failedNotice}</p>}
       {/* 목록이 있는데 새로고침만 실패했으면 목록은 두고 오류 한 줄만 */}
@@ -220,11 +184,11 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
           <div className={toneClass(summary.tone)}>
             {summary.plText} <span>{summary.rateText}</span>
           </div>
-          {unconvertedUsd && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}
+          {(summary.fxMissing || unconvertedUsd) && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}
         </div>
       )}
 
-      {reason === 'loading' && <p className="text-muted">불러오는 중...</p>}
+      {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
       {reason === 'error' && (
         <p className="notice text-critical" role="alert">
           {error}

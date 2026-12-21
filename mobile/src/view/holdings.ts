@@ -3,7 +3,7 @@ import { formatKrwValue, formatMoneyIn, formatRatePct, formatSignedKrw, qtyFmt, 
 import type { BrokerId, BrokerSummary, HoldingPosition, PortfolioOverview } from '@frontend/types';
 
 // 모바일 보유 화면 계산 — 데스크톱 보유 표·타일(HoldingsTable·StatTiles)과 같은 규칙을 좁은 화면의 카드 문구로.
-// 금액은 포지션 통화 그대로(달러는 환율이 있으면 원화 환산을 곁들임), 합계는 StatTiles처럼 원화 환산(환율이 없으면 "환율 미적용").
+// 금액은 포지션 통화 그대로(달러는 환율이 있으면 원화 환산을 곁들임), 합계는 StatTiles처럼 원화 환산(환율이 없으면 값 칸은 "-", 화면에 "환율 미적용" 한 줄).
 
 export type Tone = 'good' | 'critical' | 'flat';
 
@@ -51,12 +51,14 @@ export interface SummaryLine {
   plText: string;
   rateText: string;
   tone: Tone;
+  /** 달러가 섞였는데 환율이 없어 합계를 내지 않았다 — 화면이 "환율 미적용" 안내 한 줄을 보인다. */
+  fxMissing: boolean;
 }
 
 /**
  * 보유 요약 한 줄(평가액·손익·손익률). 원화만이면 증권사가 준 손익률 그대로(데스크톱 RateTile `fallbackRate`).
  * 달러가 섞이면(`totalPurchaseAmountUsd`가 있으면 — 손익이 우연히 0이어도 같은 모양) 환율로 원화 합계·합계 손익률을 낸다.
- * 환율이 없으면 합계 대신 "환율 미적용", 손익률은 "-".
+ * 환율이 없으면 합계를 내지 않고 값 칸은 모두 "-" + `fxMissing`(안내 문구는 화면에 한 번만).
  */
 export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null): SummaryLine {
   const p = portfolio;
@@ -66,12 +68,13 @@ export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null)
       plText: formatSignedKrw(p.totalProfitLossKrw),
       rateText: formatRatePct(p.profitLossRate),
       tone: toneOf(p.totalProfitLossKrw),
+      fxMissing: false,
     };
   }
   const usdValue = p.totalMarketValueUsd ?? 0;
   const usdPl = p.totalProfitLossUsd ?? 0;
   // 환율이 없으면 합계를 내지 않는다(frontend/CLAUDE.md 환율 규칙 — 데스크톱 StatTiles와 같은 "환율 미적용").
-  if (!fxRate) return { valueText: '환율 미적용', plText: '환율 미적용', rateText: '-', tone: 'flat' };
+  if (!fxRate) return { valueText: '-', plText: '-', rateText: '-', tone: 'flat', fxMissing: true };
   const value = p.totalMarketValueKrw + usdValue * fxRate;
   const pl = p.totalProfitLossKrw + usdPl * fxRate;
   const invested = p.totalPurchaseAmountKrw + p.totalPurchaseAmountUsd * fxRate;
@@ -80,6 +83,7 @@ export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null)
     plText: formatSignedKrw(pl),
     rateText: formatRatePct(invested > 0 ? pl / invested : null),
     tone: toneOf(pl),
+    fxMissing: false,
   };
 }
 

@@ -30,6 +30,8 @@ pitfalls that span tasks; write new details and measurements in the note.
   bottom tab bar; Capacitor `resume` = desktop window focus (`reconnectRevoked`), `backButton` via `view/shell.ts` `backAction`. `src/mobile.css` holds the desktop color variables (same names·values — keep in sync).
 - `src/pages/*.tsx` — screens (narrow layouts; reuse desktop hooks/calc/small parts via `@frontend`, never desktop page files). Screen math lives in
   `src/view/*.ts` pure functions (tested). `__MOBILE_VERSION__` (from `package.json`, Vite `define`, `src/globals.d.ts`) is build-only — keep it out of `view/`.
+- `src/useKeyedBrokers.ts` + `src/KeyStatusGate.tsx` — the shared "which brokers have keys" outer layer of Overview/Holdings/Dividends
+  (first-read failure = error + retry, never "no keys"; failed resume read keeps the old value — transitions in `view/keyStatus.ts`).
 - `src/pages/Dividends.tsx` — read-only: received dividends (local records, empty until Sheets import) + desktop `useUpcomingDividends`; no sync/edit/import.
   The "add keys in Settings" empty state shows only when there are no keys **and** no records (records must stay visible without keys).
 - `test/*.test.ts` — `tsx --test` with fakes for the plugins (run by root `npm test`; types by root `npm run typecheck:test`).

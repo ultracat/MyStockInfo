@@ -3,12 +3,13 @@ import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
 import { loadUsdKrwRates } from '@frontend/fxLoader';
 import { currentYear, localToday } from '@frontend/format';
-import { getKbLinkStatus } from '@frontend/kbSync';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
 import type { BrokerId, DividendRecord } from '@frontend/types';
 import { monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
-import { emptyReason, keyedBrokers } from '../view/holdings';
+import { KeyStatusGate } from '../KeyStatusGate';
+import { useKeyedBrokers } from '../useKeyedBrokers';
+import { emptyReason } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 배당 화면 — 조회 전용. 받은 배당은 로컬 배당 기록(`api.listDividends` — 모바일은 배당 동기화를 하지 않아 Sheets로 PC 기록을 받기 전엔
@@ -16,57 +17,17 @@ import type { MobileTab } from '../view/shell';
 // 데스크톱의 동기화(useDividendSync)·입력·가져오기·투자금·수익률 카드는 넣지 않는다(1단계 — 설계 5-1).
 
 /**
- * 바깥 — 대시보드와 같다: 키 있는 증권사(`keyedBrokers`)를 알아낸 뒤 안쪽을 그린다(조회 실패는 "키 없음"이 아니라 오류 + 다시 시도).
+ * 바깥 — 대시보드와 같다: 키 있는 증권사(useKeyedBrokers)를 알아낸 뒤 안쪽을 그린다(조회 실패는 "키 없음"이 아니라 KeyStatusGate의 오류 + 다시 시도).
  * 키가 하나도 없어도 안쪽은 그린다 — 받은 배당 기록이 있으면(Sheets로 받은 뒤) 그것은 키 없이도 보여야 하므로, 설정 안내는 안쪽이
  * "키 없음 + 기록 없음"일 때만 낸다. 다가오는 배당은 한국투자증권 키 하나만 있어도 보인다(그 밖의 키만 있으면 데스크톱 안내 문구).
  */
 export function Dividends({ goTo }: { goTo: (tab: MobileTab) => void }) {
-  // null = 아직 모름(첫 조회 중 또는 실패)
-  const [keyed, setKeyed] = useState<BrokerId[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const fetchKeyed = useCallback(
-    () => Promise.all([api.listBrokers(), getKbLinkStatus()]).then(([brokers, kb]) => keyedBrokers(brokers, kb.configured)),
-    [],
+  const status = useKeyedBrokers();
+  return (
+    <KeyStatusGate title="배당" status={status}>
+      {({ keyed }) => <DividendsBody keyed={keyed} goTo={goTo} />}
+    </KeyStatusGate>
   );
-  const load = useCallback(() => {
-    setFailed(false);
-    fetchKeyed()
-      .then(setKeyed)
-      .catch(() => setFailed(true)); // "키 없음"으로 보지 않는다 — 키가 있는 사용자에게 설정 안내가 뜨면 안 된다
-  }, [fetchKeyed]);
-  useEffect(load, [load]);
-  // 다시 볼 때 — 실패하면 이전 값을 둔다.
-  useResumeRefresh(
-    () =>
-      fetchKeyed()
-        .then((k) => {
-          setFailed(false);
-          setKeyed(k);
-        })
-        .catch(() => {}),
-    RESUME_REFRESH_MS,
-  );
-
-  if (keyed === null) {
-    return (
-      <section className="m-page">
-        <h1 className="m-page-title">배당</h1>
-        {failed ? (
-          <div className="m-card m-empty">
-            <p className="text-critical" role="alert">
-              증권사 연결 상태를 불러오지 못했습니다.
-            </p>
-            <button type="button" className="ghost" onClick={load}>
-              다시 시도
-            </button>
-          </div>
-        ) : (
-          <p className="text-muted">불러오는 중...</p>
-        )}
-      </section>
-    );
-  }
-  return <DividendsBody keyed={keyed} goTo={goTo} />;
 }
 
 function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTab) => void }) {
@@ -158,7 +119,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
       <h1 className="m-page-title">배당</h1>
 
       <h2 className="m-section-title">받은 배당</h2>
-      {reason === 'loading' && <p className="text-muted">불러오는 중...</p>}
+      {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
       {recordsError && (
         <p className="notice text-critical" role="alert">
           {recordsError}
@@ -235,51 +196,57 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
             onClick={() => loadUpcoming(true)}
             disabled={upcoming.refreshing || upcoming.items === null}
           >
-            {upcoming.refreshing ? '갱신 중...' : '새로고침'}
+            {upcoming.refreshing ? '갱신 중…' : '새로고침'}
           </button>
         )}
       </div>
       {!upcoming.available ? (
         <div className="m-card m-empty">
-          {/* 데스크톱 UpcomingDividends의 available=false 문구 그대로 */}
+          {/* 데스크톱 UpcomingDividends의 available=false 문구 — 메뉴 이름만 모바일 설정 화면의 "증권사 연동" */}
           <p>
             한국투자증권 API 키가 등록되어 있지 않아 다가오는 배당을 보여 줄 수 없습니다. 배당 일정(국내 예탁결제원 · 미국 ICE)과 주당
             배당금을 한국투자증권 API로 조회하기 때문입니다 — 한국투자증권 계좌가 없어도 키만 있으면 다른 증권사의 보유 종목까지 보입니다.{' '}
-            <strong>설정 → API 키 등록</strong>에서 한국투자증권 키를 등록해주세요.
+            <strong>설정 → 증권사 연동</strong>에서 한국투자증권 키를 등록해주세요.
           </p>
           <button type="button" className="ghost" onClick={() => goTo('settings')}>
             설정으로
           </button>
         </div>
-      ) : upcoming.error ? (
-        <p className="notice text-critical" role="alert">
-          {upcoming.error}
-        </p>
-      ) : cards === null ? (
-        <p className="text-muted">불러오는 중...</p>
-      ) : cards.length === 0 ? (
-        <p className="text-muted">예정된 배당이 없습니다(확정 120일 · 예상·추정 이번 달).</p>
       ) : (
         <>
-          <p className="m-note text-muted">
-            확정은 한국투자증권 계좌에 배정된 지급 예정 배당, 예상·추정은 배당 일정 × 지금 보유 수량입니다. 금액은 세전입니다.
-          </p>
-          <ul className="m-list">
-            {cards.map((c) => (
-              <li key={c.key} className="m-holding">
-                <div className="m-holding-line">
-                  <span className="m-holding-name">
-                    <span className="cell-name-truncate">{c.name}</span>
-                    <span className="cell-sub">
-                      {c.dateText} · {c.brokerText} ·{' '}
-                      <span className={c.statusText === '확정' ? 'text-good' : undefined}>{c.statusText}</span>
-                    </span>
-                  </span>
-                  <span className="m-holding-value">{c.amountText}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {/* 새로고침만 실패했으면 받아 둔 카드는 두고 오류 한 줄을 위에(보유 화면과 같은 규칙) */}
+          {upcoming.error && (
+            <p className="notice text-critical" role="alert">
+              {upcoming.error}
+            </p>
+          )}
+          {cards === null ? (
+            !upcoming.error && <p className="text-muted">불러오는 중…</p>
+          ) : cards.length === 0 ? (
+            <p className="text-muted">예정된 배당이 없습니다(확정 120일 · 예상·추정 이번 달).</p>
+          ) : (
+            <>
+              <p className="m-note text-muted">
+                확정은 한국투자증권 계좌에 배정된 지급 예정 배당, 예상·추정은 배당 일정 × 지금 보유 수량입니다. 금액은 세전입니다.
+              </p>
+              <ul className="m-list">
+                {cards.map((c) => (
+                  <li key={c.key} className="m-holding">
+                    <div className="m-holding-line">
+                      <span className="m-holding-name">
+                        <span className="cell-name-truncate">{c.name}</span>
+                        <span className="cell-sub">
+                          {c.dateText} · {c.brokerText} ·{' '}
+                          <span className={c.statusText === '확정' ? 'text-good' : undefined}>{c.statusText}</span>
+                        </span>
+                      </span>
+                      <span className="m-holding-value">{c.amountText}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
     </section>

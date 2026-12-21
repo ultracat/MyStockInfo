@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@frontend/api';
 import { BROKER_LABELS } from '@frontend/brokers';
+import { usePageActive } from '@frontend/pageActivity';
 import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@frontend/pages/settings/credentialForm';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 import { brokerStatusRows, mobileHint } from '../view/settings';
 
 // 모바일 설정 화면 — 증권사 목록(상태 줄) → 하나를 누르면 키 입력 폼. 입력 규칙·문구는 데스크톱 ApiKeyCard와 같은 함수(credentialForm.ts).
 // 데스크톱과 다른 점:
-// - 보안 저장 상태(`/settings/secure-storage`)를 부르지 않는다 — 모바일은 Keystore(src/platform/secureCredentials.ts)라 그 라우트가 없다.
+// - 보안 저장 상태(`/settings/secure-storage`)를 부르지 않는다 — 모바일은 보안 저장소 플러그인(src/platform/secureCredentials.ts)이라 그 라우트가 없다.
+//   키 안내 문구는 암호화를 단정하지 않는다(Keystore 초기화가 실패하면 플러그인이 평문으로 대체 — mobile/CLAUDE.md).
 // - 연결 끊기 확인은 window.confirm 대신 같은 자리의 확인 단계(WebView에서 confirm을 쓰지 않는다).
 
 type Message = { kind: 'ok' | 'fail'; text: string } | null;
@@ -47,6 +49,13 @@ export function Settings({
   useEffect(() => {
     onFormOpenChange?.(formOpen);
   }, [formOpen, onFormOpenChange]);
+
+  // 다른 탭으로 옮기거나 앱이 뒤로 가면 "저장되었습니다." 같은 성공 문구는 지운다(돌아왔을 때 지난 일이 남아 있지 않게).
+  // 실패 문구는 둔다 — 첫 불러오기 실패면 그 문구가 [다시 시도]를 보이는 조건이다. 다른 증권사를 고를 때는 open()이 지운다.
+  const active = usePageActive();
+  useEffect(() => {
+    if (!active) setMessage((m) => (m?.kind === 'ok' ? null : m));
+  }, [active]);
 
   const seenCloseSignal = useRef(closeFormSignal);
   useEffect(() => {
@@ -234,7 +243,7 @@ function CredentialForm({
             연결 끊기
           </button>
         ))}
-      <p className="text-muted m-note">입력한 키는 이 휴대폰의 기기 보안 저장소(Android Keystore)에 저장되며, 외부로 전송되지 않습니다.</p>
+      <p className="text-muted m-note">입력한 키는 이 휴대폰 안에만 저장되며(보통 Android Keystore로 암호화), 증권사 API 호출에만 쓰고 다른 곳으로 보내지 않습니다.</p>
       {hint && <p className="text-muted m-note">{hint}</p>}
     </form>
   );

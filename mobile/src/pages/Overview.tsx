@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '@frontend/api';
+import { useMemo } from 'react';
 import DonutChart from '@frontend/components/DonutChart';
 import NetWorthChart from '@frontend/components/NetWorthChart';
 import { currentYear, formatKrwValue } from '@frontend/format';
-import { getKbLinkStatus } from '@frontend/kbSync';
-import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { useOverviewData } from '@frontend/pages/overview/useOverviewData';
 import type { BrokerId } from '@frontend/types';
-import { emptyReason, keyedBrokers } from '../view/holdings';
+import { KeyStatusGate } from '../KeyStatusGate';
+import { useKeyedBrokers } from '../useKeyedBrokers';
+import { emptyReason } from '../view/holdings';
 import { brokerSlices, summaryTiles, unconvertedNotice, unconvertedUsdCount } from '../view/overview';
 import type { MobileTab } from '../view/shell';
 
@@ -16,70 +15,30 @@ import type { MobileTab } from '../view/shell';
 // "오늘 손익"은 보유에 당일 변동 필드가 없어 넣지 않는다. 지수 월말 종가는 앱 안 전송이 빈 결과로 넘긴다(inAppTransport.ts).
 
 /**
- * 바깥 — 키 있는 증권사(`keyedBrokers`)를 알아낸 뒤에만 안쪽(useOverviewData)을 그린다. `/accounts`는 CSV 전용(KB 포함)을 늘 configured로
- * 주므로 KB 키는 `getKbLinkStatus`로 따로 본다. useOverviewData는 KB 연동 상태를 읽지 않아(KB는 로컬 저장소 값만 — 동기화는 보유 화면)
+ * 바깥 — 키 있는 증권사(useKeyedBrokers)를 알아낸 뒤에만 안쪽(useOverviewData)을 그린다(그 전·조회 실패는 KeyStatusGate). useOverviewData는 KB 연동 상태를 읽지 않아(KB는 로컬 저장소 값만 — 동기화는 보유 화면)
  * 보유 화면 같은 `key` 다시 마운트는 필요 없다. 다시 볼 때 다시 읽는다(설정에서 키를 넣고 돌아오는 경우).
  */
 export function Overview({ goTo }: { goTo: (tab: MobileTab) => void }) {
-  // null = 아직 모름(첫 조회 중 또는 실패)
-  const [keyed, setKeyed] = useState<BrokerId[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const fetchKeyed = useCallback(
-    () => Promise.all([api.listBrokers(), getKbLinkStatus()]).then(([brokers, kb]) => keyedBrokers(brokers, kb.configured)),
-    [],
-  );
-  const load = useCallback(() => {
-    setFailed(false);
-    fetchKeyed()
-      .then(setKeyed)
-      .catch(() => setFailed(true)); // "키 없음"으로 보지 않는다 — 키가 있는 사용자에게 설정 안내가 뜨면 안 된다
-  }, [fetchKeyed]);
-  useEffect(load, [load]);
-  // 다시 볼 때 — 실패하면 이전 값을 둔다.
-  useResumeRefresh(
-    () =>
-      fetchKeyed()
-        .then((k) => {
-          setFailed(false);
-          setKeyed(k);
-        })
-        .catch(() => {}),
-    RESUME_REFRESH_MS,
-  );
-
-  if (keyed === null) {
-    return (
-      <section className="m-page">
-        <h1 className="m-page-title">대시보드</h1>
-        {failed ? (
-          <div className="m-card m-empty">
-            <p className="text-critical" role="alert">
-              증권사 연결 상태를 불러오지 못했습니다.
-            </p>
-            <button type="button" className="ghost" onClick={load}>
-              다시 시도
-            </button>
-          </div>
+  const status = useKeyedBrokers();
+  return (
+    <KeyStatusGate title="대시보드" status={status}>
+      {({ keyed }) =>
+        keyed.length === 0 ? (
+          <section className="m-page">
+            <h1 className="m-page-title">대시보드</h1>
+            <div className="m-card m-empty">
+              <p>설정에서 증권사 키를 넣어 주세요</p>
+              <button type="button" className="primary" onClick={() => goTo('settings')}>
+                설정으로
+              </button>
+            </div>
+          </section>
         ) : (
-          <p className="text-muted">불러오는 중...</p>
-        )}
-      </section>
-    );
-  }
-  if (keyed.length === 0) {
-    return (
-      <section className="m-page">
-        <h1 className="m-page-title">대시보드</h1>
-        <div className="m-card m-empty">
-          <p>설정에서 증권사 키를 넣어 주세요</p>
-          <button type="button" className="primary" onClick={() => goTo('settings')}>
-            설정으로
-          </button>
-        </div>
-      </section>
-    );
-  }
-  return <OverviewBody keyed={keyed} />;
+          <OverviewBody keyed={keyed} />
+        )
+      }
+    </KeyStatusGate>
+  );
 }
 
 function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
@@ -101,11 +60,11 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
       <div className="m-page-head">
         <h1 className="m-page-title">대시보드</h1>
         <button type="button" className="ghost" onClick={() => void data.handleRefresh()} disabled={data.refreshing || data.loading}>
-          {data.refreshing ? '새로고침 중...' : '새로고침'}
+          {data.refreshing ? '새로고침 중…' : '새로고침'}
         </button>
       </div>
 
-      {reason === 'loading' && <p className="text-muted">불러오는 중...</p>}
+      {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
       {/* 일부 증권사·계좌만 실패하면(밀려남 409·502 등) 받은 것은 그대로 두고 오류 한 줄 — 데스크톱 holdingsFailureMessage 문구 */}
       {data.error && (
         <p className="notice text-critical" role="alert">

@@ -1,4 +1,4 @@
-import { getCachedStockName, cacheStockName } from './db/stockNames';
+import { platform } from './core/platform';
 import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
 
 const KR_SYMBOL_RE = /^\d{6}$/;
@@ -33,7 +33,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
 
   for (const raw of symbols) {
     const key = raw.toUpperCase();
-    const cached = getCachedStockName(key);
+    const cached = platform().stockNames.get(key);
     if (cached) {
       namesBySymbol[key] = cached.name;
     } else {
@@ -62,7 +62,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
         const name = tossDisplayName(info);
         namesBySymbol[key] = name;
         found.add(key);
-        cacheStockName({
+        platform().stockNames.put({
           symbol: key,
           name,
           market: info.market ?? null,
@@ -93,7 +93,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
       }
       if (name) {
         namesBySymbol[symbol] = name;
-        cacheStockName({ symbol, name, market: 'KR', currency: 'KRW', cachedAt: new Date().toISOString() });
+        platform().stockNames.put({ symbol, name, market: 'KR', currency: 'KRW', cachedAt: new Date().toISOString() });
       } else {
         stillUnresolved.push(symbol);
       }
@@ -117,7 +117,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
       }
       if (name) {
         namesBySymbol[symbol] = name;
-        cacheStockName({ symbol, name, market: 'KR', currency: 'KRW', cachedAt: new Date().toISOString() });
+        platform().stockNames.put({ symbol, name, market: 'KR', currency: 'KRW', cachedAt: new Date().toISOString() });
       } else {
         stillUnresolved.push(symbol);
       }

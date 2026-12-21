@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 
 /**
  * 한국수출입은행 API에서 날짜별로 받아온 매매기준율의 영구 로컬 캐시
@@ -16,7 +15,7 @@ interface EximbankCacheFile {
 }
 
 function store() {
-  return new JsonStore<EximbankCacheFile>('eximbank-cache.json', getDataDir(), { ratesByDate: {} }, { onCorrupt: 'reset' }) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
+  return appStore<EximbankCacheFile>('eximbank-cache.json', { ratesByDate: {} }, { onCorrupt: 'reset' }) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
 }
 
 export type CachedRate = { hit: true; rate: number | null } | { hit: false };

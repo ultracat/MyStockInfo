@@ -47,6 +47,8 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/brokerSetup.ts` — `ensureBrokersConfigured()`: injects credentials·token store (`SecretJsonStore`)·cache into the package (`configureBrokers`). Safe to call repeatedly;
   stores are created fresh on each call so `getDataDir()` is called late. Called from ① the top of `createApp()` ② `credentials.ts` (before token invalidation)
   ③ `scripts/lib/live-check.cjs` ④ `test/setup.ts`. **Any new entry point that uses broker functions must call it first** (otherwise `BrokersNotConfiguredError`).
+- `src/core/platform.ts` — `Platform` injection point (stores·stock-name cache·credentials·secrets·notify); db modules use only `appStore(...)`. `src/desktopPlatform.ts` — `ensureDesktopPlatform()`
+  (JsonStore·SQLite·keychain·OS notify + desktop-only side effects: trades id migration, legacy monthly-close file removal), called from the same ①③④ entry points (otherwise `PlatformNotConfiguredError`).
 - `src/brokerIds.ts` — the app's `BrokerId = ApiBrokerId | 'samsung' | 'mirae'` (+`isApiBrokerId`·`getBrokerAdapter`·`invalidateTokensFor`). The package only knows API brokerages (`ApiBrokerId`).
   `src/knownBrokers.ts` — single source of brokerage ids·display names (CSV-only·KB hybrid policy). `samsung: []`·`mirae: []` in the settings response and `HoldingPosition.memo` (CSV-only) are app extensions.
 - Everything that touches local stores is app code (`sync*` in `dividendSync/*`, `cashFlows/*`, `tossMonthlyClose.ts`, `rowOwnership.ts`). Response → dividend-candidate conversion (`classify*`·

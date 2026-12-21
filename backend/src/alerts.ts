@@ -88,6 +88,11 @@ export function setNotifier(fn: Notify): void {
   notifyImpl = fn;
 }
 
+/** 지금 알림 출구로 그대로 보낸다(가리기 없음) — 데스크톱 Platform의 `notify`(desktopPlatform.ts). 테스트가 setNotifier로 바꾼 것도 따른다. */
+export function sendNotification(title: string, body: string): void {
+  notifyImpl(title, body);
+}
+
 /** 모든 알림의 출구 — "알림에 종목·금액 숨기기"(planner.alerts.hideDetails)면 종류만 보여 준다(잠금 화면·화면 공유에 보유가 드러나지 않게). */
 function notify(title: string, body: string): void {
   if (getPlanner().alerts.hideDetails) notifyImpl(categoryOf(title).replace(/ \d+건$/, ''), 'MyStock에서 확인하세요.');

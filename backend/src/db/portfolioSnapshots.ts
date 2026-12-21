@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 
 /** 하루에 한 번(앱 진입 시) 프론트가 이미 계산해둔 전체 브로커/계좌 합산
  *  KRW 환산 총액을 그대로 받아 기록해두는 시계열 — 서버가 이 합산을 다시
@@ -16,7 +15,7 @@ export interface SnapshotRecord {
 }
 
 function store() {
-  return new JsonStore<SnapshotRecord[]>('portfolio-snapshots.json', getDataDir(), []);
+  return appStore<SnapshotRecord[]>('portfolio-snapshots.json', []);
 }
 
 export function listSnapshots(): SnapshotRecord[] {

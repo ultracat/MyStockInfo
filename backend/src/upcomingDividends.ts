@@ -3,8 +3,7 @@ import { fetchKisBusinessDays, fetchKisDividendSchedule, fetchKisOverseasDividen
 import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
 import { listHoldings } from './db/holdingsStore';
 import { usMarketClosedDays } from './usMarketCalendar';
-import { JsonStore } from './jsonStore';
-import { getDataDir } from './paths';
+import { appStore } from './core/platform';
 import type { BrokerId } from './brokerIds';
 import { krMarketClosedDays } from './krMarketCalendar';
 
@@ -289,7 +288,7 @@ export interface UpcomingDividendsResult {
   refreshing: boolean;
 }
 
-const snapshotStore = () => new JsonStore<UpcomingSnapshot | null>('upcoming-dividends.json', getDataDir(), null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
+const snapshotStore = () => appStore<UpcomingSnapshot | null>('upcoming-dividends.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
 
 type HoldingRow = ReturnType<typeof listHoldings>[number];
 

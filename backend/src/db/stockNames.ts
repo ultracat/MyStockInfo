@@ -23,13 +23,8 @@ import { getDataDir } from '../paths';
  * electron/notes/배포-빌드.md (`asar: true` + `npmRebuild: false` are only safe
  * because this project has zero native dependencies).
  */
-export interface StockNameEntry {
-  symbol: string;
-  name: string;
-  market: string | null;
-  currency: string | null;
-  cachedAt: string;
-}
+import type { StockNameEntry } from '../core/platform';
+export type { StockNameEntry };
 
 let db: DatabaseSync | null = null;
 

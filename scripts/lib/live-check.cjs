@@ -42,6 +42,7 @@ function runBrokerCheck(broker, { extra } = {}) {
   app.whenReady().then(async () => {
     let code = 1;
     try {
+      require(resolveBrokersDist('src/desktopPlatform.js')).ensureDesktopPlatform(); // 앱 저장소·종목명 캐시를 쓰는 앱 모듈(ctx.appRequire)용 데스크톱 Platform
       require(resolveBrokersDist('src/brokerSetup.js')).ensureBrokersConfigured(); // 증권사 모듈에 자격증명·저장소 주입(브로커 모듈 require 전)
       const core = require(path.join(__dirname, '..', '..', 'backend', 'brokers', 'scripts', 'live-check', 'core.cjs'));
       const result = await core.runLiveCheck(broker, {

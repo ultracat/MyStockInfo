@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
 import { type TradeRecord } from '@ultracat/korea-broker-api';
 
@@ -40,10 +38,6 @@ export interface ImportTradeInput {
   executedAt: string;
 }
 
-function rawStore() {
-  return new JsonStore<StoredTrade[]>('trades.json', getDataDir(), []);
-}
-
 // ─── 한 번만 하는 이관: KIS 국내 체결 id `주문번호` → `주문일자-주문번호` ─────────────────────────────
 // KIS 주문번호(odno)는 영업일마다 새로 매겨진다 — 예전엔 국내 체결 id가 odno뿐이라 날짜가 다른 체결이 같은 id로
 // 서로를 덮어썼다(kisAdapter.ts의 `kisDomesticTradeId`). 지금 쓰는 id로 옛 저장 행을 옮겨야 다음 실시간 조회가 같은
@@ -53,10 +47,9 @@ function rawStore() {
 // - 날짜는 그 행의 executedAt(국내는 주문일자 = 체결일, YYYY-MM-DD)에서 뽑는다. 날짜를 못 뽑으면 그대로 둔다.
 // - 옮긴 id가 이미 있는 행(같은 계좌)과 겹치면 옛 행은 버린다 — 같은 체결의 사본이고, 새 id 쪽이 더 최근 조회분이다.
 // - 이미 덮어써져 사라진 옛 체결은 되살릴 수 없다 — 다음 실시간 조회(그 연도 다시 보기)가 새 id로 다시 채운다.
-// 저장소를 처음 읽을 때 검사해서 바뀐 게 있을 때만 한 번 쓴다. 같은 배열(JsonStore 캐시가 돌려준 같은 참조)은 다시
-// 검사하지 않는다.
+// 이관을 **언제** 하는지(저장소를 열 때, 바뀐 게 있을 때만 한 번 쓴다)는 데스크톱 전용 부작용이라 desktopPlatform.ts에 있다 —
+// 옛 저장 행이 있는 건 데스크톱뿐이다. 여기는 순수 변환만.
 const KIS_LEGACY_DOMESTIC_ID_RE = /^\d+$/;
-const migrationChecked = new WeakSet<StoredTrade[]>();
 
 export function migrateKisDomesticTradeIds(trades: StoredTrade[]): StoredTrade[] | null {
   if (!trades.some((t) => t.broker === 'kis' && KIS_LEGACY_DOMESTIC_ID_RE.test(t.id))) return null;
@@ -84,19 +77,7 @@ export function migrateKisDomesticTradeIds(trades: StoredTrade[]): StoredTrade[]
 }
 
 function store() {
-  const s = rawStore();
-  const current = s.read();
-  if (!migrationChecked.has(current)) {
-    const migrated = migrateKisDomesticTradeIds(current);
-    if (migrated) {
-      s.write(migrated);
-      migrationChecked.add(migrated);
-      console.log(`[trades-store] KIS 국내 체결 id를 '주문일자-주문번호'로 옮겼습니다(${current.length - migrated.length}건 중복 정리).`);
-    } else {
-      migrationChecked.add(current);
-    }
-  }
-  return s;
+  return appStore<StoredTrade[]>('trades.json', []);
 }
 
 // upsert 대상 행을 찾을 때 레코드마다 전체를 findIndex로 훑으면 O(저장 건수 ×
@@ -231,7 +212,7 @@ export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
     const index = indexByKey(next);
     const reuseId = createIdReuser(current);
     for (const row of rows) {
-      const id = row.id || reuseId(row) || randomUUID();
+      const id = row.id || reuseId(row) || globalThis.crypto.randomUUID();
       const entry: StoredTrade = {
         broker: row.broker,
         accountId: row.accountId,
@@ -270,7 +251,7 @@ export function replaceAllTrades(rows: ImportTradeInput[], preserve: (t: StoredT
   const fresh: StoredTrade[] = rows.map((row) => ({
     broker: row.broker,
     accountId: row.accountId,
-    id: row.id || reuseId(row) || randomUUID(),
+    id: row.id || reuseId(row) || globalThis.crypto.randomUUID(),
     symbol: row.symbol,
     name: row.name ?? null,
     side: row.side,

@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 
 interface AppSettings {
   /** Manually entered USD/KRW rate, used to blend USD holdings into KRW-based
@@ -12,7 +11,7 @@ interface AppSettings {
 }
 
 function store() {
-  return new JsonStore<AppSettings>('settings.json', getDataDir(), { usdKrwRate: null });
+  return appStore<AppSettings>('settings.json', { usdKrwRate: null });
 }
 
 export function getSettings(): AppSettings {

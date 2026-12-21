@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { redactText } from '@ultracat/korea-broker-api/util';
 import express from 'express';
 import { ensureBrokersConfigured } from './brokerSetup';
+import { ensureDesktopPlatform } from './desktopPlatform';
 import cors from 'cors';
 import { settingsRouter } from './routes/settings';
 import { accountsRouter } from './routes/accounts';
@@ -55,6 +56,7 @@ function tokenMatches(header: string | undefined, token: string): boolean {
 }
 
 export function createApp(options: { apiToken: string; requestRestart?: () => void; extraOrigins?: string[] }) {
+  ensureDesktopPlatform();
   ensureBrokersConfigured();
   const app = express();
 

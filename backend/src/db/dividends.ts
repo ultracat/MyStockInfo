@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
 
 export type DividendCurrency = 'KRW' | 'USD';
@@ -43,7 +41,7 @@ export interface NewDividendInput {
 }
 
 function store() {
-  return new JsonStore<DividendRecord[]>('dividends.json', getDataDir(), []);
+  return appStore<DividendRecord[]>('dividends.json', []);
 }
 
 // accountId 필드가 생기기 전에 저장된 기존 기록은 이 필드가 아예 없다(JSON에
@@ -62,7 +60,7 @@ export function listDividends(): DividendRecord[] {
 
 function toRecord(input: NewDividendInput): DividendRecord {
   return {
-    id: randomUUID(),
+    id: globalThis.crypto.randomUUID(),
     broker: input.broker,
     accountId: input.accountId ?? null,
     symbol: input.symbol,
@@ -129,7 +127,7 @@ export function replaceAllDividends(
 ): DividendRecord[] {
   const kept = listDividends().filter(preserve);
   const fresh: DividendRecord[] = rows.map((input) => ({
-    id: randomUUID(),
+    id: globalThis.crypto.randomUUID(),
     broker: input.broker,
     accountId: input.accountId ?? null,
     symbol: input.symbol,
@@ -192,7 +190,7 @@ export function replaceSyncedDividends(
     const next: DividendRecord[] = rows.map((input) => {
       const candidates = pool.get(syncKey(input));
       const prev = candidates?.shift();
-      const record = { ...toRecord(input), id: prev?.id ?? randomUUID() };
+      const record = { ...toRecord(input), id: prev?.id ?? globalThis.crypto.randomUUID() };
       if (!prev) result.added++;
       else if (prev.name === record.name && prev.memo === record.memo && prev.accountId === record.accountId) result.unchanged++;
       return record;

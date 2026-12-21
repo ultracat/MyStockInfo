@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
 
 // (broker, accountId) → 사람이 읽을 수 있는 별칭/표시용 계좌번호. CSV 전용 브로커(KB/삼성/
@@ -20,7 +19,7 @@ export interface AccountLabel {
 }
 
 function store() {
-  return new JsonStore<AccountLabel[]>('accountLabels.json', getDataDir(), []);
+  return appStore<AccountLabel[]>('accountLabels.json', []);
 }
 
 export function listAccountLabels(broker?: BrokerId): AccountLabel[] {

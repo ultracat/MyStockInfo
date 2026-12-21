@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 
 /** 보유하지 않은 종목을 가격만 추적하려고 등록해두는 목록 — 계좌/브로커
  *  개념이 없다(`accountLabels.ts`의 `(broker, accountId)` 키와 달리 심볼 하나로만
@@ -22,7 +21,7 @@ export interface WatchlistEntry {
 }
 
 function store() {
-  return new JsonStore<WatchlistEntry[]>('watchlist.json', getDataDir(), []);
+  return appStore<WatchlistEntry[]>('watchlist.json', []);
 }
 
 export function listWatchlist(): WatchlistEntry[] {

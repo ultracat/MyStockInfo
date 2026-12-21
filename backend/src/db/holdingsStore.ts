@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
 import { type HoldingPosition as BrokerHoldingPosition } from '@ultracat/korea-broker-api';
 
@@ -49,7 +48,7 @@ export interface UpsertHoldingInput {
 }
 
 function store() {
-  return new JsonStore<StoredHolding[]>('holdings.json', getDataDir(), []);
+  return appStore<StoredHolding[]>('holdings.json', []);
 }
 
 export function listHoldings(filter?: { broker?: BrokerId; accountId?: string }): StoredHolding[] {

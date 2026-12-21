@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 
 /** 종목별 외부 링크(예: 토스증권 웹의 그 종목 페이지) — 사용자가 "종목 링크"
  *  화면(frontend `pages/StockLinks.tsx`)에서 직접 입력한 값만 저장한다. 국내
@@ -16,7 +15,7 @@ export interface StockLinkEntry {
 }
 
 function store() {
-  return new JsonStore<StockLinkEntry[]>('stock-links.json', getDataDir(), []);
+  return appStore<StockLinkEntry[]>('stock-links.json', []);
 }
 
 export function listStockLinks(): StockLinkEntry[] {

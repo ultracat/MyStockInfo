@@ -66,22 +66,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/gbstock/inquiry/v1/periodPnl": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["gbstockInquiryPeriodPnl"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/krstock/inquiry/v1/balance": {
         parameters: {
             query?: never;
@@ -92,22 +76,6 @@ export type paths = {
         get?: never;
         put?: never;
         post: operations["krstockInquiryBalance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/krstock/inquiry/v1/tradingPnl": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["krstockInquiryTradingPnl"];
         delete?: never;
         options?: never;
         head?: never;
@@ -333,16 +301,16 @@ export interface operations {
                             pft_rt?: number;
                             /** Format: double */
                             ptps_ttn_amt?: number;
-                            /** Format: double */
+                            /** Format: int64 */
                             ptps_ttn_amt1?: number;
                             /** Format: int64 */
                             tot_aet_amt?: number;
                         };
                         Output_1?: {
-                            /** Format: int64 */
+                            /** Format: double */
                             byn_cns_qty?: number;
                             cfd_lon_cd_nm?: string;
-                            /** Format: int64 */
+                            /** Format: double */
                             cns_bse_bnc_qty?: number;
                             cur_cd?: string;
                             /** Format: double */
@@ -363,7 +331,6 @@ export interface operations {
                             fc_eal_pls_amt?: number;
                             /** Format: double */
                             fc_fee?: number;
-                            fc_mkt_dit_cd?: string;
                             /** Format: double */
                             fc_phs_uit_pr?: number;
                             /** Format: double */
@@ -377,13 +344,11 @@ export interface operations {
                             /** Format: double */
                             fc_sll_pls_amt?: number;
                             /** Format: double */
-                            fc_stk_lws_sby_fee?: number;
-                            /** Format: double */
                             fc_tax_amt?: number;
                             iem_cd?: string;
                             iem_nm?: string;
                             /** Format: int64 */
-                            krw_abk_amt1?: number;
+                            krw_abk_amt?: number;
                             /** Format: int64 */
                             krw_avg_phs_pr?: number;
                             /** Format: int64 */
@@ -408,11 +373,9 @@ export interface operations {
                             /** Format: double */
                             phs_xcg_rt?: number;
                             /** Format: double */
-                            sby_fee_rt?: number;
-                            /** Format: int64 */
                             sll_cns_qty?: number;
-                            /** Format: int64 */
-                            sll_pbl_qty1?: number;
+                            /** Format: double */
+                            sll_pbl_qty?: number;
                             /** Format: double */
                             tdt_sby_bse_xcg_rt?: number;
                             xrn_dt?: string;
@@ -547,92 +510,6 @@ export interface operations {
             };
         };
     };
-    gbstockInquiryPeriodPnl: {
-        parameters: {
-            query?: never;
-            header?: {
-                cts?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    Input_0?: {
-                        act_no: string;
-                        end_orr_dt: string;
-                        fc_sec_trd_nat_cd?: string;
-                        iem_cd?: string;
-                        iqr_dit: string;
-                        sta_orr_dt: string;
-                        trd_cur_cd?: string;
-                    };
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        Output_0?: {
-                            /** Format: int64 */
-                            byn_qty_sum?: number;
-                            /** Format: double */
-                            fc_byn_amt_sum?: number;
-                            /** Format: double */
-                            fc_rzt_pft_rt?: number;
-                            /** Format: double */
-                            fc_rzt_pls_sum?: number;
-                            /** Format: double */
-                            fc_sby_pft_rt?: number;
-                            /** Format: double */
-                            fc_sby_pls_sum?: number;
-                            /** Format: double */
-                            fc_sdr_xps_sum?: number;
-                            /** Format: double */
-                            fc_sll_amt_sum?: number;
-                            /** Format: int64 */
-                            sll_qty_sum?: number;
-                        };
-                        Output_1?: {
-                            /** Format: int64 */
-                            byn_qty?: number;
-                            /** Format: double */
-                            byn_uit_pr?: number;
-                            /** Format: double */
-                            fc_byn_amt1?: number;
-                            /** Format: double */
-                            fc_rzt_pft_rt?: number;
-                            /** Format: double */
-                            fc_rzt_pls?: number;
-                            /** Format: double */
-                            fc_sby_pft_rt?: number;
-                            /** Format: double */
-                            fc_sby_pls?: number;
-                            /** Format: double */
-                            fc_sdr_xps?: number;
-                            fc_sec_trd_nat_cd?: string;
-                            fc_sec_trd_nat_nm?: string;
-                            /** Format: double */
-                            fc_sll_amt?: number;
-                            orr_dt?: string;
-                            /** Format: int64 */
-                            sll_qty?: number;
-                            /** Format: double */
-                            sll_uit_pr?: number;
-                            trd_cur_cd?: string;
-                        }[];
-                        rsp_cd?: string;
-                        rsp_msg?: string;
-                    };
-                };
-            };
-        };
-    };
     krstockInquiryBalance: {
         parameters: {
             query?: never;
@@ -744,94 +621,6 @@ export interface operations {
                             tp_cd_nm?: string;
                             wtm_rt?: string;
                             xrn_dt?: string;
-                        }[];
-                        rsp_cd?: string;
-                        rsp_msg?: string;
-                    };
-                };
-            };
-        };
-    };
-    krstockInquiryTradingPnl: {
-        parameters: {
-            query?: never;
-            header?: {
-                cts?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    Input_0?: {
-                        act_no: string;
-                        iqr_end_dt: string;
-                        iqr_sta_dt: string;
-                    };
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        Output_0?: {
-                            /** Format: int64 */
-                            byn_amt?: number;
-                            /** Format: int64 */
-                            byn_cnt?: number;
-                            /** Format: int64 */
-                            byn_fee?: number;
-                            /** Format: double */
-                            byn_qty?: number;
-                            /** Format: double */
-                            pft_rt?: number;
-                            /** Format: int64 */
-                            pls_amt?: number;
-                            /** Format: int64 */
-                            sll_abk_amt?: number;
-                            /** Format: int64 */
-                            sll_amt?: number;
-                            /** Format: int64 */
-                            sll_cnt?: number;
-                            /** Format: double */
-                            sll_qty?: number;
-                            /** Format: int64 */
-                            sll_tax_sum?: number;
-                        };
-                        Output_1?: {
-                            /** Format: int64 */
-                            byn_amt?: number;
-                            /** Format: int64 */
-                            byn_cnt?: number;
-                            /** Format: int64 */
-                            byn_fee?: number;
-                            /** Format: double */
-                            byn_qty?: number;
-                            /** Format: double */
-                            byn_uit_pr?: number;
-                            iem_cd?: string;
-                            iem_nm?: string;
-                            /** Format: double */
-                            pft_rt?: number;
-                            /** Format: int64 */
-                            pls_amt?: number;
-                            /** Format: int64 */
-                            sll_abk_amt?: number;
-                            /** Format: int64 */
-                            sll_amt?: number;
-                            /** Format: int64 */
-                            sll_cnt?: number;
-                            /** Format: double */
-                            sll_qty?: number;
-                            /** Format: int64 */
-                            sll_tax_sum?: number;
-                            /** Format: double */
-                            sll_uit_pr?: number;
                         }[];
                         rsp_cd?: string;
                         rsp_msg?: string;

@@ -1,4 +1,4 @@
-import { clearRevoked, markRevoked, parseRevoked } from './brokerSession';
+import { clearRevoked, markRevoked, parseRevoked, revocationClock } from './brokerSession';
 import { markDataChanged } from './pageActivity';
 import type {
   AccountLabel,
@@ -64,6 +64,8 @@ const BACKGROUND_WRITES = [
 ];
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // 다시 연결 전에 보낸 요청이 그 뒤에 409로 돌아와도 배너를 다시 띄우지 않게 보낸 때를 적어 둔다(brokerSession.ts).
+  const sentAt = revocationClock();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...AUTH_HEADER },
@@ -74,7 +76,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => ({}));
     // "다른 기기에서 사용 중"(409 BROKER_TOKEN_REVOKED) — 배너에 표시만 하고 오류는 그대로 던진다(호출부 동작은 그대로).
     const revokedBroker = parseRevoked(res.status, body);
-    if (revokedBroker) markRevoked(revokedBroker);
+    if (revokedBroker) markRevoked(revokedBroker, sentAt);
     const message = body.error ?? `요청 실패: ${res.status}`;
     throw new Error(body.detail ? `${message}\n\n[상세] ${body.detail}` : message);
   }

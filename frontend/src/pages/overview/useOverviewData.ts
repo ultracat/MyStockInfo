@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
-import { RESUME_REFRESH_MS, useResumeRefresh, useWhenActive } from '../../pageActivity';
+import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh, useWhenActive } from '../../pageActivity';
+import { useOnReconnected } from '../../brokerSession';
 import { getOverviewState, reloadOverview, subscribeOverview } from './overviewStore';
 
 /** 이보다 최근에 (어느 화면에서든) 받았으면 다시 받지 않는다 — 앱 전체의 "다시 보일 때 갱신" 간격(30초)과 같게. 대시보드를 본 직후 분석을
@@ -27,6 +28,13 @@ export function useOverviewData() {
     RESUME_REFRESH_MS
   );
   const whenActive = useWhenActive();
+
+  // "다른 기기에서 사용 중"을 다시 연결했으면 보고 있는 화면은 바로 다시 받는다(숨겨진 화면은 markDataChanged로 다음에 보일 때).
+  // 백엔드가 다시 연결 때 응답 캐시를 버리고 brokerReconnect.ts가 모든 계좌 보유 캐시를 비우므로 나이 제한 없이 부르면 된다.
+  const pageActive = usePageActive();
+  useOnReconnected(() => {
+    if (pageActive) void reloadOverview().then(markRefreshed);
+  });
 
   // 새로고침 버튼 — 백엔드 30초 캐시를 건너뛴다(responseCache.ts PORTFOLIO_TTL_MS)
   const handleRefresh = useCallback(async () => {

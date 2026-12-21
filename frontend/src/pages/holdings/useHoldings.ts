@@ -6,6 +6,7 @@ import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../c
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
 import { API_BROKER_IDS } from '../../brokers';
+import { useOnReconnected } from '../../brokerSession';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { anyMarketOpen, useMarketStatus } from '../../marketInsights';
 
@@ -407,6 +408,33 @@ export function useHoldings() {
   useEffect(() => {
     if (lastFetchedAt !== null) markRefreshed();
   }, [lastFetchedAt, markRefreshed]);
+
+  // "다른 기기에서 사용 중"을 다시 연결했으면 보고 있던 그 증권사를 바로 다시 받는다 — markDataChanged는 보이는 화면을 건너뛰어
+  // 다음 1분 갱신까지 실패 문구가 남았다(brokerSession.ts useOnReconnected). 계좌 목록부터 실패했으면 목록을 받아 첫 계좌를 고른다
+  // (그러면 위 조회 effect가 보유를 받는다).
+  useOnReconnected((b) => {
+    if (!pageActiveRef.current || selectionRef.current.broker !== b) return;
+    void (async () => {
+      try {
+        const accId = selectionRef.current.accountId;
+        if (!accId) {
+          const accs = await api.listAccounts(b, { includePaper: true });
+          if (selectionRef.current.broker !== b || selectionRef.current.accountId) return;
+          setError(null);
+          setAccounts(accs);
+          if (accs.length > 0) setAccountId(accs[0].id);
+          return;
+        }
+        const data = accId === ALL_ACCOUNTS ? await loadLivePortfolioAll(b) : await api.getPortfolio(b, accId);
+        if (!isSelected(b, accId)) return;
+        setError(null);
+        setPortfolio(data);
+        setLastFetchedAt(Date.now());
+      } catch (e) {
+        if (selectionRef.current.broker === b) setError((e as Error).message);
+      }
+    })();
+  });
 
   async function handleRefresh() {
     if (!selectedBroker || !accountId) return;

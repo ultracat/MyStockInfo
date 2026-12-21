@@ -40,11 +40,37 @@ import type {
 // (electron/src/main.ts). 새로고침(⌘R)해도 해시가 그대로 남아서 다시 읽힌다.
 // 포트는 4317이 기본이지만 다른 프로그램이 쓰고 있으면 메인이 빈 포트로 옮기므로
 // 여기 하드코딩하지 않는다(해시에 없으면 — 브라우저로 직접 연 dev 화면 등 — 4317).
-const HASH_PARAMS = new URLSearchParams(window.location.hash.slice(1));
-const BACKEND_PORT = Number(HASH_PARAMS.get('port')) || 4317;
-const BASE_URL = `http://127.0.0.1:${BACKEND_PORT}/api`;
-const API_TOKEN = HASH_PARAMS.get('token') ?? '';
-const AUTH_HEADER = { Authorization: `Bearer ${API_TOKEN}` };
+// 모듈을 불러올 때가 아니라 처음 요청할 때 읽는다 — 모바일 앱은 window.location.hash가 없는 전송으로 바꿔 끼운다.
+function httpConnection() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const port = Number(params.get('port')) || 4317;
+  return { baseUrl: `http://127.0.0.1:${port}/api`, token: params.get('token') ?? '' };
+}
+
+// 요청을 실제로 보내는 부분만 바꿔 끼울 수 있는 이음매. 모바일 앱은 앱 안 코어를 직접 부르는 전송을 꽂는다.
+// json: 본문이 없으면(204) undefined.
+export interface TransportResponse {
+  status: number;
+  json: unknown;
+}
+export type Transport = (method: string, path: string, body: unknown) => Promise<TransportResponse>;
+
+const httpTransport: Transport = async (method, path, body) => {
+  const { baseUrl, token } = httpConnection();
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (res.status === 204) return { status: 204, json: undefined };
+  if (!res.ok) return { status: res.status, json: await res.json().catch(() => ({})) };
+  return { status: res.status, json: await res.json() };
+};
+
+let transport: Transport = httpTransport;
+export function setTransport(t: Transport): void {
+  transport = t;
+}
 
 // 화면이 들어올 때 저절로 부르는 쓰기 요청 — 사용자가 데이터를 바꾼 게 아니라서 다른 화면의 "다시 보일 때 갱신"을 앞당기지 않는다
 // (pageActivity.tsx의 markDataChanged). 배당 동기화는 바뀐 게 있을 때만 Dividends.tsx가 직접 알린다.
@@ -68,22 +94,19 @@ const BACKGROUND_WRITES = [
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // 다시 연결 전에 보낸 요청이 그 뒤에 409로 돌아와도 배너를 다시 띄우지 않게 보낸 때를 적어 둔다(brokerSession.ts).
   const sentAt = revocationClock();
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...AUTH_HEADER },
-  });
   const method = (init?.method ?? 'GET').toUpperCase();
+  const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+  const res = await transport(method, path, body);
   if (method !== 'GET' && !BACKGROUND_WRITES.some((re) => re.test(path.split('?')[0]))) markDataChanged();
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
+  if (res.status < 200 || res.status >= 300) {
+    const errBody = (res.json ?? {}) as { error?: string; detail?: string };
     // "다른 기기에서 사용 중"(409 BROKER_TOKEN_REVOKED) — 배너에 표시만 하고 오류는 그대로 던진다(호출부 동작은 그대로).
-    const revokedBroker = parseRevoked(res.status, body);
+    const revokedBroker = parseRevoked(res.status, errBody);
     if (revokedBroker) markRevoked(revokedBroker, sentAt);
-    const message = body.error ?? `요청 실패: ${res.status}`;
-    throw new Error(body.detail ? `${message}\n\n[상세] ${body.detail}` : message);
+    const message = errBody.error ?? `요청 실패: ${res.status}`;
+    throw new Error(errBody.detail ? `${message}\n\n[상세] ${errBody.detail}` : message);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return res.json as T;
 }
 
 export const api = {
@@ -429,9 +452,11 @@ export const api = {
   // password를 주면 API 키·Google 연결을 그 비밀번호로 암호화해 함께 넣는다
   // (backend/notes/백업.md의 "백업/복원" 절). URL에 남지 않게 body로 보낸다.
   downloadBackup: async (password?: string): Promise<Blob> => {
-    const res = await fetch(`${BASE_URL}/backup`, {
+    if (transport !== httpTransport) throw new Error('모바일에서는 지원하지 않는 기능입니다.');
+    const { baseUrl, token } = httpConnection();
+    const res = await fetch(`${baseUrl}/backup`, {
       method: 'POST',
-      headers: { ...AUTH_HEADER, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: password ?? '' }),
     });
     if (!res.ok) {

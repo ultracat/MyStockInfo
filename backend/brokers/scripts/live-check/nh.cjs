@@ -189,6 +189,13 @@ async function run(ctx) {
       log('FAIL', `${label} 국내 실현손익`, `${e.message} ${String(e.body || '').slice(0, 200)}`);
     }
     try {
+      const rows = await c.fetchNhOverseasTradingPnl(acct.id, yearAgo, to);
+      if (!rows.length) log('SKIP', `${label} 해외 실현손익(통합 tradingPnl, 최근 1년)`, '0건');
+      else check.rows(`${label} 해외 실현손익 필드`, rows, ['sll_dcp_cns_qty', 'rzt_pls_amt'], ['iem_cd', 'iem_nm']);
+    } catch (e) {
+      log('FAIL', `${label} 해외 실현손익`, `${e.message} ${String(e.body || '').slice(0, 200)}`);
+    }
+    try {
       const rows = await c.fetchNhOverseasPeriodPnl(acct.id, yearAgo, to);
       if (!rows.length) log('SKIP', `${label} 해외 기간손익(통합 periodPnl, 최근 1년)`, '0건');
       else check.rows(`${label} 해외 기간손익 필드`, rows, ['sll_dcp_cns_qty', 'sll_dcp_cns_amt', 'rzt_pls_amt'], ['orr_dt']);

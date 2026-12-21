@@ -1,52 +1,26 @@
 import './setup';
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchRoute, type CoreReply } from '../src/core/http';
-import { platform, setPlatform, type KvStore, type Platform } from '../src/core/platform';
+import { matchRoute, parseQuery, type CoreReply } from '../src/core/http';
+import { platform, setPlatform } from '../src/core/platform';
+import { createMemoryPlatform } from '../src/core/memoryPlatform';
 import { parseUpcomingDividendsQuery, storeRoutes } from '../src/core/routes/stores';
+import * as core from '../src/core';
 
 // 모바일 5단계 Task 5 — 저장소만 읽는 1단계 GET을 Express 없이(matchRoute + 핸들러) 메모리 Platform으로 부른다.
 // 응답 모양은 phase1Routes.test.ts(데스크톱 특성 테스트)와 같아야 한다. 계좌·종목·금액은 가짜 값.
 
 const ACCOUNT = '123-45-678901';
 
-/** 파일 대신 Map에 담는 Platform — 저장소만 쓴다(자격증명 없음 = KIS 미연동). */
-function memoryPlatform(): Platform {
-  const data = new Map<string, unknown>();
-  return {
-    store<T>(fileName: string, initial: T): KvStore<T> {
-      const read = () => (data.has(fileName) ? (data.get(fileName) as T) : initial);
-      const write = (v: T) => void data.set(fileName, v);
-      return { read, write, update: (fn) => { const next = fn(read()); write(next); return next; } };
-    },
-    stockNames: { get: () => null, put: () => {} },
-    credentials: {
-      has: () => false,
-      list: () => [],
-      get: async () => null,
-      set: async () => ({ changed: false }),
-      clear: async () => {},
-    },
-    secrets: { get: async () => null, set: async () => {} },
-    notify: () => {},
-  };
-}
-
 const desktop = platform();
-beforeEach(() => setPlatform(memoryPlatform()));
+beforeEach(() => setPlatform(createMemoryPlatform()));
 after(() => setPlatform(desktop));
 
 /** '/api' 아래 경로(쿼리 포함)를 표에서 찾아 부른다 — 모바일 라우터가 할 일과 같다. 쿼리는 문자열만(반복 키는 undefined). */
 async function call(method: string, url: string): Promise<CoreReply> {
   const m = matchRoute(storeRoutes, method, url);
   assert.ok(m, `${method} ${url} 일치하는 코어 라우트가 있어야 한다`);
-  const search = new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?') + 1) : '');
-  const query: Record<string, string | undefined> = {};
-  for (const k of new Set(search.keys())) {
-    const all = search.getAll(k);
-    query[k] = all.length === 1 ? all[0] : undefined;
-  }
-  return m.route.handler({ params: m.params, query, body: undefined });
+  return m.route.handler({ params: m.params, query: parseQuery(url.includes('?') ? url.slice(url.indexOf('?')) : ''), body: undefined });
 }
 
 const DIVIDEND_A = {
@@ -93,4 +67,45 @@ test('/dividends/upcoming 쿼리 파싱 — 예전 Express 핸들러(Number(req.
   assert.equal(p({ months: '12e0' }).horizonMonths, 12);
   assert.equal(p({ refresh: 'true' }).refresh, true);
   for (const r of ['TRUE', '1', '', undefined]) assert.equal(p({ refresh: r }).refresh, false, String(r));
+});
+
+// ─── Task 8: 코어 입구(core/index.ts)만으로 — 모바일이 할 일 그대로(createMemoryPlatform + phase1Routes + matchRoute + parseQuery) ───
+async function callCore(method: string, url: string, body: unknown = {}): Promise<CoreReply> {
+  const m = core.matchRoute(core.phase1Routes, method, url);
+  assert.ok(m, `${method} ${url} 일치하는 코어 라우트가 있어야 한다`);
+  const q = url.indexOf('?');
+  return m.route.handler({ params: m.params, query: core.parseQuery(q === -1 ? '' : url.slice(q)), body });
+}
+
+test('코어 입구: 메모리 Platform + phase1Routes로 대표 GET 5개(배당·보유 저장소·계좌 별칭·계획·환율 설정)가 Express 없이 성공', async () => {
+  const writes: string[] = [];
+  const holding = { broker: 'kb', accountId: ACCOUNT, symbol: '000001', quantity: 1 };
+  core.setPlatform(core.createMemoryPlatform({ initialData: { 'dividends.json': [DIVIDEND_A], 'holdings.json': [holding] }, onWrite: (f) => writes.push(f) }));
+  assert.deepEqual(await callCore('GET', '/dividends'), { status: 200, json: [DIVIDEND_A] });
+  assert.deepEqual(await callCore('GET', '/holdings-store?broker=kb'), { status: 200, json: [holding] });
+  assert.deepEqual(await callCore('GET', '/account-labels'), { status: 200, json: [] });
+  const planner = await callCore('GET', '/planner');
+  assert.equal(planner.status, 200);
+  assert.equal(typeof planner.json, 'object');
+  assert.deepEqual(await callCore('GET', '/settings/fx-rate'), { status: 200, json: { usdKrwRate: null } });
+  assert.deepEqual(writes, [], 'GET은 저장소에 쓰지 않는다');
+  assert.deepEqual(await callCore('POST', '/settings/fx-rate', { usdKrwRate: 1400 }), { status: 200, json: { usdKrwRate: 1400 } });
+  assert.deepEqual(writes, ['settings.json'], '쓰기는 onWrite로 알린다(모바일 영속 저장 자리)');
+  assert.deepEqual(await callCore('GET', '/settings/fx-rate'), { status: 200, json: { usdKrwRate: 1400 } });
+});
+
+test('createMemoryPlatform 자격증명: changed는 데스크톱과 같은 의미(처음 저장 false, 같은 값 false, 다른 값 true), get은 복사본', async () => {
+  const p = core.createMemoryPlatform({ credentials: { kis: { appKey: 'a' } } });
+  assert.deepEqual(p.credentials.list(), ['kis']);
+  assert.deepEqual(await p.credentials.set('kis', { appKey: 'a' }), { changed: false });
+  assert.deepEqual(await p.credentials.set('kis', { appKey: 'b' }), { changed: true });
+  assert.deepEqual(await p.credentials.set('nh', { appKey: 'x' }), { changed: false });
+  const got = await p.credentials.get('kis');
+  got!.appKey = 'mutated';
+  assert.deepEqual(await p.credentials.get('kis'), { appKey: 'b' });
+  await p.credentials.clear('kis');
+  assert.equal(p.credentials.has('kis'), false);
+  assert.equal(core.invalidatesTokensOnSave('kis', false), false);
+  assert.equal(core.invalidatesTokensOnSave('kis', true), true);
+  assert.equal(core.invalidatesTokensOnSave('toss', false), true);
 });

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { fetchKisEtfComponents, fetchKisEtfPrice, fetchKisFinancialRatio, fetchKisStockValuation, fetchKisInvestOpinion, fetchKisNewsTitles, fetchKisOverseasPeriodProfit, fetchKisPeriodTradeProfit, getKisAccountId, isKisConfigured, withCache } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 import { kstToday } from '@ultracat/korea-broker-api/util';
-import { DOMESTIC_RE, num, settle } from '../core/routes/brokers';
+import { DOMESTIC_RE, num, settle } from '../core/brokerHelpers';
 
 export const kisReportsRouter = Router();
 

@@ -1,4 +1,4 @@
-// 증권사 연결 "다른 기기에 밀려남"(brokerSetup.ts tokenRevocation)을 OS 알림으로 이미 알렸는지 — 다시 연결 전까지 증권사마다 한 번.
+// 증권사 연결 "다른 기기에 밀려남"(core/brokerConfig.ts BROKER_TOKEN_REVOCATION)을 OS 알림으로 이미 알렸는지 — 다시 연결 전까지 증권사마다 한 번.
 // core/errors.ts(밀려남 409 응답 + 알림)와 brokerIds.ts(토큰 무효화 = 키 저장·삭제)가 함께 쓰려고 따로 뺐다 — 무거운 alerts.ts를
 // 끌고 오지 않게(순환·코어 오염). 메모리에만 둔다: 토스 토큰도 메모리뿐이라 앱을 다시 켜면 새로 연결된다.
 import type { ApiBrokerId } from '@ultracat/korea-broker-api';

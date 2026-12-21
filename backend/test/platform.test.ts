@@ -17,43 +17,13 @@ console.warn = (...args: unknown[]) => {
   realWarn(...args);
 };
 
-import { appStore, isPlatformConfigured, platform, setPlatform, PlatformNotConfiguredError, type KvStore, type Platform } from '../src/core/platform';
+import { appStore, isPlatformConfigured, platform, setPlatform, PlatformNotConfiguredError } from '../src/core/platform';
+import { createMemoryPlatform } from '../src/core/memoryPlatform';
 import { ensureDesktopPlatform } from '../src/desktopPlatform';
 import { createHash } from 'node:crypto';
 import { createApp } from '../src/server';
 import { request } from './helpers/appRequest';
 import { eximbankKeyFingerprint } from '../src/fx/eximbankClient';
-import type { ApiBrokerId } from '@ultracat/korea-broker-api';
-
-function memoryPlatform(): Platform {
-  const data = new Map<string, unknown>();
-  const creds = new Map<ApiBrokerId, Record<string, string>>();
-  const secrets = new Map<string, string>();
-  return {
-    store<T>(fileName: string, initial: T): KvStore<T> {
-      const read = () => (data.has(fileName) ? (data.get(fileName) as T) : initial);
-      const write = (v: T) => void data.set(fileName, v);
-      return { read, write, update: (fn) => { const next = fn(read()); write(next); return next; } };
-    },
-    stockNames: { get: () => null, put: () => {} },
-    credentials: {
-      has: (b) => creds.has(b),
-      list: () => [...creds.keys()],
-      get: async (b) => (creds.has(b) ? { ...creds.get(b)! } : null),
-      set: async (b, fields) => {
-        const prev = creds.get(b);
-        creds.set(b, { ...fields });
-        return { changed: prev !== undefined && JSON.stringify(prev) !== JSON.stringify(fields) };
-      },
-      clear: async (b) => void creds.delete(b),
-    },
-    secrets: {
-      get: async (name) => secrets.get(name) ?? null,
-      set: async (name, value) => void (value === null ? secrets.delete(name) : secrets.set(name, value)),
-    },
-    notify: () => {},
-  };
-}
 
 test('설치 전에는 platform()이 PlatformNotConfiguredError를 던진다', () => {
   assert.equal(isPlatformConfigured(), false);
@@ -104,7 +74,7 @@ test('수출입은행 키 지문: Web Crypto로 계산해도 예전 node:crypto 
 });
 
 test('setPlatform(메모리) 뒤 createApp()은 Platform을 덮어쓰지 않고, 설정 라우트·증권사 모듈의 자격증명이 그 구현을 거친다', async () => {
-  const mem = memoryPlatform();
+  const mem = createMemoryPlatform();
   setPlatform(mem);
   assert.deepEqual(await request('POST', '/api/settings/credentials/toss', { fields: { clientId: ' fake-id ', clientSecret: 'fake-secret' } }), { status: 204, body: null });
   assert.equal(platform(), mem, 'createApp()이 데스크톱 Platform으로 바꾸지 않는다');
@@ -130,7 +100,7 @@ test('setPlatform(메모리) 뒤 수출입은행 키는 Platform 비밀값에서
 });
 
 test('setPlatform(메모리) 뒤 appStore는 그 구현의 값을 돌려준다', () => {
-  setPlatform(memoryPlatform());
+  setPlatform(createMemoryPlatform());
   assert.deepEqual(appStore('x.json', { a: 1 }).read(), { a: 1 });
   appStore('x.json', { a: 1 }).update((v) => ({ a: v.a + 1 }));
   assert.deepEqual(appStore('x.json', { a: 1 }).read(), { a: 2 });

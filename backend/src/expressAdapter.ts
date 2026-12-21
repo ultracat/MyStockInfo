@@ -1,17 +1,10 @@
 import type { NextFunction, Request, Response, Router } from 'express';
-import { validateRoutes, type CoreReply, type CoreRequest, type RouteDef } from './core/http';
+import { parseQuery, validateRoutes, type CoreReply, type CoreRequest, type RouteDef } from './core/http';
 import { tokenRevokedReply, unhandledErrorReply } from './core/errors';
 
 // 데스크톱: 코어 라우트 표(RouteDef[])를 Express 라우터에 꽂는다. 등록 순서 = 배열 순서(Express 첫 일치 규칙 그대로).
 // 오류 계약: 핸들러가 던진 오류는 next(err) → server.ts의 expressErrorHandler(아래) — 예전 Express 라우트가 던졌을 때와 바이트 단위로 같다
 // (밀려남 409, 그 밖 500 + `[server] Unhandled error:` 로그). 증권사 오류를 502로 내고 싶은 라우트는 스스로 `catch (e) { return toErrorReply(e); }`.
-
-/** Express `req.query`(기본 'simple' 파서 — 문자열 또는 배열)에서 문자열만 남긴다 — 배열·객체는 undefined. */
-function stringQuery(query: Request['query']): Record<string, string | undefined> {
-  const out: Record<string, string | undefined> = {};
-  for (const [k, v] of Object.entries(query)) out[k] = typeof v === 'string' ? v : undefined;
-  return out;
-}
 
 /** CoreReply를 Express 응답으로 — `json` 없으면 본문 없이 끝낸다(204 등). */
 export function sendCoreReply(res: Response, reply: CoreReply): void {
@@ -25,7 +18,7 @@ export function mountCoreRoutes(router: Router, routes: RouteDef[]): void {
   for (const route of routes) {
     const method = route.method.toLowerCase() as 'get' | 'post' | 'put' | 'delete';
     router[method](route.path, async (req, res, next) => {
-      const coreReq: CoreRequest = { params: { ...req.params } as Record<string, string>, query: stringQuery(req.query), body: req.body };
+      const coreReq: CoreRequest = { params: { ...req.params } as Record<string, string>, query: parseQuery(req.query), body: req.body };
       let reply: CoreReply;
       try {
         reply = await route.handler(coreReq);

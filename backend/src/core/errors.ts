@@ -10,7 +10,7 @@ import type { CoreReply } from './http';
 // 같은 본문을 낸다. ⚠ alerts.ts를 import하지 않는다(배당 동기화·SQLite 등을 끌고 온다) — 알림은 platform().notify로.
 
 /**
- * 증권사 연결이 "다른 기기에 밀려남"(brokerSetup.ts tokenRevocation — 지금은 토스만)이면 409 + `code: 'BROKER_TOKEN_REVOKED'` →
+ * 증권사 연결이 "다른 기기에 밀려남"(core/brokerConfig.ts BROKER_TOKEN_REVOCATION — 지금은 토스만)이면 409 + `code: 'BROKER_TOKEN_REVOKED'` →
  * 프론트는 이 code로 배너·다시 연결을 보인다. OS 알림은 다시 연결 전까지 증권사마다 한 번(brokerRevokedNotice.ts) — 종목·금액이 없는
  * 문구라 "알림에 종목·금액 숨기기"와 관계없이 그대로 보낸다(어느 증권사를 다시 연결해야 하는지 알아야 한다). 밀려남이 아니면 null.
  */

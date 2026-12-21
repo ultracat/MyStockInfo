@@ -1,9 +1,10 @@
 import './setup';
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { invalidateBrokerTokens, type ApiBrokerId } from '@ultracat/korea-broker-api';
-import { matchRoute, type CoreReply } from '../src/core/http';
-import { platform, setPlatform, type KvStore, type Platform } from '../src/core/platform';
+import { invalidateBrokerTokens } from '@ultracat/korea-broker-api';
+import { matchRoute, parseQuery, type CoreReply } from '../src/core/http';
+import { platform, setPlatform } from '../src/core/platform';
+import { createMemoryPlatform } from '../src/core/memoryPlatform';
 import { brokerRoutes } from '../src/core/routes/brokers';
 
 // 모바일 5단계 Task 6 — 증권사 라우트를 Express 없이(matchRoute + 핸들러) 메모리 Platform + 가짜 토스 fetch로 부른다.
@@ -29,31 +30,9 @@ process.on('exit', () => (globalThis.fetch = realFetch));
 const realConsoleError = console.error;
 console.error = () => {};
 
-/** 파일 대신 Map에 담는 Platform — 자격증명도 메모리(토스 키 있음/없음을 테스트가 정한다). */
-function memoryPlatform(creds: Partial<Record<ApiBrokerId, Record<string, string>>>): Platform {
-  const data = new Map<string, unknown>();
-  return {
-    store<T>(fileName: string, initial: T): KvStore<T> {
-      const read = () => (data.has(fileName) ? (data.get(fileName) as T) : initial);
-      const write = (v: T) => void data.set(fileName, v);
-      return { read, write, update: (fn) => { const next = fn(read()); write(next); return next; } };
-    },
-    stockNames: { get: () => null, put: () => {} },
-    credentials: {
-      has: (b) => b in creds,
-      list: () => Object.keys(creds) as ApiBrokerId[],
-      get: async (b) => creds[b] ?? null,
-      set: async () => ({ changed: false }),
-      clear: async () => {},
-    },
-    secrets: { get: async () => null, set: async () => {} },
-    notify: () => {},
-  };
-}
-
 const desktop = platform();
 beforeEach(async () => {
-  setPlatform(memoryPlatform({ toss: { clientId: 'fake-id', clientSecret: 'fake-secret' } }));
+  setPlatform(createMemoryPlatform({ credentials: { toss: { clientId: 'fake-id', clientSecret: 'fake-secret' } } }));
   await invalidateBrokerTokens('toss');
   tossHoldings = () => json({ error: 'no handler' }, 404);
 });
@@ -66,13 +45,7 @@ after(() => {
 async function call(method: string, url: string, body: unknown = {}): Promise<CoreReply> {
   const m = matchRoute(brokerRoutes, method, url);
   assert.ok(m, `${method} ${url} 일치하는 코어 라우트가 있어야 한다`);
-  const search = new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?') + 1) : '');
-  const query: Record<string, string | undefined> = {};
-  for (const k of new Set(search.keys())) {
-    const all = search.getAll(k);
-    query[k] = all.length === 1 ? all[0] : undefined;
-  }
-  return m.route.handler({ params: m.params, query, body });
+  return m.route.handler({ params: m.params, query: parseQuery(url.includes('?') ? url.slice(url.indexOf('?')) : ''), body });
 }
 
 test('GET /holdings/toss/:accountId: Express 없이 보유 조회 + 메모리 저장소에 write-through', async () => {
@@ -119,7 +92,7 @@ test('증권사 500 → toErrorReply 502(본문 긴 숫자열 가림), 키 없�
   });
   assert.deepEqual(await call('GET', '/holdings/nope/1'), { status: 500, json: { error: '지원하지 않는 증권사입니다: nope' } });
 
-  setPlatform(memoryPlatform({}));
+  setPlatform(createMemoryPlatform());
   assert.deepEqual(await call('GET', '/holdings/toss/1'), { status: 409, json: { error: '토스증권 API 키가 설정되지 않았습니다.' } });
   assert.deepEqual(await call('GET', '/accounts/toss'), { status: 409, json: { error: '토스증권 API 키가 설정되지 않았습니다.' } });
   assert.deepEqual(await call('GET', '/toss/cash-flows'), { status: 409, json: { error: '토스증권 API 키가 설정되지 않았습니다.' } });

@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { fetchKbTradeHistory, isKbConfigured } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
-import { resolveKbAccountId } from '../core/routes/brokers';
+import { resolveKbAccountId } from '../core/brokerHelpers';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
 import { fetchKbTradesSplitByMonth, validateKbDateRange } from '../kbTradeHistory';
 
 export const kbRouter = Router();
 
-// 동기화 개념·계좌 결정(resolveKbAccountId)은 core/routes/brokers.ts 주석 참고. POST /sync-holdings는 코어로 옮겼다 — 여기는 매매내역 동기화만.
+// 동기화 개념·계좌 결정(resolveKbAccountId)은 core/brokerHelpers.ts 주석 참고. POST /sync-holdings는 코어로 옮겼다 — 여기는 매매내역 동기화만.
 
 kbRouter.post('/sync-trades', async (req, res) => {
   if (!isKbConfigured()) {

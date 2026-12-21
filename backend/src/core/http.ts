@@ -29,6 +29,25 @@ export const ok = (json: unknown): CoreReply => ({ status: 200, json });
 export const noContent = (): CoreReply => ({ status: 204 });
 export const fail = (status: number, error: string): CoreReply => ({ status, json: { error } });
 
+/**
+ * 쿼리를 CoreRequest.query 모양으로 — **값이 문자열 하나인 키만** 남긴다(반복 키 `?a=1&a=2`·객체는 undefined).
+ * 데스크톱 Express 어댑터(`req.query` 객체)와 모바일 라우터·테스트(`'?a=1'`·`URLSearchParams`)가 같은 규칙을 쓰게 여기 하나로 둔다.
+ * 문자열은 앞의 '?'를 떼고 URLSearchParams로 푼다('+' = 공백, 퍼센트 인코딩 풂 — Express 기본 'simple' 파서와 같다).
+ */
+export function parseQuery(search: string | URLSearchParams | Record<string, unknown>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  if (typeof search === 'string' || search instanceof URLSearchParams) {
+    const params = typeof search === 'string' ? new URLSearchParams(search.startsWith('?') ? search.slice(1) : search) : search;
+    for (const k of new Set(params.keys())) {
+      const all = params.getAll(k);
+      out[k] = all.length === 1 ? all[0] : undefined;
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(search)) out[k] = typeof v === 'string' ? v : undefined;
+  return out;
+}
+
 // ─── 경로 일치 ─────────────────────────────────────────────────────────────────────────────────────────────
 // Express 5 기본 설정(router 2 + path-to-regexp 8, 'case sensitive routing'·'strict routing' 꺼짐)과 같은 답을 낸다 — test/coreHttp.test.ts가
 // 진짜 Express와 나란히 비교한다:

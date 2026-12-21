@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
-import { invalidateTokensFor, type BrokerId } from './brokerIds';
+import { invalidatesTokensOnSave, invalidateTokensFor, type BrokerId } from './brokerIds';
 import { ensureBrokersConfigured } from './brokerSetup';
 import { getSecureStorageState, openJson, sealJson, type StoredEnvelope } from './secureStorage';
 
@@ -49,7 +49,7 @@ export function credentialsResetNotice(): string | null {
  */
 export async function setCredentialFields(broker: BrokerId, fields: Record<string, string>): Promise<{ changed: boolean }> {
   // 키링 없는 Linux 등 안전하게 암호화할 수 없으면 여기서 던진다
-  // (SecureStorageUnavailableError — routes/settings.ts가 409로 바꾼다).
+  // (SecureStorageUnavailableError — core/routes/marketSettings.ts가 409로 바꾼다).
   const stored = await sealJson(JSON.stringify(fields));
   const changed = await changedFromStored(broker, fields);
   store().update((current) => ({ ...current, [broker]: stored }));
@@ -57,9 +57,8 @@ export async function setCredentialFields(broker: BrokerId, fields: Record<strin
   // 같은 값을 다시 저장한 것뿐이면 그대로 둔다(NH는 재발급마다 계좌주에게 보안 알림, KIS·DB는 발급 빈도 제한).
   // 저장된 값이 없던 경우(처음 입력)도 그대로 둔다 — 지울 때(clearCredential) 이미 무효화했고, 남은 토큰이 있어도
   // 토큰 관리자가 앱키 해시로 다른 키의 토큰을 거른다.
-  // 토스만 예외 — 저장하면 늘 버린다: 토큰이 메모리에만 있어 다시 받는 비용이 작고, "다른 기기에서 사용 중"으로 끊긴 상태를
-  // 같은 키를 다시 저장해도 풀린다고 사용자 설명서에 적어 두었다(invalidateTokensFor가 밀려남·알림 기록도 지운다).
-  if (changed || broker === 'toss') {
+  // 토스만 예외 — 저장하면 늘 버린다(규칙: brokerIds.ts invalidatesTokensOnSave — 모바일 CredentialsPort도 같은 함수를 쓴다).
+  if (invalidatesTokensOnSave(broker, changed)) {
     ensureBrokersConfigured();
     invalidateTokensFor(broker);
   }

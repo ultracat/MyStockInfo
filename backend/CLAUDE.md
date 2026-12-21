@@ -26,6 +26,7 @@ This file holds only the map and pitfalls that span multiple tasks. `notes/X.md`
 | Backup/restore·automatic local backup | [Backup](notes/백업.md) | `backup.ts`·`backupCrypto.ts`·`autoBackup.ts`·`routes/backup.ts`, when adding a new data file or secret file |
 | Plans·alerts·report PDF·new-version notice·app info | [Plans, alerts, app info](notes/계획-알림-앱정보.md) | `db/planner.ts`·`alerts.ts`·`dividendSyncAll.ts`·`routes/report.ts`·`updateCheck.ts`·`routes/about.ts`·`generate-app-info.cjs` |
 | Verification·spec watch·automated tests (app side) | [Verification, spec watch, tests](notes/검증-명세감시-테스트.md) | MyStock's `check:*` wrappers (app-only checks), `test/`, CI |
+| Backend core split (mobile) | [Core split](notes/코어-분리.md) | `src/core/**` (routes·Platform·memory Platform·`index.ts` entry), moving a route into the core, `test/coreNeutral.test.ts` failures |
 
 ## File map
 
@@ -50,6 +51,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/core/platform.ts` — `Platform` injection point (stores·stock-name cache·credentials·secrets·notify); db modules use only `appStore(...)`. `src/desktopPlatform.ts` — `ensureDesktopPlatform()`
   (JsonStore·SQLite·keychain·OS notify + desktop-only side effects: trades id migration, legacy monthly-close file removal), called from the same ①③④ entry points (otherwise `PlatformNotConfiguredError`).
   Core-side code reads credentials·the Eximbank key only via `platform().credentials`/`.secrets` (incl. `brokerSetup`'s supply to the package); `credentials.ts` keeps the side effects (token invalidation etc.).
+- `src/core/index.ts` — core entry (`phase1Routes`, Platform, `matchRoute`·`parseQuery`, `createMemoryPlatform`; `@mystock/backend/core`) bundled by the mobile app. **Files reachable from it must not import `node:*`·`electron`·`express`·`cors`·`adm-zip` or use `Buffer`·`process`·`__dirname` — `test/coreNeutral.test.ts`** ([Core split](notes/코어-분리.md)).
 - `src/brokerIds.ts` — the app's `BrokerId = ApiBrokerId | 'samsung' | 'mirae'` (+`isApiBrokerId`·`getBrokerAdapter`·`invalidateTokensFor`). The package only knows API brokerages (`ApiBrokerId`).
   `src/knownBrokers.ts` — single source of brokerage ids·display names (CSV-only·KB hybrid policy). `samsung: []`·`mirae: []` in the settings response and `HoldingPosition.memo` (CSV-only) are app extensions.
 - Everything that touches local stores is app code (`sync*` in `dividendSync/*`, `cashFlows/*`, `tossMonthlyClose.ts`, `rowOwnership.ts`). Response → dividend-candidate conversion (`classify*`·

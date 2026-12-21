@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express, { Router } from 'express';
 import { BrokerCredentialsMissingError, BrokerTokenRevokedError } from '@ultracat/korea-broker-api';
-import { fail, matchRoute, noContent, ok, validateRoutes, type CoreRequest, type RouteDef } from '../src/core/http';
+import { fail, matchRoute, noContent, ok, parseQuery, validateRoutes, type CoreRequest, type RouteDef } from '../src/core/http';
 import { toErrorReply, unhandledErrorReply } from '../src/core/errors';
 import { expressErrorHandler, mountCoreRoutes } from '../src/expressAdapter';
 import { setNotifier } from '../src/alerts';
@@ -268,4 +268,15 @@ test('mountCoreRoutes: 핸들러가 던진 증권사 오류는 전역 처리기�
     assert.deepEqual(errorLogs, []);
   });
   clearBrokerRevokedNotice('toss');
+});
+
+test('parseQuery: 문자열·URLSearchParams·Express req.query가 같은 규칙(반복 키·객체는 undefined, + = 공백)', () => {
+  const expected = { x: '1', arr: undefined, empty: '', sp: 'a b', ko: '가짜' };
+  const raw = '?x=1&arr=1&arr=2&empty=&sp=a+b&ko=%EA%B0%80%EC%A7%9C';
+  assert.deepEqual(parseQuery(raw), expected);
+  assert.deepEqual(parseQuery(raw.slice(1)), expected);
+  assert.deepEqual(parseQuery(new URLSearchParams(raw)), expected);
+  // Express 기본 'simple' 파서가 만드는 모양(반복 키 = 배열)
+  assert.deepEqual(parseQuery({ x: '1', arr: ['1', '2'], empty: '', sp: 'a b', ko: '가짜', obj: { a: '1' } }), { ...expected, obj: undefined });
+  assert.deepEqual(parseQuery(''), {});
 });

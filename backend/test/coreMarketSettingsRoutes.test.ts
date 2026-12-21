@@ -1,9 +1,10 @@
 import './setup';
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { invalidateBrokerTokens, type ApiBrokerId } from '@ultracat/korea-broker-api';
-import { matchRoute, type CoreReply } from '../src/core/http';
-import { platform, SecureStorageUnavailableError, setPlatform, type KvStore, type Platform } from '../src/core/platform';
+import { invalidateBrokerTokens } from '@ultracat/korea-broker-api';
+import { matchRoute, parseQuery, type CoreReply } from '../src/core/http';
+import { platform, SecureStorageUnavailableError, setPlatform, type Platform } from '../src/core/platform';
+import { createMemoryPlatform } from '../src/core/memoryPlatform';
 import { marketSettingsRoutes, parseCloseMonths } from '../src/core/routes/marketSettings';
 
 // 모바일 5단계 Task 7 — 시장 정보·설정 라우트를 Express 없이(matchRoute + 핸들러) 메모리 Platform + 가짜 토스 fetch로 부른다.
@@ -28,36 +29,15 @@ process.on('exit', () => (globalThis.fetch = realFetch));
 const realConsoleError = console.error;
 console.error = () => {};
 
-/** 파일 대신 Map에 담는 Platform — 자격증명도 메모리. `setError`를 주면 저장이 그 오류로 실패한다. */
-function memoryPlatform(creds: Partial<Record<ApiBrokerId, Record<string, string>>>, setError?: Error): Platform {
-  const data = new Map<string, unknown>();
-  return {
-    store<T>(fileName: string, initial: T): KvStore<T> {
-      const read = () => (data.has(fileName) ? (data.get(fileName) as T) : initial);
-      const write = (v: T) => void data.set(fileName, v);
-      return { read, write, update: (fn) => { const next = fn(read()); write(next); return next; } };
-    },
-    stockNames: { get: () => null, put: () => {} },
-    credentials: {
-      has: (b) => b in creds,
-      list: () => Object.keys(creds) as ApiBrokerId[],
-      get: async (b) => creds[b] ?? null,
-      set: async (b, fields) => {
-        if (setError) throw setError;
-        const changed = b in creds;
-        creds[b] = fields;
-        return { changed };
-      },
-      clear: async (b) => void delete creds[b],
-    },
-    secrets: { get: async () => null, set: async () => {} },
-    notify: () => {},
-  };
+/** 자격증명 저장이 `err`로 실패하는 메모리 Platform. */
+function failingSavePlatform(err: Error): Platform {
+  const p = createMemoryPlatform();
+  return { ...p, credentials: { ...p.credentials, set: async () => { throw err; } } };
 }
 
 const desktop = platform();
 beforeEach(async () => {
-  setPlatform(memoryPlatform({}));
+  setPlatform(createMemoryPlatform());
   await invalidateBrokerTokens('toss');
 });
 after(() => {
@@ -69,13 +49,7 @@ after(() => {
 async function call(method: string, url: string, body: unknown = {}): Promise<CoreReply> {
   const m = matchRoute(marketSettingsRoutes, method, url);
   assert.ok(m, `${method} ${url} 일치하는 코어 라우트가 있어야 한다`);
-  const search = new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?') + 1) : '');
-  const query: Record<string, string | undefined> = {};
-  for (const k of new Set(search.keys())) {
-    const all = search.getAll(k);
-    query[k] = all.length === 1 ? all[0] : undefined;
-  }
-  return m.route.handler({ params: m.params, query, body });
+  return m.route.handler({ params: m.params, query: parseQuery(url.includes('?') ? url.slice(url.indexOf('?')) : ''), body });
 }
 
 test('parseCloseMonths: all → 600, 1~600으로 자르기, 없음·숫자 아님·0 → 12', () => {
@@ -93,7 +67,7 @@ test('parseCloseMonths: all → 600, 1~600으로 자르기, 없음·숫자 아�
 test('GET /market-info/exchange-rate/usd-krw: 토스 키 없으면 {rate:null}, 있으면 가짜 토스 환율 — refresh=true만 새로 받는다', async () => {
   assert.deepEqual(await call('GET', '/market-info/exchange-rate/usd-krw'), { status: 200, json: { rate: null } });
 
-  setPlatform(memoryPlatform({ toss: { clientId: 'fake-id', clientSecret: 'fake-secret' } }));
+  setPlatform(createMemoryPlatform({ credentials: { toss: { clientId: 'fake-id', clientSecret: 'fake-secret' } } }));
   const before = fxCalls;
   assert.deepEqual(await call('GET', '/market-info/exchange-rate/usd-krw?refresh=true'), {
     status: 200,
@@ -144,9 +118,9 @@ test('자격증명 저장 오류: 400 문구 그대로, 본문 없음·null, 안
   assert.deepEqual(await call('DELETE', '/settings/credentials/nope'), { status: 400, json: { error: '지원하지 않는 증권사입니다: nope' } });
 
   const fields = { fields: { clientId: 'a', clientSecret: 'b' } };
-  setPlatform(memoryPlatform({}, new SecureStorageUnavailableError('키체인 없음(가짜)')));
+  setPlatform(failingSavePlatform(new SecureStorageUnavailableError('키체인 없음(가짜)')));
   assert.deepEqual(await call('POST', '/settings/credentials/toss', fields), { status: 409, json: { error: '키체인 없음(가짜)' } });
-  setPlatform(memoryPlatform({}, new Error('디스크 오류(가짜)')));
+  setPlatform(failingSavePlatform(new Error('디스크 오류(가짜)')));
   await assert.rejects(call('POST', '/settings/credentials/toss', fields), /디스크 오류\(가짜\)/);
 });
 

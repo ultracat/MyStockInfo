@@ -4,6 +4,18 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 0.4.0 — 2026-12-22
+
+대표 진입점을 번들러·WebView(브라우저 계열 런타임)에서도 쓸 수 있게 했다 — **호환 깨짐**: 파일 저장소가 하위 경로로 옮겨졌다.
+
+- **깨지는 변경**: `createEncryptedFileStore`·`createPlainFileStore`(와 관련 타입)가 `@ultracat/korea-broker-api/stores`로 옮겨졌다(Node 전용).
+  옮기는 법: import 경로만 `@ultracat/korea-broker-api` → `@ultracat/korea-broker-api/stores`로 바꾼다
+- 추가: `BrokerDeps.tokenRevocation` — 증권사별로 만료 전 토큰이 거절될 때(`'reissue'` 재발급 | `'throw'`)의 정책. 기본은 지금과 같은 `'reissue'`
+- 추가: `BrokerTokenRevokedError` — `'throw'` 정책에서 다른 곳의 새 발급으로 토큰이 무효화됐을 때 던지는 오류. `invalidateBrokerTokens`로 풀린다
+- 추가: 선택 항목 `BrokerDeps.fetch` — HTTP 구현을 주입할 수 있다(WebView 네이티브 HTTP 등)
+- 바뀜: 자격증명 키 해시를 `node:crypto` 대신 Web Crypto로 계산한다. `src/stores` 밖에는 Node 전용 모듈이 없다
+- 바뀜: 토큰 발급 중 자격증명이 바뀌면(무효화) 이전 키로 발급한 토큰을 쓰지 않고 새로 시작한다
+
 ## 0.3.0 — 2026-12-21
 
 - `fetchNhOverseasTradingPnl` 추가 — NH 공식 해외(미국) 종목별 실현손익(국내·해외 통합 `/common/inquiry/v1/tradingPnl`의 해외분, 원화 환산, `iem_cd`는 티커).

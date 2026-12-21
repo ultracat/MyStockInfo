@@ -6,7 +6,7 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const ROOT = path.join(__dirname, '..');
-const ENTRIES = ['src/index.ts', 'src/util/index.ts'];
+const ENTRIES = ['src/index.ts', 'src/util/index.ts', 'src/stores/index.ts'];
 
 /** 공개 진입점이 내보내는 이름(네임스페이스 `toss`·`kis` 같은 묶음은 빼고)과 그 JSDoc 본문. */
 export function publicDocs(): { name: string; file: string; doc: string }[] {

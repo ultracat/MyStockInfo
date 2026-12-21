@@ -12,7 +12,10 @@
 // - FetchTimeoutError는 status 0·body ''를 가진다 — errors.ts의 isBrokerApiError에 걸려, 쓰는 쪽이 다른 증권사 오류처럼
 //   502 + 메시지로 내보낸다(NH·LS·DB의 "연결 오류"도 status 0을 쓴다). 메시지에 URL을 넣지 않는다
 //   (NH 토큰 발급처럼 쿼리에 앱키가 실리는 요청이 있다).
-// - 매번 globalThis.fetch를 부른다(테스트의 가짜 서버가 fetch를 바꿔 끼운다).
+// - 매번 `BrokerDeps.fetch ?? globalThis.fetch`를 읽어 부른다(테스트의 가짜 서버가 전역 fetch를 바꿔 끼운다). 이 파일은 '/util'로도
+//   공개돼 configureBrokers 없이 쓰일 수 있으므로 설정 전엔 던지지 않고 전역 fetch로 간다.
+
+import { brokerDeps, isBrokersConfigured } from '../config';
 
 /**
  * Default request timeout of `fetchWithTimeout`, in milliseconds (15 s).
@@ -71,6 +74,12 @@ export interface FetchWithTimeoutInit extends RequestInit {
   label?: string;
 }
 
+// 주입한 fetch가 있으면 그것, 없으면 전역 fetch. 전역 fetch는 브라우저에서 this가 바뀌면 "Illegal invocation"이라 감싸서 부른다.
+function currentFetch(): typeof fetch {
+  const injected = isBrokersConfigured() ? brokerDeps().fetch : undefined;
+  return injected ?? ((input, init) => globalThis.fetch(input, init));
+}
+
 // 본문을 가질 수 없는 상태 코드 — new Response(body, { status })가 이 상태에 본문을 주면 던진다.
 const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
@@ -93,7 +102,7 @@ export async function fetchWithTimeout(input: string | URL, init: FetchWithTimeo
   const callerSignal = rest.signal ?? undefined;
   const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
   try {
-    const res = await globalThis.fetch(input, { ...rest, signal });
+    const res = await currentFetch()(input, { ...rest, signal });
     const buf = await res.arrayBuffer();
     return new Response(NULL_BODY_STATUS.has(res.status) ? null : buf, {
       status: res.status,

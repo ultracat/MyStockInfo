@@ -144,7 +144,8 @@ Create `try.mjs` in the same folder and paste the following.
 ```js
 // try.mjs — queries only the account list and holdings count with your keys (read-only; account numbers and amounts are not printed).
 // Run: node try.mjs kis   (broker: toss | kis | nh | kiwoom | ls | db — for KB Securities use the kb functions in docs/usage.en.md)
-import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter, CREDENTIAL_FIELDS } from '@ultracat/korea-broker-api';
+import { configureBrokers, getAdapter, CREDENTIAL_FIELDS } from '@ultracat/korea-broker-api';
+import { createEncryptedFileStore, createPlainFileStore } from '@ultracat/korea-broker-api/stores';
 
 /** @type {import('@ultracat/korea-broker-api').ApiBrokerId} */
 const broker = /** @type {any} */ (process.argv[2] ?? 'kis');

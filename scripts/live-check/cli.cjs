@@ -24,6 +24,7 @@ async function main() {
   const record = process.argv.includes('--record');
   if (!fs.existsSync(path.join(DIST, 'index.js'))) throw new Error('dist가 없습니다 — 먼저 npm run build');
   const lib = require(DIST);
+  const stores = require(path.join(DIST, 'stores'));
   if (!broker || !lib.CREDENTIAL_FIELDS[broker]) throw new Error(`증권사를 주세요: ${Object.keys(lib.CREDENTIAL_FIELDS).join('|')}`);
   if (!fs.existsSync(path.join(__dirname, `${broker}.cjs`))) throw new Error(`${broker} 점검은 아직 없습니다`);
 
@@ -51,8 +52,8 @@ async function main() {
   const work = path.join(PKG, '.live-check');
   const deps = {
     credentials: { get: async (b) => credsFor(b), has: (b) => credsFor(b) !== null },
-    secretStore: lib.createEncryptedFileStore({ dir: path.join(work, 'tokens'), key: process.env.KBA_TOKEN_KEY }),
-    cacheStore: lib.createPlainFileStore({ dir: path.join(work, 'cache') }).cacheStore,
+    secretStore: stores.createEncryptedFileStore({ dir: path.join(work, 'tokens'), key: process.env.KBA_TOKEN_KEY }),
+    cacheStore: stores.createPlainFileStore({ dir: path.join(work, 'cache') }).cacheStore,
   };
   const { runLiveCheck } = require('./core.cjs');
   const result = await runLiveCheck(broker, { deps, record });

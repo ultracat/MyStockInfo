@@ -1,6 +1,6 @@
 {
   "name": "@ultracat/korea-broker-api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "한국 증권사 Open API(토스증권·한국투자증권·NH투자증권·키움·LS·DB·KB증권) 조회 전용 비공식 TypeScript 클라이언트 — Unofficial read-only TypeScript client for Korean brokerage Open APIs",
   "keywords": [
     "korea",
@@ -49,12 +49,20 @@
       "types": "./dist/util/index.d.ts",
       "default": "./dist/util/index.js"
     },
+    "./stores": {
+      "@ultracat/source": "./src/stores/index.ts",
+      "types": "./dist/stores/index.d.ts",
+      "default": "./dist/stores/index.js"
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
     "*": {
       "util": [
         "dist/util/index.d.ts"
+      ],
+      "stores": [
+        "dist/stores/index.d.ts"
       ]
     }
   },

@@ -25,23 +25,32 @@ export interface StockNameEntry {
   cachedAt: string;
 }
 
-/** 증권사 자격증명 — 이 모양은 Task 3에서 확정한다(지금은 데스크톱 credentials.ts를 그대로 감싼 임시 구현). */
+/** 증권사 자격증명(API 증권사만 — CSV 전용 삼성·미래에셋은 키가 없다). 값은 필드 이름 → 문자열(증권사마다 필드가 다르다 — credentialFields).
+ *  데스크톱 구현은 credentials.ts를 그대로 감싼다 — 저장·삭제 때 접속 토큰 무효화·"밀려남" 알림 기록 지우기 같은 부작용은 구현 쪽 몫이다. */
 export interface CredentialsPort {
   has(broker: ApiBrokerId): boolean;
+  /** 키가 저장된 API 증권사. */
   list(): ApiBrokerId[];
+  /** 저장된 필드(복호화). 없으면 null — 풀 수 없으면 던진다. */
   get(broker: ApiBrokerId): Promise<Record<string, string> | null>;
-  set(broker: ApiBrokerId, fields: Record<string, string>): Promise<unknown>;
+  /** `changed`: 이미 저장된 값과 달랐는가(처음 저장은 false). 안전하게 암호화할 수 없으면 던진다(데스크톱: SecureStorageUnavailableError). */
+  set(broker: ApiBrokerId, fields: Record<string, string>): Promise<{ changed: boolean }>;
   clear(broker: ApiBrokerId): Promise<void>;
 }
 
-/** 사용자가 입력한 비밀값(수출입은행 키 등) — 이름별. 모양은 Task 3에서 확정한다. */
+/** 사용자가 설정에서 입력한 비밀값 이름 — 지금은 한국수출입은행 환율 API 인증키뿐(데스크톱: `eximbank-key.json` 키체인 봉투). */
+export type SecretName = 'eximbank-key';
+
+/** 사용자가 입력한 비밀값 — 이름별. `get`은 없거나 풀 수 없으면 null, `set(name, null)`은 지운다. */
 export interface SecretsPort {
-  get(name: string): Promise<string | null>;
-  set(name: string, value: string | null): Promise<void>;
+  get(name: SecretName): Promise<string | null>;
+  set(name: SecretName, value: string | null): Promise<void>;
 }
 
 export interface Platform {
-  /** 부를 때마다 새로 만들어도 된다(데스크톱은 그렇게 한다 — 데이터 폴더를 늦게 정하려고). */
+  /** 부를 때마다 새로 만들어도 된다(데스크톱은 그렇게 한다 — 데이터 폴더를 늦게 정하려고).
+   *  ⚠ 데스크톱 구현은 **파일 이름을 보고** 한 번만 도는 이관·정리를 붙인다(`trades.json` KIS 체결 id 이관, 월말 종가 캐시 옛 파일 삭제 —
+   *  desktopPlatform.ts). 다른 구현은 그 데이터를 새로 만들므로 필요 없지만, 저장소 파일 이름을 바꾸면 그쪽 훅도 같이 고친다. */
   store<T>(fileName: string, initial: T, opts?: StoreOptions): KvStore<T>;
   stockNames: { get(symbol: string): StockNameEntry | null; put(entry: StockNameEntry): void };
   credentials: CredentialsPort;

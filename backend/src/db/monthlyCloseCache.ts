@@ -22,8 +22,10 @@ type MonthlyCloseCacheFile = Record<string, CachedSymbolCloses>;
 
 // v2(2026-11-19): **실제 가격(`adjusted=false`)** 종가 — 예전 `monthly-close-cache.json`(수정주가)을 처음 열 때 지우는 건 데스크톱 전용 부작용이라
 // desktopPlatform.ts가 한다.
+export const MONTHLY_CLOSE_CACHE_FILE = 'monthly-close-cache-v2.json';
+
 function store() {
-  return appStore<MonthlyCloseCacheFile>('monthly-close-cache-v2.json', {}, { onCorrupt: 'reset' }) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
+  return appStore<MonthlyCloseCacheFile>(MONTHLY_CLOSE_CACHE_FILE, {}, { onCorrupt: 'reset' }) /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */;
 }
 
 // 아직 디스크에 안 쓴 새 캐시 항목 — fx/eximbankCache.ts와 같은 이유로 둔다.

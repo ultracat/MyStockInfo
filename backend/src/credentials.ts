@@ -47,7 +47,7 @@ export function credentialsResetNotice(): string | null {
  * brokers/credentialFields.ts), so this stores an arbitrary field map per
  * broker rather than a fixed shape.
  */
-export async function setCredentialFields(broker: BrokerId, fields: Record<string, string>): Promise<void> {
+export async function setCredentialFields(broker: BrokerId, fields: Record<string, string>): Promise<{ changed: boolean }> {
   // 키링 없는 Linux 등 안전하게 암호화할 수 없으면 여기서 던진다
   // (SecureStorageUnavailableError — routes/settings.ts가 409로 바꾼다).
   const stored = await sealJson(JSON.stringify(fields));
@@ -63,6 +63,7 @@ export async function setCredentialFields(broker: BrokerId, fields: Record<strin
     ensureBrokersConfigured();
     invalidateTokensFor(broker);
   }
+  return { changed };
 }
 
 async function changedFromStored(broker: BrokerId, fields: Record<string, string>): Promise<boolean> {

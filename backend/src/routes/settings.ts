@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { clearCredential, credentialsResetNotice, getCredentialFields, hasCredential, listInsecureBrokers, setCredentialFields } from '../credentials';
+import { credentialsResetNotice, listInsecureBrokers } from '../credentials';
+import { platform } from '../core/platform';
 import { getSecureStorageState, SECURE_STORAGE_UNAVAILABLE_MESSAGE, SecureStorageUnavailableError } from '../secureStorage';
 import { hasInsecureTokens } from '../google/store';
 import { getSettings, setUsdKrwRate } from '../db/settings';
 import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, type CredentialFieldSpec } from '@ultracat/korea-broker-api';
 import { BROKER_IDS } from '../knownBrokers';
-import type { BrokerId } from '../brokerIds';
+import { isApiBrokerId, type BrokerId } from '../brokerIds';
 
 import { clearEximbankAuthKey, hasEximbankAuthKey, setEximbankAuthKey } from '../fx/eximbankKey';
 import { checkEximbankAuthKey } from '../fx/eximbankClient';
@@ -15,6 +16,11 @@ const CREDENTIAL_FIELDS: Record<BrokerId, CredentialFieldSpec[]> = { ...API_CRED
 
 function isBrokerId(value: string): value is BrokerId {
   return (BROKER_IDS as string[]).includes(value);
+}
+
+// 자격증명은 Platform을 거친다(데스크톱: credentials.ts 그대로). CSV 전용(삼성·미래에셋)은 저장 라우트가 400으로 막아 키가 있을 수 없다 — 늘 "없음".
+function hasCredential(broker: BrokerId): boolean {
+  return isApiBrokerId(broker) && platform().credentials.has(broker);
 }
 
 export const settingsRouter = Router();
@@ -100,11 +106,11 @@ settingsRouter.get('/credential-fields', (_req, res) => {
 settingsRouter.get('/credential-info', async (_req, res) => {
   const info: Partial<Record<BrokerId, Record<string, string>>> = {};
   for (const broker of BROKER_IDS) {
-    if (!hasCredential(broker)) continue;
+    if (!isApiBrokerId(broker) || !platform().credentials.has(broker)) continue;
     const spec = CREDENTIAL_FIELDS[broker].filter((f) => f.kind === 'account');
     if (spec.length === 0) continue;
     // 한 브로커를 못 풀어도(손상·다른 PC) 나머지는 보여 준다.
-    const stored = await getCredentialFields(broker).catch(() => null);
+    const stored = await platform().credentials.get(broker).catch(() => null);
     if (!stored) continue;
     const nonSecret: Record<string, string> = {};
     for (const f of spec) {
@@ -122,7 +128,7 @@ settingsRouter.post('/credentials/:broker', async (req, res, next) => {
   }
 
   const spec = CREDENTIAL_FIELDS[broker];
-  if (spec.length === 0) {
+  if (spec.length === 0 || !isApiBrokerId(broker)) {
     return res.status(400).json({ error: `${broker}는 아직 지원되지 않습니다.` });
   }
 
@@ -136,7 +142,7 @@ settingsRouter.post('/credentials/:broker', async (req, res, next) => {
 
   const trimmed = Object.fromEntries(spec.map((f) => [f.key, String(fields[f.key]).trim()]));
   try {
-    await setCredentialFields(broker, trimmed);
+    await platform().credentials.set(broker, trimmed);
   } catch (err) {
     if (err instanceof SecureStorageUnavailableError) return res.status(409).json({ error: err.message });
     return next(err);
@@ -144,12 +150,17 @@ settingsRouter.post('/credentials/:broker', async (req, res, next) => {
   res.status(204).end();
 });
 
-settingsRouter.delete('/credentials/:broker', (req, res) => {
+settingsRouter.delete('/credentials/:broker', async (req, res, next) => {
   const { broker } = req.params;
   if (!isBrokerId(broker)) {
     return res.status(400).json({ error: `지원하지 않는 증권사입니다: ${broker}` });
   }
-  clearCredential(broker);
+  try {
+    // CSV 전용은 저장된 키가 없다(저장 라우트가 막는다) — 지울 것 없이 204.
+    if (isApiBrokerId(broker)) await platform().credentials.clear(broker);
+  } catch (err) {
+    return next(err);
+  }
   res.status(204).end();
 });
 

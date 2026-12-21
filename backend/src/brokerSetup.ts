@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { configureBrokers, isBrokersConfigured } from '@ultracat/korea-broker-api';
-import { getCredentialFields, hasCredential } from './credentials';
+import { platform } from './core/platform';
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { SecretJsonStore } from './secretJsonStore';
@@ -10,7 +10,8 @@ import { SecretJsonStore } from './secretJsonStore';
 export function ensureBrokersConfigured(): void {
   if (isBrokersConfigured()) return;
   configureBrokers({
-    credentials: { get: getCredentialFields, has: hasCredential },
+    // 자격증명은 Platform을 거친다(데스크톱: credentials.ts 그대로) — 부를 때마다 platform()을 본다(설정 순서와 무관하게).
+    credentials: { get: (broker) => platform().credentials.get(broker), has: (broker) => platform().credentials.has(broker) },
     secretStore<T extends object>(fileName: string) {
       return {
         read: () => new SecretJsonStore<T>(fileName, getDataDir()).read(),

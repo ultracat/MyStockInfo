@@ -76,8 +76,11 @@ export function migrateKisDomesticTradeIds(trades: StoredTrade[]): StoredTrade[]
   return next;
 }
 
+/** 체결 내역 파일 — 데스크톱 Platform이 이 이름을 보고 열 때 KIS 국내 체결 id를 한 번 이관한다(desktopPlatform.ts). */
+export const TRADES_FILE = 'trades.json';
+
 function store() {
-  return appStore<StoredTrade[]>('trades.json', []);
+  return appStore<StoredTrade[]>(TRADES_FILE, []);
 }
 
 // upsert 대상 행을 찾을 때 레코드마다 전체를 findIndex로 훑으면 O(저장 건수 ×

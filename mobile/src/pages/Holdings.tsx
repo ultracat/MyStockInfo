@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { findAccountLabel, formatAccountOption } from '@frontend/accountLabels';
 import { ALL_ACCOUNTS, failedMarketsNotice, holdingRows, sortHoldingRows, type HoldingSortKey } from '@frontend/calc/portfolio';
 import StockCell from '@frontend/components/StockCell';
@@ -19,7 +19,57 @@ const SORTS: { key: HoldingSortKey; label: string; asc: boolean }[] = [
   { key: 'name', label: '이름', asc: true },
 ];
 
+/**
+ * 바깥 — KB 키 여부(`kbKey`)를 갖고, 안쪽(useHoldings를 부르는 화면)을 `key={String(kbKey)}`로 그린다.
+ * useHoldings는 KB 연동 상태(kbLink)를 마운트 때 한 번만 읽으므로, 설정에서 KB 키를 넣고·지우고 돌아오면 안쪽을 다시 마운트해
+ * 훅이 새 상태로 처음부터 받게 한다(데스크톱 훅은 고치지 않는다). 다른 증권사 키 변경은 훅의 다시 볼 때 갱신이 반영한다.
+ */
 export function Holdings({ goTo }: { goTo: (tab: MobileTab) => void }) {
+  // `/accounts`는 KB를 CSV 전용이라 늘 configured로 주므로 KB 키는 따로 본다. null = 아직 모름(첫 조회 중 또는 실패).
+  const [kbKey, setKbKey] = useState<boolean | null>(null);
+  const [kbFailed, setKbFailed] = useState(false);
+  const loadKb = useCallback(() => {
+    setKbFailed(false);
+    getKbLinkStatus()
+      .then((s) => setKbKey(s.configured))
+      .catch(() => setKbFailed(true)); // "키 없음"으로 보지 않는다 — KB 키만 있는 사용자에게 설정 안내가 뜨면 안 된다
+  }, []);
+  useEffect(loadKb, [loadKb]);
+  // 다시 볼 때 — 실패하면 이전 값을 둔다(이미 아는 값이 있으면 화면은 그대로).
+  useResumeRefresh(
+    () =>
+      getKbLinkStatus()
+        .then((s) => {
+          setKbFailed(false);
+          setKbKey(s.configured);
+        })
+        .catch(() => {}),
+    RESUME_REFRESH_MS,
+  );
+
+  if (kbKey === null) {
+    return (
+      <section className="m-page">
+        <h1 className="m-page-title">보유</h1>
+        {kbFailed ? (
+          <div className="m-card m-empty">
+            <p className="text-critical" role="alert">
+              증권사 연결 상태를 불러오지 못했습니다.
+            </p>
+            <button type="button" className="ghost" onClick={loadKb}>
+              다시 시도
+            </button>
+          </div>
+        ) : (
+          <p className="text-muted">불러오는 중...</p>
+        )}
+      </section>
+    );
+  }
+  return <HoldingsBody key={String(kbKey)} kbKey={kbKey} goTo={goTo} />;
+}
+
+function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) => void }) {
   const {
     loading,
     error,
@@ -45,22 +95,7 @@ export function Holdings({ goTo }: { goTo: (tab: MobileTab) => void }) {
   } = useHoldings();
   const [sortKey, setSortKey] = useState<HoldingSortKey>('market');
 
-  // KB 키 여부 — `/accounts`는 KB를 CSV 전용이라 늘 configured로 주므로 따로 본다. 설정에서 키를 바꾸고 돌아오면 다시 읽는다.
-  const [kbKey, setKbKey] = useState<boolean | null>(null);
-  useEffect(() => {
-    getKbLinkStatus()
-      .then((s) => setKbKey(s.configured))
-      .catch(() => setKbKey(false));
-  }, []);
-  useResumeRefresh(
-    () =>
-      getKbLinkStatus()
-        .then((s) => setKbKey(s.configured))
-        .catch(() => {}),
-    RESUME_REFRESH_MS,
-  );
-
-  const keyed = useMemo(() => keyedBrokers(brokers, kbKey === true), [brokers, kbKey]);
+  const keyed = useMemo(() => keyedBrokers(brokers, kbKey), [brokers, kbKey]);
 
   // 키가 없을 때 useHoldings는 늘 configured인 CSV 전용 증권사를 골라 둔다 — 그 뒤 설정에서 키를 넣고 돌아오면
   // 훅은 지금 선택을 그대로 두므로, 키 있는 첫 증권사로 옮긴다(증권사 바꾸기 규칙대로 계좌도 같은 때 비움).
@@ -85,7 +120,7 @@ export function Holdings({ goTo }: { goTo: (tab: MobileTab) => void }) {
     return sortHoldingRows(base, sort.key, sort.asc, effectiveFxRate);
   }, [portfolio, selectedBroker, accountId, accounts, dividends, accountLabels, effectiveFxRate, sortKey]);
 
-  const reason = emptyReason(keyed, loading || kbKey === null, error, rows.length);
+  const reason = emptyReason(keyed, loading, error, rows.length);
   const summary = portfolio && rows.length > 0 ? summaryLine(portfolio, effectiveFxRate) : null;
   const unconvertedUsd = !effectiveFxRate && rows.some((r) => r.currency === 'USD');
   const failedNotice = failedMarketsNotice(portfolio?.failedMarkets);
@@ -185,7 +220,7 @@ export function Holdings({ goTo }: { goTo: (tab: MobileTab) => void }) {
           <div className={toneClass(summary.tone)}>
             {summary.plText} <span>{summary.rateText}</span>
           </div>
-          {unconvertedUsd && <p className="m-note text-muted">환율을 가져오지 못해 달러 종목은 원화로 환산하지 못했습니다.</p>}
+          {unconvertedUsd && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}
         </div>
       )}
 

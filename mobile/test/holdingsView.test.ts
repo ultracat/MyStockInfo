@@ -80,17 +80,9 @@ test('summaryLine: 달러가 섞이면 환율로 원화 합계, 손익률도 환
   assert.deepEqual(summaryLine(p, 1000), { valueText: '210,000원', plText: '+10,000원', rateText: '+5.00%', tone: 'good' });
 });
 
-test('summaryLine: 달러가 섞였는데 환율이 없으면 통화별로 따로, 손익률은 "-"', () => {
+test('summaryLine: 달러가 섞였는데 환율이 없으면 합계를 내지 않고 "환율 미적용"', () => {
   const p = portfolio({ totalPurchaseAmountUsd: 100, totalMarketValueUsd: 90, totalProfitLossUsd: -10 });
-  assert.deepEqual(summaryLine(p, null), {
-    valueText: '120,000원 · $90.00',
-    plText: '+20,000원 · -$10.00',
-    rateText: '-',
-    tone: 'flat',
-  });
-  // 원화가 0이면 그 줄은 뺀다
-  const usdOnly = portfolio({ totalPurchaseAmountKrw: 0, totalMarketValueKrw: 0, totalProfitLossKrw: 0, totalPurchaseAmountUsd: 100, totalMarketValueUsd: 90, totalProfitLossUsd: -10 });
-  assert.equal(summaryLine(usdOnly, null).valueText, '$90.00');
+  assert.deepEqual(summaryLine(p, null), { valueText: '환율 미적용', plText: '환율 미적용', rateText: '-', tone: 'flat' });
 });
 
 test('keyedBrokers: 키가 있는 API 증권사 + KB 키가 있으면 KB (CSV 전용 삼성·미래에셋은 늘 configured라 뺀다)', () => {
@@ -102,6 +94,16 @@ test('keyedBrokers: 키가 있는 API 증권사 + KB 키가 있으면 KB (CSV �
   ];
   assert.deepEqual(keyedBrokers(list, false), ['toss']);
   assert.deepEqual(keyedBrokers(list, true), ['toss', 'kb']);
+});
+
+test('keyedBrokers: KB 키가 있어도 목록에 KB가 없으면 넣지 않고, KB 아닌 CSV 전용 증권사는 늘 뺀다', () => {
+  const noKb: BrokerSummary[] = [
+    { id: 'toss', displayName: '토스증권', configured: true },
+    { id: 'samsung', displayName: '삼성증권', configured: true },
+    { id: 'mirae', displayName: '미래에셋증권', configured: true },
+  ];
+  assert.deepEqual(keyedBrokers(noKb, true), ['toss']);
+  assert.deepEqual(keyedBrokers([{ id: 'mirae', displayName: '미래에셋증권', configured: true }], true), []);
 });
 
 test('emptyReason: 다섯 경우', () => {

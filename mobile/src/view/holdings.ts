@@ -3,7 +3,7 @@ import { formatKrwValue, formatMoneyIn, formatRatePct, formatSignedKrw, qtyFmt, 
 import type { BrokerId, BrokerSummary, HoldingPosition, PortfolioOverview } from '@frontend/types';
 
 // 모바일 보유 화면 계산 — 데스크톱 보유 표·타일(HoldingsTable·StatTiles)과 같은 규칙을 좁은 화면의 카드 문구로.
-// 금액은 포지션 통화 그대로(달러는 환율이 있으면 원화 환산을 곁들임), 합계는 StatTiles처럼 원화 환산(환율이 없으면 통화별로 따로).
+// 금액은 포지션 통화 그대로(달러는 환율이 있으면 원화 환산을 곁들임), 합계는 StatTiles처럼 원화 환산(환율이 없으면 "환율 미적용").
 
 export type Tone = 'good' | 'critical' | 'flat';
 
@@ -56,7 +56,7 @@ export interface SummaryLine {
 /**
  * 보유 요약 한 줄(평가액·손익·손익률). 원화만이면 증권사가 준 손익률 그대로(데스크톱 RateTile `fallbackRate`).
  * 달러가 섞이면(`totalPurchaseAmountUsd`가 있으면 — 손익이 우연히 0이어도 같은 모양) 환율로 원화 합계·합계 손익률을 낸다.
- * 환율이 없으면 원화·달러를 따로 적고(0인 통화는 뺌) 손익률은 "-".
+ * 환율이 없으면 합계 대신 "환율 미적용", 손익률은 "-".
  */
 export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null): SummaryLine {
   const p = portfolio;
@@ -70,18 +70,8 @@ export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null)
   }
   const usdValue = p.totalMarketValueUsd ?? 0;
   const usdPl = p.totalProfitLossUsd ?? 0;
-  if (!fxRate) {
-    const parts = (krwV: number, usdV: number, signed: boolean) =>
-      [krwV !== 0 ? money(krwV, 'KRW', signed) : null, usdV !== 0 ? money(usdV, 'USD', signed) : null]
-        .filter((s): s is string => s !== null)
-        .join(' · ') || money(0, 'KRW', signed);
-    return {
-      valueText: parts(p.totalMarketValueKrw, usdValue, false),
-      plText: parts(p.totalProfitLossKrw, usdPl, true),
-      rateText: '-',
-      tone: 'flat',
-    };
-  }
+  // 환율이 없으면 합계를 내지 않는다(frontend/CLAUDE.md 환율 규칙 — 데스크톱 StatTiles와 같은 "환율 미적용").
+  if (!fxRate) return { valueText: '환율 미적용', plText: '환율 미적용', rateText: '-', tone: 'flat' };
   const value = p.totalMarketValueKrw + usdValue * fxRate;
   const pl = p.totalProfitLossKrw + usdPl * fxRate;
   const invested = p.totalPurchaseAmountKrw + p.totalPurchaseAmountUsd * fxRate;

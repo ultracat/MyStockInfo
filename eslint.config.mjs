@@ -14,11 +14,11 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
   // ⚠ 전역 제외는 `ignores`만 든 객체여야 한다(다른 키와 섞으면 그 설정에만 적용돼 dist까지 검사된다).
-  { ignores: ['**/dist/**', '**/node_modules/**', 'release/**', 'backend/src/generated/**', 'egm-review/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'release/**', 'backend/src/generated/**', 'egm-review/**', 'mobile/android/**', 'mobile/ios/**', 'mobile/dist/**'] },
   // scripts/*.cjs 등 규칙을 안 거는 파일의 옛 eslint-disable 주석까지 경고하지 않는다.
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   {
-    files: ['backend/src/**/*.ts', 'electron/src/**/*.ts', 'frontend/src/**/*.{ts,tsx}'],
+    files: ['backend/src/**/*.ts', 'electron/src/**/*.ts', 'frontend/src/**/*.{ts,tsx}', 'mobile/src/**/*.{ts,tsx}'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
@@ -56,8 +56,8 @@ export default tseslint.config(
     },
   },
   {
-    // 화면(React) — 훅 호출 규칙은 오류, 의존성 배열은 경고(코드에 이유를 단 예외 주석이 이미 있다).
-    files: ['frontend/src/**/*.{ts,tsx}'],
+    // 화면(React) — 훅 호출 규칙은 오류, 의존성 배열은 경고(코드에 이유를 단 예외 주석이 이미 있다). 모바일 앱(mobile/src)도 같은 규칙.
+    files: ['frontend/src/**/*.{ts,tsx}', 'mobile/src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',

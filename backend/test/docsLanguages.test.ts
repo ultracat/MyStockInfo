@@ -1,5 +1,5 @@
 import './setup';
-// 저장소 문서 언어 규칙 — 공개 문서는 한국어 원본 + 영문판(`<이름>.en.md`), CONTRIBUTING.md와 CLAUDE.md(루트·backend·frontend·electron)는 영어로만.
+// 저장소 문서 언어 규칙 — 공개 문서는 한국어 원본 + 영문판(`<이름>.en.md`), CONTRIBUTING.md와 CLAUDE.md(루트·backend·frontend·electron·mobile)는 영어로만.
 // notes/는 한국어로만 둔다(유지 부담 — 2026-12-08 결정). 원본과 영문판은 맨 위에서 서로 링크한다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import path from 'node:path';
 const ROOT = path.join(__dirname, '..', '..');
 const HANGUL = /[ㄱ-ㆎ가-힣]/;
 const KOREAN_DOCS = ['README.md', 'CHANGELOG.md', 'CLA.md', 'doc/user-manual.md'];
-const ENGLISH_ONLY = ['CONTRIBUTING.md', 'CLAUDE.md', 'backend/CLAUDE.md', 'frontend/CLAUDE.md', 'electron/CLAUDE.md'];
+const ENGLISH_ONLY = ['CONTRIBUTING.md', 'CLAUDE.md', 'backend/CLAUDE.md', 'frontend/CLAUDE.md', 'electron/CLAUDE.md', 'mobile/CLAUDE.md'];
 
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const head = (f: string) => read(f).split('\n').slice(0, 12).join('\n');
@@ -32,7 +32,7 @@ test('영문판 매뉴얼은 원본과 같은 그림을 같은 개수만큼 쓴�
   assert.deepEqual(imgs('doc/user-manual.en.md'), imgs('doc/user-manual.md'));
 });
 
-test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md 4개)는 본문에 한글이 없다(링크 주소·코드 제외)', () => {
+test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md 5개)는 본문에 한글이 없다(링크 주소·코드 제외)', () => {
   for (const f of ENGLISH_ONLY) {
     assert.ok(!fs.existsSync(path.join(ROOT, en(f))), `${en(f)}는 두지 않는다`);
     const text = read(f).replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/\]\([^)]*\)/g, ']');

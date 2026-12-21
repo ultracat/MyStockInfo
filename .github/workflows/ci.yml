@@ -36,6 +36,10 @@ jobs:
       - name: 빌드(타입 검사 포함)
         run: npm run build
 
+      # 모바일 웹 번들(mobile/ — Vite). 데스크톱 `npm run build`(패키징이 쓰는 것)와 떼어 둔다. Android 네이티브 빌드는 mobile-android.yml.
+      - name: 모바일 웹 번들
+        run: npm run build:mobile
+
       # 비동기 실수(await 누락·Promise를 조건에 쓰기)와 React 훅 규칙 — eslint.config.mjs.
       - name: 린트
         run: npm run lint

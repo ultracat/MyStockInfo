@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+(API 31+) 백업 규칙 — 클라우드 백업과 기기 이전(기기 간 복사) 모두 앱 데이터를 하나도 내보내지 않는다.
+     보안 저장소(증권사 키, SharedPreferences + Android Keystore)와 저장 파일(Filesystem Data)이 대상이다.
+     device_* 는 기기 보호 저장소(direct boot) — 지금은 쓰지 않지만 함께 막아 둔다. AndroidManifest.xml의 allowBackup="false"와 짝. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

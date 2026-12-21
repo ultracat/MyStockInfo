@@ -23,6 +23,7 @@ npm workspaces monorepo. Each folder's `CLAUDE.md` holds only **a map + pitfalls
 | `backend/brokers/` | [backend/brokers/CLAUDE.md](backend/brokers/CLAUDE.md) | Brokerage API integration = public npm package `@ultracat/korea-broker-api` (MIT, subtree-synced with repo `ultracat/korea-broker-api` — see "Broker extension points" below) |
 | `frontend/` | [frontend/CLAUDE.md](frontend/CLAUDE.md) | React + Vite renderer UI, screen zoom, shared components |
 | `electron/` | [electron/CLAUDE.md](electron/CLAUDE.md) | Main process — runs the backend in the same process, distribution builds·releases·security hardening |
+| `mobile/` | [mobile/CLAUDE.md](mobile/CLAUDE.md) | Capacitor Android app (step 6 skeleton) — core bundled into the WebView, in-app transport, file/secure storage, native HTTP, Android build only in CI (`mobile-android.yml`) |
 | `doc/` | `doc/user-manual.md`, `doc/user-manual.en.md` | User manual (Korean original + English version) + screenshots (`images/`). Per-version changes are in the root `CHANGELOG.md`/`CHANGELOG.en.md` |
 
 - The `AGENTS.md` in each folder is a symlink to `CLAUDE.md` (so other agents read the same instructions) — **edit only `CLAUDE.md`.**
@@ -52,7 +53,7 @@ npm run dev              # runs frontend (Vite) + electron together
   whenever `tsc -w` reports 0 errors; with errors it keeps the current app. Each relaunch gets a fresh Toss token). `frontend/src/**` uses Vite HMR.
   Using the backend outside dev (live-server checks `check:*` etc.) still needs `npm run build:backend`.
 - The backend listens on `127.0.0.1` only; ports aren't fixed — [electron/CLAUDE.md](electron/CLAUDE.md) "Ports are not fixed".
-- Verify the full build with `npm run build` (backend → frontend → electron).
+- Verify the full build with `npm run build` (backend → frontend → electron; the mobile web bundle is separate: `npm run build:mobile`).
 - `npm test` (backend + frontend pure functions + Electron log redaction), `npm run lint` (ESLint — not style; only missing `await`·Promise conditions·React hook
   rules·banning `toISOString().slice` in the frontend, `eslint.config.mjs`), `npm run typecheck:test` (type-checks tests too — `tsx --test` doesn't check types).
   **On every push·PR, `.github/workflows/ci.yml` runs build → lint → typecheck:test → test → `npm audit --omit=dev`** (+ full-history gitleaks).

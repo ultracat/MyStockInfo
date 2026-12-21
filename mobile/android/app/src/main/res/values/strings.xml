@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyStock</string>
+    <string name="title_activity_main">MyStock</string>
+    <string name="package_name">io.github.ultracat.mystock</string>
+    <string name="custom_url_scheme">io.github.ultracat.mystock</string>
+</resources>

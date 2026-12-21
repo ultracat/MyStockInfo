@@ -106,7 +106,7 @@ frontend 화면 (데스크톱·모바일 공용 데이터 훅 + 모바일 전용
 - **종목명 캐시(`node:sqlite`)**: 모바일에서는 같은 인터페이스의 JSON 저장소로 구현한다(조회 패턴이 키 하나 = 종목코드라 SQL이 필요 없다).
   데스크톱은 그대로 sqlite.
 - **비밀 저장**(증권사 자격증명·토큰·Google 토큰): Android Keystore / iOS Keychain을 쓰는 Capacitor 보안 저장 플러그인. 어느 플러그인을
-  쓸지는 빌더 몫이되, **관리가 이어지고 있는 것**·키 하드웨어 보관·백업 제외(아래)를 조건으로 고른다.
+  쓸지는 조사로 **`capacitor-secure-storage-plugin`(MIT)** 으로 정했다(아래 "조사 결과" 3절). 조건: **관리가 이어지고 있는 것**·키 하드웨어 보관·백업 제외(아래).
 - **Android 자동 백업 끄기**(`allowBackup=false` 등) — 기기 데이터가 Google 백업으로 기기 밖에 나가지 않게(반목표 1).
 
 ### 3. 증권사 라이브러리 변경 (공개 저장소 — 별도 PR·버전)
@@ -117,8 +117,8 @@ frontend 화면 (데스크톱·모바일 공용 데이터 훅 + 모바일 전용
    옮긴다(번들러가 모바일 빌드에 `node:fs`를 끌어들이지 않게). 기존 사용자를 위해 깨지는 변경임을 CHANGELOG에 적는다 — 0.x라 minor에 허용.
 3. **토큰 무효화 정책 훅** — 아래 4번.
 - HTTP: 라이브러리는 전역 `fetch`를 쓴다. 모바일은 Capacitor의 네이티브 HTTP가 전역 `fetch`를 대신하게 설정해(CORS 우회) 라이브러리 변경 없이 쓴다.
-  **빌더 확인 필요**: 네이티브 HTTP 대체가 각 증권사 요청(헤더·바이너리 없음·POST JSON·응답 헤더 읽기 — KIS 연속조회 `tr_cont` 등)을 그대로 지원하는지.
-  안 되면 `BrokerDeps`에 선택적 `fetch` 주입을 추가한다.
+  **조사 결과(2026-12-22)**: 대체가 **GET은 되지만 POST는 제한 시간·중단 신호가 먹지 않는다** — 그래서 `BrokerDeps`에 선택적 `fetch` 주입을 **추가한다**
+  (0.4.0에 포함, 근거와 세부는 아래 "조사 결과" 1절).
 
 ### 4. 여러 기기 동시 사용 — "밀려남" 처리
 
@@ -150,18 +150,16 @@ PC가 재발급하면 폰 토큰이 죽고, 폰이 또 재발급… 핑퐁이 �
 - 자동 내보내기는 지금 "모두 다시 쓰기"를 그대로 쓴다. 표가 작아 충분하다.
 
 **폰 쪽**
-- Google 로그인 → "MyStock" 스프레드시트를 찾아 탭을 읽고, 로컬 저장소에 **통째로 반영**한다. 행 소유 규칙(`rowOwnership.ts`)은
+- Google 로그인 → 사용자가 한 번 붙여 넣은 스프레드시트 주소(ID)로 탭을 읽고(Drive 목록 범위가 없어 이름으로 못 찾음 — 조사 결과 2절), 로컬 저장소에 **통째로 반영**한다. 행 소유 규칙(`rowOwnership.ts`)은
   **폰에 키가 있는 증권사** 기준으로 적용한다: 폰에 키가 있는 증권사의 행은 건너뛰고(폰이 증권사에서 직접 받는다), **키가 없는 API 증권사의 행은
   받아서 "PC 기준 · 내보낸 시각" 표시를 붙여 보여 주고 합계에 넣는다**(사용자 결정). 그래서 내보내기에 "내보낸 시각"을 함께 기록한다.
   배당·스냅숏은 5-1 표대로 증권사와 무관하게 Sheets가 출처다.
 - 읽는 시점: 앱 시작·재개 때, 그리고 수동 "Sheets에서 새로고침". 마지막으로 읽은 시각을 화면 구석에 보인다.
-- **로그인 방식(확인 필요, 설계 단계 최우선 조사)**: 데스크톱은 사용자가 만든 데스크톱 OAuth 클라이언트 + 루프백 + PKCE. 모바일은 OAuth 클라이언트가
-  **앱 패키지 이름·서명 인증서**에 묶이므로, 개발자 명의로 Android(나중에 iOS) 클라이언트를 등록하는 방식이 유력하다. 이 클라이언트 ID는 비밀이
-  아니라 "빌드에 비밀을 넣지 않는다" 원칙과 충돌하지 않을 것으로 보이나, 다음을 **Google 공식 문서로 확인**한 뒤 확정한다:
-  (1) Android에서 권장 방식(Credential Manager의 승인 API / AppAuth 등)과 Capacitor에서 쓰는 방법,
-  (2) Sheets 권한 범위(`spreadsheets`·`drive.file`)가 **민감/제한 범위**라 앱 검증(심사)을 받아야 하는지, 받지 않으면 사용자 수 제한(테스트 사용자 100명 등)이 어떻게 되는지,
-  (3) 폰은 읽기만 하므로 범위를 **읽기 전용**(`spreadsheets.readonly` 또는 `drive.file`)으로 줄일 수 있는지.
-  결과에 따라 이 절을 고친다. 사용자 결정이 필요한 갈림길(예: 심사가 필수)이 나오면 사용자에게 묻는다.
+- **로그인 방식(조사 완료 2026-12-22)**: Android는 Credential Manager(로그인) + `AuthorizationClient`(권한 승인), 클라이언트는 개발자 명의 Android OAuth 클라이언트
+  (패키지 이름 + SHA-1; 비밀 값 없음 → 빌드에 넣어도 "비밀을 넣지 않는다" 원칙과 충돌하지 않음).
+  **`spreadsheets.readonly`는 민감 범위라 일반 공개 전에 앱 검증이 필요**하다(검증 전: 테스트 모드 100명·동의 7일 만료, 또는 운영 모드 평생 100명 상한).
+  `drive.file`은 비민감이지만 앱이 만들었거나 사용자가 고른 파일만 보여 PC가 만든 시트를 폰이 못 찾는다. 그래서 **검증이 필요한 쪽(`spreadsheets.readonly`)이 맞고,
+  작업 순서의 "Sheets를 화면 작업 뒤로 미룬다" 결정이 그대로 적용된다.** 시트 찾기는 Drive 목록 범위가 없어 **시트 주소(ID)를 사용자가 한 번 붙여 넣는 방식**이 된다. 상세·출처는 "조사 결과" 2절.
 
 ### 5-1. 폰이 직접 만드는 데이터와 PC에서 받는 데이터 *(Claude 결정)*
 
@@ -243,3 +241,81 @@ PC가 재발급하면 폰 토큰이 죽고, 폰이 또 재발급… 핑퐁이 �
 - 모바일 화면의 세부 배치·정렬·색(데스크톱 팔레트 재사용).
 - 보안 저장 플러그인 선택(조건은 2절).
 - 자동 내보내기 디바운스 시간, Sheets 탭 이름.
+
+## 조사 결과 (2026-12-22)
+
+공식 문서·플러그인 저장소를 직접 읽은 결과다. 읽지 못한 부분은 "미확인"으로 적었다.
+
+### 1. Capacitor 네이티브 HTTP ↔ 증권사 라이브러리 (3절)
+
+`plugins.CapacitorHttp.enabled: true`로 켜면 전역 `fetch`가 네이티브 요청으로 바뀐다(기본은 꺼짐).
+https://capacitorjs.com/docs/apis/http · 실제 동작은 소스 `core/native-bridge.ts`와 Android `HttpRequestHandler.java`·`CapacitorHttpUrlConnection.java`·`WebViewLocalServer.java`
+(https://github.com/ionic-team/capacitor/tree/main/core · https://github.com/ionic-team/capacitor/tree/main/android/capacitor/src/main/java/com/getcapacitor)에서 읽었다.
+공식 문서는 중단 신호·URLSearchParams·헤더 처리를 설명하지 않아 **소스 읽기에 근거한 결론이며 실기기 확인이 필요하다.**
+
+| 라이브러리가 쓰는 것 | 결과 |
+|---|---|
+| GET 요청 | 패치된 `fetch`가 WebView의 내부 프록시 주소로 보낸다(`signal` 그대로 전달 → **AbortController 중단 동작**). 응답 헤더는 Content-Type·`Access-Control-Allow-Origin` 외에 그대로 전달, 여러 값은 `, `로 합쳐짐 |
+| POST (JSON·`URLSearchParams`) | 네이티브 `request`로 보낸다. JSON 문자열 본문은 지원, `URLSearchParams`는 문자열(`type: 'text'`)로 바뀌어 `application/x-www-form-urlencoded`일 때 그대로 쓰인다(코드상 지원). **패치된 `fetch`는 `signal`을 읽지 않고, 제한 시간(`readTimeout`·`connectTimeout`)도 넘기지 않는다** → `fetchWithTimeout`의 15초 중단이 POST에서는 동작하지 않아 응답 없는 서버에 무한 대기할 수 있다 |
+| 응답 헤더 읽기(KIS `tr_cont`, 리미터 `learnFromHeaders`) | 헤더가 `Response`로 전달됨(소스 기준). 대소문자·합치기 방식은 실기기 확인 |
+| 401·429 | 던지지 않고 상태 코드와 함께 돌려준다(`buildResponse`가 `status`를 그대로 넣음) |
+| 큰 본문 | 다리(bridge)로 큰 데이터를 넘기면 문제가 생길 수 있다고 문서가 경고 — 증권사 JSON은 작아서 해당 없음 |
+
+**결론: 설계 3절의 대안이 필요하다.** `BrokerDeps`에 선택적 `fetch`를 주입받게 하고(기본은 전역 `fetch`라 데스크톱·다른 사용자는 그대로),
+모바일은 `CapacitorHttp.request({ readTimeout, connectTimeout })`를 감싼 `fetch`를 넘긴다. 이 주입은 0.4.0 라이브러리 변경에 포함한다(작업 순서 2).
+본문 URLSearchParams·응답 헤더는 모바일 골격(작업 6) 단계에서 증권사별 실기기 점검 항목으로 둔다.
+
+### 2. Google 모바일 로그인·권한 범위 (5절)
+
+**(a) 권장 방식과 Capacitor 사용법**
+- Google 권장: 로그인은 Credential Manager API, 사용자 데이터 접근 승인은 `AuthorizationClient`. 승인 요청은 로그인과 분리해, 기능을 쓰는 순간에 한다.
+  https://developer.android.com/identity/authorization
+- OAuth 클라이언트: 콘솔에서 **Android 클라이언트 ID**를 패키지 이름 + SHA-1(Play 앱 서명이면 Play 콘솔의 SHA-1)로 만든다. 만드는 절차에 클라이언트 비밀 값이 없다. 같은 페이지.
+  → **클라이언트 ID는 비밀이 아니며 빌드에 넣어도 된다**(비밀 값이 없는 식별자). 단 Credential Manager 로그인에는 **웹 클라이언트 ID**도 필요하다(아래 플러그인 README) — 이것도 ID일 뿐이고, 웹 클라이언트 **비밀**은 넣지 않는다.
+- 서버 없이 쓰기: `authorize()`를 한 번 승인한 뒤에는 같은 호출로 사용자 개입 없이 새 액세스 토큰(수명 1시간)을 받는다. 리프레시 토큰은 서버에서 교환하라고 권고하므로(기기 저장 금지 주의) 쓰지 않는다. 같은 페이지 "Maintain ongoing access".
+- Capacitor 플러그인: `@capgo/capacitor-social-login` 9.0.3(2026-12-13, **MPL-2.0**, Android는 Credential Manager + `AuthorizationClient`로 `accessToken` 반환).
+  임의 범위를 요청하려면 `MainActivity`를 고쳐 플러그인 인터페이스를 구현해야 한다(기본 `BridgeActivity`에서는 `scopes`가 거부됨).
+  https://github.com/Cap-go/capacitor-social-login · https://www.npmjs.com/package/@capgo/capacitor-social-login
+  이전 `@codetrix-studio/capacitor-google-auth`는 마지막 릴리스가 2024-05(Capacitor 6)라 조건에 맞지 않는다. 대안은 `AuthorizationClient`만 부르는 작은 자체 플러그인.
+  MPL-2.0은 AGPL-3.0과 함께 배포할 수 있다(MPL 2.0 1.12·3.3: AGPL v3가 "Secondary License"). https://www.mozilla.org/en-US/MPL/2.0/ (법률 자문 아님)
+
+**(b) 범위별 민감도·검증** (https://developers.google.com/workspace/sheets/api/scopes · https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+
+| 범위 | 분류 | 앱 검증 |
+|---|---|---|
+| `drive.file` | 비민감(Google 권장) | 기본 OAuth 검증만 |
+| `spreadsheets` | 민감 | 필요 |
+| `spreadsheets.readonly` | **민감** | 필요 |
+| `drive.readonly`·`drive` | 제한(restricted) | 별도 제한 범위 검증 |
+
+- 민감 범위 검증: 홈페이지 도메인 소유 확인, 같은 도메인의 개인정보 처리방침, 동의 흐름을 보여 주는 시연 영상(비공개 YouTube), 범위별 사유서가 필요하다. 해당 문서에는 비용 언급이 없고, 제한 범위만 별도 검증 문서로 연결된다(보안 평가·비용은 **미확인**).
+  https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification
+- 검증 전 제한: 테스트 모드는 **테스트 사용자 100명**, 동의는 **7일 뒤 만료**. 운영 모드에서 검증 전 민감 범위는 "미검증 앱" 경고가 뜨고 **평생 100명** 상한(초기화 불가).
+  https://support.google.com/cloud/answer/15549945
+- 같은 도움말은 Personal/Internal 유형이나 Testing 상태에서는 검증이 필요 없다고 한다. https://support.google.com/cloud/answer/10311615
+
+**(c) 가장 좁은 범위 조합**
+- `drive.file`은 비민감이지만 문서상 "앱이 만들었거나 사용자가 앱에 공유(Picker 등)한 파일"만 다룬다. 다른 OAuth 클라이언트가 만든 파일에 대한 설명은 문서에 없다(**미확인**).
+  PC는 사용자 본인의 데스크톱 클라이언트로 시트를 만들고 폰은 개발자 클라이언트를 쓰므로 폰이 그 시트를 자동으로 보지 못할 가능성이 크다 — 이 경로를 쓰려면 Google Picker 같은 파일 선택이 필요해 설계가 커진다.
+- 그래서 **폰은 읽기만 하므로 `spreadsheets.readonly` 하나**가 가장 좁은 현실적 선택이다(민감 → 일반 공개 전 검증 필요). `drive.readonly`는 제한 범위라 쓰지 않는다.
+- 부작용: Drive 목록 조회는 `drive` 계열 범위가 필요해 "MyStock" 시트를 이름으로 못 찾는다. **시트 주소(ID)를 PC 설정 화면에 보여 주고 폰에서 한 번 붙여 넣는** 방식으로 한다(5절 폰 쪽 "찾아"를 이렇게 바꾼다).
+
+**갈림길 확인(작업 순서 1)**: 앱 검증이 필수로 나왔으므로 설계 "작업 순서"의 결정 — **Sheets(4번)를 화면 작업(7번) 뒤로 미루고, Sheets 없이 API 계좌만으로 먼저 출시** — 이 그대로 맞다.
+새로 사용자가 정할 갈림길은 없다(검증 비용은 문서에 없어 확정 못 했으며, 검증 신청 시점에 확인).
+
+### 3. 보안 저장 플러그인 (2절)
+
+조건: 최근 1년 안 릴리스 · Keystore/Keychain · AGPL-3.0 호환 라이선스. 버전·날짜는 npm 레지스트리(https://registry.npmjs.org/<패키지>), 동작은 각 저장소 README.
+
+| | `capacitor-secure-storage-plugin` | `@aparajita/capacitor-secure-storage` | `@capgo/capacitor-secure-storage` |
+|---|---|---|---|
+| 최신 | 0.15.0 (2026-12-01) | 8.0.1 (2026-09-23) | 9.0.3 (2026-12-19) |
+| 라이선스 | MIT | MIT | MPL-2.0(AGPL 호환, 위 2절) |
+| Capacitor | core `>=9.0.0` | 8 대상(README "Capacitor 8") | `^9.0.0` |
+| Android | AndroidKeyStore + SharedPreferences, **자동 백업 주의사항을 README에 명시**(`allowBackup=false` 또는 규칙 제외) | AES-GCM 키를 Keystore에서, SharedPreferences 저장. 앱 삭제 시 데이터도 삭제 | Keystore AES-256-GCM, 전용 SharedPreferences, minSdk 24+ |
+| iOS | Keychain, **iCloud 동기화 안 함**(README), 첫 잠금 해제 뒤 접근 | Keychain, iCloud Keychain 동기화 **선택 가능**(기본 끔) | Keychain, iCloud 동기화 선택 가능 |
+| 저장소 | github.com/martinkasa/capacitor-secure-storage-plugin (별 217) | github.com/aparajita/capacitor-secure-storage (별 177) | github.com/Cap-go/capacitor-secure-storage (별 0, 신규) |
+
+**선택: `capacitor-secure-storage-plugin`** — Capacitor 9 대응이 확인되고, 릴리스가 최근이며, 가장 오래된 저장소고, iCloud로 안 나가며(반목표 1), 자동 백업 함정을 문서로 알려 준다.
+대안은 `@capgo/capacitor-secure-storage`(활발하지만 신규·MPL). `@aparajita`는 Capacitor 8 대상이라 제외. 모바일 골격(작업 6)에서 Android `allowBackup=false`를 반드시 함께 설정한다.
+(Capacitor 최신 메이저는 소스 저장소 기준 9.x — https://github.com/ionic-team/capacitor)

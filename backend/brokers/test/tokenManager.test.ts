@@ -1,7 +1,7 @@
 import { clearTestCredentials, hasStoredSecret, readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers, writeStoredSecret } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { BrokerCredentialsMissingError, invalidateBrokerTokens } from '../src';
+import { BrokerCredentialsMissingError, BrokerTokenRevokedError, invalidateBrokerTokens, isBrokerApiError } from '../src';
 import { createTokenManager, credentialKeyHash } from '../src/tokenManager';
 import { tossFetch } from '../src/toss/tossClient';
 import { kisGet } from '../src/kis/kisClient';
@@ -28,6 +28,12 @@ let tossSeq = 0;
 let kisSeq = 0;
 /** 지금 유효한 토스 토큰 — 이것과 다른 Bearer는 401(재발급하면 이전 토큰이 죽는 토스 동작 흉내). */
 let tossValid = '';
+/** 지금 유효한 KIS 토큰 — 이것과 다른 Bearer는 401. */
+let kisValid = '';
+/** 토스 발급 응답의 expires_in(초) — 발급 쪽이 60초를 빼므로 60보다 조금 크면 곧 만료되는 토큰이 된다. */
+let tossExpiresIn = 3600;
+/** 토스 401 응답을 주기 전의 지연(ms) — 만료 시각을 지나서 401이 오는 상황을 만들 때만 늘린다. */
+let tossUnauthorizedDelayMs = 300;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -44,16 +50,20 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
   if (u.host === 'openapi.tossinvest.com') {
     if (u.pathname === '/oauth2/token') {
       tossValid = `toss-tok-${++tossSeq}`;
-      return json({ access_token: tossValid, token_type: 'Bearer', expires_in: 3600 });
+      return json({ access_token: tossValid, token_type: 'Bearer', expires_in: tossExpiresIn });
     }
     if (headers.authorization !== `Bearer ${tossValid}`) {
-      await sleep(300); // 두 요청이 모두 401을 받은 뒤에 재발급이 끝나도록 — 겹치는 상황을 만든다
+      await sleep(tossUnauthorizedDelayMs); // 두 요청이 모두 401을 받은 뒤에 재발급이 끝나도록 — 겹치는 상황을 만든다
       return json({ error: { code: 'invalid-token' } }, 401);
     }
     return json({ result: [] });
   }
   if (u.host === 'openapi.koreainvestment.com:9443') {
-    if (u.pathname === '/oauth2/tokenP') return json({ access_token: `kis-tok-${++kisSeq}`, token_type: 'Bearer', expires_in: 86400 });
+    if (u.pathname === '/oauth2/tokenP') {
+      kisValid = `kis-tok-${++kisSeq}`;
+      return json({ access_token: kisValid, token_type: 'Bearer', expires_in: 86400 });
+    }
+    if (headers.authorization !== `Bearer ${kisValid}`) return json({ error_code: 'invalid-token' }, 401);
     return json({ rt_cd: '0', msg_cd: 'KIOK0000', msg1: '정상처리 되었습니다.', output: {} });
   }
   return json({ error: 'no handler' }, 404);
@@ -84,6 +94,12 @@ function fakeManager(opts: { persist?: boolean; key?: () => string; delayMs?: nu
   return { m, issuedCount: () => issued };
 }
 
+test('credentialKeyHash는 sha256 hex 앞 16자 — 예전(node:crypto) 값과 같고 Promise를 돌려준다', async () => {
+  const pending = credentialKeyHash('abc');
+  assert.ok(pending instanceof Promise, 'Web Crypto(subtle.digest)는 비동기라 Promise여야 한다');
+  assert.equal(await pending, 'ba7816bf8f01cfea');
+});
+
 test('관리자: 캐시가 없을 때 동시에 온 요청은 발급 한 번을 공유한다', async () => {
   const { m, issuedCount } = fakeManager();
   const got = await Promise.all([m.getToken(), m.getToken(), m.getToken()]);
@@ -109,7 +125,7 @@ test('관리자: 앱키가 바뀌면 이전 키의 토큰(메모리·파일)을 
   const { m, issuedCount } = fakeManager({ persist: true, key: () => key });
   assert.equal(await m.getToken(), 't1');
   const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('kb-token.json')!;
-  assert.equal(stored.keyHash, credentialKeyHash('app-A'));
+  assert.equal(stored.keyHash, await credentialKeyHash('app-A'));
   assert.ok(!JSON.stringify(stored).includes('app-A'), '앱키 원문은 저장하지 않는다');
   key = 'app-B';
   assert.equal(await m.getToken(), 't2');
@@ -123,12 +139,12 @@ test('관리자: 해시 없는 예전 토큰 파일은 한 번 받아들이고 �
   assert.equal(await m.getToken(), 'legacy');
   assert.equal(issuedCount(), 0);
   const stored = readStoredSecret<{ accessToken: string; keyHash: string }>('kb-token.json')!;
-  assert.equal(stored.keyHash, credentialKeyHash('app-1'));
+  assert.equal(stored.keyHash, await credentialKeyHash('app-1'));
 });
 
 test('관리자: 다른 키 해시가 붙은 파일은 쓰지 않는다', async () => {
   const { m, issuedCount } = fakeManager({ persist: true });
-  writeStoredSecret('kb-token.json', { accessToken: 'other-key', expiresAt: Date.now() + 3600_000, keyHash: credentialKeyHash('someone-else') });
+  writeStoredSecret('kb-token.json', { accessToken: 'other-key', expiresAt: Date.now() + 3600_000, keyHash: await credentialKeyHash('someone-else') });
   assert.equal(await m.getToken(), 't1');
   assert.equal(issuedCount(), 1);
 });
@@ -218,4 +234,179 @@ test('관리자: 발급은 됐는데 토큰 파일 저장이 실패해도 그 �
   } finally {
     useMemoryBrokers();
   }
+});
+
+// ── 토큰 무효화 정책(tokenRevocation) ─────────────────────────────────────────────
+// 다른 기기·프로세스가 같은 키로 새로 발급한 상황을 tossValid = 'other-device'로 흉내 낸다(서버에서 지금 토큰이 죽는다).
+const TOSS_CREDS = { clientId: 'toss-client', clientSecret: 'toss-secret' };
+const tossHoldings = () => tossFetch('/api/v1/holdings', 'ASSET', { accountSeq: 1 });
+const isRevoked = (e: unknown) => e instanceof BrokerTokenRevokedError && e.broker === 'toss' && e.name === 'BrokerTokenRevokedError';
+
+/** 정책을 넣고 fn을 돌린 뒤 기본 정책으로 되돌리고 토스 상태(밀려남·토큰)를 푼다 — 모듈 상태는 테스트 사이에 남기 때문. */
+async function withPolicy(policy: Parameters<typeof useMemoryBrokers>[0], fn: () => Promise<void>): Promise<void> {
+  useMemoryBrokers(policy);
+  try {
+    await fn();
+  } finally {
+    useMemoryBrokers();
+    await invalidateBrokerTokens('toss');
+    await invalidateBrokerTokens('kis');
+  }
+}
+
+test('정책: 기본 정책은 지금처럼 재발급', async () => {
+  await withPolicy({}, async () => {
+    setTestCredentials('toss', TOSS_CREDS);
+    await tossFetch('/api/v1/accounts', 'ACCOUNT');
+    const issued = at('/oauth2/token').length;
+    tossValid = 'other-device';
+    await tossHoldings();
+    assert.equal(at('/oauth2/token').length, issued + 1, '401 뒤 한 번 재발급');
+  });
+});
+
+test('정책: throw — 만료 전 401은 BrokerTokenRevokedError, 발급하지 않는다', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    setTestCredentials('toss', TOSS_CREDS);
+    await tossFetch('/api/v1/accounts', 'ACCOUNT');
+    assert.equal(at('/oauth2/token').length, 1);
+    tossValid = 'other-device';
+    await assert.rejects(tossHoldings, (e) => {
+      assert.ok(isRevoked(e));
+      assert.equal(isBrokerApiError(e), false, 'status·body가 없다');
+      assert.equal(
+        (e as Error).message,
+        '토큰이 다른 곳에서 새로 발급되어 무효화됐습니다(toss). 다시 연결하려면 invalidateBrokerTokens를 부르세요.',
+      );
+      return true;
+    });
+    assert.equal(at('/oauth2/token').length, 1, '재발급하지 않는다(다른 기기의 토큰을 죽이지 않게)');
+  });
+});
+
+test('정책: 밀려난 뒤 호출은 네트워크 없이 같은 오류', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    setTestCredentials('toss', TOSS_CREDS);
+    await tossFetch('/api/v1/accounts', 'ACCOUNT');
+    tossValid = 'other-device';
+    await assert.rejects(tossHoldings, isRevoked);
+    const before = calls.length;
+    await assert.rejects(tossHoldings, isRevoked);
+    await assert.rejects(() => tossFetch('/api/v1/accounts', 'ACCOUNT'), isRevoked);
+    assert.equal(calls.length, before, '네트워크를 쓰지 않는다');
+  });
+});
+
+test('정책: 밀려난 동안은 자격증명을 읽지 않는다', async () => {
+  let reads = 0;
+  const { m } = (() => {
+    let issued = 0;
+    const m = createTokenManager({
+      broker: 'toss', // 정책 조회용 id — 이 관리자는 가짜 발급 함수를 쓴다
+      persist: false,
+      loadCreds: async () => (reads++, { appKey: 'app-1' }),
+      keyOf: (c) => c.appKey,
+      issue: async () => ({ accessToken: `r${++issued}`, expiresAt: Date.now() + 3600_000 }),
+    });
+    return { m };
+  })();
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    const t = await m.getToken();
+    await assert.rejects(() => m.getToken(t), isRevoked);
+    const before = reads;
+    await assert.rejects(() => m.getToken(), isRevoked);
+    await assert.rejects(() => m.getToken('anything'), isRevoked);
+    assert.equal(reads, before, '자격증명을 읽지 않는다');
+  });
+});
+
+test('정책: 동시 401 — 둘 다 같은 오류, 발급 0회 추가', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    setTestCredentials('toss', TOSS_CREDS);
+    await tossFetch('/api/v1/accounts', 'ACCOUNT');
+    const issued = at('/oauth2/token').length;
+    tossValid = 'other-device';
+    const results = await Promise.allSettled([tossHoldings(), tossFetch('/api/v1/accounts', 'ACCOUNT')]);
+    assert.deepEqual(results.map((r) => r.status), ['rejected', 'rejected']);
+    for (const r of results) assert.ok(isRevoked((r as PromiseRejectedResult).reason));
+    assert.equal(at('/oauth2/token').length, issued, '발급하지 않는다');
+  });
+});
+
+test('정책: throw여도 만료 뒤 401은 재발급', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    setTestCredentials('toss', TOSS_CREDS);
+    // 만료가 1.5초 뒤인 토큰 — 요청을 보낼 땐 유효하고, 401(가짜 서버가 2초 뒤에 준다)이 올 땐 우리 만료 시각이 지났다(진짜 만료).
+    // 여유를 크게 잡아(보내기까지 1.5초, 만료 뒤 0.5초) 느린 CI 러너에서도 순서가 뒤집히지 않게 한다.
+    tossExpiresIn = 61.5;
+    tossUnauthorizedDelayMs = 2000;
+    try {
+      await tossFetch('/api/v1/accounts', 'ACCOUNT');
+      const issued = at('/oauth2/token').length;
+      tossValid = 'other-device';
+      await tossHoldings();
+      assert.equal(at('/oauth2/token').length, issued + 1, '재발급해 성공');
+      assert.equal(at('/api/v1/holdings').length, 2, '401 한 번 + 재시도 한 번');
+    } finally {
+      tossExpiresIn = 3600;
+      tossUnauthorizedDelayMs = 300;
+    }
+  });
+});
+
+test('정책: invalidateBrokerTokens가 밀려남을 푼다(다시 연결)', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    setTestCredentials('toss', TOSS_CREDS);
+    await tossFetch('/api/v1/accounts', 'ACCOUNT');
+    tossValid = 'other-device';
+    await assert.rejects(tossHoldings, isRevoked);
+    const issued = at('/oauth2/token').length;
+    await invalidateBrokerTokens('toss');
+    await tossHoldings();
+    assert.equal(at('/oauth2/token').length, issued + 1, '새로 한 번 받는다');
+    assert.equal(at('/api/v1/holdings').at(-1)!.headers.authorization, `Bearer ${tossValid}`);
+  });
+});
+
+test('정책: 증권사별 — toss만 throw면 KIS 401은 지금처럼 재발급', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    setTestCredentials('kis', KIS_CREDS);
+    await kisCall();
+    const issued = at('/oauth2/tokenP').length;
+    kisValid = 'other-device';
+    await kisCall();
+    assert.equal(at('/oauth2/tokenP').length, issued + 1, 'KIS는 재발급');
+    assert.equal(calls.at(-1)!.headers.authorization, `Bearer ${kisValid}`);
+  });
+});
+
+test('관리자: 자격증명을 읽은 뒤·발급 전에 무효화되면 이전 키로 발급하지 않고 새 키로 다시 읽는다', async () => {
+  let key = 'app-old';
+  let release: () => void = () => {};
+  let gate: Promise<void> | null = new Promise<void>((r) => (release = r));
+  const issuedWith: string[] = [];
+  const m = createTokenManager({
+    broker: 'kb',
+    persist: true,
+    loadCreds: async () => {
+      const k = key; // 읽는 시점의 키
+      if (gate) {
+        const g = gate;
+        gate = null;
+        await g; // 읽은 뒤 발급 전에 멈춘다
+      }
+      return { appKey: k };
+    },
+    keyOf: (c) => c.appKey,
+    issue: async (c) => (issuedWith.push(c.appKey), { accessToken: `tok-${c.appKey}`, expiresAt: Date.now() + 3600_000 }),
+  });
+  const pending = m.getToken();
+  await sleep(10);
+  key = 'app-new';
+  await invalidateBrokerTokens('kb'); // 자격증명 저장 — 기다리던 호출은 이전 키를 읽어 둔 상태
+  release();
+  assert.equal(await pending, 'tok-app-new', '새 키로 다시 읽어 받는다');
+  assert.deepEqual(issuedWith, ['app-new'], '이전 키로는 발급하지 않는다');
+  assert.equal(await m.getToken(), 'tok-app-new');
+  assert.equal(readStoredSecret<{ accessToken: string }>('kb-token.json')?.accessToken, 'tok-app-new');
 });

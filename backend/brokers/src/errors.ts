@@ -44,3 +44,23 @@ export class BrokerCredentialsMissingError extends Error {
     this.name = 'BrokerCredentialsMissingError';
   }
 }
+
+/**
+ * Thrown under the `'throw'` token revocation policy (`BrokerDeps.tokenRevocation`) when the broker rejects a token that
+ * has not expired yet — a new token for the same key was issued elsewhere. Every later call for that broker throws it
+ * too, without network access, until `invalidateBrokerTokens(broker)` is called (= reconnect). It has no `status`/`body`,
+ * so `isBrokerApiError` returns `false` for it.
+ *
+ * 토큰 무효화 정책이 `'throw'`일 때(`BrokerDeps.tokenRevocation`) 만료 전인 토큰을 증권사가 거절하면 던진다 — 같은 키로
+ * 다른 곳에서 새로 발급했다. 그 뒤 그 증권사 호출도 `invalidateBrokerTokens(broker)`를 부를 때까지(= 다시 연결) 네트워크 없이
+ * 이 오류를 던진다. `status`·`body`가 없어 `isBrokerApiError`는 `false`다.
+ */
+export class BrokerTokenRevokedError extends Error {
+  constructor(
+    /** Broker id. / 증권사 id. */
+    readonly broker: ApiBrokerId,
+  ) {
+    super(`토큰이 다른 곳에서 새로 발급되어 무효화됐습니다(${broker}). 다시 연결하려면 invalidateBrokerTokens를 부르세요.`);
+    this.name = 'BrokerTokenRevokedError';
+  }
+}

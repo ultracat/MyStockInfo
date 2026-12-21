@@ -29,7 +29,7 @@ for (const lang of ['', '.en']) {
         compilerOptions: {
           target: 'ES2022', module: 'Preserve', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: true, allowJs: true, checkJs: true,
           types: ['node'], typeRoots: [path.join(PKG, 'node_modules', '@types'), path.join(PKG, '..', '..', 'node_modules', '@types')],
-          paths: { '@ultracat/korea-broker-api': [path.join(PKG, 'src', 'index.ts')], '@ultracat/korea-broker-api/util': [path.join(PKG, 'src', 'util', 'index.ts')] },
+          paths: { '@ultracat/korea-broker-api': [path.join(PKG, 'src', 'index.ts')], '@ultracat/korea-broker-api/util': [path.join(PKG, 'src', 'util', 'index.ts')], '@ultracat/korea-broker-api/stores': [path.join(PKG, 'src', 'stores', 'index.ts')] },
         },
         include: ['*.ts', '*.mjs'],
       }));

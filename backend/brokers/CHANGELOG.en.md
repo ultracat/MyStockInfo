@@ -4,6 +4,18 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## 0.4.0 — 2026-12-22
+
+The main entry point can now be used from bundlers and WebViews (browser-like runtimes) — **breaking change**: the file stores moved to a subpath.
+
+- **Breaking**: `createEncryptedFileStore` and `createPlainFileStore` (and their types) moved to `@ultracat/korea-broker-api/stores` (Node-only).
+  Migration: just change the import path from `@ultracat/korea-broker-api` to `@ultracat/korea-broker-api/stores`
+- Added: `BrokerDeps.tokenRevocation` — per-broker policy for when a not-yet-expired token is rejected (`'reissue'` | `'throw'`). The default stays `'reissue'`, same as before
+- Added: `BrokerTokenRevokedError` — thrown under the `'throw'` policy when the token was invalidated by a new issue elsewhere. Cleared with `invalidateBrokerTokens`
+- Added: optional `BrokerDeps.fetch` — inject the HTTP implementation (e.g. a WebView's native HTTP)
+- Changed: the credential key hash uses Web Crypto instead of `node:crypto`. No Node-only module is used outside `src/stores`
+- Changed: if credentials are invalidated while a token is being issued, the call restarts instead of using a token issued with the old key
+
 ## 0.3.0 — 2026-12-21
 
 - Added `fetchNhOverseasTradingPnl` — NH's official overseas (US) realized P&L per stock (the overseas part of the combined `/common/inquiry/v1/tradingPnl`, converted to KRW, `iem_cd` is the ticker).

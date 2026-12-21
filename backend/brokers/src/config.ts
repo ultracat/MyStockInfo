@@ -76,6 +76,31 @@ export interface BrokerDeps {
    * 파일 이름별 캐시 저장소(처음 값 `initial`) — 휴장일처럼 다시 받으면 되는 값. `createPlainFileStore`를 넣으면 된다.
    */
   cacheStore<T>(fileName: string, initial: T): KeyValueStore<T>;
+  /**
+   * Per-broker policy for an access token that the broker rejects (e.g. HTTP 401) before its expiry time. Brokers not
+   * listed — and every broker when this option is absent — use `'reissue'`: issue a new token and retry (the default
+   * behaviour). `'throw'` treats it as "a new token for the same key was issued elsewhere" and throws
+   * `BrokerTokenRevokedError` instead of issuing, so two places sharing one key do not keep revoking each other's tokens.
+   * Later calls for that broker throw the same error without reading credentials or touching the network until
+   * `invalidateBrokerTokens(broker)` is called (= reconnect). A rejection after the token's expiry is always reissued.
+   * Read on every call, so calling `configureBrokers` again takes effect immediately.
+   *
+   * 만료 전인 토큰을 증권사가 거절했을 때(401 등)의 증권사별 정책. 적지 않은 증권사와 이 옵션이 없을 때는 `'reissue'` —
+   * 새로 발급해 다시 시도한다(기본 동작). `'throw'`는 "같은 키로 다른 곳에서 새로 발급했다"로 보고 발급하는 대신
+   * `BrokerTokenRevokedError`를 던진다 — 한 키를 두 곳이 쓸 때 서로의 토큰을 계속 죽이지 않게. 그 뒤 그 증권사 호출은
+   * `invalidateBrokerTokens(broker)`를 부를 때까지(= 다시 연결) 자격증명 읽기·네트워크 없이 같은 오류를 던진다.
+   * 만료 시각이 지난 뒤의 거절은 정책과 관계없이 다시 발급한다. 호출마다 읽으므로 `configureBrokers`를 다시 부르면 바로 반영된다.
+   */
+  tokenRevocation?: Partial<Record<ApiBrokerId, 'reissue' | 'throw'>>;
+  /**
+   * HTTP implementation used for every request the package makes (e.g. a native HTTP client inside a WebView). When absent,
+   * `globalThis.fetch` is used. Read on every request, so calling `configureBrokers` again takes effect immediately.
+   * The `signal` (time limit) is passed through, but an implementation that ignores it loses the time limit.
+   *
+   * 패키지가 보내는 모든 HTTP 요청에 쓸 구현(WebView의 네이티브 HTTP 등). 없으면 `globalThis.fetch`. 요청마다 읽으므로
+   * `configureBrokers`를 다시 부르면 바로 반영된다. 제한 시간용 `signal`을 그대로 넘기지만, 이를 무시하는 구현이면 제한 시간이 듣지 않는다.
+   */
+  fetch?: typeof fetch;
 }
 
 /**

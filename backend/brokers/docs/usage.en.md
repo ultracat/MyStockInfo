@@ -27,11 +27,12 @@ npm install @ultracat/korea-broker-api
 Node.js 22 or later, no runtime dependencies. CommonJS + type definitions (`.d.ts`); it can also be loaded with `import` from ESM.
 **Do not use it in the browser** — it would expose your app key and secret, and the broker APIs do not allow CORS. Call it from the server side.
 The examples assume top-level `await` in ESM (`.mjs`/`.mts` or `"type": "module"`) — if you compile to CommonJS, wrap them in `async function main() { … }`.
-For TypeScript `moduleResolution`, `node16`, `nodenext` or `bundler` is recommended (the older `node10` also finds the types for both entry points).
+For TypeScript `moduleResolution`, `node16`, `nodenext` or `bundler` is recommended (the older `node10` also finds the types for all three entry points (`.`, `/util`, `/stores`)).
 TypeScript users should also install `@types/node` (`npm install -D @types/node`) — the type definitions use Node's `Buffer`, `RequestInit`, `URL` and `Response` (so they check even without `skipLibCheck`).
 
 ```ts
-import { configureBrokers, createEncryptedFileStore, createPlainFileStore, getAdapter } from '@ultracat/korea-broker-api';
+import { configureBrokers, getAdapter } from '@ultracat/korea-broker-api';
+import { createEncryptedFileStore, createPlainFileStore } from '@ultracat/korea-broker-api/stores';
 
 configureBrokers({
   credentials: {
@@ -62,6 +63,8 @@ The library does not know where your keys and tokens live — you pass in three 
 | `credentials.has(broker)` | `boolean` (sync) | Used by `adapter.isConfigured()` |
 | `secretStore(fileName)` | `{ read(): Promise<T\|null>, write(v): Promise<void>, remove(): void \| Promise<void> }` | **Token** storage — must be persistent and secret |
 | `cacheStore(fileName, initial)` | `{ read(): T, write(v): void }` | Caches that can be refetched (market holidays, etc.) — plain text is fine |
+| `tokenRevocation` (optional) | `Partial<Record<ApiBrokerId, 'reissue' \| 'throw'>>` | Per-broker policy for a token rejected before its expiry — `'reissue'` for all when absent ([below](#token-revocation-policy--tokenrevocation)) |
+| `fetch` (optional) | `typeof fetch` | HTTP implementation for every request the library makes (e.g. a native HTTP client in a WebView) — `globalThis.fetch` when absent. An implementation that ignores the time-limit `signal` loses the time limit |
 
 ### Credential fields
 
@@ -88,6 +91,32 @@ The list of values per broker is also in [the table in try.en.md](try.en.md#3-ru
   Toss Securities tokens are not stored (a new one is fetched each time the process starts — see constraints below).
 
 When credentials change, discard that broker's tokens and caches: `await invalidateBrokerTokens(broker)` (async — it awaits the store's `remove()` and rethrows its error; cached responses are dropped before that).
+
+### Token revocation policy — tokenRevocation
+
+When one key is used in several places (another device or process), some brokers kill the other place's token the moment one side issues a new one (Toss Securities).
+The default (`'reissue'`) issues a new token and retries on a rejection (401, etc.), as before — so the two places keep killing each other's tokens.
+With `'throw'`, **a rejection of a token that has not expired yet** throws `BrokerTokenRevokedError` (`broker`) instead of issuing.
+
+- After that, calls for that broker throw the same error right away, without reading credentials or touching the network (requests rejected at the same time all get the same error).
+- To reconnect, `await invalidateBrokerTokens(broker)` — it clears the revoked state and the next call issues a new token. Call it when the user asks (calling it right away pushes the other place out).
+- A rejection after our own expiry time is a real expiry and is reissued regardless of the policy.
+- The policy is read on every call — calling `configureBrokers` again takes effect immediately. Brokers not listed use `'reissue'`.
+
+```ts
+import { configureBrokers, getAdapter, invalidateBrokerTokens, BrokerTokenRevokedError, type BrokerDeps } from '@ultracat/korea-broker-api';
+
+declare const deps: Omit<BrokerDeps, 'tokenRevocation'>; // credentials, secretStore and cacheStore from above
+declare function askReconnect(): Promise<boolean>; // your app's prompt — "Disconnected because it is in use elsewhere. Reconnect?"
+
+configureBrokers({ ...deps, tokenRevocation: { toss: 'throw' } });
+try {
+  await getAdapter('toss').listAccounts();
+} catch (err) {
+  if (err instanceof BrokerTokenRevokedError && (await askReconnect())) await invalidateBrokerTokens(err.broker);
+  else throw err;
+}
+```
 
 ## BrokerAdapter — common queries across brokers
 
@@ -175,6 +204,7 @@ Strings the library returns are in Korean: the adapter's `displayName`, `CREDENT
 | Broker API error | The broker returned an error response — `status`, `body` (the class is not exported) | Detect with `isBrokerApiError(err)` |
 | Broker API error with `status` 0 | Connection failure of an NH, LS or DB data request (timeouts arrive as `FetchTimeoutError`, as with the other brokers) | Check the network or broker maintenance hours, then retry |
 | Broker API error with an empty `body` | A failure decided by the library — NH/Kiwoom/LS/DB page cap, KB next page or missing `dataBody` | Read `err.message` |
+| `BrokerTokenRevokedError` | A token not yet expired was rejected for a broker whose `tokenRevocation` is `'throw'` (pushed out by a new issuance elsewhere) — `broker`. It has no `status`/`body`, so `isBrokerApiError` is `false` | Tell the user; to reconnect, call `invalidateBrokerTokens(broker)` ([token revocation policy](#token-revocation-policy--tokenrevocation)) |
 | `KbHasMorePagesError` | KB Securities trade history has a next page — `from`, `to` (it is also a broker API error) | Split the period and retry ([KB Securities](#kb-securities)) |
 | `TypeError` (`fetch failed`) | Connection failure at Toss, KIS, Kiwoom or KB, or during LS/DB token issuance — Node's `fetch` error comes through as is | Check the network, then retry |
 | Plain `Error` | Toss/KIS page cap or repeated cursor, unexpected response shape | Read `err.message` (a shorter period often helps) |
@@ -269,7 +299,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: 'price lookup' }); // Fe
 
 ## API reference
 
-Every name exported from `@ultracat/korea-broker-api` and `/util`; hover in your editor for full JSDoc, which is English first and Korean below.
+Every name exported from `@ultracat/korea-broker-api`, `/util` and `/stores`; hover in your editor for full JSDoc, which is English first and Korean below.
 Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.…`). Names marked test-only are outside the semver guarantee.
 
 ### Common (configuration, adapters, stores, errors, types)
@@ -280,7 +310,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `isBrokersConfigured` | function | Returns `true` once `configureBrokers` has been called. |
 | `BrokersNotConfiguredError` | class | Thrown when a broker function runs before `configureBrokers` has been called. |
 | `resetBrokersConfigForTest` | function | Test-only: clears the injected dependencies so the package is unconfigured again; outside semver. |
-| `BrokerDeps` | type | What `configureBrokers` takes: `credentials`, `secretStore` (tokens) and `cacheStore` (re-fetchable data). |
+| `BrokerDeps` | type | What `configureBrokers` takes: `credentials`, `secretStore` (tokens), `cacheStore` (re-fetchable data) and optional `tokenRevocation` (token revocation policy). |
 | `CredentialProvider` | type | Supplies each broker's credentials (`get` async, `has` sync); field names per broker are listed in `CREDENTIAL_FIELDS`. |
 | `AsyncKeyValueStore` | type | Async store for one secret value (access tokens); how it is stored or encrypted is up to you. |
 | `KeyValueStore` | type | Sync store for one re-fetchable cache value (e.g. market holidays); losing it is harmless. |
@@ -289,11 +319,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `CredentialFieldSpec` | type | One credential input field: `key`, `label`, whether it is `secret`, an optional placeholder and `kind: 'account'` marker. |
 | `withCache` | function | Advanced: caches a fetcher's result under a key for a TTL and shares in-flight calls; failures are not cached, keys start with `'<broker>:'`. |
 | `invalidateCacheByPrefix` | function | Advanced: drops cached responses whose keys start with a prefix; after credential changes use `invalidateBrokerTokens` instead. |
-| `invalidateBrokerTokens` | function | Await it after saving or deleting a broker's credentials: discards its tokens (memory and secret store) and its cached responses. |
-| `createEncryptedFileStore` | function | Creates an AES-256-GCM encrypted file store for `BrokerDeps.secretStore`; an undecryptable file reads as `null`, so the token is re-issued. |
-| `createPlainFileStore` | function | Creates unencrypted JSON file stores (`secretStore`, `cacheStore`) — for tests, development, or the cache store only. |
-| `EncryptedFileStoreOptions` | type | Options for `createEncryptedFileStore`: the token folder `dir` and the 32-byte `key`. |
-| `PlainFileStore` | type | Return type of `createPlainFileStore`: `secretStore` and `cacheStore` functions. |
+| `invalidateBrokerTokens` | function | Await it after saving or deleting a broker's credentials: discards its tokens (memory and secret store) and its cached responses. Also clears the revoked state (`BrokerTokenRevokedError`) — i.e. reconnects. |
 | `ApiBrokerId` | type | Broker id: `toss`, `kis`, `nh`, `kiwoom`, `ls`, `db` or `kb` (KB has sync functions only, no `BrokerAdapter`). |
 | `API_BROKER_IDS` | const | All `ApiBrokerId` values as a runtime list (including `'kb'`), e.g. for validating input. |
 | `DividendSyncKind` | type | Kind of a dividend candidate: `dividend`, `etfDistribution` or `taxRefund` (foreign tax refund). |
@@ -307,6 +333,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `isBrokerApiError` | function | Type guard for broker API errors (numeric `status`, string `body`); `FetchTimeoutError` matches too. |
 | `BrokerApiError` | type | Shared shape of broker API errors: HTTP `status` and the raw response `body`. |
 | `BrokerCredentialsMissingError` | class | Thrown when no credentials are stored for a broker; `broker`, `label` and `fields` let you build your own guidance. |
+| `BrokerTokenRevokedError` | class | Thrown under the `'throw'` token revocation policy when a token is rejected before its expiry (pushed out by a new issuance elsewhere). Cleared by `invalidateBrokerTokens(broker)`. |
 
 ### Toss Securities
 
@@ -434,6 +461,17 @@ Not yet verified with real keys.
 | `fetchKbTradeHistory` | function | Fetches buy/sell trades in a date range from one ledger page; throws `KbHasMorePagesError` if there is a next page. |
 | `fetchKbStockName` | function | Looks up a stock's Korean name by code; returns null on any failure instead of throwing. |
 | `KbHasMorePagesError` | class | Thrown by `fetchKbTradeHistory` when more pages exist; `from`/`to` give the range to split and retry. |
+
+### `/stores`
+
+Node-only (uses the file system) — don't import this subpath from phone or bundler targets.
+
+| Name | Kind | Description |
+|---|---|---|
+| `createEncryptedFileStore` | function | Creates an AES-256-GCM encrypted file store for `BrokerDeps.secretStore`; an undecryptable file reads as `null`, so the token is re-issued. |
+| `createPlainFileStore` | function | Creates unencrypted JSON file stores (`secretStore`, `cacheStore`) — for tests, development, or the cache store only. |
+| `EncryptedFileStoreOptions` | type | Options for `createEncryptedFileStore`: the token folder `dir` and the 32-byte `key`. |
+| `PlainFileStore` | type | Return type of `createPlainFileStore`: `secretStore` and `cacheStore` functions. |
 
 ### `/util`
 

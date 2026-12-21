@@ -7,7 +7,8 @@ import {
 } from '@mystock/backend/core';
 import type { SecureStoragePluginPlugin } from 'capacitor-secure-storage-plugin';
 
-// 증권사 자격증명 — 기기 보안 저장소(Android Keystore로 암호화하는 capacitor-secure-storage-plugin)에 `cred:<broker>` → 필드 JSON.
+// 증권사 자격증명 — 기기 보안 저장소(capacitor-secure-storage-plugin — 보통 Android Keystore 키로 암호화, ⚠ Keystore 초기화가 실패한 기기에선
+// 플러그인이 조용히 Base64 평문 SharedPreferences로 내려간다: JS에서 알 수 없다, 노트 "알려진 한계")에 `cred:<broker>` → 필드 JSON.
 // 코어의 CredentialsPort는 has/list가 동기라, 시작할 때 키 목록을 읽어 메모리에 둔다. 시작 때 저장소를 못 읽으면(기기 잠금 등)
 // "자격증명 없음"으로 시작한다 — 앱은 뜨고, 사용자가 키를 다시 넣으면 된다(로그엔 오류 종류만).
 // 저장·삭제 뒤 접속 토큰 무효화는 포트가 맡는다 — 데스크톱 credentials.ts·코어 createMemoryPlatform과 같은 규칙(invalidatesTokensOnSave).
@@ -23,7 +24,8 @@ export interface SecureStorage {
 }
 
 /**
- * 플러그인을 SecureStorage 모양으로. 플러그인의 get·remove는 없는 키를 "Item with given key does not exist"로 **거부**한다 —
+ * 플러그인을 SecureStorage 모양으로. ⚠ Android 플러그인의 set은 암호화·저장 오류를 삼키고 성공으로 답한다(PasswordStorageHelper_SDK18.setData)
+ * → 쓴 뒤 다시 읽어 같은지 확인하고, 다르면 던진다(값은 오류에 넣지 않는다). 플러그인의 get·remove는 없는 키를 "Item with given key does not exist"로 **거부**한다 —
  * 문구에 기대지 않고 키 목록으로 정말 없는지 확인한다(있는데 못 읽으면 그대로 던져서, 빈 값으로 보고 덮어쓰지 않게).
  */
 export function secureStorageFromPlugin(plugin: SecureStoragePluginPlugin): SecureStorage {
@@ -39,6 +41,13 @@ export function secureStorageFromPlugin(plugin: SecureStoragePluginPlugin): Secu
     },
     async set(key, value) {
       await plugin.set({ key, value });
+      let stored: string | null;
+      try {
+        stored = (await plugin.get({ key })).value;
+      } catch {
+        stored = null;
+      }
+      if (stored !== value) throw new Error('보안 저장소에 쓴 값을 다시 읽지 못했습니다.');
     },
     async remove(key) {
       try {
@@ -71,6 +80,9 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
   const brokers = new Set<Broker>();
   /** 풀어 둔 값 — KIS·KB는 요청마다 get을 부른다(보안 저장소 복호화를 매번 하지 않게). */
   const cache = new Map<Broker, Record<string, string>>();
+  /** set·clear마다 올린다 — 그 전에 시작한 get이 끝나며 옛 값을 캐시에 넣거나 목록에서 지우지 않게. */
+  const generation = new Map<Broker, number>();
+  const bump = (broker: Broker) => generation.set(broker, (generation.get(broker) ?? 0) + 1);
 
   try {
     for (const key of await storage.keys()) {
@@ -85,9 +97,11 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
     if (!brokers.has(broker)) return null;
     const cached = cache.get(broker);
     if (cached) return { ...cached };
+    const startedAt = generation.get(broker) ?? 0;
     const raw = await storage.get(PREFIX + broker);
+    const unchanged = (generation.get(broker) ?? 0) === startedAt;
     if (raw === null) {
-      brokers.delete(broker);
+      if (unchanged) brokers.delete(broker);
       return null;
     }
     let fields: Record<string, string>;
@@ -96,7 +110,7 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
     } catch {
       throw new Error(`[credentials] "${broker}" 자격증명 데이터가 손상되었습니다. 설정 화면에서 자격증명을 다시 입력해주세요.`);
     }
-    cache.set(broker, fields);
+    if (unchanged) cache.set(broker, fields);
     return { ...fields };
   }
 
@@ -124,6 +138,7 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
           '기기 보안 저장소에 API 키를 저장하지 못했습니다. 기기 잠금을 푼 상태에서 다시 시도해주세요.',
         );
       }
+      bump(broker);
       brokers.add(broker);
       cache.set(broker, { ...fields });
       if (invalidatesTokensOnSave(broker, changed)) invalidateTokensFor(broker);
@@ -131,6 +146,7 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
     },
     async clear(broker) {
       await storage.remove(PREFIX + broker);
+      bump(broker);
       brokers.delete(broker);
       cache.delete(broker);
       invalidateTokensFor(broker);

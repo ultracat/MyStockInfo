@@ -161,6 +161,81 @@ test('secureStorageFromPlugin: 플러그인이 없는 키를 거부해도 get은
   await assert.rejects(s.get('present'));
 });
 
+test('secureStorageFromPlugin: 플러그인이 쓰기를 조용히 버리면(오류를 삼키고 성공 응답) set이 던진다 — 자격증명 저장은 SecureStorageUnavailableError', async () => {
+  const plugin = {
+    async get(): Promise<{ value: string }> {
+      throw new Error('Item with given key does not exist');
+    },
+    async set() {
+      return { value: true }; // 저장하지 않고 성공이라고 답한다(Android SDK18 setData가 오류를 삼킬 때)
+    },
+    async remove() {
+      return { value: true };
+    },
+    async keys() {
+      return { value: [] as string[] };
+    },
+  } as unknown as SecureStoragePluginPlugin;
+  const s = secureStorageFromPlugin(plugin);
+  await assert.rejects(s.set('k', 'FAKE-VALUE'), (err: unknown) => err instanceof Error && !/FAKE/.test(err.message));
+  const creds = await createSecureCredentials(s);
+  const { lines } = await quietErrors(() =>
+    assert.rejects(creds.set('kis', KIS), (err: unknown) => err instanceof SecureStorageUnavailableError),
+  );
+  assert.equal(creds.has('kis'), false);
+  assert.doesNotMatch(lines.join('\n'), /FAKE/);
+});
+
+test('get이 보안 저장소를 읽는 동안 set이 끝나면, 늦게 끝난 get은 옛 값을 캐시에 넣지 않는다', async () => {
+  const { storage, items } = memoryStorage({ 'cred:kis': JSON.stringify(KIS) });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let holdNextGet = true;
+  const slow: SecureStorage = {
+    ...storage,
+    async get(key) {
+      const value = items.get(key) ?? null; // 읽기 시작 시점의 값
+      if (holdNextGet) {
+        holdNextGet = false;
+        await gate;
+      }
+      return value;
+    },
+  };
+  const creds = await createSecureCredentials(slow);
+  const pending = creds.get('kis');
+  const updated = { ...KIS, appSecret: 'FAKE-SECRET-2' };
+  await creds.set('kis', updated);
+  release();
+  assert.deepEqual(await pending, KIS); // 그 호출은 시작 때 값을 돌려준다
+  assert.deepEqual(await creds.get('kis'), updated); // 캐시는 새 값
+});
+
+test('get이 읽는 동안 clear 뒤 다시 set해도, 늦게 끝난 get이 목록에서 지우지 않는다', async () => {
+  const { storage, items } = memoryStorage({ 'cred:kis': JSON.stringify(KIS) });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let holdNextGet = true;
+  const slow: SecureStorage = {
+    ...storage,
+    async get(key) {
+      if (holdNextGet) {
+        holdNextGet = false;
+        items.delete(key); // 읽는 사이 지워진 것처럼 null을 돌려준다
+        await gate;
+        return null;
+      }
+      return items.get(key) ?? null;
+    },
+  };
+  const creds = await createSecureCredentials(slow);
+  const pending = creds.get('kis');
+  await creds.set('kis', KIS);
+  release();
+  assert.equal(await pending, null);
+  assert.equal(creds.has('kis'), true);
+});
+
 function memoryFiles(): FileBackend {
   const files = new Map<string, string>();
   return {

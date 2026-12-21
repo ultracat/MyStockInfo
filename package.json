@@ -26,7 +26,7 @@
     "build:frontend": "npm run build --workspace frontend",
     "build:electron": "npm run build --workspace electron",
     "build:mobile": "npm run build --workspace @mystock/mobile",
-    "build": "npm run build:backend && npm run build:frontend && npm run build:mobile && npm run build:electron",
+    "build": "npm run build:backend && npm run build:frontend && npm run build:electron",
     "test": "npm run test --workspace @mystock/backend && npm run test --workspace frontend && npm run test:electron && npm run test --workspace @mystock/mobile",
     "check:nh": "npm run build:backend && electron scripts/nh-live-check.cjs",
     "check:kiwoom": "npm run build:backend && electron scripts/kiwoom-live-check.cjs",

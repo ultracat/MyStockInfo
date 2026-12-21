@@ -3,7 +3,7 @@
 # - 웹 쪽 빌드·테스트(타입 검사·린트·tsx 테스트)는 ci.yml이 이미 돈다 — 여기는 네이티브 빌드가 깨지지 않는지만 본다.
 # - 서명·배포(Play 스토어)는 아직 없다. 디버그 APK는 올리지 않는다(실기기 점검은 로컬 받기 대신 나중에 따로 정한다).
 # - 경로 필터: 모바일 번들에 들어가는 소스 전부 — 화면(frontend/src), 코어와 그 import(backend/src), 증권사 패키지 소스(backend/brokers/src,
-#   `@ultracat/source` 조건으로 소스를 번들), 의존성(package-lock.json).
+#   `@ultracat/source` 조건으로 소스를 번들), 의존성(루트·워크스페이스 package.json, package-lock.json).
 # - 외부 액션은 ci.yml·release.yml과 같이 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다). 노트: mobile/notes/모바일-골격.md
 name: Mobile Android
 
@@ -16,6 +16,9 @@ on:
       - 'backend/src/**'
       - 'backend/brokers/src/**'
       - 'package.json'
+      - 'backend/package.json'
+      - 'backend/brokers/package.json'
+      - 'frontend/package.json'
       - 'package-lock.json'
       - '.nvmrc'
       - '.github/workflows/mobile-android.yml'
@@ -26,6 +29,9 @@ on:
       - 'backend/src/**'
       - 'backend/brokers/src/**'
       - 'package.json'
+      - 'backend/package.json'
+      - 'backend/brokers/package.json'
+      - 'frontend/package.json'
       - 'package-lock.json'
       - '.nvmrc'
       - '.github/workflows/mobile-android.yml'
@@ -43,6 +49,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # 저장소의 gradle-wrapper.jar가 Gradle 공식 배포본과 같은지(바꿔치기된 jar는 빌드 때 임의 코드를 돌린다).
+      # 내려받을 Gradle 배포본 자체는 gradle-wrapper.properties의 distributionSha256Sum으로 확인된다.
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

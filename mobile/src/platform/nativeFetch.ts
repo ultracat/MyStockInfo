@@ -8,8 +8,8 @@ import type { HttpOptions, HttpResponse } from '@capacitor/core';
 
 export const NATIVE_FETCH_TIMEOUT_MS = 15_000;
 
-/** 본문을 가질 수 없는 상태 코드 — new Response(body, { status })가 이 상태에 본문을 주면 던진다. */
-const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
+/** 본문을 가질 수 없는 상태 코드 — new Response(body, { status })가 이 상태에 본문을 주면 던진다(1xx는 아래에서 먼저 거른다). */
+const NULL_BODY_STATUS = new Set([204, 205, 304]);
 
 function abortError(): DOMException {
   return new DOMException('Aborted', 'AbortError');
@@ -24,7 +24,11 @@ function requestUrl(input: RequestInfo | URL): string {
 /** 라이브러리가 보내는 본문은 문자열(JSON)과 URLSearchParams(토큰 발급 폼)뿐이다 — 그 밖은 네이티브 층이 제대로 못 보내므로 던진다. */
 function requestBody(body: BodyInit | null | undefined, headers: Record<string, string>): string | undefined {
   if (body === null || body === undefined) return undefined;
-  if (typeof body === 'string') return body;
+  if (typeof body === 'string') {
+    // 브라우저 fetch와 같은 기본값 — 네이티브 층이 content-type 없는 본문을 다르게 다루지 않게.
+    headers['content-type'] ??= 'text/plain;charset=UTF-8';
+    return body;
+  }
   if (body instanceof URLSearchParams) {
     headers['content-type'] ??= 'application/x-www-form-urlencoded;charset=UTF-8';
     return body.toString();
@@ -83,6 +87,8 @@ export function createNativeFetch(
       responseType: 'text',
     });
     const res = signal ? await raceAbort(pending, signal) : await pending;
+    // Response가 만들 수 없는 상태(0·1xx·600 이상)는 브라우저 fetch처럼 네트워크 오류로 — RangeError 대신.
+    if (!Number.isInteger(res.status) || res.status < 200 || res.status > 599) throw new TypeError('network error');
     return new Response(NULL_BODY_STATUS.has(res.status) ? null : responseText(res.data), {
       status: res.status,
       headers: res.headers,

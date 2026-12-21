@@ -94,3 +94,16 @@ test('네이티브 층 오류(연결 실패 등)는 그대로 거부된다', asy
   const { request } = fakeRequest(() => Promise.reject(new Error('connect failed')));
   await assert.rejects(createNativeFetch(request)('https://broker.example/a', { signal: new AbortController().signal }), /connect failed/);
 });
+
+test('content-type 없는 문자열 본문은 브라우저 fetch처럼 text/plain;charset=UTF-8', async () => {
+  const { request, calls } = fakeRequest(() => ok(''));
+  await createNativeFetch(request)('https://broker.example/a', { method: 'POST', body: 'raw' });
+  assert.equal(calls[0].headers!['content-type'], 'text/plain;charset=UTF-8');
+});
+
+test('Response로 만들 수 없는 상태(0·1xx·600 이상)는 TypeError(network error)', async () => {
+  for (const status of [0, 101, 103, 600]) {
+    const { request } = fakeRequest(() => Promise.resolve({ status, headers: {}, data: '', url: '' }));
+    await assert.rejects(createNativeFetch(request)('https://broker.example/a'), (err: unknown) => err instanceof TypeError && err.message === 'network error');
+  }
+});

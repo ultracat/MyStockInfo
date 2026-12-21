@@ -60,7 +60,10 @@ export async function boot(): Promise<void> {
   setTransport(createInAppTransport(phase1Routes));
 
   // 백그라운드로 가면 대기 중인 파일 쓰기를 끝낸다 — 그 뒤 시스템이 앱을 끝내도 마지막 값이 남게. 실패는 fileStore가 기록한다.
-  void CapacitorApp.addListener('pause', () => {
+  // 등록 실패는 오류 종류만 남긴다(앱은 그대로 — 쓰기는 다음 쓰기 때 flush된다).
+  CapacitorApp.addListener('pause', () => {
     void stores.flush();
+  }).catch((err: unknown) => {
+    console.error('[mobile] pause 리스너 등록 실패:', err instanceof Error ? err.name : typeof err);
   });
 }

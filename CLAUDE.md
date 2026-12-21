@@ -53,7 +53,7 @@ npm run dev              # runs frontend (Vite) + electron together
   whenever `tsc -w` reports 0 errors; with errors it keeps the current app. Each relaunch gets a fresh Toss token). `frontend/src/**` uses Vite HMR.
   Using the backend outside dev (live-server checks `check:*` etc.) still needs `npm run build:backend`.
 - The backend listens on `127.0.0.1` only; ports aren't fixed — [electron/CLAUDE.md](electron/CLAUDE.md) "Ports are not fixed".
-- Verify the full build with `npm run build` (backend → frontend → electron).
+- Verify the full build with `npm run build` (backend → frontend → electron; the mobile web bundle is separate: `npm run build:mobile`).
 - `npm test` (backend + frontend pure functions + Electron log redaction), `npm run lint` (ESLint — not style; only missing `await`·Promise conditions·React hook
   rules·banning `toISOString().slice` in the frontend, `eslint.config.mjs`), `npm run typecheck:test` (type-checks tests too — `tsx --test` doesn't check types).
   **On every push·PR, `.github/workflows/ci.yml` runs build → lint → typecheck:test → test → `npm audit --omit=dev`** (+ full-history gitleaks).

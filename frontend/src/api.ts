@@ -41,10 +41,16 @@ import type {
 // 포트는 4317이 기본이지만 다른 프로그램이 쓰고 있으면 메인이 빈 포트로 옮기므로
 // 여기 하드코딩하지 않는다(해시에 없으면 — 브라우저로 직접 연 dev 화면 등 — 4317).
 // 모듈을 불러올 때가 아니라 처음 요청할 때 읽는다 — 모바일 앱은 window.location.hash가 없는 전송으로 바꿔 끼운다.
+// 토큰이 든 해시를 처음 읽으면 그 값을 기억한다 — 화면 코드가 나중에 해시를 바꿔도(앵커 등) 연결 정보는 그대로.
+let connection: { baseUrl: string; token: string } | null = null;
 function httpConnection() {
+  if (connection) return connection;
   const params = new URLSearchParams(window.location.hash.slice(1));
   const port = Number(params.get('port')) || 4317;
-  return { baseUrl: `http://127.0.0.1:${port}/api`, token: params.get('token') ?? '' };
+  const token = params.get('token') ?? '';
+  const read = { baseUrl: `http://127.0.0.1:${port}/api`, token };
+  if (token) connection = read;
+  return read;
 }
 
 // 요청을 실제로 보내는 부분만 바꿔 끼울 수 있는 이음매. 모바일 앱은 앱 안 코어를 직접 부르는 전송을 꽂는다.

@@ -1,0 +1,103 @@
+import { BROKER_LABELS } from '@frontend/brokers';
+import { dividendMonthlyRows, yearDividendTotal, type RateFor } from '@frontend/calc/overview';
+import { excludeReceived, monthlySummaryRows, sortUpcoming } from '@frontend/calc/dividends';
+import { formatKrwValue, formatMoneyIn, usdFmt } from '@frontend/format';
+import type { DividendRecord, UpcomingDividend } from '@frontend/types';
+import { DIVIDENDS_EMPTY_TEXT, UNCONVERTED_DIVIDEND_TEXT } from './overview';
+
+// 모바일 배당 화면 계산 — 받은 배당(로컬 배당 기록, Sheets로 받기 전엔 보통 비어 있음)과 다가오는 배당(한국투자증권 키로 만든 일정).
+// 달러 배당은 데스크톱처럼 지급월 평균 환율(없으면 오늘 환율)로 바꾸는 `rateFor`를 받는다. 환율이 없으면 합치지 않고 따로 알린다.
+
+/** 받은 배당 기록이 비었을 때 — 대시보드 "올해 배당" 타일과 같은 문구(한 곳에서만 정의). */
+export const recordsEmptyText = DIVIDENDS_EMPTY_TEXT;
+
+/** 연도 선택지 — 기록이 있는 해 + 올해(`today`는 YYYY-MM-DD), 최근 순. 기록이 없으면 올해만. */
+export function yearOptions(records: Pick<DividendRecord, 'paidDate'>[], today: string): number[] {
+  const years = new Set<number>([Number(today.slice(0, 4))]);
+  for (const r of records) {
+    if (/^\d{4}/.test(r.paidDate)) years.add(Number(r.paidDate.slice(0, 4)));
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
+/**
+ * 그 해 달마다 받은 배당 합계(1월부터, 기록이 있는 달만) — 원화 + 달러 × 그 달 환율. 그 달 환율이 없으면 달러를 합치지 않고
+ * "원화 + $x (환율 미적용)"으로 따로 보인다(frontend 환율 규칙 — 조용히 줄어든 합계를 보이지 않게).
+ */
+export function monthTotals(records: DividendRecord[], year: number, rateFor: RateFor): Array<{ month: number; text: string }> {
+  const prefix = `${year}-`;
+  return monthlySummaryRows(records.filter((r) => r.paidDate.startsWith(prefix))).map((row) => {
+    const rate = rateFor(row.month);
+    const month = Number(row.month.slice(5, 7));
+    if (row.totalUsd === 0 || rate) return { month, text: formatKrwValue(row.totalKrw + (rate ? row.totalUsd * rate : 0)) };
+    const usd = `${usdFmt.format(row.totalUsd)} (환율 미적용)`;
+    return { month, text: row.totalKrw !== 0 ? `${formatKrwValue(row.totalKrw)} + ${usd}` : usd };
+  });
+}
+
+/** 그 해 합계 — 대시보드 "올해 배당"과 같은 식(`yearDividendTotal`). 환율이 없어 빠진 달러가 있으면 대시보드와 같은 안내. */
+export function yearTotal(records: DividendRecord[], year: number, rateFor: RateFor): { text: string; note: string | null } {
+  const total = yearDividendTotal(dividendMonthlyRows(records, year), rateFor);
+  return { text: formatKrwValue(total.totalKrw), note: total.hasUnconvertedUsd ? UNCONVERTED_DIVIDEND_TEXT : null };
+}
+
+export interface RecordRow {
+  key: string;
+  dateText: string;
+  name: string;
+  brokerText: string;
+  amountText: string;
+}
+
+/** 받은 배당 목록 — 그 해 기록만, 최근 지급일 순. 금액은 기록 통화 그대로(세후 실수령액). */
+export function recordRows(records: DividendRecord[], year: number): RecordRow[] {
+  const prefix = `${year}-`;
+  return records
+    .filter((r) => r.paidDate.startsWith(prefix))
+    .sort((a, b) => b.paidDate.localeCompare(a.paidDate))
+    .map((r) => ({
+      key: r.id,
+      dateText: r.paidDate,
+      name: r.name,
+      brokerText: BROKER_LABELS[r.broker],
+      amountText: formatMoneyIn(r.amount, r.currency),
+    }));
+}
+
+/**
+ * 다가오는 배당 중 화면에 보일 것 — 데스크톱 배당 화면의 목록과 같은 규칙: 이미 받은 것(`excludeReceived`)은 빼고, 확정은 모두,
+ * 예상·추정은 이번 달(`today`의 달) 지급분까지(지급일이 없으면 기준일로 본다).
+ */
+export function visibleUpcoming(items: UpcomingDividend[], received: DividendRecord[], today: string): UpcomingDividend[] {
+  const thisMonth = today.slice(0, 7);
+  return excludeReceived(items, received).filter(
+    (i) => i.status === 'confirmed' || (i.payDate ?? i.recordDate ?? '').slice(0, 7) <= thisMonth,
+  );
+}
+
+export interface UpcomingCard {
+  key: string;
+  dateText: string;
+  name: string;
+  brokerText: string;
+  statusText: '확정' | '예상' | '추정';
+  amountText: string;
+}
+
+const STATUS_TEXT: Record<UpcomingDividend['status'], UpcomingCard['statusText']> = {
+  confirmed: '확정',
+  estimated: '예상',
+  projected: '추정',
+};
+
+/** 다가오는 배당 카드 — 데스크톱 목록 순서(`sortUpcoming`: 지급일 → 계좌 → 종목명, 미정은 맨 뒤). 금액은 세전, 통화 그대로(원화는 원 단위). */
+export function upcomingCards(items: UpcomingDividend[]): UpcomingCard[] {
+  return sortUpcoming(items).map((i, idx) => ({
+    key: `${i.broker}:${i.accountId}:${i.symbol}:${i.recordDate ?? ''}:${idx}`,
+    dateText: i.payDate ?? (i.recordDate ? `미정 (기준 ${i.recordDate})` : '미정'),
+    name: i.name,
+    brokerText: BROKER_LABELS[i.broker],
+    statusText: STATUS_TEXT[i.status],
+    amountText: `세전 ${i.currency === 'USD' ? usdFmt.format(i.grossAmount) : formatKrwValue(i.grossAmount)}`,
+  }));
+}

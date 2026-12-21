@@ -35,7 +35,7 @@ export interface SummaryTile {
 }
 
 /**
- * 배당 기록이 하나도 없을 때(모바일은 Sheets로 PC 기록을 받기 전엔 보통 비어 있다) — 배당 화면(Task 5 `recordsEmptyText`)과 같은 문구.
+ * 배당 기록이 하나도 없을 때(모바일은 Sheets로 PC 기록을 받기 전엔 보통 비어 있다) — 배당 화면(`view/dividends.ts` `recordsEmptyText`)과 같은 문구.
  * "0원"으로 보이면 받은 배당이 없는 것처럼 읽히므로 값 대신 "-"와 이 문구를 보인다.
  */
 export const DIVIDENDS_EMPTY_TEXT = 'PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.';

@@ -2,14 +2,15 @@
 
 Capacitor 9 Android app (`io.github.ultracat.mystock`, "MyStock"). A Vite + React web bundle that runs **inside the WebView with no server**:
 screens come from `frontend/src` (alias `@frontend`), and the backend core (`@mystock/backend/core`, built from source via the `@ultracat/source`
-condition) is bundled in and called directly through an in-app transport. Step 6 is the skeleton only — real screens come in step 7.
+condition) is bundled in and called directly through an in-app transport. Step 6 built the skeleton; step 7 added the four read-only screens
+(Settings, Overview, Holdings, Dividends) and the bottom tab bar.
 
 **Details and history live in `notes/` (written in Korean) — read the note for the topic you're changing first.** This file holds only a map and
 pitfalls that span tasks; write new details and measurements in the note.
 
 | Topic | Doc | When to read |
 |---|---|---|
-| Skeleton: structure, boot order, storage, native HTTP, CI, real-device checklist | [Mobile skeleton](notes/모바일-골격.md) | Touching anything under `mobile/`, the Android project, `mobile-android.yml`, or adding a Capacitor plugin |
+| Skeleton: structure, boot order, storage, native HTTP, CI, real-device checklist; step 7 shell and screens (routes checked, empty states) | [Mobile skeleton](notes/모바일-골격.md) | Touching anything under `mobile/`, the Android project, `mobile-android.yml`, or adding a Capacitor plugin |
 
 ## Map
 
@@ -29,6 +30,8 @@ pitfalls that span tasks; write new details and measurements in the note.
   bottom tab bar; Capacitor `resume` = desktop window focus (`reconnectRevoked`), `backButton` via `view/shell.ts` `backAction`. `src/mobile.css` holds the desktop color variables (same names·values — keep in sync).
 - `src/pages/*.tsx` — screens (narrow layouts; reuse desktop hooks/calc/small parts via `@frontend`, never desktop page files). Screen math lives in
   `src/view/*.ts` pure functions (tested). `__MOBILE_VERSION__` (from `package.json`, Vite `define`, `src/globals.d.ts`) is build-only — keep it out of `view/`.
+- `src/pages/Dividends.tsx` — read-only: received dividends (local records, empty until Sheets import) + desktop `useUpcomingDividends`; no sync/edit/import.
+  The "add keys in Settings" empty state shows only when there are no keys **and** no records (records must stay visible without keys).
 - `test/*.test.ts` — `tsx --test` with fakes for the plugins (run by root `npm test`; types by root `npm run typecheck:test`).
 
 ## Pitfalls

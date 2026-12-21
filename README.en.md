@@ -32,6 +32,8 @@ spread across several brokerages on one screen. There is no server — all data 
 - **User manual**: [`doc/user-manual.en.md`](doc/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
 - **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.7.0). Your data and API keys stay when you install a new version over the old one
   (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).
+- **Mobile app (Android, preview)**: an app for entering brokerage keys on your phone and viewing the dashboard, holdings and dividends is in the works (how to install it is coming soon).
+  For what works and what doesn't yet, see ["Mobile app" in the manual](doc/user-manual.en.md#16-mobile-app-android-preview).
 - ⚠ The installers are **not signed with OS code-signing certificates**, so macOS and Windows block them on first launch.
   For how to allow them on each OS (from macOS 15, right-click → Open no longer works), see
   ["Appendix. Running an unsigned app for the first time" in the manual](doc/user-manual.en.md#appendix-running-an-unsigned-app-for-the-first-time).

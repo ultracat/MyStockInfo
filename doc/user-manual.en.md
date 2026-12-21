@@ -29,6 +29,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 13. [Stock Links](#13-stock-links)
 14. [Data Backup, Restore, and Google Sheets](#14-data-backup-restore-and-google-sheets)
 15. [Convenience Features and Troubleshooting](#15-convenience-features-and-troubleshooting)
+16. [Mobile App (Android, Preview)](#16-mobile-app-android-preview)
 - [Appendix. Getting API Keys](#appendix-getting-api-keys)
   - [Brokerage API keys](#brokerage-api-keys)
   - [Setting up a Google API key (OAuth client)](#setting-up-a-google-api-key-oauth-client) — for the Google Sheets integration
@@ -824,6 +825,36 @@ In **About** at the very bottom of the sidebar, you can see the app version, Ele
 - **Open log folder** ("로그 폴더 열기"): opens the folder with the app's log file (`main.log`). When you contact us about a problem, please attach this file.
   Long numbers such as account numbers, amounts and dates, email addresses, values that look like tokens, and your computer account name are masked in the log.
   Location: macOS `~/Library/Logs/@mystock/electron`, Windows `%APPDATA%\@mystock\electron\logs`, Linux `~/.config/@mystock/electron/logs`.
+
+---
+
+## 16. Mobile App (Android, Preview)
+
+We're building an app for viewing MyStock on Android phones. It is a **preview** for now: it has only some of the PC app's screens and hasn't yet
+been checked enough on real phones. **How to install it is coming soon** — this section will say how once the installer is out.
+
+Like the PC app, the phone app works without a server. Your API keys and data are stored only on that phone, and they aren't copied elsewhere by
+cloud backup or device transfer.
+
+**What works now**
+
+- **Settings** ("설정") — add and remove brokerage API keys. The phone app doesn't share keys with the PC app, so you enter them on the phone separately.
+- **Dashboard** ("대시보드") — total assets, unrealized P&L, dividends this year, weight by brokerage, net worth over time.
+- **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L.
+- **Dividends** ("배당") — dividends received by year (monthly totals and records), and upcoming dividends (with a Korea Investment & Securities key).
+- If you have no keys at all, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
+
+**Using the same key as your PC** — Toss Securities connects in only one place per key. If you put the same Toss Securities key on both the phone and
+the PC, **only the device that connected last** can query, and the other shows the "In use on another device" banner ([explained above](#when-in-use-on-another-device-appears-toss-securities)).
+On the phone, tap **Reconnect** ("다시 연결") in the banner or open the app again (bring it to the front) to reconnect — this time the PC is cut off.
+
+**What doesn't work yet**
+
+- **Getting your PC's data** — data from the PC app, such as dividend records and net worth history, doesn't come to the phone yet. A coming update
+  will let the phone fetch what the PC exported to Google Sheets. Until then, received dividends on the Dividends screen are empty and it says
+  "Dividends exported from your PC to Google Sheets will be visible in the next update." ("PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.").
+- **Automatic dividend sync** — the phone doesn't fetch dividend records from brokerages.
+- **Editing** — entering dividends or trades, CSV import, account aliases and other edits are done in the PC app. The other screens (trade history, analysis, watchlist, etc.) aren't there yet either.
 
 ---
 

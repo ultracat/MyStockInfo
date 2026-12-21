@@ -1,14 +1,11 @@
 import { Router } from 'express';
-import { deleteAccountLabel, listAccountLabels, upsertAccountLabel } from '../db/accountLabels';
+import { deleteAccountLabel, upsertAccountLabel } from '../db/accountLabels';
 import { BROKER_IDS } from '../knownBrokers';
 import type { BrokerId } from '../brokerIds';
 
 export const accountLabelsRouter = Router();
 
-accountLabelsRouter.get('/', (req, res) => {
-  const broker = typeof req.query.broker === 'string' ? (req.query.broker as BrokerId) : undefined;
-  res.json(listAccountLabels(broker));
-});
+// GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
 accountLabelsRouter.put('/:broker/:accountId', (req, res) => {
   const { broker, accountId } = req.params;

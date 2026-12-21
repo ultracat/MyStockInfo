@@ -12,7 +12,7 @@ export function BrokerStatusCard({
   status: CredentialStatus | null;
   fieldSpecs: Record<BrokerId, CredentialFieldSpec[]> | null;
   /** KIS의 계좌번호/상품코드, KB의 계좌번호처럼 자격증명 중 비밀이 아닌(secret:false) 값 — appSecret 등은 서버가
-   *  애초에 응답에 안 담는다(routes/settings.ts의 credential-info). */
+   *  애초에 응답에 안 담는다(backend core/routes/marketSettings.ts의 credential-info). */
   credentialInfo: Partial<Record<BrokerId, Record<string, string>>>;
   apiAccounts: Partial<Record<BrokerId, BrokerAccount[]>>;
   onClear: (b: BrokerId) => void;

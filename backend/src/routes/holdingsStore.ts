@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import {
-  listHoldings,
   replaceAllHoldings,
   replaceHoldingsFromImport,
   type UpsertHoldingInput,
@@ -14,11 +13,7 @@ import type { BrokerId } from '../brokerIds';
 
 export const holdingsStoreRouter = Router();
 
-holdingsStoreRouter.get('/', (req, res) => {
-  const broker = typeof req.query.broker === 'string' ? (req.query.broker as BrokerId) : undefined;
-  const accountId = typeof req.query.accountId === 'string' ? req.query.accountId : undefined;
-  res.json(listHoldings({ broker, accountId }));
-});
+// GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
 interface ImportRowShape {
   broker: BrokerId;

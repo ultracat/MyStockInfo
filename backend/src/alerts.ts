@@ -15,7 +15,7 @@ import { getPlanner } from './db/planner';
 import { listHoldings } from './db/holdingsStore';
 import { resolveStockPrices } from './stockNameResolver';
 import { getActiveWarningsDetailed } from './marketInsights';
-import { isTossConfigured, type ApiBrokerId } from '@ultracat/korea-broker-api';
+import { isTossConfigured } from '@ultracat/korea-broker-api';
 import { addDays, kstHour, kstMinuteOfDay, kstToday, kstWeekday } from '@ultracat/korea-broker-api/util';
 import { onDividendsAdded, syncAllDividends } from './dividendSyncAll';
 import { listDividends, type DividendRecord } from './db/dividends';
@@ -24,7 +24,6 @@ import { listTrades } from './db/tradesStore';
 import { resolveUsdKrwRate } from './exchangeRateResolver';
 import { getUpcomingDividends } from './upcomingDividends';
 import type { SavingsPlan } from './db/planner';
-import { brokerRevokedMessage, markBrokerRevokedNotified } from './brokerRevokedNotice';
 
 interface AlertState {
   /** `${symbol}:above|below` → 마지막으로 알린 날(KST). */
@@ -88,17 +87,15 @@ export function setNotifier(fn: Notify): void {
   notifyImpl = fn;
 }
 
+/** 지금 알림 출구로 그대로 보낸다(가리기 없음) — 데스크톱 Platform의 `notify`(desktopPlatform.ts). 테스트가 setNotifier로 바꾼 것도 따른다. */
+export function sendNotification(title: string, body: string): void {
+  notifyImpl(title, body);
+}
+
 /** 모든 알림의 출구 — "알림에 종목·금액 숨기기"(planner.alerts.hideDetails)면 종류만 보여 준다(잠금 화면·화면 공유에 보유가 드러나지 않게). */
 function notify(title: string, body: string): void {
   if (getPlanner().alerts.hideDetails) notifyImpl(categoryOf(title).replace(/ \d+건$/, ''), 'MyStock에서 확인하세요.');
   else notifyImpl(title, body);
-}
-
-/** 증권사 연결이 다른 기기에 밀려 끊겼음을 OS 알림으로 — 다시 연결(또는 키 저장·삭제) 전까지 증권사마다 한 번(brokerRevokedNotice.ts).
- *  종목·금액이 없는 문구라 "알림에 종목·금액 숨기기"와 관계없이 그대로 보인다(어느 증권사를 다시 연결해야 하는지 알아야 한다). */
-export function notifyBrokerRevoked(broker: ApiBrokerId, label: string): void {
-  if (!markBrokerRevokedNotified(broker)) return;
-  notifyImpl(`연결 끊김 — ${label}`, brokerRevokedMessage(label));
 }
 
 const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;

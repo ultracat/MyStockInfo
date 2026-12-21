@@ -1,28 +1,13 @@
 import { Router } from 'express';
-import { clearCredential, credentialsResetNotice, getCredentialFields, hasCredential, listInsecureBrokers, setCredentialFields } from '../credentials';
-import { getSecureStorageState, SECURE_STORAGE_UNAVAILABLE_MESSAGE, SecureStorageUnavailableError } from '../secureStorage';
+import { credentialsResetNotice, listInsecureBrokers } from '../credentials';
+import { SECURE_STORAGE_UNAVAILABLE_MESSAGE, getSecureStorageState, SecureStorageUnavailableError } from '../secureStorage';
 import { hasInsecureTokens } from '../google/store';
-import { getSettings, setUsdKrwRate } from '../db/settings';
-import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, type CredentialFieldSpec } from '@ultracat/korea-broker-api';
-import { BROKER_IDS } from '../knownBrokers';
-import type { BrokerId } from '../brokerIds';
-
 import { clearEximbankAuthKey, hasEximbankAuthKey, setEximbankAuthKey } from '../fx/eximbankKey';
 import { checkEximbankAuthKey } from '../fx/eximbankClient';
 
-// 삼성·미래에셋은 API 연동이 없어(CSV 전용) 자격증명 필드가 없다 — 증권사 모듈은 API 증권사만 알아서 앱이 빈 목록을 채운다(응답 키는 그대로).
-const CREDENTIAL_FIELDS: Record<BrokerId, CredentialFieldSpec[]> = { ...API_CREDENTIAL_FIELDS, samsung: [], mirae: [] };
-
-function isBrokerId(value: string): value is BrokerId {
-  return (BROKER_IDS as string[]).includes(value);
-}
+// 1단계(환율 설정·자격증명 상태/정보/필드·저장·삭제)는 코어로 옮겼다 — core/routes/marketSettings.ts. 여기는 보안 저장 상태·수출입은행 키만.
 
 export const settingsRouter = Router();
-
-settingsRouter.get('/credentials', (_req, res) => {
-  const status = Object.fromEntries(BROKER_IDS.map((b) => [b, hasCredential(b)]));
-  res.json(status);
-});
 
 // 설정 화면 경고 배너용 — 키링 없는 Linux 등에서는 자격증명/Google 연결 저장을
 // 거부하므로(secureStorage.ts) 화면이 먼저 이유와 해결 방법을 보여준다.
@@ -86,83 +71,4 @@ settingsRouter.post('/eximbank-key', async (req, res, next) => {
 settingsRouter.delete('/eximbank-key', (_req, res) => {
   clearEximbankAuthKey();
   res.json({ configured: false });
-});
-
-settingsRouter.get('/credential-fields', (_req, res) => {
-  res.json(CREDENTIAL_FIELDS);
-});
-
-// "증권사 연동 상태" 표에 계좌번호 같은 계좌 정보를 보여주기 위한 엔드포인트 —
-// `secret: true`인 필드(appSecret 등)뿐 아니라 `kind !== 'account'`인 필드
-// (appKey, Client ID 등 — 비밀은 아니지만 계좌 정보도 아님)도 뺀다. 그래서
-// KIS의 계좌번호/상품코드, KB의 계좌번호처럼 "API 연동에 계좌 정보를 같이
-// 입력해야 하는" 브로커에서만, 그 계좌 정보만 채워지고 나머지는 빈 객체.
-settingsRouter.get('/credential-info', async (_req, res) => {
-  const info: Partial<Record<BrokerId, Record<string, string>>> = {};
-  for (const broker of BROKER_IDS) {
-    if (!hasCredential(broker)) continue;
-    const spec = CREDENTIAL_FIELDS[broker].filter((f) => f.kind === 'account');
-    if (spec.length === 0) continue;
-    // 한 브로커를 못 풀어도(손상·다른 PC) 나머지는 보여 준다.
-    const stored = await getCredentialFields(broker).catch(() => null);
-    if (!stored) continue;
-    const nonSecret: Record<string, string> = {};
-    for (const f of spec) {
-      if (typeof stored[f.key] === 'string' && stored[f.key]) nonSecret[f.key] = stored[f.key];
-    }
-    if (Object.keys(nonSecret).length > 0) info[broker] = nonSecret;
-  }
-  res.json(info);
-});
-
-settingsRouter.post('/credentials/:broker', async (req, res, next) => {
-  const { broker } = req.params;
-  if (!isBrokerId(broker)) {
-    return res.status(400).json({ error: `지원하지 않는 증권사입니다: ${broker}` });
-  }
-
-  const spec = CREDENTIAL_FIELDS[broker];
-  if (spec.length === 0) {
-    return res.status(400).json({ error: `${broker}는 아직 지원되지 않습니다.` });
-  }
-
-  const fields = req.body?.fields ?? {};
-  const missing = spec.filter((f) => typeof fields[f.key] !== 'string' || !fields[f.key]);
-  if (missing.length > 0) {
-    return res.status(400).json({
-      error: `다음 항목이 필요합니다: ${missing.map((f) => f.label).join(', ')}`,
-    });
-  }
-
-  const trimmed = Object.fromEntries(spec.map((f) => [f.key, String(fields[f.key]).trim()]));
-  try {
-    await setCredentialFields(broker, trimmed);
-  } catch (err) {
-    if (err instanceof SecureStorageUnavailableError) return res.status(409).json({ error: err.message });
-    return next(err);
-  }
-  res.status(204).end();
-});
-
-settingsRouter.delete('/credentials/:broker', (req, res) => {
-  const { broker } = req.params;
-  if (!isBrokerId(broker)) {
-    return res.status(400).json({ error: `지원하지 않는 증권사입니다: ${broker}` });
-  }
-  clearCredential(broker);
-  res.status(204).end();
-});
-
-settingsRouter.get('/fx-rate', (_req, res) => {
-  // 필요한 값만 골라 준다 — settings.json 전체를 그대로 돌려주면, 예전 버전이 평문으로 남긴 필드(eximbankAuthKey 등,
-  // fx/eximbankKey.ts가 옮기기 전)까지 화면으로 나간다(2026-11-16 보안 점검).
-  res.json({ usdKrwRate: getSettings().usdKrwRate ?? null });
-});
-
-settingsRouter.post('/fx-rate', (req, res) => {
-  const { usdKrwRate } = req.body ?? {};
-  if (usdKrwRate !== null && (typeof usdKrwRate !== 'number' || usdKrwRate <= 0)) {
-    return res.status(400).json({ error: 'usdKrwRate는 양수 또는 null이어야 합니다.' });
-  }
-  res.json({ usdKrwRate: setUsdKrwRate(usdKrwRate).usdKrwRate ?? null });
 });

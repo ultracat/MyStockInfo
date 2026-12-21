@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
 
 /** ISA/연금저축/IRP처럼 매매차익에 일반 해외주식 양도소득세(22%)가 아니라
@@ -24,7 +23,7 @@ export interface AccountTaxTypeEntry {
 }
 
 function store() {
-  return new JsonStore<AccountTaxTypeEntry[]>('account-tax-types.json', getDataDir(), []);
+  return appStore<AccountTaxTypeEntry[]>('account-tax-types.json', []);
 }
 
 export function listAccountTaxTypes(): AccountTaxTypeEntry[] {

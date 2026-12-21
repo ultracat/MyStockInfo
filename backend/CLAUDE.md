@@ -18,7 +18,7 @@ This file holds only the map and pitfalls that span multiple tasks. `notes/X.md`
 | Kiwoom·NH·LS·DB Securities (app side) | [Kiwoom, NH, LS, DB](notes/키움-NH-LS-DB.md) | The matching `routes/*Reports.ts`, how far paper-trading accounts are exposed in the app |
 | Local stores·write-through·CSV import | [Local stores, CSV](notes/로컬저장소-CSV.md) | `db/holdingsStore.ts`·`db/tradesStore.ts`, `routes/holdings*.ts`·`trades*.ts`, imports, row ownership (`rowOwnership.ts`) |
 | Dividend records·sync·upcoming dividends·KIS official realized P&L | [Dividends](notes/배당.md) | `db/dividends.ts`, `dividendSync/`, `upcomingDividends.ts`, `routes/kisReports.ts`, market holiday calendars |
-| Toss invested principal·market info·asset snapshots·monthly closes | [Market info, extras](notes/시장정보-부가기능.md) | `cashFlows/toss.ts`, `marketInsights.ts`·`routes/marketInfo.ts` (incl. sectors), `portfolioSnapshots`, `fetchTossMonthlyClosePrices`·`monthlyCloseCache.ts` |
+| Toss invested principal·market info·asset snapshots·monthly closes | [Market info, extras](notes/시장정보-부가기능.md) | `cashFlows/toss.ts`, `marketInsights.ts`·`routes/marketInfo.ts` (incl. sectors; phase-1 paths in `core/routes/marketSettings.ts`), `portfolioSnapshots`, `fetchTossMonthlyClosePrices`·`monthlyCloseCache.ts` |
 | Account aliases·tax types | [Account aliases, tax types](notes/계좌-별칭-세금유형.md) | `db/accountLabels.ts`·`db/accountTaxTypes.ts`, display account numbers |
 | Stock links·watchlist·automatic stock-name lookup | [Stocks, watchlist, names](notes/종목-관심종목-종목명.md) | `db/stockLinks.ts`·`db/watchlist.ts`·`db/stockNames.ts`·`stockNameResolver.ts`·`routes/stockInfo.ts`, daily candles·change rates |
 | Exchange rates (Toss·Korea Eximbank·monthly average) | [Exchange rates](notes/환율.md) | `exchangeRateResolver.ts`, `fx/*` (auth key·cache·monthly average) |
@@ -26,6 +26,7 @@ This file holds only the map and pitfalls that span multiple tasks. `notes/X.md`
 | Backup/restore·automatic local backup | [Backup](notes/백업.md) | `backup.ts`·`backupCrypto.ts`·`autoBackup.ts`·`routes/backup.ts`, when adding a new data file or secret file |
 | Plans·alerts·report PDF·new-version notice·app info | [Plans, alerts, app info](notes/계획-알림-앱정보.md) | `db/planner.ts`·`alerts.ts`·`dividendSyncAll.ts`·`routes/report.ts`·`updateCheck.ts`·`routes/about.ts`·`generate-app-info.cjs` |
 | Verification·spec watch·automated tests (app side) | [Verification, spec watch, tests](notes/검증-명세감시-테스트.md) | MyStock's `check:*` wrappers (app-only checks), `test/`, CI |
+| Backend core split (mobile) | [Core split](notes/코어-분리.md) | `src/core/**` (routes·Platform·memory Platform·`index.ts` entry), moving a route into the core, `test/coreNeutral.test.ts` failures |
 
 ## File map
 
@@ -47,7 +48,11 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/brokerSetup.ts` — `ensureBrokersConfigured()`: injects credentials·token store (`SecretJsonStore`)·cache into the package (`configureBrokers`). Safe to call repeatedly;
   stores are created fresh on each call so `getDataDir()` is called late. Called from ① the top of `createApp()` ② `credentials.ts` (before token invalidation)
   ③ `scripts/lib/live-check.cjs` ④ `test/setup.ts`. **Any new entry point that uses broker functions must call it first** (otherwise `BrokersNotConfiguredError`).
-- `src/brokerIds.ts` — the app's `BrokerId = ApiBrokerId | 'samsung' | 'mirae'` (+`isApiBrokerId`·`getBrokerAdapter`·`invalidateTokensFor`). The package only knows API brokerages (`ApiBrokerId`).
+- `src/core/platform.ts` — `Platform` injection point (stores·stock-name cache·credentials·secrets·notify); db modules use only `appStore(...)`. `src/desktopPlatform.ts` — `ensureDesktopPlatform()`
+  (JsonStore·SQLite·keychain·OS notify + desktop-only side effects: trades id migration, legacy monthly-close file removal), called from the same ①③④ entry points (otherwise `PlatformNotConfiguredError`).
+  Core-side code reads credentials·the Eximbank key only via `platform().credentials`/`.secrets` (incl. `brokerSetup`'s supply to the package); `credentials.ts` keeps the side effects (token invalidation etc.).
+- `src/core/index.ts` — core entry (`phase1Routes`, Platform, `matchRoute`·`parseQuery`, `createMemoryPlatform`; `@mystock/backend/core`) bundled by the mobile app. **Files reachable from it must not import `node:*`·`electron`·`express`·`cors`·`adm-zip` or use `Buffer`·`process`·`__dirname` — `test/coreNeutral.test.ts`** ([Core split](notes/코어-분리.md)).
+- `src/brokerIds.ts` — the app's `BrokerId = ApiBrokerId | 'samsung' | 'mirae'` (+`isApiBrokerId`·`getBrokerAdapter`·`invalidateTokensFor`·`invalidatesTokensOnSave` — the save-time invalidation rule shared by desktop `credentials.ts` and the mobile CredentialsPort). The package only knows API brokerages (`ApiBrokerId`).
   `src/knownBrokers.ts` — single source of brokerage ids·display names (CSV-only·KB hybrid policy). `samsung: []`·`mirae: []` in the settings response and `HoldingPosition.memo` (CSV-only) are app extensions.
 - Everything that touches local stores is app code (`sync*` in `dividendSync/*`, `cashFlows/*`, `tossMonthlyClose.ts`, `rowOwnership.ts`). Response → dividend-candidate conversion (`classify*`·
   `fetch*DividendCandidates`)·pure calculations·API queries are in the package (they're brokerage knowledge).

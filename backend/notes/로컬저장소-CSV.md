@@ -6,7 +6,7 @@
 
 보유종목(`src/db/holdingsStore.ts`, `holdings.json`)과 매매내역(`src/db/tradesStore.ts`,
 `trades.json`)은 삼성증권/미래에셋증권처럼 API 연동이 없는 브로커의 데이터를 다루기
-위해 만든 로컬 저장소다 — `dividends.ts`/`JsonStore` 패턴 그대로. `routes/holdings.ts`/`routes/trades.ts`는
+위해 만든 로컬 저장소다 — `dividends.ts`/`JsonStore` 패턴 그대로. `core/routes/brokers.ts`(`/holdings/:broker/:accountId`)/`routes/trades.ts`는
 실시간 조회가 성공할 때마다(브로커 무관) 이 저장소도 같이 갱신한다(write-through, 저장
 실패는 try/catch로 삼켜서 라이브 응답을 막지 않음) — 그래서 API 연동 브로커도 로컬에
 최신 상태가 항상 반영돼 있다. 보유종목은 `replaceSnapshot`(해당 broker+accountId의 기존
@@ -17,7 +17,7 @@
 등장한 (broker,accountId)를 통째로 덮어쓰고(같은 CSV를 다시 가져와도 안 쌓임), 매매내역은
 누적 히스토리라 `id` 기준 upsert로 남긴다.
 **일부 시장만 실패한 조회**: 어댑터는 해외 잔고만 실패하면 국내만 돌려주되 `PortfolioOverview.failedMarkets: ['US']`를 붙이고(KIS·NH·LS·DB),
-`routes/holdings.ts`가 `replaceSnapshot(..., { keepMarkets })`로 그 시장의 저장 행은 그대로 둔다 — 예전엔 통째 교체가 실패를 **삭제**로 바꿔
+`core/routes/brokers.ts`(`/holdings/:broker/:accountId`)가 `replaceSnapshot(..., { keepMarkets })`로 그 시장의 저장 행은 그대로 둔다 — 예전엔 통째 교체가 실패를 **삭제**로 바꿔
 다가오는 배당·알림·내보내기에서 미국 보유가 빠졌다. 실패를 격리하는 조회를 통째 교체 저장에 쓸 땐 항상 이런 표시를 같이 싣는다.
 **KB증권**은 이 write-through를 `routes/kb.ts`의 동기화 라우트가 호출될 때 한다는
 점만 다르고(프론트가 보유종목/매매내역 화면 진입 시 자동으로 이 라우트를 호출한다

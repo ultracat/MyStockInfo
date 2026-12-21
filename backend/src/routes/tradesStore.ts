@@ -18,11 +18,7 @@ export const tradesStoreRouter = Router();
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-tradesStoreRouter.get('/', (req, res) => {
-  const broker = typeof req.query.broker === 'string' ? (req.query.broker as BrokerId) : undefined;
-  const accountId = typeof req.query.accountId === 'string' ? req.query.accountId : undefined;
-  res.json(listTrades({ broker, accountId }));
-});
+// GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
 // 이미 로컬에 저장된 매매내역 중 이름이 빈 행만 골라 채운다(dividends.ts의
 // refresh-names와 같은 패턴이지만, 그쪽은 토스 전용에 전부 덮어쓰는 반면 이건

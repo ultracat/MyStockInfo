@@ -19,6 +19,14 @@ export function getBrokerAdapter(broker: string): BrokerAdapter {
   return getAdapter(broker);
 }
 
+/** 자격증명을 저장한 뒤 접속 토큰을 버려야 하는가 — 값이 바뀌었거나(`changed`) 토스(늘 버림: 토큰이 메모리뿐이라 다시 받는 비용이 작고,
+ *  "다른 기기에서 사용 중"으로 끊긴 상태를 같은 키 재저장으로도 풀 수 있게 — 사용자 설명서). 같은 값을 다시 저장한 것뿐이면 그대로 둔다
+ *  (NH는 재발급마다 계좌주에게 보안 알림, KIS·DB는 발급 빈도 제한). 데스크톱 credentials.ts와 모바일 CredentialsPort가 같은 규칙을 쓰게 여기 둔다
+ *  — 지울 때(clear)는 늘 invalidateTokensFor. */
+export function invalidatesTokensOnSave(broker: BrokerId, changed: boolean): boolean {
+  return changed || broker === 'toss';
+}
+
 /** 자격증명을 바꾸거나 지울 때 접속 토큰·응답 캐시를 버린다(밀려남 상태도 풀리므로 "알림 한 번" 기록도 함께 지운다) — CSV 전용 증권사는 지울 게 없어 아무것도 안 한다.
  *  메모리 토큰·응답 캐시는 invalidateBrokerTokens 안에서 동기로 먼저 버려지고(첫 await 전), 앱의 토큰 저장소 remove()는
  *  동기라 파일 삭제도 이 호출 안에서 끝난다. 그 삭제가 실패해도 자격증명 저장은 막지 않고 경고만 남긴다. */

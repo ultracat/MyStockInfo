@@ -1,7 +1,6 @@
 import { fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockWarnings, isTossConfigured, fetchKisEtfComponents, isKisConfigured } from '@ultracat/korea-broker-api';
 import { kstToday } from '@ultracat/korea-broker-api/util';
-import { JsonStore } from './jsonStore';
-import { getDataDir } from './paths';
+import { appStore } from './core/platform';
 
 // 토스 시장 정보(계좌 무관)로 만드는 보조 기능 — 장 운영 상태, 보유 종목 경고, 지수 월말 종가, 섹터 분류.
 // 전부 토스 API 키만 있으면 되고, **어느 증권사 보유 종목에든** 적용된다(종목 코드 기준).
@@ -176,8 +175,8 @@ interface EtfSectorCache {
   etfBySymbol: Record<string, string[]>;
 }
 
-const sectorStore = () => new JsonStore<SectorCache | null>('toss-sector-cache.json', getDataDir(), null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
-const etfSectorStore = () => new JsonStore<EtfSectorCache | null>('toss-sector-etf-cache.json', getDataDir(), null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
+const sectorStore = () => appStore<SectorCache | null>('toss-sector-cache.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
+const etfSectorStore = () => appStore<EtfSectorCache | null>('toss-sector-etf-cache.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
 let sectorBuild: Promise<SectorCache> | null = null;
 let etfSectorBuild: Promise<EtfSectorCache> | null = null;
 

@@ -1,11 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
-import { redactText } from '@ultracat/korea-broker-api/util';
 import express from 'express';
 import { ensureBrokersConfigured } from './brokerSetup';
+import { ensureDesktopPlatform } from './desktopPlatform';
 import cors from 'cors';
 import { settingsRouter } from './routes/settings';
-import { accountsRouter } from './routes/accounts';
-import { holdingsRouter } from './routes/holdings';
 import { holdingsStoreRouter } from './routes/holdingsStore';
 import { dividendsRouter } from './routes/dividends';
 import { marketInfoRouter } from './routes/marketInfo';
@@ -21,14 +19,13 @@ import { portfolioSnapshotsRouter } from './routes/portfolioSnapshots';
 import { createBackupRouter } from './routes/backup';
 import { accountTaxTypesRouter } from './routes/accountTaxTypes';
 import { kisReportsRouter } from './routes/kisReports';
-import { tossReportsRouter } from './routes/tossReports';
 import { nhReportsRouter } from './routes/nhReports';
 import { kiwoomReportsRouter } from './routes/kiwoomReports';
 import { stockLinksRouter } from './routes/stockLinks';
 import { plannerRouter } from './routes/planner';
 import { reportRouter } from './routes/report';
-import { respondIfTokenRevoked } from './routes/brokerApiError';
-import { userErrorMessage } from './userErrorMessage';
+import { expressErrorHandler, mountCoreRoutes } from './expressAdapter';
+import { phase1Routes } from './core';
 
 // 127.0.0.1에만 리슨해도 **같은 머신의 브라우저에서 열린 아무 웹페이지**가 이 서버로
 // fetch할 수 있다(로컬 리슨은 다른 머신만 막는다) — 예전엔 `cors()`가 모든 origin을
@@ -55,6 +52,7 @@ function tokenMatches(header: string | undefined, token: string): boolean {
 }
 
 export function createApp(options: { apiToken: string; requestRestart?: () => void; extraOrigins?: string[] }) {
+  ensureDesktopPlatform();
   ensureBrokersConfigured();
   const app = express();
 
@@ -77,16 +75,19 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   });
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  // 코어 라우트(Express 없이 도는 1단계 라우트 — core/index.ts phase1Routes: 저장소 GET, 증권사 계좌·보유·입출금 등, 시장 정보(환율·월별 종가·장 상태),
+  // 설정(환율·자격증명))를 '/api' 아래, 같은 경로의 남은 Express 라우터들보다 먼저 꽂는다 —
+  // 예전엔 각 라우터의 첫 GET이었으므로 우선순위가 같다(다른 마운트 접두어는 세그먼트 단위라 '/api/holdings'가 '/api/holdings-store'를 가로채지 않는다).
+  const coreRouter = express.Router();
+  mountCoreRoutes(coreRouter, phase1Routes);
+  app.use('/api', coreRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/planner', plannerRouter);
   app.use('/api/report', reportRouter);
-  app.use('/api/accounts', accountsRouter);
-  app.use('/api/holdings', holdingsRouter);
   app.use('/api/holdings-store', holdingsStoreRouter);
   app.use('/api/dividends', dividendsRouter);
   app.use('/api/market-info', marketInfoRouter);
   app.use('/api/kis', kisReportsRouter);
-  app.use('/api/toss', tossReportsRouter);
   app.use('/api/nh', nhReportsRouter);
   app.use('/api/kiwoom', kiwoomReportsRouter);
   app.use('/api/trades', tradesRouter);
@@ -102,20 +103,8 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/account-tax-types', accountTaxTypesRouter);
   app.use('/api/stock-links', stockLinksRouter);
 
-  // Last-resort safety net: any route that throws without its own
-  // try/catch would otherwise fall through to Express's default HTML error
-  // page, which the frontend can't parse as JSON and reports as a bare
-  // "요청 실패: 500". This guarantees a JSON body with the real message
-  // instead, and logs the stack server-side for debugging.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    // 밀려남(다른 기기가 같은 키로 새로 발급)은 예상한 상태라 스택을 찍지 않고 409로 — routes/brokerApiError.ts.
-    if (!res.headersSent && respondIfTokenRevoked(err, res)) return;
-    console.error('[server] Unhandled error:', err);
-    if (res.headersSent) return;
-    // 응답 문장도 로그처럼 긴 숫자열(계좌번호 등)을 가린다 — 화면·스크린샷에 증권사 오류 원문이 그대로 보이지 않게(2026-11-19 보안 리뷰)
-    res.status(500).json({ error: redactText(userErrorMessage(err)) });
-  });
+  // 마지막 안전망 — try/catch 없이 던진 라우트(코어 라우트 포함)를 JSON 오류로(expressAdapter.ts).
+  app.use(expressErrorHandler);
 
   return app;
 }

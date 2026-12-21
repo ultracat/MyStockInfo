@@ -1,13 +1,11 @@
 import { Router } from 'express';
-import { listSnapshots, upsertSnapshot } from '../db/portfolioSnapshots';
+import { upsertSnapshot } from '../db/portfolioSnapshots';
 
 export const portfolioSnapshotsRouter = Router();
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-portfolioSnapshotsRouter.get('/', (_req, res) => {
-  res.json(listSnapshots());
-});
+// GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다. POST는 데스크톱 전용.
 
 portfolioSnapshotsRouter.post('/', (req, res) => {
   const { date, totalMarketValueKrw, totalPurchaseAmountKrw, totalProfitLossKrw } = (req.body ?? {}) as Record<

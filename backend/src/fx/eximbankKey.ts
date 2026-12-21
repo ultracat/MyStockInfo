@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
 import { SealedValueStore } from '../sealedValueStore';
@@ -64,9 +63,4 @@ export async function setEximbankAuthKey(authKey: string): Promise<void> {
 
 export function clearEximbankAuthKey(): void {
   store.clear();
-}
-
-/** 캐시 키에 쓸 짧은 지문 — 키를 바꾸면 이전 키로 받은 "없음" 결과를 다시 쓰지 않게(원문은 남기지 않는다). */
-export function eximbankKeyFingerprint(authKey: string): string {
-  return createHash('sha256').update(authKey).digest('hex').slice(0, 12);
 }

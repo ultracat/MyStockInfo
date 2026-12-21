@@ -1,6 +1,6 @@
 import { withCache } from '@ultracat/korea-broker-api';
 import { addDays, compactYmd, daysInMonth, kstToday, weekdayOf, fetchWithTimeout } from '@ultracat/korea-broker-api/util';
-import { eximbankKeyFingerprint, getEximbankAuthKey } from './eximbankKey';
+import { platform } from '../core/platform';
 import { getCachedRate, setCachedRate } from './eximbankCache';
 
 // 한국수출입은행 Open API(환율, data=AP01). 공공데이터포털 공지("도메인이
@@ -16,7 +16,18 @@ import { getCachedRate, setCachedRate } from './eximbankCache';
 // 타임아웃/재시도 로직이 그대로 안전망 역할을 한다.
 const BASE_URL = 'https://oapi.koreaexim.go.kr/site/program/financial/exchangeJSON';
 
-// 인증키는 사용자가 설정에서 입력한다(fx/eximbankKey.ts) — 없으면 이 파일의 조회는 전부 즉시 null이다.
+// 인증키는 사용자가 설정에서 입력한다(데스크톱 저장: fx/eximbankKey.ts) — Platform 비밀값으로 읽는다. 없으면 이 파일의 조회는 전부 즉시 null이다.
+function getEximbankAuthKey(): Promise<string | null> {
+  return platform().secrets.get('eximbank-key');
+}
+
+/** 캐시 키에 쓸 짧은 지문(SHA-256 앞 12자리 hex) — 키를 바꾸면 이전 키로 받은 "없음" 결과를 다시 쓰지 않게(원문은 남기지 않는다).
+ *  node:crypto 대신 Web Crypto — 모바일 WebView에서도 같은 값이 나온다. */
+export async function eximbankKeyFingerprint(authKey: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(authKey));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+}
+
 export async function isEximbankConfigured(): Promise<boolean> {
   return (await getEximbankAuthKey()) !== null;
 }
@@ -233,7 +244,7 @@ export async function fetchEximbankMonthlyAvgUsdKrwRate(
   const isCurrentMonth = month === kstToday().slice(0, 7);
   // 캐시 키에 인증키 지문을 넣는다 — 잘못된 키로 받은 null을 새 키에서 30일 동안 다시 쓰지 않게.
   const { result } = await withCache(
-    `eximbank:monthly-avg:${eximbankKeyFingerprint(authKey)}:${month}`,
+    `eximbank:monthly-avg:${await eximbankKeyFingerprint(authKey)}:${month}`,
     (v: { result: MonthlyAvg; complete: boolean }) =>
       v.result === null || !v.complete ? INCOMPLETE_TTL_MS : isCurrentMonth ? CURRENT_MONTH_TTL_MS : PAST_MONTH_TTL_MS,
     () => computeEximbankMonthlyAvgUsdKrwRate(month, authKey)

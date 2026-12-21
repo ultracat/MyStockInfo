@@ -1,5 +1,4 @@
-import { getDataDir } from '../paths';
-import { JsonStore } from '../jsonStore';
+import { appStore } from '../core/platform';
 import { BROKER_IDS } from '../knownBrokers';
 import type { BrokerId } from '../brokerIds';
 
@@ -119,7 +118,7 @@ const DEFAULT_STATE: PlannerState = {
 };
 
 function store() {
-  return new JsonStore<Partial<PlannerState>>('planner.json', getDataDir(), {});
+  return appStore<Partial<PlannerState>>('planner.json', {});
 }
 
 /** 저장본 + 기본값(필드가 나중에 늘어도 예전 파일이 그대로 읽히게). */

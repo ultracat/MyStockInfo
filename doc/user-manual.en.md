@@ -199,7 +199,7 @@ in an endless back-and-forth. Instead it tells you:
 - While disconnected, Toss Securities holdings and account queries show as failed, and the 1-minute auto refresh doesn't send requests to Toss Securities either.
 - To use it on this PC again, click **Reconnect** ("다시 연결") in the banner. **Coming back to the MyStock window and clicking it (giving it focus)** also reconnects automatically.
   Reconnecting makes this PC get a new token, so this time the other device is cut off.
-- Saving or deleting the Toss Securities key in Settings also clears the disconnected state.
+- Saving the Toss Securities key in Settings (even unchanged) or deleting it also clears the disconnected state.
 
 ---
 

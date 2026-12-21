@@ -30,10 +30,11 @@ export function useOverviewData() {
   const whenActive = useWhenActive();
 
   // "다른 기기에서 사용 중"을 다시 연결했으면 보고 있는 화면은 바로 다시 받는다(숨겨진 화면은 markDataChanged로 다음에 보일 때).
-  // 백엔드가 다시 연결 때 응답 캐시를 버리고 brokerReconnect.ts가 모든 계좌 보유 캐시를 비우므로 나이 제한 없이 부르면 된다.
+  // 진행 중인 받기에 합류하면 안 된다 — 창을 되살릴 때 visibilitychange로 시작한 받기가 다시 연결 직전에 409를 받아 오류가 남는다.
+  // forceRefresh는 진행 중인 받기가 끝난 뒤 한 번 더 받는다(overviewStore.ts reloadOverview).
   const pageActive = usePageActive();
   useOnReconnected(() => {
-    if (pageActive) void reloadOverview().then(markRefreshed);
+    if (pageActive) void reloadOverview({ forceRefresh: true }).then(markRefreshed);
   });
 
   // 새로고침 버튼 — 백엔드 30초 캐시를 건너뛴다(responseCache.ts PORTFOLIO_TTL_MS)

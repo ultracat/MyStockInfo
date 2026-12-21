@@ -61,6 +61,8 @@ const BACKGROUND_WRITES = [
   // 계획·목표 값(알림 설정·목표 비중·납입액 등) — 보유·배당 데이터와 무관해서, "데이터 변경"으로 잡으면 숨긴 화면이 다음에 보일 때
   // 간격 제한을 건너뛰고 무거운 배당 동기화까지 다시 돌았다(2026-11-17 UI 점검). 화면끼리는 usePlanner 공유 저장소로 맞춘다.
   /^\/planner$/,
+  // "다른 기기에서 사용 중" 다시 연결 — 창 포커스마다 다시 시도하므로 실패해도 데이터 변경으로 치지 않는다(성공하면 brokerReconnect.ts가 직접 알린다).
+  /^\/accounts\/[^/]+\/reconnect$/,
 ];
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

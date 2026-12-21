@@ -78,12 +78,14 @@ async function connectThenGetPushedOut(): Promise<void> {
 }
 
 let keySeq = 0;
+let currentKey: Record<string, string> = {};
 beforeEach(async () => {
   resetDataDir();
   notices = [];
   setNotifier((title, body) => notices.push({ title, body }));
-  await setCredentialFields('toss', { clientId: `client-${++keySeq}`, clientSecret: 'secret' });
-  // 앞 테스트의 메모리 토큰·밀려남 상태·알림 기록을 버리고 새로 시작한다(resetDataDir가 키 파일을 지워서 위 저장은 "처음 입력"이라 무효화하지 않는다).
+  currentKey = { clientId: `client-${++keySeq}`, clientSecret: 'secret' };
+  await setCredentialFields('toss', currentKey);
+  // 앞 테스트의 메모리 토큰·밀려남 상태·알림 기록을 버리고 새로 시작한다(토스는 저장만으로도 버리지만 그 규칙과 상관없이 확실히).
   await invalidateBrokerTokens('toss');
   clearBrokerRevokedNotice('toss');
 });
@@ -141,6 +143,20 @@ test('키를 새로 저장해도 풀린다 — 새 키로 바로 연결되고, �
   tossValid = 'other-device-token-3';
   assert.equal((await getHoldings()).status, 409);
   assert.equal(notices.length, 2, '키 저장이 "알림 한 번" 기록도 지운다');
+});
+
+test('같은 키를 다시 저장해도 풀린다(토스만) — 바로 연결되고, 또 밀려나면 알림이 다시 1회', async () => {
+  await connectThenGetPushedOut();
+  assert.equal((await getHoldings()).status, 409);
+  assert.equal(notices.length, 1);
+
+  const saved = await call('POST', '/api/settings/credentials/toss', { fields: { ...currentKey } });
+  assert.equal(saved.status, 204);
+  assert.equal((await getHoldings()).status, 200, '바뀐 값이 없어도 토스는 저장하면 토큰·밀려남을 버린다(credentials.ts)');
+
+  tossValid = 'other-device-token-4';
+  assert.equal((await getHoldings()).status, 409);
+  assert.equal(notices.length, 2, '같은 키 저장도 "알림 한 번" 기록을 지운다');
 });
 
 test('모르는 증권사 다시 연결은 400', async () => {

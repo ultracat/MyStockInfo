@@ -116,7 +116,8 @@ frontend 화면 (데스크톱·모바일 공용 데이터 훅 + 모바일 전용
 2. **파일 저장소를 하위 경로로 분리**: 대표 진입점(`index.ts`)이 `stores`(node:fs)를 다시 내보내지 않게 하고 `@ultracat/korea-broker-api/stores`로
    옮긴다(번들러가 모바일 빌드에 `node:fs`를 끌어들이지 않게). 기존 사용자를 위해 깨지는 변경임을 CHANGELOG에 적는다 — 0.x라 minor에 허용.
 3. **토큰 무효화 정책 훅** — 아래 4번.
-- HTTP: 라이브러리는 전역 `fetch`를 쓴다. 모바일은 Capacitor의 네이티브 HTTP가 전역 `fetch`를 대신하게 설정해(CORS 우회) 라이브러리 변경 없이 쓴다.
+4. **`BrokerDeps.fetch?: typeof fetch` 선택 주입** — 기본은 전역 `fetch`(데스크톱·다른 사용자 동작 그대로). 모바일이 네이티브 HTTP 기반 `fetch`를 넘긴다(아래 HTTP 항목).
+- HTTP: 라이브러리는 전역 `fetch`를 쓴다. 기본은 전역 `fetch`이고, 모바일 앱은 Capacitor 네이티브 HTTP(CORS 우회)를 감싼 `fetch`를 `BrokerDeps.fetch`로 주입한다(조사 결과 1절: 전역 대체만으로는 POST의 제한 시간·중단이 동작하지 않음).
   **조사 결과(2026-12-22)**: 대체가 **GET은 되지만 POST는 제한 시간·중단 신호가 먹지 않는다** — 그래서 `BrokerDeps`에 선택적 `fetch` 주입을 **추가한다**
   (0.4.0에 포함, 근거와 세부는 아래 "조사 결과" 1절).
 
@@ -158,7 +159,7 @@ PC가 재발급하면 폰 토큰이 죽고, 폰이 또 재발급… 핑퐁이 �
 - **로그인 방식(조사 완료 2026-12-22)**: Android는 Credential Manager(로그인) + `AuthorizationClient`(권한 승인), 클라이언트는 개발자 명의 Android OAuth 클라이언트
   (패키지 이름 + SHA-1; 비밀 값 없음 → 빌드에 넣어도 "비밀을 넣지 않는다" 원칙과 충돌하지 않음).
   **`spreadsheets.readonly`는 민감 범위라 일반 공개 전에 앱 검증이 필요**하다(검증 전: 테스트 모드 100명·동의 7일 만료, 또는 운영 모드 평생 100명 상한).
-  `drive.file`은 비민감이지만 앱이 만들었거나 사용자가 고른 파일만 보여 PC가 만든 시트를 폰이 못 찾는다. 그래서 **검증이 필요한 쪽(`spreadsheets.readonly`)이 맞고,
+  `drive.file`은 비민감이지만 앱이 만들었거나 사용자가 고른 파일만 보여 PC가 만든 시트를 폰이 못 찾을 가능성이 크다(추정, 조사 결과 2절 (c)). 그래서 **검증이 필요한 쪽(`spreadsheets.readonly`)이 맞고,
   작업 순서의 "Sheets를 화면 작업 뒤로 미룬다" 결정이 그대로 적용된다.** 시트 찾기는 Drive 목록 범위가 없어 **시트 주소(ID)를 사용자가 한 번 붙여 넣는 방식**이 된다. 상세·출처는 "조사 결과" 2절.
 
 ### 5-1. 폰이 직접 만드는 데이터와 PC에서 받는 데이터 *(Claude 결정)*
@@ -225,7 +226,7 @@ PC가 재발급하면 폰 토큰이 죽고, 폰이 또 재발급… 핑퐁이 �
 ## 작업 순서 (각 단계는 작은 PR 여러 개, main에 바로)
 
 1. **조사**: Google 모바일 로그인·권한 범위 심사(5절) — **심사가 필요하면 4번(Sheets)을 7번 뒤로 미루고 Sheets 없이 먼저 출시**(사용자 결정), Capacitor 네이티브 HTTP의 증권사 요청 호환(3절), 보안 저장 플러그인 선정.
-2. **라이브러리 0.4.0**: Web Crypto, `stores` 하위 경로 분리, 토큰 무효화 정책 훅 + 테스트. 배포 후 `brokers:pull`.
+2. **라이브러리 0.4.0**: Web Crypto, `stores` 하위 경로 분리, 토큰 무효화 정책 훅, `BrokerDeps.fetch` 선택 주입 + 테스트. 배포 후 `brokers:pull`.
 3. **데스크톱에 밀려남 처리 적용**: `throw` 정책, 밀려남 배너·자동 새로고침 정지·다시 연결. (모바일 없이도 PC 두 대에서 쓸모 있음)
 4. **PC Sheets 자동 내보내기 + 탭 추가**.
 5. **백엔드 코어 분리**: Platform 인터페이스 → 1단계 라우트를 핸들러로 하나씩 이동(라우트당 PR 하나 정도). 매번 데스크톱 테스트 전부 통과.
@@ -239,7 +240,7 @@ PC가 재발급하면 폰 토큰이 죽고, 폰이 또 재발급… 핑퐁이 �
 - 핸들러 시그니처·앱 안 라우터의 세부, Platform 인터페이스의 정확한 모양.
 - 모바일 저장소의 파일 배치·쓰기 큐 구현, 손상 파일 처리(데스크톱 `JsonStore`의 격리 규칙을 따르는 게 기본).
 - 모바일 화면의 세부 배치·정렬·색(데스크톱 팔레트 재사용).
-- 보안 저장 플러그인 선택(조건은 2절).
+- ~~보안 저장 플러그인 선택~~ — 조사로 `capacitor-secure-storage-plugin`으로 정함(2절, 조사 결과 3절).
 - 자동 내보내기 디바운스 시간, Sheets 탭 이름.
 
 ## 조사 결과 (2026-12-22)
@@ -255,7 +256,7 @@ https://capacitorjs.com/docs/apis/http · 실제 동작은 소스 `core/native-b
 
 | 라이브러리가 쓰는 것 | 결과 |
 |---|---|
-| GET 요청 | 패치된 `fetch`가 WebView의 내부 프록시 주소로 보낸다(`signal` 그대로 전달 → **AbortController 중단 동작**). 응답 헤더는 Content-Type·`Access-Control-Allow-Origin` 외에 그대로 전달, 여러 값은 `, `로 합쳐짐 |
+| GET 요청 | 패치된 `fetch`가 WebView의 내부 프록시 주소로 보낸다(`signal` 그대로 전달 → **AbortController 중단 동작**). 응답 헤더는 소스상 `Access-Control-Allow-Origin`만 빼고 전달되고(Content-Type은 MIME으로 옮겨짐), 여러 값은 `, `로 합쳐짐 — 실기기 확인 필요 |
 | POST (JSON·`URLSearchParams`) | 네이티브 `request`로 보낸다. JSON 문자열 본문은 지원, `URLSearchParams`는 문자열(`type: 'text'`)로 바뀌어 `application/x-www-form-urlencoded`일 때 그대로 쓰인다(코드상 지원). **패치된 `fetch`는 `signal`을 읽지 않고, 제한 시간(`readTimeout`·`connectTimeout`)도 넘기지 않는다** → `fetchWithTimeout`의 15초 중단이 POST에서는 동작하지 않아 응답 없는 서버에 무한 대기할 수 있다 |
 | 응답 헤더 읽기(KIS `tr_cont`, 리미터 `learnFromHeaders`) | 헤더가 `Response`로 전달됨(소스 기준). 대소문자·합치기 방식은 실기기 확인 |
 | 401·429 | 던지지 않고 상태 코드와 함께 돌려준다(`buildResponse`가 `status`를 그대로 넣음) |

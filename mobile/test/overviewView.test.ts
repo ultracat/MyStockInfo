@@ -1,0 +1,145 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { FlatHolding } from '@frontend/calc/overview';
+import type { DividendRecord } from '@frontend/types';
+import { brokerSlices, summaryTiles, unconvertedNotice, unconvertedUsdCount, type OverviewTileInput } from '../src/view/overview';
+
+// 모바일 대시보드 계산 — 계좌·종목·금액은 가짜 값.
+
+const ACCOUNT = '123-45-678901';
+const FX = 1400;
+const toKrw = (amount: number, currency: string | null) => (currency === 'USD' ? amount * FX : amount);
+const noFx = (amount: number, currency: string | null) => (currency === 'USD' ? null : amount);
+const rateFor = () => FX;
+
+function holding(over: Partial<FlatHolding>): FlatHolding {
+  return {
+    broker: 'toss',
+    accountId: ACCOUNT,
+    symbol: '000001',
+    name: '가짜전자',
+    currency: 'KRW',
+    quantity: 10,
+    lastPrice: 12_000,
+    purchaseAmount: 100_000,
+    ...over,
+  };
+}
+
+function dividend(over: Partial<DividendRecord>): DividendRecord {
+  return {
+    id: 'd1',
+    broker: 'toss',
+    accountId: ACCOUNT,
+    symbol: '000001',
+    name: '가짜전자',
+    paidDate: '2026-04-15',
+    amount: 3_000,
+    currency: 'KRW',
+    memo: null,
+    tax: null,
+    ...over,
+  };
+}
+
+const HOLDINGS = [
+  holding({}),
+  holding({ broker: 'kis', accountId: '987-65-432109', symbol: '000002', name: '가짜화학', lastPrice: 5_000, purchaseAmount: 60_000 }),
+  holding({ symbol: 'FAKE', name: 'Fake Corp', currency: 'USD', quantity: 2, lastPrice: 50, purchaseAmount: 80 }),
+];
+const DIVIDENDS = [
+  dividend({}),
+  dividend({ id: 'd2', symbol: 'FAKE', name: 'Fake Corp', paidDate: '2026-06-10', amount: 1.5, currency: 'USD' }),
+  dividend({ id: 'd3', paidDate: '2025-12-10', amount: 9_999 }), // 지난해 — 올해 배당에는 빠지고 보유 배당(누적)에는 들어간다
+];
+
+// 데스크톱 overviewStore가 내는 합계 — KRW 2종목 + USD 1종목을 환율로 환산: 매입 272,000원, 평가 310,000원, 손익 +38,000원(+13.97%).
+// 보유 배당(누적) 3,000 + 1.5×1400 + 9,999 = 15,099원, 올해 배당 3,000 + 2,100 = 5,100원(매입 대비 1.88%).
+const INPUT: OverviewTileInput = {
+  holdings: HOLDINGS,
+  dividends: DIVIDENDS,
+  accountLabels: [],
+  totalPurchaseKrw: 100_000 + 60_000 + 80 * FX,
+  totalMarketKrw: 120_000 + 50_000 + 100 * FX,
+  dividendFxRateFor: rateFor,
+};
+
+test('summaryTiles: 데스크톱 Overview 상단 타일과 같은 식(총자산·평가손익·올해 배당)', () => {
+  assert.deepEqual(summaryTiles(INPUT, 2026), [
+    { label: '총자산', value: '310,000원', sub: '매입 대비 +13.97%', tone: 'flat' },
+    { label: '평가손익', value: '+38,000원', sub: '수익률 +13.97% · 배당 포함 +53,099원', tone: 'good' },
+    { label: '올해 배당', value: '5,100원', sub: '투자금 대비 1.88%', tone: 'flat' },
+  ]);
+});
+
+test('summaryTiles: 배당 기록이 없으면 "0원" 대신 "-"와 배당 화면과 같은 안내, 평가손익에 "배당 포함"을 붙이지 않는다', () => {
+  const tiles = summaryTiles({ ...INPUT, dividends: [] }, 2026);
+  assert.deepEqual(tiles[1], { label: '평가손익', value: '+38,000원', sub: '수익률 +13.97%', tone: 'good' });
+  assert.deepEqual(tiles[2], {
+    label: '올해 배당',
+    value: '-',
+    sub: 'PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.',
+    tone: 'flat',
+  });
+});
+
+test('summaryTiles: 환율이 없어 빠진 달러 배당이 있으면 그 타일에 데스크톱 문구 "일부 배당은 환율이 없어 빠짐"', () => {
+  const tiles = summaryTiles({ ...INPUT, dividendFxRateFor: () => null }, 2026);
+  // 달러 배당(1.5달러)이 빠져 보유 배당 12,999원, 올해 배당 3,000원(매입 대비 1.10%)
+  assert.equal(tiles[1].sub, '수익률 +13.97% · 배당 포함 +50,999원 · 일부 배당은 환율이 없어 빠짐');
+  assert.deepEqual(tiles[2], { label: '올해 배당', value: '3,000원', sub: '투자금 대비 1.10% · 일부 배당은 환율이 없어 빠짐', tone: 'flat' });
+  // 다른 해에는 달러 배당이 없으니 올해 배당 타일엔 붙지 않는다(보유 배당은 누적이라 그대로 붙음)
+  const lastYear = summaryTiles({ ...INPUT, dividendFxRateFor: () => null }, 2025);
+  assert.equal(lastYear[2].sub, '투자금 대비 3.68%');
+  assert.match(lastYear[1].sub ?? '', /일부 배당은 환율이 없어 빠짐$/);
+});
+
+test('summaryTiles: 손실이면 critical, 매입이 0이면 비율 없음', () => {
+  const loss = summaryTiles({ ...INPUT, totalPurchaseKrw: 100_000, totalMarketKrw: 90_000 }, 2026);
+  assert.equal(loss[1].tone, 'critical');
+  assert.equal(loss[1].value, '-10,000원');
+  const empty = summaryTiles({ ...INPUT, holdings: [], dividends: [], totalPurchaseKrw: 0, totalMarketKrw: 0 }, 2026);
+  assert.equal(empty[0].sub, null);
+  assert.equal(empty[1].sub, '수익률 -');
+});
+
+test('brokerSlices: 증권사별 원화 평가액 합, 큰 순, 색은 SERIES_COLORS 순서, 라벨은 증권사 이름', () => {
+  const slices = brokerSlices(HOLDINGS, toKrw);
+  assert.deepEqual(slices, [
+    { label: '토스증권', value: 120_000 + 100 * FX, color: 'var(--series-1)' },
+    { label: '한국투자증권', value: 50_000, color: 'var(--series-2)' },
+  ]);
+});
+
+test('brokerSlices: 환율이 없으면 달러 종목은 빼고, 0 이하는 조각을 만들지 않는다', () => {
+  const slices = brokerSlices([...HOLDINGS, holding({ broker: 'nh', quantity: 0 })], noFx);
+  assert.deepEqual(
+    slices.map((s) => [s.label, s.value]),
+    [
+      ['토스증권', 120_000],
+      ['한국투자증권', 50_000],
+    ],
+  );
+});
+
+test('brokerSlices: 6곳을 넘으면 상위 5 + 기타(회색)', () => {
+  const brokers = ['toss', 'kis', 'nh', 'kiwoom', 'ls', 'db', 'kb'] as const;
+  const slices = brokerSlices(
+    brokers.map((b, i) => holding({ broker: b, lastPrice: 1_000 * (10 - i) })),
+    toKrw,
+  );
+  assert.equal(slices.length, 6);
+  assert.deepEqual(slices[5], { label: '기타 2곳', value: 10 * (5_000 + 4_000), color: 'var(--baseline)' });
+});
+
+test('unconvertedUsdCount·unconvertedNotice: 환산 못 한 달러 종목 수와 "환율 미적용" 문구', () => {
+  assert.equal(unconvertedUsdCount(HOLDINGS, toKrw), 0);
+  assert.equal(unconvertedUsdCount(HOLDINGS, noFx), 1);
+  // 수량 0(전량 매도 뒤 남은 줄)은 세지 않는다
+  assert.equal(unconvertedUsdCount([...HOLDINGS, holding({ symbol: 'FAKE2', currency: 'USD', quantity: 0 })], noFx), 1);
+  assert.equal(unconvertedNotice(0), null);
+  assert.equal(
+    unconvertedNotice(2),
+    '환율 미적용 — 환율을 가져오지 못해 달러 종목 2개(환산 못 함)를 합계에서 뺐습니다.',
+  );
+});

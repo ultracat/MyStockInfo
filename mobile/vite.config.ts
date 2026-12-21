@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, defaultClientConditions, type Plugin } from 'vite';
@@ -53,8 +54,12 @@ function cspMeta(): Plugin {
   };
 }
 
+// 설정 화면 "앱 정보" 줄의 모바일 버전 — mobile/package.json version을 빌드 때 넣는다(데스크톱 version.json과 따로, src/globals.d.ts).
+const MOBILE_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
 export default defineConfig({
   plugins: [forbidNodeBuiltins(), react(), cspMeta()],
+  define: { __MOBILE_VERSION__: JSON.stringify(MOBILE_VERSION) },
   // Capacitor는 앱 안 파일을 https://localhost/ 아래에서 연다 — 상대 경로로 둔다.
   base: './',
   resolve: {

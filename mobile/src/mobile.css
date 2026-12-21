@@ -1,0 +1,441 @@
+/* 모바일 앱 스타일 — 데스크톱 frontend/src/styles.css를 통째로 가져오지 않고(넓은 화면 배치·사이드바·화면 줌), 색 변수만 이름·값을 그대로 옮겼다.
+   데스크톱 색을 바꾸면 여기도 같은 값으로 바꾼다(밝은 모드 :root + 다크 모드 media 블록 둘 다).
+   글자 크기는 rem — OS 글자 크기 설정을 따른다(viewport는 핀치 줌만 막는다, index.html). */
+
+:root {
+  color-scheme: light;
+  --surface-1: #fcfcfb;
+  --surface-2: #f9f9f7;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+  --gridline: #e1e0d9;
+  --baseline: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.1);
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #4a3aa7;
+  --good: #006300;
+  --critical: #d03b3b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --surface-2: #0d0d0d;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --gridline: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255, 255, 255, 0.1);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #9085e9;
+    --good: #0ca30c;
+    --critical: #e66767;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 1rem;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+  /* 바깥 문서는 스크롤하지 않는다 — 화면 영역(.m-content)만 스크롤하고 하단 탭은 고정. */
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---- 셸: 화면 영역 + 하단 탭 ---------------------------------------------------------------------------------------- */
+
+.m-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.m-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* 상단 안전 영역(상태 표시줄·노치)과 좌우(가로 화면의 노치). */
+  padding: calc(env(safe-area-inset-top) + 0.75rem) calc(env(safe-area-inset-right) + 1rem) 1rem
+    calc(env(safe-area-inset-left) + 1rem);
+}
+
+.m-loading {
+  padding: calc(env(safe-area-inset-top) + 1rem) 1rem;
+}
+
+.m-tabbar {
+  display: flex;
+  flex-shrink: 0;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border);
+  /* 하단 안전 영역(제스처 막대·내비게이션 바) 위로 띄운다. */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.m-tab {
+  flex: 1;
+  min-height: 3.25rem;
+  background: none;
+  border: none;
+  border-top: 2px solid transparent;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.m-tab.active {
+  color: var(--series-1);
+  border-top-color: var(--series-1);
+  font-weight: 600;
+}
+
+/* ---- 화면 공통 ----------------------------------------------------------------------------------------------------- */
+
+/* 화면 하나(section). 바깥 여백은 .m-content가 맡는다 — 여기선 태블릿·가로 화면에서 줄이 너무 길어지지 않게 폭만 묶는다. */
+.m-page {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.m-page-title {
+  font-size: 1.375rem;
+  margin: 0 0 0.75rem;
+}
+
+.m-section-title {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.5rem;
+  color: var(--text-secondary);
+}
+
+.m-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.875rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.m-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.m-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.m-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 1rem;
+  background: none;
+  border: none;
+  text-align: left;
+}
+
+button.m-row {
+  cursor: pointer;
+}
+
+.m-row-sub {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+.m-note {
+  font-size: 0.8125rem;
+}
+
+.text-good {
+  color: var(--good);
+}
+
+.text-critical {
+  color: var(--critical);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+/* ---- 알림(데스크톱 .notice와 같은 모양 — RevokedBanner가 쓴다) ------------------------------------------------------ */
+/* 배경은 데스크톱처럼 --surface-2(화면 배경과 같은 색 + 테두리) — 카드(.m-card, --surface-1)와 구별된다. */
+
+.notice {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+}
+
+.revoked-banner {
+  color: var(--text-primary);
+}
+
+.revoked-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.revoked-banner-failed {
+  color: var(--text-secondary);
+}
+
+.revoked-banner-row + .revoked-banner-row {
+  margin-top: 0.5rem;
+}
+
+/* ---- 폼·버튼 ------------------------------------------------------------------------------------------------------- */
+
+.m-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.m-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.m-field input,
+.m-field select {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--text-primary);
+  font-size: 1rem; /* 16px 미만이면 일부 WebView가 입력할 때 확대한다 */
+}
+
+.m-actions,
+.m-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+button.primary,
+button.danger,
+button.ghost,
+.m-actions > button,
+.m-confirm > button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--series-1);
+  border-color: var(--series-1);
+  color: white;
+}
+
+button.danger {
+  background: var(--critical);
+  border-color: var(--critical);
+  color: white;
+}
+
+button.ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- 보유 화면 ----------------------------------------------------------------------------------------------------- */
+
+.m-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.m-page-head .m-page-title {
+  margin: 0;
+}
+
+.m-selects {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.m-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.m-empty p {
+  margin: 0;
+}
+
+.m-summary-value {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.m-sort {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+
+button.m-chip {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+button.m-chip.active {
+  border-color: var(--series-1);
+  color: var(--series-1);
+  font-weight: 600;
+}
+
+.m-holding {
+  padding: 0.625rem 1rem;
+}
+
+.m-holding-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.m-holding-sub {
+  font-size: 0.8125rem;
+  margin-top: 0.125rem;
+}
+
+.m-holding-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.m-holding-value {
+  flex-shrink: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* StockCell(데스크톱 부품)이 쓰는 이름 — 코드는 한 줄, 전체 종목명은 아래 작은 글씨 */
+.cell-name-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-sub {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* ---- 대시보드 ------------------------------------------------------------------------------------------------------ */
+
+.m-tile {
+  padding: 0.625rem 1rem;
+}
+
+.m-tile-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.m-tile-value {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* 아래 줄은 길 수 있다(수익률 · 배당 포함 · 환율 안내, 배당 기록 없음 문구) — 오른쪽 정렬 대신 줄바꿈 */
+.m-tile-sub {
+  font-size: 0.8125rem;
+  margin-top: 0.125rem;
+}
+
+/* ---- 배당 ---------------------------------------------------------------------------------------------------------- */
+
+/* 소제목 옆 버튼(다가오는 배당 새로고침) — 소제목 여백은 머리 줄이 맡는다 */
+.m-section-head {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.m-section-head .m-section-title {
+  margin: 0;
+}

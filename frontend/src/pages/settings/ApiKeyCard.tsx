@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { BROKER_LABELS, BROKER_ORDER } from '../../brokers';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../../types';
 import { errorText, type Notify } from './notify';
+import { initialBroker, missingFieldLabels, missingFieldsMessage } from './credentialForm';
 import Hint from '../../components/Hint';
 
 /** "API 키 등록" 카드 — 증권사별 입력칸은 백엔드 credentialFields.ts가 정한다(fieldSpecs). 저장하면 onSaved로 연동 상태와
@@ -22,14 +23,12 @@ export function ApiKeyCard({
   status?: CredentialStatus | null;
 }) {
   const [broker, setBroker] = useState<BrokerId>('toss');
-  // 처음엔 아직 연결 안 된 증권사를 고른다 — 늘 토스(이미 연결됨)가 떠 있어 "새 키를 넣으려면 바꿔야" 했다(2026-11-18 UX 점검).
-  // 사용자가 한 번 고르면(또는 이미 한 번 정했으면) 건드리지 않는다.
+  // 처음엔 아직 연결 안 된 증권사를 고른다(credentialForm.ts initialBroker). 사용자가 한 번 고르면(또는 이미 한 번 정했으면) 건드리지 않는다.
   const pickedRef = useRef(false);
   useEffect(() => {
     if (pickedRef.current || !fieldSpecs || !status) return;
     pickedRef.current = true;
-    const first = BROKER_ORDER.find((id) => (fieldSpecs[id]?.length ?? 0) > 0 && !status[id]);
-    if (first) setBroker(first);
+    setBroker(initialBroker(BROKER_ORDER, fieldSpecs, status));
   }, [fieldSpecs, status]);
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const activeFields = fieldSpecs?.[broker] ?? [];
@@ -43,9 +42,9 @@ export function ApiKeyCard({
   async function onSaveCredential(e: React.FormEvent) {
     e.preventDefault();
     notify.clear();
-    const missing = activeFields.filter((f) => !fieldValues[f.key]?.trim());
+    const missing = missingFieldLabels(activeFields, fieldValues);
     if (missing.length > 0) {
-      notify.fail(`다음 항목을 입력해주세요: ${missing.map((f) => f.label).join(', ')}`);
+      notify.fail(missingFieldsMessage(missing));
       return;
     }
     try {

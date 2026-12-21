@@ -1,30 +1,28 @@
 import { useEffect, useState } from 'react';
 import { api } from '@frontend/api';
-import type { BrokerSummary } from '@frontend/types';
+import { Shell } from './Shell';
+import { configuredCount, initialTab, type MobileTab } from './view/shell';
 
-// 임시 화면(6단계 골격) — 앱 안 전송으로 증권사 목록을 받아 보이기만 한다. 실제 화면은 7단계.
+// 첫 탭 고르기 — 키를 넣은 증권사가 하나도 없으면(첫 실행) 설정부터, 아니면 대시보드(view/shell.ts initialTab).
+// 연결 상태를 못 받으면 설정부터 연다 — 설정 화면이 오류와 "다시 시도"를 보여 준다.
 export function App() {
-  const [brokers, setBrokers] = useState<BrokerSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [first, setFirst] = useState<MobileTab | null>(null);
 
   useEffect(() => {
-    api.listBrokers().then(setBrokers, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+    let cancelled = false;
+    api.getCredentialStatus().then(
+      (status) => {
+        if (!cancelled) setFirst(initialTab(configuredCount(status)));
+      },
+      () => {
+        if (!cancelled) setFirst(initialTab(0));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  return (
-    <main>
-      <h1>MyStock</h1>
-      {error && <p role="alert">{error}</p>}
-      {brokers === null && !error && <p>불러오는 중…</p>}
-      {brokers && (
-        <ul>
-          {brokers.map((b) => (
-            <li key={b.id}>
-              {b.displayName} — {b.configured ? '연결됨' : '키 없음'}
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
-  );
+  if (first === null) return <p className="m-loading text-muted">불러오는 중…</p>;
+  return <Shell initialTab={first} />;
 }

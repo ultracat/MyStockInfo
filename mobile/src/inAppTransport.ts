@@ -18,14 +18,17 @@ import type { Transport, TransportResponse } from '@frontend/api';
 const UNSUPPORTED: CoreReply = { status: 404, json: { error: '모바일에서는 지원하지 않는 기능입니다.' } };
 
 /**
- * 모바일에 없지만 화면이 뒤에서 조용히 부르는 쓰기 — 오류 배너 대신 204로 넘긴다.
- * `POST /portfolio-snapshots`: 대시보드 진입 때 자동 저장(모바일 스냅숏은 Google Sheets만 쓴다 — 설계 5-1).
+ * 모바일에 없지만 화면이 뒤에서 조용히 부르는 것 — 오류 배너 대신 쓰기는 204, 읽기는 그 라우트의 빈 응답 모양(200)으로 넘긴다.
+ * - `POST /portfolio-snapshots`: 대시보드 진입 때 자동 저장(모바일 스냅숏은 Google Sheets만 쓴다 — 설계 5-1).
+ * - `GET /market-info/index-monthly`: 대시보드 데이터(overviewStore)가 뒤에서 받는 코스피·코스닥 월말 종가 — 데스크톱 "지수와 비교" 표에만 쓰고
+ *   모바일 대시보드엔 그 표가 없다. 데스크톱 라우트 응답은 `Record<지수, 월말 종가[]>`라 빈 결과는 `{}`(실패해도 이전 값을 두는 읽기라 화면엔 영향 없음).
  */
-export const MOBILE_SILENT_SKIPS: ReadonlyArray<{ method: RouteDef['method']; path: string }> = [
-  { method: 'POST', path: '/portfolio-snapshots' },
+export const MOBILE_SILENT_SKIPS: ReadonlyArray<{ method: RouteDef['method']; path: string; reply: CoreReply }> = [
+  { method: 'POST', path: '/portfolio-snapshots', reply: { status: 204 } },
+  { method: 'GET', path: '/market-info/index-monthly', reply: { status: 200, json: {} } },
 ];
 
-const silentSkipRoutes: RouteDef[] = MOBILE_SILENT_SKIPS.map((s) => ({ ...s, handler: async () => ({ status: 204 }) }));
+const silentSkipRoutes: RouteDef[] = MOBILE_SILENT_SKIPS.map(({ method, path, reply }) => ({ method, path, handler: async () => reply }));
 
 function copyJson(value: unknown): unknown {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));

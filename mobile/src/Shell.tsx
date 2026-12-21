@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import type { PluginListenerHandle } from '@capacitor/core';
+import RevokedBanner from '@frontend/components/RevokedBanner';
+import { reconnectRevoked } from '@frontend/brokerReconnect';
+import { revokedBrokers } from '@frontend/brokerSession';
+import { PageActivity } from '@frontend/pageActivity';
+import { Dividends } from './pages/Dividends';
+import { Holdings } from './pages/Holdings';
+import { Overview } from './pages/Overview';
+import { Settings } from './pages/Settings';
+import { backAction, TAB_LABELS, TAB_ORDER, type MobileTab } from './view/shell';
+
+// 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개. 라우터 없이 상태로 전환한다.
+// 데스크톱 App.tsx처럼 한 번 연 화면은 지우지 않고 숨겨 두고(PageActivity로 보이는 화면만 활성 — 숨은 화면은 폴링을 멈추고
+// 다시 보일 때 useResumeRefresh가 갱신), 스크롤 위치는 화면마다 적어 두었다가 돌아오면 되돌린다.
+//
+// 앱이 다시 앞으로 오면(Capacitor `resume`) 데스크톱 창 focus와 같은 일을 한다: 밀려난 증권사가 있으면 reconnectRevoked() —
+// 성공하면 brokerSession의 reconnected 신호로 보이는 화면이 다시 받고, 숨은 화면은 markDataChanged로 다음에 보일 때 받는다.
+// 보이는 화면의 간격 갱신은 WebView의 visibilitychange → PageActivity → useResumeRefresh가 따로 한다(여기서 할 일 없음).
+
+/** Capacitor 리스너 등록 — 등록은 비동기라 정리는 등록이 끝난 뒤 지운다. 실패하면 오류 종류만 남긴다(boot.ts와 같은 규칙). */
+function useCapacitorListener(register: () => Promise<PluginListenerHandle>, name: string): void {
+  const registerRef = useRef(register);
+  registerRef.current = register;
+  useEffect(() => {
+    const handle = registerRef.current();
+    handle.catch((err: unknown) => {
+      console.error(`[mobile] ${name} 리스너 등록 실패:`, err instanceof Error ? err.name : typeof err);
+    });
+    return () => {
+      void handle.then((h) => h.remove()).catch(() => {});
+    };
+  }, [name]);
+}
+
+/** 화면은 다른 탭으로 옮길 수 있다(예: 키가 없을 때 보유 화면의 "설정으로" 버튼). 쓰지 않는 화면은 props를 받지 않아도 된다. */
+type PageProps = { goTo: (tab: MobileTab) => void };
+
+const PAGES: Record<Exclude<MobileTab, 'settings'>, (props: PageProps) => ReactNode> = {
+  overview: Overview,
+  holdings: Holdings,
+  dividends: Dividends,
+};
+
+function TabSlot({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <div style={active ? undefined : { display: 'none' }}>
+      <PageActivity active={active}>{children}</PageActivity>
+    </div>
+  );
+}
+
+export function Shell({ initialTab }: { initialTab: MobileTab }) {
+  const [tab, setTab] = useState<MobileTab>(initialTab);
+  const [visited, setVisited] = useState<MobileTab[]>([initialTab]);
+  const [settingsFormOpen, setSettingsFormOpen] = useState(false);
+  const [closeFormSignal, setCloseFormSignal] = useState(0);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const scrollByTab = useRef<Partial<Record<MobileTab, number>>>({});
+
+  // 최신 상태를 탭 전환·뒤로 가기 리스너가 읽게(리스너는 한 번만 등록한다).
+  const stateRef = useRef({ tab, settingsFormOpen });
+  stateRef.current = { tab, settingsFormOpen };
+
+  const goTo = useCallback((next: MobileTab) => {
+    const current = stateRef.current.tab;
+    if (current === next) return;
+    scrollByTab.current[current] = contentRef.current?.scrollTop ?? 0;
+    setVisited((v) => (v.includes(next) ? v : [...v, next]));
+    setTab(next);
+  }, []);
+
+  useEffect(() => {
+    contentRef.current?.scrollTo(0, scrollByTab.current[tab] ?? 0);
+  }, [tab]);
+
+  useCapacitorListener(
+    () =>
+      CapacitorApp.addListener('backButton', () => {
+        const { tab: current, settingsFormOpen: formOpen } = stateRef.current;
+        switch (backAction(current, formOpen)) {
+          case 'closeForm':
+            setCloseFormSignal((n) => n + 1);
+            break;
+          case 'toOverview':
+            goTo('overview');
+            break;
+          case 'minimize':
+            void CapacitorApp.minimizeApp().catch(() => {});
+            break;
+        }
+      }),
+    'backButton',
+  );
+
+  // 다른 기기에 밀려난 증권사 다시 연결 — 배너 버튼과 이 경로뿐(저절로 주기적으로 부르면 다른 기기와 서로 밀어낸다). 데스크톱 App.tsx focus와 같다.
+  useCapacitorListener(
+    () =>
+      CapacitorApp.addListener('resume', () => {
+        if (revokedBrokers().length > 0) void reconnectRevoked();
+      }),
+    'resume',
+  );
+
+  return (
+    <div className="m-shell">
+      <div className="m-content" ref={contentRef}>
+        <RevokedBanner />
+        {visited.map((id) => (
+          <TabSlot key={id} active={id === tab}>
+            {id === 'settings' ? (
+              <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />
+            ) : (
+              <TabPage id={id} goTo={goTo} />
+            )}
+          </TabSlot>
+        ))}
+      </div>
+      <nav className="m-tabbar" aria-label="화면">
+        {TAB_ORDER.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`m-tab${id === tab ? ' active' : ''}`}
+            aria-current={id === tab ? 'page' : undefined}
+            onClick={() => goTo(id)}
+          >
+            {TAB_LABELS[id]}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function TabPage({ id, goTo }: { id: Exclude<MobileTab, 'settings'> } & PageProps) {
+  const Page = PAGES[id];
+  return <Page goTo={goTo} />;
+}

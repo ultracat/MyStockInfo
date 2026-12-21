@@ -54,6 +54,12 @@ test('화면이 뒤에서 조용히 부르는 쓰기(POST /portfolio-snapshots)�
   assert.deepEqual(await transport('GET', '/portfolio-snapshots', undefined), { status: 200, json: [] });
 });
 
+test('화면이 뒤에서 부르는 선택 읽기(GET /market-info/index-monthly)는 그 라우트의 빈 결과(빈 객체) 200', async () => {
+  assert.ok(MOBILE_SILENT_SKIPS.some((s) => s.method === 'GET' && s.path === '/market-info/index-monthly'));
+  const transport = createInAppTransport(phase1Routes);
+  assert.deepEqual(await transport('GET', '/market-info/index-monthly?months=13', undefined), { status: 200, json: {} });
+});
+
 test('핸들러가 던지면 데스크톱 전역 처리기와 같은 500 — 긴 숫자열은 가린다', async () => {
   const routes: RouteDef[] = [
     {

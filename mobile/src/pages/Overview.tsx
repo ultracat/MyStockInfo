@@ -119,12 +119,12 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
           {fxNotice && <p className="notice">{fxNotice}</p>}
           <ul className="m-list">
             {tiles.map((t) => (
-              <li key={t.label} className="m-holding">
-                <div className="m-holding-line">
+              <li key={t.label} className="m-tile">
+                <div className="m-tile-line">
                   <span className="text-muted">{t.label}</span>
-                  <span className={`m-holding-value ${toneClass(t.tone)}`}>{t.value}</span>
+                  <span className={`m-tile-value ${toneClass(t.tone)}`}>{t.value}</span>
                 </div>
-                {t.sub && <div className="m-holding-line m-holding-sub text-muted">{t.sub}</div>}
+                {t.sub && <div className="m-tile-sub text-muted">{t.sub}</div>}
               </li>
             ))}
           </ul>

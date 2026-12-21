@@ -35,33 +35,56 @@ export interface SummaryTile {
 }
 
 /**
+ * 배당 기록이 하나도 없을 때(모바일은 Sheets로 PC 기록을 받기 전엔 보통 비어 있다) — 배당 화면(Task 5 `recordsEmptyText`)과 같은 문구.
+ * "0원"으로 보이면 받은 배당이 없는 것처럼 읽히므로 값 대신 "-"와 이 문구를 보인다.
+ */
+export const DIVIDENDS_EMPTY_TEXT = 'PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.';
+
+/** 환율이 없어 합계에서 빠진 달러 배당이 있을 때 — 데스크톱 Overview.tsx "총 손익금액(배당 포함)" 타일 문구 그대로. */
+export const UNCONVERTED_DIVIDEND_TEXT = '일부 배당은 환율이 없어 빠짐';
+
+/**
  * 상단 타일 — 모든 % 는 데스크톱처럼 **총 매입금액 대비**. 평가손익의 "배당 포함"은 데스크톱 "총 손익금액(배당 포함)"과 같은
  * `heldDividendTotal`(지금 보유 중인 계좌·종목의 누적 배당), 올해 배당은 `year`년 지급분(달러는 지급월 평균 환율).
- * 색은 데스크톱 그대로 손익 0 이상이면 good.
+ * 색은 데스크톱 그대로 손익 0 이상이면 good. 배당 기록이 없으면 "배당 포함"을 빼고 올해 배당은 "-" + `DIVIDENDS_EMPTY_TEXT`.
+ * 환율이 없어 빠진 달러 배당이 있으면 그 타일에 `UNCONVERTED_DIVIDEND_TEXT`를 붙인다(조용히 줄어든 합계를 보이지 않게).
  */
 export function summaryTiles(state: OverviewTileInput, year: number): SummaryTile[] {
   const { totalPurchaseKrw, totalMarketKrw, dividendFxRateFor } = state;
   const totalPl = totalMarketKrw - totalPurchaseKrw;
+  const plRate = ratioOf(totalPl, totalPurchaseKrw);
+  const marketTile: SummaryTile = {
+    label: '총자산',
+    value: formatKrwValue(totalMarketKrw),
+    sub: plRate === null ? null : `매입 대비 ${formatRatePct(plRate)}`,
+    tone: 'flat',
+  };
+  const plTone: Tone = totalPl >= 0 ? 'good' : 'critical';
+  if (state.dividends.length === 0) {
+    return [
+      marketTile,
+      { label: '평가손익', value: formatSignedKrw(totalPl), sub: `수익률 ${formatRatePct(plRate)}`, tone: plTone },
+      { label: '올해 배당', value: '-', sub: DIVIDENDS_EMPTY_TEXT, tone: 'flat' },
+    ];
+  }
   const held = heldDividendTotal(state.holdings, state.dividends, state.accountLabels, dividendFxRateFor);
   const yearDividends = yearDividendTotal(dividendMonthlyRows(state.dividends, year), dividendFxRateFor);
-  const plRate = ratioOf(totalPl, totalPurchaseKrw);
+  const withUnconverted = (parts: string[], unconverted: boolean) => [...parts, ...(unconverted ? [UNCONVERTED_DIVIDEND_TEXT] : [])].join(' · ');
   return [
-    {
-      label: '총자산',
-      value: formatKrwValue(totalMarketKrw),
-      sub: plRate === null ? null : `매입 대비 ${formatRatePct(plRate)}`,
-      tone: 'flat',
-    },
+    marketTile,
     {
       label: '평가손익',
       value: formatSignedKrw(totalPl),
-      sub: `수익률 ${formatRatePct(plRate)} · 배당 포함 ${formatSignedKrw(totalPl + held.totalKrw)}`,
-      tone: totalPl >= 0 ? 'good' : 'critical',
+      sub: withUnconverted([`수익률 ${formatRatePct(plRate)}`, `배당 포함 ${formatSignedKrw(totalPl + held.totalKrw)}`], held.unconverted),
+      tone: plTone,
     },
     {
       label: '올해 배당',
       value: formatKrwValue(yearDividends.totalKrw),
-      sub: `투자금 대비 ${formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false)}`,
+      sub: withUnconverted(
+        [`투자금 대비 ${formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false)}`],
+        yearDividends.hasUnconvertedUsd,
+      ),
       tone: 'flat',
     },
   ];
@@ -92,9 +115,9 @@ export function brokerSlices(holdings: FlatHolding[], toKrw: ToKrw): DonutSlice[
   return slices;
 }
 
-/** 원화로 바꾸지 못한(환율 없음) 달러 보유 줄 수 — 데스크톱 `unconvertedUsdHoldings`와 같은 판정(`toKrw`가 null). */
+/** 원화로 바꾸지 못한(환율 없음) 달러 보유 종목 수 — 데스크톱 `unconvertedUsdHoldings`와 같은 판정(`toKrw`가 null). 수량 0인 줄은 세지 않는다. */
 export function unconvertedUsdCount(holdings: FlatHolding[], toKrw: ToKrw): number {
-  return holdings.filter((h) => toKrw(h.quantity * h.lastPrice, h.currency) === null).length;
+  return holdings.filter((h) => h.quantity > 0 && toKrw(h.quantity * h.lastPrice, h.currency) === null).length;
 }
 
 /** 환율이 없어 합계에서 빠진 달러 종목 안내 — 보유 화면과 같은 "환율 미적용" 낱말. 없으면 null. */

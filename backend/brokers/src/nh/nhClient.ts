@@ -482,39 +482,49 @@ export function fetchNhDepositWithdrawals(
 }
 
 // ── 공식 실현손익 ──────────────────────────────────────────────────────────────
+// NH는 국내(`/krstock/…/tradingPnl`)·해외(`/gbstock/…/periodPnl`) 손익 API를 없애고 국내·해외 통합 API(`/common/inquiry/v1/…`)로 옮겼다
+// (2026-12 공식 문서). 통합 API는 **목록이 `Output_0`(배열), 합계가 `Output_1`(객체)** — 예전과 블록이 반대다.
+// 국내만: 국내해외구분 `1` + 국가코드 `000`, 해외만: 국내해외구분 `2`. 손익은 NH가 수수료율을 가정해 계산한 값이라 실제와 다를 수 있다(공식 문서).
 /**
- * Fetches NH's official domestic realized P&L by stock (`/krstock/inquiry/v1/tradingPnl`) for `accountNo` between `from` and `to`
- * (YYYY-MM-DD): one row per stock with the period total, in KRW. Pages until done; throws at the page cap.
+ * Fetches NH's official domestic realized P&L by stock (`/common/inquiry/v1/tradingPnl`, domestic only) for `accountNo` between `from` and `to`
+ * (YYYY-MM-DD): one row per stock with the period total, in KRW. NH computes fees and taxes from assumed rates, so the figures can differ
+ * slightly from the actual ones. Pages until done; throws at the page cap.
  *
- * 국내 종목별실현손익현황(`/krstock/inquiry/v1/tradingPnl`, HTS 8229) — 기간 합계를 **종목별 한 줄**로 준다.
+ * 국내·해외 통합 종목별실현손익현황(`/common/inquiry/v1/tradingPnl`, HTS 8229)을 국내만(`1`·`000`) 조회 — 기간 합계를 **종목별 한 줄**로 준다.
+ * NH가 수수료율을 가정해 계산하므로 실제 매매비용·실현손익과 차이가 날 수 있다(공식 문서).
  */
 export async function fetchNhDomesticTradingPnl(
   accountNo: string,
   from: string,
   to: string
-): Promise<NhRow<'/krstock/inquiry/v1/tradingPnl', 'Output_1'>[]> {
-  const pages = await nhPostAll('/krstock/inquiry/v1/tradingPnl', {
+): Promise<NhRow<'/common/inquiry/v1/tradingPnl', 'Output_0'>[]> {
+  const pages = await nhPostAll('/common/inquiry/v1/tradingPnl', {
     act_no: accountNo,
     iqr_sta_dt: compact(from),
     iqr_end_dt: compact(to),
+    bnc_tp_cd: '0', // 잔고유형 전체(온주·소수점)
+    dmt_ose_dit_cd: '1', // 국내
+    iqr_dit: '2', // 원화 기준
+    fc_sec_trd_nat_cd: '000',
   }, await baseFor(accountNo));
-  return typedRows('/krstock/inquiry/v1/tradingPnl', pages, 'Output_1');
+  return typedRows('/common/inquiry/v1/tradingPnl', pages, 'Output_0');
 }
 
-/** 해외 기간손익(`/gbstock/inquiry/v1/periodPnl`) — **원화 기준(2)**, 미국(200). 주문일·종목 단위 줄. */
+/** 해외 기간손익(통합 `/common/inquiry/v1/periodPnl`, HTS 8224) — 해외(`2`)·미국(`200`)·USD, **원화 기준(2)**. 주문일 단위 줄(종목코드 없음). */
 export async function fetchNhOverseasPeriodPnl(
   accountNo: string,
   from: string,
   to: string
-): Promise<NhRow<'/gbstock/inquiry/v1/periodPnl', 'Output_1'>[]> {
-  const pages = await nhPostAll('/gbstock/inquiry/v1/periodPnl', {
+): Promise<NhRow<'/common/inquiry/v1/periodPnl', 'Output_0'>[]> {
+  const pages = await nhPostAll('/common/inquiry/v1/periodPnl', {
     act_no: accountNo,
-    iqr_dit: '2',
-    sta_orr_dt: compact(from),
-    end_orr_dt: compact(to),
-    iem_cd: '',
-    trd_cur_cd: 'USD',
-    fc_sec_trd_nat_cd: '200',
+    iqr_sta_dt: compact(from),
+    iqr_end_dt: compact(to),
+    bnc_tp_cd: '0',
+    dmt_ose_dit_cd: '2', // 해외
+    iqr_dit: '2', // 원화 기준
+    fc_sec_trd_nat_cd: '200', // 미국
+    cur_cd: 'USD',
   }, await baseFor(accountNo));
-  return typedRows('/gbstock/inquiry/v1/periodPnl', pages, 'Output_1');
+  return typedRows('/common/inquiry/v1/periodPnl', pages, 'Output_0');
 }

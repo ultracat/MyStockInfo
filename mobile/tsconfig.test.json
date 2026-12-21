@@ -1,0 +1,8 @@
+{
+  // 테스트 파일 타입 검사용 — 루트 `npm run typecheck:test`(CI 포함)가 쓴다(frontend/tsconfig.test.json과 같은 이유).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src", "test"]
+}

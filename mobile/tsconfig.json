@@ -1,0 +1,22 @@
+{
+  // 화면 코드는 frontend/src를 별칭 `@frontend`로 그대로 쓴다(vite.config.ts의 resolve.alias와 같게).
+  // 코어(`@mystock/backend/core`)는 `@ultracat/source` 조건으로 소스(backend/src/core/index.ts)를 본다 — 백엔드 dist가 없어도 검사된다.
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "Bundler",
+    "customConditions": ["@ultracat/source"],
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "paths": {
+      "@frontend/*": ["../frontend/src/*"]
+    }
+  },
+  "include": ["src"]
+}

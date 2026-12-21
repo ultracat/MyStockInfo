@@ -1,5 +1,5 @@
 import { DATA_DIR, resetDataDir } from './setup';
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +33,11 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
 process.on('exit', () => (globalThis.fetch = realFetch));
 
 // 실패 경로를 일부러 타므로 서버 쪽 오류 로그는 조용히 한다.
+const realConsoleError = console.error;
 console.error = () => {};
+after(() => {
+  console.error = realConsoleError;
+});
 
 const seed = (name: string, value: unknown) => fs.writeFileSync(path.join(DATA_DIR, name), JSON.stringify(value));
 
@@ -163,6 +167,11 @@ test('토스 키가 있으면: 계좌 목록·보유 조회 성공', async () =>
     });
 
   assert.deepEqual(await request('GET', '/api/accounts/toss?refresh=true'), {
+    status: 200,
+    body: [{ id: '1', accountNumber: ACCOUNT, accountType: 'GENERAL' }],
+  });
+  // refresh는 정확히 'true'일 때만 — '1'은 캐시를 쓰는 일반 조회와 같다(응답은 같다)
+  assert.deepEqual(await request('GET', '/api/accounts/toss?refresh=1'), {
     status: 200,
     body: [{ id: '1', accountNumber: ACCOUNT, accountType: 'GENERAL' }],
   });
@@ -324,4 +333,94 @@ test('라우트가 던진 오류는 전역 처리기가 500 JSON으로 — 손�
         '데이터 파일 holdings.json이(가) 손상되어 읽을 수 없습니다. 손상된 파일은 데이터 폴더에 holdings.json.corrupt-########T#########Z(으)로 옮겨 두었습니다. 설정 → 데이터 백업/복원에서 백업(자동 백업 포함)으로 복원해 주세요 — 복원 전까지는 빈 데이터로 덮어쓰지 않도록 이 데이터의 읽기·쓰기를 멈춥니다. 백업 없이 비어 있는 상태로 다시 시작하려면 데이터 폴더의 holdings.json.corrupt-########T#########Z 파일을 다른 곳으로 옮기세요.',
     },
   });
+});
+
+// ---- 보유 조회의 로컬 저장소 write-through (routes/holdings.ts) / KB 동기화 성공
+
+const tossItem = (symbol: string, name: string, quantity: string) => ({
+  symbol,
+  name,
+  marketCountry: 'KR',
+  currency: 'KRW',
+  quantity,
+  lastPrice: '120',
+  averagePurchasePrice: '100',
+  marketValue: { purchaseAmount: '300', amount: '360', amountAfterCost: '359' },
+  profitLoss: { amount: '60', amountAfterCost: '59', rate: '0.2', rateAfterCost: '0.19' },
+  dailyProfitLoss: { amount: '5', rate: '0.01' },
+  cost: { commission: '1', tax: null },
+});
+const tossOverview = (items: unknown[]) =>
+  json({
+    result: {
+      totalPurchaseAmount: price('300'),
+      marketValue: { amount: price('360'), amountAfterCost: price('359') },
+      profitLoss: { amount: price('60'), amountAfterCost: price('59'), rate: '0.2', rateAfterCost: '0.19' },
+      dailyProfitLoss: { amount: price('5'), rate: '0.01' },
+      items,
+    },
+  });
+const storedRow = (symbol: string, name: string, quantity: number) => ({
+  broker: 'toss', accountId: '1', symbol, name, market: 'KR', currency: 'KRW', quantity, lastPrice: 120, averagePurchasePrice: 100,
+  purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null, memo: null,
+});
+/** 저장 행의 updatedAt은 호출 시각이라 값은 보지 않고 ISO 문자열인지만 확인한 뒤 뺀다. */
+async function storedHoldings(query: string): Promise<unknown[]> {
+  const rows = (await request('GET', `/api/holdings-store${query}`)).body as Array<Record<string, unknown>>;
+  return rows.map(({ updatedAt, ...rest }) => {
+    assert.match(String(updatedAt), /^\d{4}-\d{2}-\d{2}T/);
+    return rest;
+  });
+}
+
+test('토스 보유 조회 성공 → 같은 계좌 행이 로컬 저장소에 쓰이고, 다시 조회하면 통째로 교체된다', async () => {
+  await setCredentialFields('toss', { clientId: 'fake-id', clientSecret: 'fake-secret' });
+  tossHoldings = () => tossOverview([tossItem('000001', '가짜전자', '3'), tossItem('000002', '가짜하이', '1')]);
+  const first = await request('GET', '/api/holdings/toss/1?refresh=true');
+  assert.equal(first.status, 200);
+  assert.deepEqual((first.body as { positions: unknown[] }).positions, [
+    { symbol: '000001', name: '가짜전자', market: 'KR', currency: 'KRW', quantity: 3, lastPrice: 120, averagePurchasePrice: 100, purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null },
+    { symbol: '000002', name: '가짜하이', market: 'KR', currency: 'KRW', quantity: 1, lastPrice: 120, averagePurchasePrice: 100, purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null },
+  ]);
+  assert.deepEqual(await storedHoldings('?broker=toss'), [storedRow('000001', '가짜전자', 3), storedRow('000002', '가짜하이', 1)]);
+
+  // 다른 계좌 행은 건드리지 않고, 같은 계좌는 새 결과로 바뀐다(쌓이지 않는다)
+  seed('holdings.json', [...((await request('GET', '/api/holdings-store')).body as unknown[]), HOLDING]);
+  tossHoldings = () => tossOverview([tossItem('000003', '가짜셋', '7')]);
+  assert.equal((await request('GET', '/api/holdings/toss/1?refresh=true')).status, 200);
+  assert.deepEqual(await storedHoldings('?broker=toss'), [storedRow('000003', '가짜셋', 7)]);
+  assert.deepEqual((await request('GET', '/api/holdings-store?broker=kb')).body, [HOLDING]);
+});
+
+test('로컬 저장이 실패해도(손상된 holdings.json) 실시간 조회 응답은 200', async () => {
+  await setCredentialFields('toss', { clientId: 'fake-id', clientSecret: 'fake-secret' });
+  tossHoldings = () => tossOverview([tossItem('000001', '가짜전자', '3')]);
+  fs.writeFileSync(path.join(DATA_DIR, 'holdings.json'), '{ not json');
+  const r = await request('GET', '/api/holdings/toss/1?refresh=true');
+  assert.equal(r.status, 200);
+  assert.equal((r.body as { positions: unknown[] }).positions.length, 1);
+});
+
+test('KB 동기화 성공: { synced, accountId } 응답과 보유 저장소 교체', async () => {
+  await setCredentialFields('kb', { appKey: 'fake-key', appSecret: 'fake-secret', accountId: ACCOUNT });
+  const record = (code: string, name: string, qty: string) => ({
+    is_cd: code, is_nm: name, crncy_cd: 'KRW', hld_q: qty, now_prc: '120', byng_avr_prc: '100', byng_amt: '300', val_amt: '360', val_pl: '60', val_yld: '20',
+  });
+  tossExtra['/api/v1/ssqm2952'] = () => json({ dataHeader: {}, dataBody: { Record1: [record('000001', '가짜전자', '3'), record('000002', '가짜하이', '1')] } });
+  const expectedRow = (symbol: string, name: string, quantity: number, accountId: string) => ({
+    broker: 'kb', accountId, symbol, name, market: 'KR', currency: 'KRW', quantity, lastPrice: 120, averagePurchasePrice: 100,
+    purchaseAmount: 300, marketValue: 360, profitLossAmount: 60, profitLossRate: 0.2, commission: null, tax: null, memo: null,
+  });
+
+  assert.deepEqual(await request('POST', '/api/kb/sync-holdings', {}), { status: 200, body: { synced: 2, accountId: ACCOUNT } });
+  assert.deepEqual(await storedHoldings('?broker=kb'), [expectedRow('000001', '가짜전자', 3, ACCOUNT), expectedRow('000002', '가짜하이', 1, ACCOUNT)]);
+
+  // 본문의 accountId가 자격증명에 저장된 값보다 우선한다
+  tossExtra['/api/v1/ssqm2952'] = () => json({ dataHeader: {}, dataBody: { Record1: [record('000009', '가짜나인', '5')] } });
+  assert.deepEqual(await request('POST', '/api/kb/sync-holdings', { accountId: ' 555-55-555555 ' }), { status: 200, body: { synced: 1, accountId: '555-55-555555' } });
+  assert.deepEqual(await storedHoldings('?broker=kb'), [
+    expectedRow('000001', '가짜전자', 3, ACCOUNT),
+    expectedRow('000002', '가짜하이', 1, ACCOUNT),
+    expectedRow('000009', '가짜나인', 5, '555-55-555555'),
+  ]);
 });

@@ -8,11 +8,13 @@ export const nhReportsRouter = Router();
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NOT_CONFIGURED = 'NH투자증권 API 키가 설정되지 않았습니다.';
 
-// NH가 직접 계산한 국내 실현손익(종목별실현손익현황 `tradingPnl`, HTS 8229) — 실현손익 화면의 "공식 실현손익과 비교"
-// 카드가 쓴다. KIS(`/api/kis/realized`)와 같은 행 모양이지만 **기간 합계가 종목별 한 줄**이다(매도 건별이 아님 —
-// 카드도 종목별로 합쳐 보여줘서 그대로 맞는다). 실전 계좌 전부(모의투자 제외), 계좌별로 한 줄씩.
-// 해외는 기간손익(`periodPnl`) 응답에 종목코드가 없어(주문일·국가 단위) 종목별 비교를 만들 수 없다 — overseasRows는 null.
-// ⚠ 실데이터 미검증(연동 계좌 매도 0건). `pls_amt`(손익금액)를 수수료·세금 차감 손익으로 본다.
+// NH가 직접 계산한 국내 실현손익(국내·해외 통합 종목별실현손익현황 `/common/inquiry/v1/tradingPnl`의 국내분, HTS 8229) —
+// 실현손익 화면의 "공식 실현손익과 비교" 카드가 쓴다. KIS(`/api/kis/realized`)와 같은 행 모양이지만 **기간 합계가 종목별 한 줄**이다
+// (매도 건별이 아님 — 카드도 종목별로 합쳐 보여줘서 그대로 맞는다). 실전 계좌 전부(모의투자 제외), 계좌별로 한 줄씩.
+// 해외는 아직 없음 — overseasRows는 null(통합 tradingPnl을 해외로 부르면 종목별 줄이 오지만 라이브러리 함수가 아직 없다).
+// ⚠ 실데이터 미검증(연동 계좌 매도 0건). `rzt_pls_amt`(실현손익)를 비용 차감 손익으로 본다. NH 문서: 수수료율을 가정한 계산값.
+// 카드는 종목·수량·실현손익만 쓴다 — 새 API엔 매도분 장부금액·세금 단독 필드가 없어 buyAmount는 그 기간 매수금액(`byn_dcp_cns_amt`),
+// 비용은 매도비용 합계(`sll_xns_amt`, 수수료+세금)를 fee에 넣고 tax는 0.
 nhReportsRouter.get('/realized', async (req, res) => {
   if (!isNhConfigured()) return res.status(409).json({ error: NOT_CONFIGURED });
   const { from, to } = req.query;
@@ -25,18 +27,18 @@ nhReportsRouter.get('/realized', async (req, res) => {
       const rows = [];
       for (const a of accounts) {
         for (const r of await fetchNhDomesticTradingPnl(a.accountNo, from, to)) {
-          if (nhNum(r.sll_qty) <= 0) continue;
+          if (nhNum(r.sll_dcp_cns_qty) <= 0) continue;
           rows.push({
             accountId: a.accountNo,
             date: to,
             symbol: nhDomesticSymbol(r.iem_cd),
             name: String(r.iem_nm ?? r.iem_cd ?? '').trim(),
-            quantity: nhNum(r.sll_qty),
-            sellAmount: nhNum(r.sll_amt),
-            buyAmount: nhNum(r.sll_abk_amt),
-            realized: nhNum(r.pls_amt),
-            fee: 0,
-            tax: nhNum(r.sll_tax_sum),
+            quantity: nhNum(r.sll_dcp_cns_qty),
+            sellAmount: nhNum(r.sll_dcp_cns_amt),
+            buyAmount: nhNum(r.byn_dcp_cns_amt),
+            realized: nhNum(r.rzt_pls_amt),
+            fee: nhNum(r.sll_xns_amt),
+            tax: 0,
           });
         }
       }

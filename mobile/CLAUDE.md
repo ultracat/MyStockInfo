@@ -17,7 +17,7 @@ pitfalls that span tasks; write new details and measurements in the note.
 - `src/boot.ts` — **boot order, do not reorder**: load all store files into memory → `setPlatform` → `configureBrokers` (native `fetch`)
   → `setTransport(inAppTransport)` → render. Flushes pending writes on the Capacitor `pause` event.
 - `src/inAppTransport.ts` — routes `frontend/src/api.ts` requests to core `phase1Routes` without HTTP. Same rules as the desktop Express adapter;
-  routes the phone lacks return 404 `{ error: '모바일에서는 지원하지 않는 기능입니다.' }`, a few silent background writes return 204 (`MOBILE_SILENT_SKIPS`).
+  routes the phone lacks return 404 `{ error: '모바일에서는 지원하지 않는 기능입니다.' }`, a few silent background calls (`MOBILE_SILENT_SKIPS`) return 204 for writes or the route's exact empty shape for optional reads.
 - `src/platform/fileStore.ts` — in-memory stores backed by Capacitor Filesystem (`Directory.Data/mystock/`), per-file serial write queue, tmp + rename.
 - `src/platform/secureCredentials.ts` — broker keys in `capacitor-secure-storage-plugin` (Keystore-encrypted normally; see the plaintext-fallback pitfall), keys `cred:<broker>`; broker tokens `secret-file:<file>`.
 - `src/platform/nativeFetch.ts` — `fetch` over `CapacitorHttp.request` with a 15 s native timeout and AbortSignal support, injected into the broker library.

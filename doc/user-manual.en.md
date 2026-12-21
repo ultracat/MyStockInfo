@@ -452,8 +452,8 @@ At the top of the screen is the **Year-end tax helper** ("연말 절세 도우�
   (net of fees and taxes) side by side with the app's estimate, per stock. If the difference is large, your trade history is incomplete or
   the cost basis differs, so go by the brokerage's numbers.
   - The domestic sales card is always shown; the **overseas (US) sales card** appears when you have KIS dollar sales that year (the brokerage's figures are also converted to won).
-- **Compare with NH official realized gains** (NH API key required): the same card compares **domestic** sales in your real NH accounts. NH reports totals per stock over the period.
-  For overseas (US) sales, the NH API doesn't provide per-stock values, so there's no comparison card.
+- **Compare with NH official realized gains** (NH API key required): the same card compares domestic sales in your real NH accounts and, if you have NH dollar sales that year,
+  **US sales (converted to won)** too. NH reports totals per stock over the period, calculated from assumed fee rates, so they can differ slightly from the actual figures.
 - **Compare with Kiwoom official realized gains** (Kiwoom API key required): compares domestic sales (per sale) and, if you have Kiwoom dollar sales that year, US sales too (converted to won).
 
 ---

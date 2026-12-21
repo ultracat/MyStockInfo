@@ -27,6 +27,7 @@ import { kiwoomReportsRouter } from './routes/kiwoomReports';
 import { stockLinksRouter } from './routes/stockLinks';
 import { plannerRouter } from './routes/planner';
 import { reportRouter } from './routes/report';
+import { respondIfTokenRevoked } from './routes/brokerApiError';
 import { userErrorMessage } from './userErrorMessage';
 
 // 127.0.0.1에만 리슨해도 **같은 머신의 브라우저에서 열린 아무 웹페이지**가 이 서버로
@@ -108,6 +109,8 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   // instead, and logs the stack server-side for debugging.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    // 밀려남(다른 기기가 같은 키로 새로 발급)은 예상한 상태라 스택을 찍지 않고 409로 — routes/brokerApiError.ts.
+    if (!res.headersSent && respondIfTokenRevoked(err, res)) return;
     console.error('[server] Unhandled error:', err);
     if (res.headersSent) return;
     // 응답 문장도 로그처럼 긴 숫자열(계좌번호 등)을 가린다 — 화면·스크린샷에 증권사 오류 원문이 그대로 보이지 않게(2026-11-19 보안 리뷰)

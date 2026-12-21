@@ -15,7 +15,7 @@ import { getPlanner } from './db/planner';
 import { listHoldings } from './db/holdingsStore';
 import { resolveStockPrices } from './stockNameResolver';
 import { getActiveWarningsDetailed } from './marketInsights';
-import { isTossConfigured } from '@ultracat/korea-broker-api';
+import { isTossConfigured, type ApiBrokerId } from '@ultracat/korea-broker-api';
 import { addDays, kstHour, kstMinuteOfDay, kstToday, kstWeekday } from '@ultracat/korea-broker-api/util';
 import { onDividendsAdded, syncAllDividends } from './dividendSyncAll';
 import { listDividends, type DividendRecord } from './db/dividends';
@@ -91,6 +91,28 @@ export function setNotifier(fn: Notify): void {
 function notify(title: string, body: string): void {
   if (getPlanner().alerts.hideDetails) notifyImpl(categoryOf(title).replace(/ \d+건$/, ''), 'MyStock에서 확인하세요.');
   else notifyImpl(title, body);
+}
+
+/** 증권사 연결이 "다른 기기에 밀려남"으로 끊겼다고 이미 알린 증권사 — 다시 연결(clearBrokerRevokedNotice) 전까지 한 번만 알린다.
+ *  메모리에만 둔다: 토스 토큰도 메모리에만 있어 앱을 다시 켜면 새로 연결하므로(밀려남 상태도 함께 사라진다). */
+const brokerRevokedNotified = new Set<ApiBrokerId>();
+
+/** 증권사 연결이 다른 기기에 밀려 끊겼음을 OS 알림으로 — 다시 연결 전까지 증권사마다 한 번. 종목·금액이 없는 문구라
+ *  "알림에 종목·금액 숨기기"와 관계없이 그대로 보인다(어느 증권사를 다시 연결해야 하는지 알아야 한다). */
+export function notifyBrokerRevoked(broker: ApiBrokerId, label: string): void {
+  if (brokerRevokedNotified.has(broker)) return;
+  brokerRevokedNotified.add(broker);
+  notifyImpl(`연결 끊김 — ${label}`, brokerRevokedMessage(label));
+}
+
+/** 다시 연결했을 때 — 다음에 또 밀려나면 다시 알린다. */
+export function clearBrokerRevokedNotice(broker: ApiBrokerId): void {
+  brokerRevokedNotified.delete(broker);
+}
+
+/** 화면 오류 문구와 OS 알림 본문이 같은 문장을 쓴다. */
+export function brokerRevokedMessage(label: string): string {
+  return `다른 기기에서 사용 중이라 ${label} 연결이 끊어졌습니다.`;
 }
 
 const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;

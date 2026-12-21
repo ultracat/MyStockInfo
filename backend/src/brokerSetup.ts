@@ -22,5 +22,8 @@ export function ensureBrokersConfigured(): void {
       const store = () => new JsonStore<T>(fileName, getDataDir(), initial, { onCorrupt: 'reset' });
       return { read: () => store().read(), write: (value: T) => store().write(value) };
     },
+    // 토스는 재발급하면 이전 토큰이 바로 죽는다 — 만료 전 401은 "다른 기기(폰 등)가 같은 키로 새로 발급"으로 보고 다시 발급하지 않는다
+    // (서로 밀어내는 핑퐁 방지). 라우트가 409 BROKER_TOKEN_REVOKED로 알리고, 사용자가 다시 연결하면 푼다(routes/accounts.ts).
+    tokenRevocation: { toss: 'throw' },
   });
 }

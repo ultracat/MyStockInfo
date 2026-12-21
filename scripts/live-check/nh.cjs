@@ -183,15 +183,15 @@ async function run(ctx) {
     const yearAgo = daysAgo(365);
     try {
       const rows = await c.fetchNhDomesticTradingPnl(acct.id, yearAgo, to);
-      if (!rows.length) log('SKIP', `${label} 국내 실현손익(tradingPnl, 최근 1년)`, '0건');
-      else check.rows(`${label} 국내 실현손익 필드`, rows, ['sll_qty', 'sll_amt', 'pls_amt'], ['iem_cd', 'iem_nm']);
+      if (!rows.length) log('SKIP', `${label} 국내 실현손익(통합 tradingPnl, 최근 1년)`, '0건');
+      else check.rows(`${label} 국내 실현손익 필드`, rows, ['sll_dcp_cns_qty', 'sll_dcp_cns_amt', 'rzt_pls_amt'], ['iem_cd', 'iem_nm']);
     } catch (e) {
       log('FAIL', `${label} 국내 실현손익`, `${e.message} ${String(e.body || '').slice(0, 200)}`);
     }
     try {
       const rows = await c.fetchNhOverseasPeriodPnl(acct.id, yearAgo, to);
-      if (!rows.length) log('SKIP', `${label} 해외 기간손익(periodPnl, 최근 1년)`, '0건');
-      else check.rows(`${label} 해외 기간손익 필드`, rows, ['sll_qty', 'fc_sll_amt', 'fc_rzt_pls'], ['orr_dt']);
+      if (!rows.length) log('SKIP', `${label} 해외 기간손익(통합 periodPnl, 최근 1년)`, '0건');
+      else check.rows(`${label} 해외 기간손익 필드`, rows, ['sll_dcp_cns_qty', 'sll_dcp_cns_amt', 'rzt_pls_amt'], ['orr_dt']);
     } catch (e) {
       log('FAIL', `${label} 해외 기간손익`, `${e.message} ${String(e.body || '').slice(0, 200)}`);
     }

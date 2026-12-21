@@ -1,7 +1,15 @@
 import { readStoredSecret, resetStores, setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { NhApiError, fetchNhDepositWithdrawals, fetchNhDomesticBalance, fetchNhOverseasBalance, setNhMaxPagesForTest } from '../src/nh/nhClient';
+import {
+  NhApiError,
+  fetchNhDepositWithdrawals,
+  fetchNhDomesticBalance,
+  fetchNhDomesticTradingPnl,
+  fetchNhOverseasBalance,
+  fetchNhOverseasPeriodPnl,
+  setNhMaxPagesForTest,
+} from '../src/nh/nhClient';
 import { nhAdapter } from '../src/nh/nhAdapter';
 import { FetchTimeoutError } from '../src/util/fetchWithTimeout';
 
@@ -340,4 +348,47 @@ test('연속조회: 매번 새 cts가 와서 상한에 닿으면 잘린 목록 �
   } finally {
     setNhMaxPagesForTest(200);
   }
+});
+
+test('실현손익: 국내·해외 통합 API를 국내만(1·000) 조회하고, 목록은 Output_0(합계 Output_1은 버린다), 연속조회 끝까지', async () => {
+  handlers['/common/inquiry/v1/tradingPnl'] = (_c, nth): Reply =>
+    nth === 1
+      ? {
+          body: {
+            rsp_cd: '00165',
+            Output_0: [{ iem_cd: 'A005930', iem_nm: '가짜전자', sll_dcp_cns_qty: 3, sll_dcp_cns_amt: 360, rzt_pls_amt: 55 }],
+            Output_1: { dcp_sll_qty: 5, fc_rzt_pls_sum: 70 },
+          },
+          headers: { cts: 'PAGE2' },
+        }
+      : {
+          body: {
+            rsp_cd: '00166',
+            Output_0: [{ iem_cd: '069500', iem_nm: '가짜ETF', sll_dcp_cns_qty: 2, sll_dcp_cns_amt: 100, rzt_pls_amt: 15 }],
+            Output_1: { dcp_sll_qty: 5, fc_rzt_pls_sum: 70 },
+          },
+          headers: { cts: 'PAGE2', cts_flag: 'N' },
+        };
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  const rows = await fetchNhDomesticTradingPnl(LIVE, '2026-01-01', '2026-03-31');
+
+  const reqs = apiCalls('/common/inquiry/v1/tradingPnl');
+  assert.equal(reqs.length, 2);
+  assert.deepEqual(reqs[0].input, {
+    act_no: LIVE, iqr_sta_dt: '20260101', iqr_end_dt: '20260331', bnc_tp_cd: '0', dmt_ose_dit_cd: '1', iqr_dit: '2', fc_sec_trd_nat_cd: '000',
+  });
+  assert.deepEqual(rows.map((r) => [r.iem_cd, r.rzt_pls_amt]), [['A005930', 55], ['069500', 15]], '합계 줄(Output_1)은 섞이지 않는다');
+});
+
+test('해외 기간손익: 통합 API를 해외(2)·미국(200)·USD·원화 기준으로 조회하고 목록은 Output_0', async () => {
+  handlers['/common/inquiry/v1/periodPnl'] = () => ({
+    body: { rsp_cd: '00166', Output_0: [{ orr_dt: '20260115', sll_dcp_cns_qty: 1, rzt_pls_amt: 1200 }], Output_1: { fc_rzt_pls_sum: 1200 } },
+  });
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  const rows = await fetchNhOverseasPeriodPnl(LIVE, '2026-01-01', '2026-01-31');
+
+  assert.deepEqual(apiCalls('/common/inquiry/v1/periodPnl')[0].input, {
+    act_no: LIVE, iqr_sta_dt: '20260101', iqr_end_dt: '20260131', bnc_tp_cd: '0', dmt_ose_dit_cd: '2', iqr_dit: '2', fc_sec_trd_nat_cd: '200', cur_cd: 'USD',
+  });
+  assert.deepEqual(rows.map((r) => [r.orr_dt, r.rzt_pls_amt]), [['20260115', 1200]]);
 });

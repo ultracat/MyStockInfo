@@ -18,6 +18,22 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/common/inquiry/v1/periodPnl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["commonInquiryPeriodPnl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/common/inquiry/v1/totalTransaction": {
         parameters: {
             query?: never;
@@ -28,6 +44,22 @@ export type paths = {
         get?: never;
         put?: never;
         post: operations["commonInquiryTotalTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/common/inquiry/v1/tradingPnl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["commonInquiryTradingPnl"];
         delete?: never;
         options?: never;
         head?: never;
@@ -174,6 +206,101 @@ export interface operations {
             };
         };
     };
+    commonInquiryPeriodPnl: {
+        parameters: {
+            query?: never;
+            header?: {
+                cts?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    Input_0?: {
+                        act_no: string;
+                        bnc_tp_cd: string;
+                        cur_cd?: string;
+                        dmt_ose_dit_cd: string;
+                        fc_sec_trd_nat_cd: string;
+                        iem_cd?: string;
+                        iqr_dit: string;
+                        iqr_end_dt: string;
+                        iqr_sta_dt: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        Output_0?: {
+                            /** Format: double */
+                            byn_dcp_cns_amt?: number;
+                            /** Format: double */
+                            byn_dcp_cns_qty?: number;
+                            /** Format: double */
+                            byn_uit_pr?: number;
+                            /** Format: double */
+                            byn_xcl_amt?: number;
+                            /** Format: double */
+                            byn_xns_amt?: number;
+                            cur_cd?: string;
+                            fc_sec_trd_nat_cd_nm?: string;
+                            orr_dt?: string;
+                            /** Format: double */
+                            rzt_pls_amt?: number;
+                            /** Format: double */
+                            rzt_pls_pft_rt?: number;
+                            /** Format: double */
+                            sby_pls_amt?: number;
+                            /** Format: double */
+                            sby_pls_rt?: number;
+                            /** Format: double */
+                            sdr_xps1?: number;
+                            /** Format: double */
+                            sll_dcp_cns_amt?: number;
+                            /** Format: double */
+                            sll_dcp_cns_qty?: number;
+                            /** Format: double */
+                            sll_uit_pr?: number;
+                            /** Format: double */
+                            sll_xcl_amt?: number;
+                            /** Format: double */
+                            sll_xns_amt?: number;
+                        }[];
+                        Output_1?: {
+                            /** Format: double */
+                            dcp_byn_qty?: number;
+                            /** Format: double */
+                            dcp_sll_qty?: number;
+                            /** Format: double */
+                            fc_byn_amt_sum?: number;
+                            /** Format: double */
+                            fc_rzt_pft_rt?: number;
+                            /** Format: double */
+                            fc_rzt_pls_sum?: number;
+                            /** Format: double */
+                            fc_sby_pft_rt?: number;
+                            /** Format: double */
+                            fc_sby_pls_sum?: number;
+                            /** Format: double */
+                            fc_sdr_xps_sum?: number;
+                            /** Format: double */
+                            fc_sll_amt_sum?: number;
+                        };
+                        rsp_cd?: string;
+                        rsp_msg?: string;
+                    };
+                };
+            };
+        };
+    };
     commonInquiryTotalTransaction: {
         parameters: {
             query?: never;
@@ -236,6 +363,102 @@ export interface operations {
                             /** Format: double */
                             trd_uit_pr?: number;
                         }[];
+                        rsp_cd?: string;
+                        rsp_msg?: string;
+                    };
+                };
+            };
+        };
+    };
+    commonInquiryTradingPnl: {
+        parameters: {
+            query?: never;
+            header?: {
+                cts?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    Input_0?: {
+                        act_no: string;
+                        bnc_tp_cd: string;
+                        cur_cd?: string;
+                        dmt_ose_dit_cd: string;
+                        fc_sec_trd_nat_cd: string;
+                        iem_cd?: string;
+                        iqr_dit: string;
+                        iqr_end_dt: string;
+                        iqr_sta_dt: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        Output_0?: {
+                            /** Format: double */
+                            byn_dcp_cns_amt?: number;
+                            /** Format: double */
+                            byn_dcp_cns_qty?: number;
+                            /** Format: double */
+                            byn_uit_pr?: number;
+                            /** Format: double */
+                            byn_xcl_amt?: number;
+                            /** Format: double */
+                            byn_xns_amt?: number;
+                            cur_cd?: string;
+                            fc_sec_trd_nat_cd_nm?: string;
+                            iem_cd?: string;
+                            iem_nm?: string;
+                            /** Format: double */
+                            rzt_pls_amt?: number;
+                            /** Format: double */
+                            rzt_pls_pft_rt?: number;
+                            /** Format: double */
+                            sby_pls_amt?: number;
+                            /** Format: double */
+                            sby_pls_rt?: number;
+                            /** Format: double */
+                            sdr_xps1?: number;
+                            /** Format: double */
+                            sll_dcp_cns_amt?: number;
+                            /** Format: double */
+                            sll_dcp_cns_qty?: number;
+                            /** Format: double */
+                            sll_uit_pr?: number;
+                            /** Format: double */
+                            sll_xcl_amt?: number;
+                            /** Format: double */
+                            sll_xns_amt?: number;
+                        }[];
+                        Output_1?: {
+                            /** Format: double */
+                            dcp_byn_qty?: number;
+                            /** Format: double */
+                            dcp_sll_qty?: number;
+                            /** Format: double */
+                            fc_byn_amt_sum?: number;
+                            /** Format: double */
+                            fc_rzt_pft_rt?: number;
+                            /** Format: double */
+                            fc_rzt_pls_sum?: number;
+                            /** Format: double */
+                            fc_sby_pft_rt?: number;
+                            /** Format: double */
+                            fc_sby_pls_sum?: number;
+                            /** Format: double */
+                            fc_sdr_xps_sum?: number;
+                            /** Format: double */
+                            fc_sll_amt_sum?: number;
+                        };
                         rsp_cd?: string;
                         rsp_msg?: string;
                     };

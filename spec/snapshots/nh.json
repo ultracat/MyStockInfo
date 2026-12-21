@@ -116,6 +116,212 @@
         }
       }
     },
+    "/common/inquiry/v1/periodPnl": {
+      "post": {
+        "operationId": "commonInquiryPeriodPnl",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "cts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "Input_0": {
+                    "properties": {
+                      "act_no": {
+                        "type": "string"
+                      },
+                      "bnc_tp_cd": {
+                        "type": "string"
+                      },
+                      "cur_cd": {
+                        "type": "string"
+                      },
+                      "dmt_ose_dit_cd": {
+                        "type": "string"
+                      },
+                      "fc_sec_trd_nat_cd": {
+                        "type": "string"
+                      },
+                      "iem_cd": {
+                        "type": "string"
+                      },
+                      "iqr_dit": {
+                        "type": "string"
+                      },
+                      "iqr_end_dt": {
+                        "type": "string"
+                      },
+                      "iqr_sta_dt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "act_no",
+                      "bnc_tp_cd",
+                      "dmt_ose_dit_cd",
+                      "fc_sec_trd_nat_cd",
+                      "iqr_dit",
+                      "iqr_end_dt",
+                      "iqr_sta_dt"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "Output_0": {
+                      "items": {
+                        "properties": {
+                          "byn_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "cur_cd": {
+                            "type": "string"
+                          },
+                          "fc_sec_trd_nat_cd_nm": {
+                            "type": "string"
+                          },
+                          "orr_dt": {
+                            "type": "string"
+                          },
+                          "rzt_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "rzt_pls_pft_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sdr_xps1": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "Output_1": {
+                      "properties": {
+                        "dcp_byn_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "dcp_sll_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_byn_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sdr_xps_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sll_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "rsp_cd": {
+                      "type": "string"
+                    },
+                    "rsp_msg": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/common/inquiry/v1/totalTransaction": {
       "post": {
         "operationId": "commonInquiryTotalTransaction",
@@ -258,6 +464,215 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "rsp_cd": {
+                      "type": "string"
+                    },
+                    "rsp_msg": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/common/inquiry/v1/tradingPnl": {
+      "post": {
+        "operationId": "commonInquiryTradingPnl",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "cts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "Input_0": {
+                    "properties": {
+                      "act_no": {
+                        "type": "string"
+                      },
+                      "bnc_tp_cd": {
+                        "type": "string"
+                      },
+                      "cur_cd": {
+                        "type": "string"
+                      },
+                      "dmt_ose_dit_cd": {
+                        "type": "string"
+                      },
+                      "fc_sec_trd_nat_cd": {
+                        "type": "string"
+                      },
+                      "iem_cd": {
+                        "type": "string"
+                      },
+                      "iqr_dit": {
+                        "type": "string"
+                      },
+                      "iqr_end_dt": {
+                        "type": "string"
+                      },
+                      "iqr_sta_dt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "act_no",
+                      "bnc_tp_cd",
+                      "dmt_ose_dit_cd",
+                      "fc_sec_trd_nat_cd",
+                      "iqr_dit",
+                      "iqr_end_dt",
+                      "iqr_sta_dt"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "Output_0": {
+                      "items": {
+                        "properties": {
+                          "byn_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "byn_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "cur_cd": {
+                            "type": "string"
+                          },
+                          "fc_sec_trd_nat_cd_nm": {
+                            "type": "string"
+                          },
+                          "iem_cd": {
+                            "type": "string"
+                          },
+                          "iem_nm": {
+                            "type": "string"
+                          },
+                          "rzt_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "rzt_pls_pft_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sby_pls_rt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sdr_xps1": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_dcp_cns_qty": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_uit_pr": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xcl_amt": {
+                            "format": "double",
+                            "type": "number"
+                          },
+                          "sll_xns_amt": {
+                            "format": "double",
+                            "type": "number"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "Output_1": {
+                      "properties": {
+                        "dcp_byn_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "dcp_sll_qty": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_byn_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_rzt_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pft_rt": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sby_pls_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sdr_xps_sum": {
+                          "format": "double",
+                          "type": "number"
+                        },
+                        "fc_sll_amt_sum": {
+                          "format": "double",
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
                     },
                     "rsp_cd": {
                       "type": "string"
@@ -1221,8 +1636,5 @@
       }
     }
   },
-  "x-missing-operations": [
-    "krstockInquiryTradingPnl",
-    "gbstockInquiryPeriodPnl"
-  ]
+  "x-missing-operations": []
 }

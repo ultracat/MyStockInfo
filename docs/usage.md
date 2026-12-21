@@ -367,7 +367,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 |---|---|---|
 | `isNhConfigured` | 함수 | NH투자증권 자격증명이 저장돼 있는지(동기, 토큰 발급 없음 — 발급할 때마다 계좌 주인에게 보안 알림이 갑니다). |
 | `fetchNhAccounts` | 함수 | 앱키에 연결된 NH 계좌 목록(`includePaper`가 아니면 실전만). 10분 캐시. |
-| `fetchNhDomesticTradingPnl` | 함수 | 기간 내 NH 공식 국내 종목별 실현손익(원화). 페이지 상한에서 던집니다. |
+| `fetchNhDomesticTradingPnl` | 함수 | 기간 내 NH 공식 국내 종목별 실현손익(원화, 국내·해외 통합 API의 국내분 — 목록은 `Output_0` 모양). 페이지 상한에서 던집니다. |
 | `fetchNhCashFlows` | 함수 | 모든 실전 NH 계좌의 투자원금을 2000년부터의 내역으로 요약합니다. 1시간 캐시. |
 | `fetchNhDividendCandidates` | 함수 | 모든 실전 NH 계좌의 원화·달러 배당 후보(캐시 우회). 조회 하나라도 실패하면 던집니다. |
 | `nhDomesticSymbol` | 함수 | NH 국내 종목코드를 정리합니다(`A` 접두 제거, 예: `A005930` → `005930`). |

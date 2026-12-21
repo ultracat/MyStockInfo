@@ -4,6 +4,15 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 0.2.0 — 2026-12-21
+
+NH투자증권이 국내·해외 손익 API를 통합 API로 옮긴 데 맞췄다 — **호환 깨짐**: `fetchNhDomesticTradingPnl`이 돌려주는 줄의 필드 이름이 바뀌었다.
+
+- `fetchNhDomesticTradingPnl`: 없어진 `/krstock/inquiry/v1/tradingPnl` 대신 국내·해외 통합 `/common/inquiry/v1/tradingPnl`을 국내만 조회한다.
+  줄 필드가 새 명세를 따른다 — 예: `sll_qty`→`sll_dcp_cns_qty`, `sll_amt`→`sll_dcp_cns_amt`, `pls_amt`→`rzt_pls_amt`(실현손익).
+  세금 단독 필드는 없어졌다(`sll_xns_amt` 매도비용, `sdr_xps1` 제비용). NH 공식 문서: 수수료율을 가정해 계산하므로 실제와 차이가 날 수 있다
+- 명세 감시(`spec/watch.json`)의 NH 목록: `krstockInquiryTradingPnl`·`gbstockInquiryPeriodPnl` → `commonInquiryTradingPnl`·`commonInquiryPeriodPnl`
+
 ## 0.1.1 — 2026-12-09
 
 배포 절차만 바뀌었다 — 라이브러리 코드와 공개 API는 0.1.0과 같다.

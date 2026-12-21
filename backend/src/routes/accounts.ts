@@ -3,7 +3,7 @@ import { handleBrokerApiError } from './brokerApiError';
 import { invalidateBrokerTokens } from '@ultracat/korea-broker-api';
 import { KNOWN_BROKERS } from '../knownBrokers';
 import { getBrokerAdapter, isApiBrokerId, type BrokerId } from '../brokerIds';
-import { clearBrokerRevokedNotice } from '../alerts';
+import { clearBrokerRevokedNotice } from '../brokerRevokedNotice';
 
 export const accountsRouter = Router();
 

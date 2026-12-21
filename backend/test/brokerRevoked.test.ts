@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { invalidateBrokerTokens } from '@ultracat/korea-broker-api';
 import { setCredentialFields } from '../src/credentials';
-import { clearBrokerRevokedNotice, setNotifier } from '../src/alerts';
+import { setNotifier } from '../src/alerts';
+import { clearBrokerRevokedNotice } from '../src/brokerRevokedNotice';
 import { createApp } from '../src/server';
 
 // 토스 "다른 기기에 밀려남"(brokerSetup.ts의 tokenRevocation: { toss: 'throw' }) — 만료 전 토큰이 401을 받으면 다시 발급하지 않고
@@ -49,12 +50,16 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
 }) as typeof fetch;
 process.on('exit', () => (globalThis.fetch = realFetch));
 
-async function call(method: 'GET' | 'POST', path: string): Promise<{ status: number; body: Record<string, unknown> | null }> {
+async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> | null }> {
   const server = createApp({ apiToken: TOKEN }).listen(0, '127.0.0.1');
   try {
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     const { port } = server.address() as AddressInfo;
-    const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { Authorization: `Bearer ${TOKEN}` } });
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${TOKEN}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
     const text = await res.text();
     return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : null };
   } finally {
@@ -94,6 +99,7 @@ test('밀려나면 409와 code — 다시 발급하지 않는다', async () => {
   assert.equal(r.body?.broker, 'toss');
   assert.equal(r.body?.error, '다른 기기에서 사용 중이라 토스증권 연결이 끊어졌습니다.');
   assert.equal(issued, issuedBefore, '/oauth2/token을 다시 부르지 않는다(다른 기기의 토큰을 죽이지 않게)');
+  assert.equal(notices.length, 1, 'OS 알림 한 번');
 });
 
 test('알림은 한 번 — 밀려난 뒤 조회가 이어져도 다시 연결 전까지 OS 알림 1회', async () => {
@@ -121,6 +127,20 @@ test('다시 연결 — 204, 다음 조회는 새 토큰으로 200, 그 뒤 또 
   assert.equal((await getHoldings()).status, 409);
   assert.equal((await getHoldings()).status, 409);
   assert.equal(notices.length, 2, '다시 연결로 알림 기록도 풀려서 새로 밀려나면 또 한 번 알린다');
+});
+
+test('키를 새로 저장해도 풀린다 — 새 키로 바로 연결되고, 또 밀려나면 알림이 다시 1회', async () => {
+  await connectThenGetPushedOut();
+  assert.equal((await getHoldings()).status, 409);
+  assert.equal(notices.length, 1);
+
+  const saved = await call('POST', '/api/settings/credentials/toss', { fields: { clientId: 'client-new', clientSecret: 'secret-new' } });
+  assert.equal(saved.status, 204);
+  assert.equal((await getHoldings()).status, 200, '키 저장이 밀려남을 푼다(invalidateBrokerTokens)');
+
+  tossValid = 'other-device-token-3';
+  assert.equal((await getHoldings()).status, 409);
+  assert.equal(notices.length, 2, '키 저장이 "알림 한 번" 기록도 지운다');
 });
 
 test('모르는 증권사 다시 연결은 400', async () => {

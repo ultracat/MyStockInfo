@@ -1,7 +1,8 @@
 import type { Response } from 'express';
 import { BrokerTokenRevokedError, isBrokerApiError } from '@ultracat/korea-broker-api';
 import { redactText } from '@ultracat/korea-broker-api/util';
-import { brokerRevokedMessage, notifyBrokerRevoked } from '../alerts';
+import { notifyBrokerRevoked } from '../alerts';
+import { brokerRevokedMessage } from '../brokerRevokedNotice';
 import { KNOWN_BROKERS } from '../knownBrokers';
 import { userErrorMessage } from '../userErrorMessage';
 

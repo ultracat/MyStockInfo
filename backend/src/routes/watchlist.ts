@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
+import { respondIfTokenRevoked } from './brokerApiError';
 import { listWatchlist, removeWatchlistEntry, setWatchlistMemo, upsertWatchlistEntry } from '../db/watchlist';
 import { getCachedStockName } from '../db/stockNames';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
@@ -108,6 +109,7 @@ watchlistRouter.get('/candles/:symbol', async (req, res) => {
   try {
     res.json({ candles: await fetchTossDailyCandles(symbol, days) });
   } catch (e) {
+    if (respondIfTokenRevoked(e, res)) return;
     res.status(502).json({ error: `일봉을 받지 못했습니다: ${redactText((e as Error).message)}` });
   }
 });

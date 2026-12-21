@@ -6,6 +6,7 @@ import { platform, setPlatform } from '../src/core/platform';
 import { createMemoryPlatform } from '../src/core/memoryPlatform';
 import { parseUpcomingDividendsQuery, storeRoutes } from '../src/core/routes/stores';
 import * as core from '../src/core';
+import { markBrokerRevokedNotified } from '../src/brokerRevokedNotice';
 
 // 모바일 5단계 Task 5 — 저장소만 읽는 1단계 GET을 Express 없이(matchRoute + 핸들러) 메모리 Platform으로 부른다.
 // 응답 모양은 phase1Routes.test.ts(데스크톱 특성 테스트)와 같아야 한다. 계좌·종목·금액은 가짜 값.
@@ -108,4 +109,22 @@ test('createMemoryPlatform 자격증명: changed는 데스크톱과 같은 의�
   assert.equal(core.invalidatesTokensOnSave('kis', false), false);
   assert.equal(core.invalidatesTokensOnSave('kis', true), true);
   assert.equal(core.invalidatesTokensOnSave('toss', false), true);
+});
+
+test('createMemoryPlatform 자격증명: 저장·삭제 뒤 토큰 무효화가 실제로 일어난다(밀려남 알림 기록이 풀림) — 바뀌지 않은 비토스 저장은 그대로', async () => {
+  const p = core.createMemoryPlatform({ credentials: { toss: { clientId: 'a', clientSecret: 'b' }, kis: { appKey: 'k' } } });
+  // markBrokerRevokedNotified: 기록이 없으면 true(이번에 기록), 이미 있으면 false — 무효화(invalidateTokensFor)가 기록을 지운다.
+  markBrokerRevokedNotified('toss');
+  await p.credentials.set('toss', { clientId: 'a', clientSecret: 'b' }); // 같은 값이어도 토스는 늘 무효화
+  assert.equal(markBrokerRevokedNotified('toss'), true, '토스 같은 값 저장 → 기록 지워짐');
+  await p.credentials.clear('toss');
+  assert.equal(markBrokerRevokedNotified('toss'), true, '삭제 → 기록 지워짐');
+
+  markBrokerRevokedNotified('kis');
+  await p.credentials.set('kis', { appKey: 'k' });
+  assert.equal(markBrokerRevokedNotified('kis'), false, '비토스 같은 값 저장 → 무효화 안 함');
+  await p.credentials.set('kis', { appKey: 'k2' });
+  assert.equal(markBrokerRevokedNotified('kis'), true, '비토스 바뀐 값 저장 → 기록 지워짐');
+  await p.credentials.clear('kis');
+  assert.equal(markBrokerRevokedNotified('kis'), true, '비토스 삭제 → 기록 지워짐');
 });

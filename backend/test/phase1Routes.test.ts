@@ -335,7 +335,7 @@ test('라우트가 던진 오류는 전역 처리기가 500 JSON으로 — 손�
   });
 });
 
-// ---- 보유 조회의 로컬 저장소 write-through (routes/holdings.ts) / KB 동기화 성공
+// ---- 보유 조회의 로컬 저장소 write-through (core/routes/brokers.ts) / KB 동기화 성공
 
 const tossItem = (symbol: string, name: string, quantity: string) => ({
   symbol,

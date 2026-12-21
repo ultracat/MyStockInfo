@@ -26,7 +26,7 @@ export type CachedRate = { hit: true; rate: number | null } | { hit: false };
 // 날짜 수만큼 반복된다. 메모리에 모았다가 잠깐 뒤 한 번에 쓴다 — 쓰기 전에
 // 프로세스가 죽어도 잃는 건 "다음 실행 때 그 날짜를 한 번 더 조회한다"뿐이다.
 const pending = new Map<string, number | null>();
-let flushTimer: NodeJS.Timeout | null = null;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
 const FLUSH_DELAY_MS = 500;
 
 function flush(): void {
@@ -52,7 +52,7 @@ export function setCachedRate(searchdate: string, rate: number | null): void {
   pending.set(searchdate, rate);
   if (!flushTimer) {
     flushTimer = setTimeout(flush, FLUSH_DELAY_MS);
-    // 대기 중인 flush 하나 때문에 프로세스 종료가 늦어지지 않게.
-    flushTimer.unref();
+    // 대기 중인 flush 하나 때문에 프로세스 종료가 늦어지지 않게(Node만 — WebView의 setTimeout은 숫자를 돌려줘 unref가 없다).
+    (flushTimer as { unref?: () => void }).unref?.();
   }
 }

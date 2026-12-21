@@ -22,6 +22,12 @@ const FORBIDDEN_GLOBALS: Array<[RegExp, string]> = [
   [/\bprocess\s*\./, 'process.'],
   [/\b__dirname\b/, '__dirname'],
   [/\b__filename\b/, '__filename'],
+  // Node 타이머 — WebView의 setTimeout은 숫자를 돌려준다. `.unref()`는 던지므로 `(t as { unref?: () => void }).unref?.()`만 허용(이 정규식에 안 걸린다).
+  [/\.unref\s*\(/, '.unref() (선택 호출 .unref?.()로)'],
+  [/\bNodeJS\./, 'NodeJS.* 타입 (ReturnType<typeof setTimeout> 등으로)'],
+  [/\bsetImmediate\b/, 'setImmediate'],
+  [/\bglobal\./, 'global. (globalThis로)'],
+  [/\brequire\.(main|resolve|cache)\b/, 'require.*'],
 ];
 
 /** 주석을 지운다(문자열·템플릿 안의 '//'는 그대로) — 주석 속 `import ... from 'node:fs'`·`process.env` 설명이 걸리지 않게. 문자열은 남긴다(import 경로). */
@@ -122,5 +128,8 @@ test('검사기 자체: 타입 전용 import는 빼고, 주석 속 import·proce
   `);
   assert.deepEqual(valueImports(code).sort(), ['./f', './h', './i', './j', 'node:path'].sort());
   assert.equal(/\bprocess\s*\./.test(code), false);
+  const unref = FORBIDDEN_GLOBALS.find(([, label]) => label.startsWith('.unref'))![0];
+  assert.equal(unref.test('t.unref();'), true);
+  assert.equal(unref.test('(t as { unref?: () => void }).unref?.();'), false, '선택 호출은 허용');
   assert.ok(code.includes("'https://x/y'"));
 });

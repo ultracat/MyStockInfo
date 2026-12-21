@@ -7,7 +7,7 @@
 
 KB는 앱키가 계좌 하나에 고정돼 `BrokerAdapter`로 표현할 수 없다(→ 라이브러리 노트). **설계: `BrokerAdapter`를 구현하지 않고, CSV 전용 브로커의 로컬 저장소를 채우는
 "동기화" 액션으로만 노출한다.** `knownBrokers.ts`의 `hasApiIntegration`은 `false`로 유지(=`registry.ts`에 등록 안 함, 기존 CSV 전용 브로커 라우팅 그대로 재사용) —
-`credentialFields.ts`의 `kb: [appKey, appSecret, accountId]`로 Settings.tsx가 자격증명 입력 폼을 보여주고, `core/routes/brokers.ts`의 `POST /api/kb/sync-holdings`·`routes/kb.ts`의 
+`credentialFields.ts`의 `kb: [appKey, appSecret, accountId]`로 Settings.tsx가 자격증명 입력 폼을 보여주고, `core/routes/brokers.ts`의 `POST /api/kb/sync-holdings`·`routes/kb.ts`의
 `POST /api/kb/sync-trades`가 `kbClient.ts`의 조회 함수를 호출해 결과를 `holdingsStore.replaceSnapshot`/`tradesStore.upsertTrades`(토스/KIS의 write-through와
 같은 함수)로 로컬 저장소에 써 넣는다. **세 번째 필드 `accountId`는 KB에 보내는 값이 아니라** "동기화 결과를 어느 로컬 accountId에 쓸지"를 로컬에서만 쓰는 값이다
 (`getKbLinkedAccountId()`가 읽음). 두 라우트는 요청 본문에 `accountId`가 없으면 이 값으로 자동 폴백한다(있으면 그쪽 우선 — 다른 계좌로 한 번만 동기화하고 싶을 때의

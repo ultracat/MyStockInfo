@@ -13,7 +13,6 @@ import { cacheStockName } from '../db/stockNames';
 import { tossDisplayName, fetchTossStockInfo, isTossConfigured, isKisConfigured } from '@ultracat/korea-broker-api';
 import { handleBrokerApiError } from './brokerApiError';
 import { resolveStockNames } from '../stockNameResolver';
-import { getUpcomingDividends } from '../upcomingDividends';
 import { syncAllDividends } from '../dividendSyncAll';
 import type { ImportResult } from './importResult';
 import { BROKER_IDS } from '../knownBrokers';
@@ -108,9 +107,7 @@ function parseImportRowShape(body: unknown): { input: ImportRowShape } | { error
   };
 }
 
-dividendsRouter.get('/', (_req, res) => {
-  res.json(listDividends());
-});
+// GET /·/upcoming은 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
 // 기존 배당 기록의 종목명을 전부 API로 얻어온 이름으로 갱신한다(수동 입력 당시
 // 오타/제각각 표기였던 것들 정리 목적). 토스 종목 기본 정보 조회는 최대 200개
@@ -249,20 +246,6 @@ export async function importDividendsRecords(
 // 배당 동기화 — API로 배당을 받을 수 있는 증권사(토스·한국투자증권·NH투자증권·키움증권, 키가 있을 때만)마다 그 계좌의 배당 기록을
 // **API 내용으로 통째로 교체**한다(backend/src/dividendSync/*, 분류는 backend/brokers/src/toss·kis의 *DividendSync.ts).
 // 증권사별로 따로 돌아서 한쪽이 실패해도 다른 쪽은 반영된다. 배당금 화면이 열릴 때 프론트가 자동으로 부른다.
-// 다가오는 배당(확정: KIS 계좌 지급 예정 / 예상: 국내 예탁원 일정·해외 권리 × 보유 수량) — src/upcomingDividends.ts.
-// 한국투자증권 키가 없으면 available:false. 일정은 파일에 저장해 두고 하루 한 번(또는 `?refresh=true`) 백그라운드로 다시 받는다 —
-// 그동안은 저장본을 `refreshing:true`와 함께 준다.
-dividendsRouter.get('/upcoming', async (req, res) => {
-  try {
-    // ?months=12 — 앞으로 12개월 예상 배당 카드용(예상·추정을 1년 뒤까지). 1~24로 제한.
-    const months = Number(req.query.months);
-    const horizonMonths = Number.isInteger(months) && months >= 1 && months <= 24 ? months : undefined;
-    res.json(await getUpcomingDividends({ refresh: req.query.refresh === 'true', horizonMonths }));
-  } catch (err) {
-    handleBrokerApiError(err, res);
-  }
-});
-
 // Express 4는 async 핸들러가 던진 예외를 잡아주지 않는다(응답 없이 요청이 매달리고 unhandledRejection만 남음) —
 // next(err)로 server.ts의 전역 오류 처리기(JSON 응답 + 가리기)에 넘긴다.
 dividendsRouter.post('/sync', async (_req, res, next) => {

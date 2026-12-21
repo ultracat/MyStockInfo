@@ -1,11 +1,9 @@
 import { Router } from 'express';
-import { deleteStockLink, listStockLinks, upsertStockLink } from '../db/stockLinks';
+import { deleteStockLink, upsertStockLink } from '../db/stockLinks';
 
 export const stockLinksRouter = Router();
 
-stockLinksRouter.get('/', (_req, res) => {
-  res.json(listStockLinks());
-});
+// GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
 // body `{url}` — http(s) 주소 또는 빈 문자열("링크 없음"). 다른 스킴(javascript:,
 // file: 등)은 받지 않는다: 이 값은 그대로 <a href>로 렌더링되고 Electron이

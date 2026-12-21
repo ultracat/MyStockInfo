@@ -1,0 +1,96 @@
+import './setup';
+import { test, beforeEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { matchRoute, type CoreReply } from '../src/core/http';
+import { platform, setPlatform, type KvStore, type Platform } from '../src/core/platform';
+import { parseUpcomingDividendsQuery, storeRoutes } from '../src/core/routes/stores';
+
+// 모바일 5단계 Task 5 — 저장소만 읽는 1단계 GET을 Express 없이(matchRoute + 핸들러) 메모리 Platform으로 부른다.
+// 응답 모양은 phase1Routes.test.ts(데스크톱 특성 테스트)와 같아야 한다. 계좌·종목·금액은 가짜 값.
+
+const ACCOUNT = '123-45-678901';
+
+/** 파일 대신 Map에 담는 Platform — 저장소만 쓴다(자격증명 없음 = KIS 미연동). */
+function memoryPlatform(): Platform {
+  const data = new Map<string, unknown>();
+  return {
+    store<T>(fileName: string, initial: T): KvStore<T> {
+      const read = () => (data.has(fileName) ? (data.get(fileName) as T) : initial);
+      const write = (v: T) => void data.set(fileName, v);
+      return { read, write, update: (fn) => { const next = fn(read()); write(next); return next; } };
+    },
+    stockNames: { get: () => null, put: () => {} },
+    credentials: {
+      has: () => false,
+      list: () => [],
+      get: async () => null,
+      set: async () => ({ changed: false }),
+      clear: async () => {},
+    },
+    secrets: { get: async () => null, set: async () => {} },
+    notify: () => {},
+  };
+}
+
+const desktop = platform();
+beforeEach(() => setPlatform(memoryPlatform()));
+after(() => setPlatform(desktop));
+
+/** '/api' 아래 경로(쿼리 포함)를 표에서 찾아 부른다 — 모바일 라우터가 할 일과 같다. 쿼리는 문자열만(반복 키는 undefined). */
+async function call(method: string, url: string): Promise<CoreReply> {
+  const m = matchRoute(storeRoutes, method, url);
+  assert.ok(m, `${method} ${url} 일치하는 코어 라우트가 있어야 한다`);
+  const search = new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?') + 1) : '');
+  const query: Record<string, string | undefined> = {};
+  for (const k of new Set(search.keys())) {
+    const all = search.getAll(k);
+    query[k] = all.length === 1 ? all[0] : undefined;
+  }
+  return m.route.handler({ params: m.params, query, body: undefined });
+}
+
+const DIVIDEND_A = {
+  id: 'd1', broker: 'kb', accountId: ACCOUNT, symbol: '000001', name: '가짜전자', currency: 'KRW', amount: 500, paidDate: '2026-03-31', memo: null, tax: 77,
+};
+const DIVIDEND_B = { ...DIVIDEND_A, id: 'd2', symbol: 'FAKE', name: '가짜US', currency: 'USD', amount: 3, paidDate: '2026-04-15', tax: null };
+
+test('GET /dividends: 메모리 저장소의 배당 2건이 데스크톱과 같은 모양으로(지급일 내림차순)', async () => {
+  platform().store<unknown[]>('dividends.json', []).write([DIVIDEND_A, DIVIDEND_B]);
+  assert.deepEqual(await call('GET', '/dividends'), { status: 200, json: [DIVIDEND_B, DIVIDEND_A] });
+});
+
+test('저장소 GET: 비어 있으면 빈 목록, broker·accountId 쿼리 거르기(배열 쿼리는 걸러지지 않음)', async () => {
+  for (const p of ['/holdings-store', '/trades-store', '/dividends', '/account-labels', '/stock-links', '/portfolio-snapshots']) {
+    assert.deepEqual(await call('GET', p), { status: 200, json: [] }, p);
+  }
+  const holding = { broker: 'kb', accountId: ACCOUNT, symbol: '000001', quantity: 1 };
+  const other = { ...holding, broker: 'samsung', accountId: '987-65-432109' };
+  platform().store<unknown[]>('holdings.json', []).write([holding, other]);
+  assert.deepEqual((await call('GET', '/holdings-store?broker=kb')).json, [holding]);
+  assert.deepEqual((await call('GET', `/holdings-store?accountId=${ACCOUNT}`)).json, [holding]);
+  assert.deepEqual((await call('GET', '/holdings-store?broker=kb&broker=samsung')).json, [holding, other]);
+});
+
+test('GET /dividends/upcoming: KIS 키가 없으면 available:false', async () => {
+  assert.deepEqual(await call('GET', '/dividends/upcoming?months=12'), {
+    status: 200,
+    json: { items: [], available: false, builtAt: null, refreshing: false },
+  });
+});
+
+test('/dividends/upcoming 쿼리 파싱 — 예전 Express 핸들러(Number(req.query.months))와 같다', () => {
+  const p = (query: Record<string, string | undefined>) => parseUpcomingDividendsQuery(query);
+  assert.deepEqual(p({}), { refresh: false, horizonMonths: undefined });
+  assert.deepEqual(p({ months: '12' }), { refresh: false, horizonMonths: 12 });
+  assert.deepEqual(p({ months: '1' }).horizonMonths, 1);
+  assert.deepEqual(p({ months: '24' }).horizonMonths, 24);
+  for (const bad of ['0', '25', '-3', '1.5', 'abc', '', undefined]) {
+    assert.equal(p({ months: bad }).horizonMonths, undefined, String(bad));
+  }
+  // Number()의 관대한 파싱도 그대로(' 12 '·'0x0c'·'12e0' → 12) — 바꾸면 응답이 달라진다.
+  assert.equal(p({ months: ' 12 ' }).horizonMonths, 12);
+  assert.equal(p({ months: '0x0c' }).horizonMonths, 12);
+  assert.equal(p({ months: '12e0' }).horizonMonths, 12);
+  assert.equal(p({ refresh: 'true' }).refresh, true);
+  for (const r of ['TRUE', '1', '', undefined]) assert.equal(p({ refresh: r }).refresh, false, String(r));
+});

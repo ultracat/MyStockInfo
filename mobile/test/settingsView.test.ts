@@ -48,14 +48,16 @@ test('brokerStatusRows: 연결 상태를 아직 못 받았으면 입력칸 있�
   assert.equal(rows.find((r) => r.broker === 'toss')!.state, 'missing');
 });
 
-test('mobileHint: PC·IP·safeStorage 낱말이 없고, 안내가 있는 증권사는 KIS·NH·키움·LS·DB', () => {
+test('mobileHint: PC·IP·safeStorage 낱말이 없고, 안내가 있는 증권사는 KIS·NH·키움·LS·DB·KB', () => {
   for (const id of BROKER_ORDER) {
     const hint = mobileHint(id);
-    if (['kis', 'nh', 'kiwoom', 'ls', 'db'].includes(id)) assert.ok(hint, id);
+    if (['kis', 'nh', 'kiwoom', 'ls', 'db', 'kb'].includes(id)) assert.ok(hint, id);
     else assert.equal(hint, null, id);
     if (hint) {
       for (const word of ['PC', 'IP', 'safeStorage', '키체인']) assert.ok(!hint.includes(word), `${id}: ${word}`);
     }
   }
   assert.match(mobileHint('kiwoom')!, /휴대폰/);
+  assert.match(mobileHint('kb')!, /계좌 목록 조회 API가 없어/);
+  assert.match(mobileHint('kb')!, /실제 번호를 직접/);
 });

@@ -53,6 +53,10 @@ const HINTS: Partial<Record<BrokerId, string>> = {
     'DB증권 Open API(openapi.dbsec.co.kr)에서 발급받은 앱키/시크릿을 입력하세요. DB증권은 계좌마다 앱키를 따로 받고(최대 3계좌), API가 ' +
     '계좌번호를 알려주지 않아 그 키를 받은 계좌번호를 직접 적어 주세요(화면 표시용, DB증권으로 보내지 않음). 앱키는 1년마다 다시 받아야 ' +
     '합니다. ⚠ 이 연동은 아직 실제 DB증권 계좌로 확인하지 못했습니다 — 값이 DB증권 앱과 다르면 알려 주세요.',
+  kb:
+    'KB증권 Open API 포털(developer.kbsec.com)에서 발급받은 appKey/appSecret을 입력하세요. KB Open API는 앱 등록 시 계좌 하나에 이미 ' +
+    '연결되어 있고 계좌 목록 조회 API가 없어 API가 어느 계좌인지 알려주지 않으므로, 계좌번호는 그 키가 연결된 계좌의 실제 번호를 직접 ' +
+    '입력해 주세요.',
 };
 
 export function mobileHint(broker: BrokerId): string | null {

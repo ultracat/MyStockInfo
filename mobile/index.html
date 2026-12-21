@@ -3,7 +3,8 @@
   <head>
     <!-- CSP <meta>는 빌드 때 vite.config.ts(cspMeta)가 맨 앞에 넣는다 — dev 서버(React Refresh 인라인 스크립트)에는 넣지 않으려고. -->
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 핀치 줌 막기(앱처럼), 글자 크기는 OS 설정을 따른다(mobile.css는 rem 기준). viewport-fit=cover — 안전 영역은 mobile.css가 띄운다. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>MyStock</title>
   </head>
   <body>

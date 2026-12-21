@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@frontend/api';
 import { BROKER_LABELS } from '@frontend/brokers';
 import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@frontend/pages/settings/credentialForm';
@@ -14,7 +14,14 @@ type Message = { kind: 'ok' | 'fail'; text: string } | null;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function Settings({ onFormOpenChange }: { onFormOpenChange?: (open: boolean) => void }) {
+export function Settings({
+  onFormOpenChange,
+  closeFormSignal = 0,
+}: {
+  onFormOpenChange?: (open: boolean) => void;
+  /** 값이 바뀔 때마다 열린 키 입력 폼을 닫는다 — 셸의 Android 뒤로 가기(view/shell.ts backAction 'closeForm'). */
+  closeFormSignal?: number;
+}) {
   const [status, setStatus] = useState<CredentialStatus | null>(null);
   const [specs, setSpecs] = useState<Record<BrokerId, CredentialFieldSpec[]> | null>(null);
   const [info, setInfo] = useState<Partial<Record<BrokerId, Record<string, string>>>>({});
@@ -28,15 +35,26 @@ export function Settings({ onFormOpenChange }: { onFormOpenChange?: (open: boole
     setInfo(i);
   }
 
-  useEffect(() => {
+  function load() {
+    setMessage(null);
     refresh().catch((e) => setMessage({ kind: 'fail', text: errorText(e) }));
-  }, []);
+  }
+
+  useEffect(load, []);
 
   // 폼이 열려 있는지 셸에 알린다 — Android 뒤로 가기가 앱을 닫는 대신 폼을 닫게 하려고(셸이 연결한다).
   const formOpen = selected !== null;
   useEffect(() => {
     onFormOpenChange?.(formOpen);
   }, [formOpen, onFormOpenChange]);
+
+  const seenCloseSignal = useRef(closeFormSignal);
+  useEffect(() => {
+    if (seenCloseSignal.current === closeFormSignal) return;
+    seenCloseSignal.current = closeFormSignal;
+    setMessage(null);
+    setSelected(null);
+  }, [closeFormSignal]);
 
   function open(broker: BrokerId) {
     setMessage(null);
@@ -76,7 +94,14 @@ export function Settings({ onFormOpenChange }: { onFormOpenChange?: (open: boole
         <>
           <h2 className="m-section-title">증권사 연동</h2>
           {specs === null ? (
-            !message && <p className="text-muted">불러오는 중…</p>
+            message?.kind === 'fail' ? (
+              // 처음 불러오기가 실패했으면 목록이 없어 할 수 있는 게 없다 — 다시 시도만.
+              <button type="button" className="ghost" onClick={load}>
+                다시 시도
+              </button>
+            ) : (
+              <p className="text-muted">불러오는 중…</p>
+            )
           ) : (
             <ul className="m-list">
               {brokerStatusRows(status, specs, info).map((row) => (
@@ -209,7 +234,7 @@ function CredentialForm({
             연결 끊기
           </button>
         ))}
-      <p className="text-muted m-note">입력한 키는 이 휴대폰 안의 보안 저장소에만 저장되며, 외부로 전송되지 않습니다.</p>
+      <p className="text-muted m-note">입력한 키는 이 휴대폰의 기기 보안 저장소(Android Keystore)에 저장되며, 외부로 전송되지 않습니다.</p>
       {hint && <p className="text-muted m-note">{hint}</p>}
     </form>
   );

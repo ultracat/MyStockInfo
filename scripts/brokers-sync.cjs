@@ -71,14 +71,19 @@ function kstDate() {
 }
 
 function push(yes) {
-  // subtree로 연결(add --squash)되기 전에 push하면 이 폴더를 건드린 예전 커밋 전체(메시지 포함)가 공개 저장소로 간다 — 막는다.
+  // subtree로 연결(git-subtree-dir 트레일러가 든 병합 커밋 — backend/notes/검증-명세감시-테스트.md)되기 전에 push하면
+  // 이 폴더를 건드린 예전 커밋 전체(메시지 포함)가 공개 저장소로 간다 — 막는다.
   const subtreeLog = git(['log', `--grep=^git-subtree-dir: ${BROKERS_PREFIX}$`, '--format=%B', 'HEAD']);
   if (!isSubtreeConnected(subtreeLog)) {
-    fail(`${BROKERS_PREFIX}가 아직 subtree로 연결되지 않았습니다(git subtree add --squash 전) — 지금 push하면 예전 이력 전체가 공개됩니다.`);
+    fail(`${BROKERS_PREFIX}가 아직 subtree로 연결되지 않았습니다 — 지금 push하면 예전 이력 전체가 공개됩니다.`);
   }
   const branch = `sync/mystock-${kstDate()}`;
   printStatus(status()); // 라이브러리 main을 REMOTE_REF로 가져온다
   const split = git(['subtree', 'split', `--prefix=${BROKERS_PREFIX}`, 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').pop();
+  // 두 번째 안전장치 — 라이브러리 main에서 빨리감기로 이어지지 않는 split은 MyStock 이력이 섞인 것이다(연결이 잘못됐거나 끊김).
+  if (!run('git', ['merge-base', '--is-ancestor', REMOTE_REF, split]).ok) {
+    fail('보낼 이력이 라이브러리 main에서 이어지지 않습니다 — MyStock 이력이 섞였을 수 있어 보내지 않습니다(먼저 brokers:pull).');
+  }
   const msgs = git(['log', '--format=--- %h%n%B', `${REMOTE_REF}..${split}`]);
   if (!msgs) {
     console.log('보낼 커밋이 없습니다(라이브러리 main에 이미 있음).');
@@ -96,7 +101,8 @@ function push(yes) {
 }
 
 function pull() {
-  if (git(['status', '--porcelain'])) fail('작업 트리가 깨끗하지 않습니다 — 커밋하거나 치운 뒤 다시 하세요.');
+  // 추적 중인 파일의 변경만 막는다(git subtree도 같은 기준) — 미추적 파일·폴더는 상관없다.
+  if (git(['status', '--porcelain', '--untracked-files=no'])) fail('작업 트리가 깨끗하지 않습니다 — 커밋하거나 치운 뒤 다시 하세요.');
   const r = run('git', ['subtree', 'pull', `--prefix=${BROKERS_PREFIX}`, BROKERS_REMOTE, 'main', '--squash'], { stdio: 'inherit' });
   if (r.status !== 0) fail('git subtree pull 실패(충돌이면 해결 후 커밋)');
   console.log('✔ 라이브러리 main을 받았습니다 — npm run build && npm test 후 PR을 만드세요.');

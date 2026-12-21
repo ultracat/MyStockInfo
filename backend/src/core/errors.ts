@@ -26,7 +26,15 @@ export function internalErrorReply(err: unknown): CoreReply {
   return { status: 500, json: { error: redactText(userErrorMessage(err)) } };
 }
 
-/** 밀려남 409 → 증권사 오류 502(문구·본문 가림, 서버 로그에도 가려서) → 그 밖 500. */
+/**
+ * 핸들러가 **잡지 않고 던진** 오류 — 데스크톱 server.ts 전역 처리기와 같은 응답: 밀려남 409, 그 밖은 전부 500(증권사 오류도 502가 아니다 —
+ * 예전부터 try/catch 없이 던진 라우트의 응답이 그랬다). 모바일 라우터가 쓴다(데스크톱은 expressAdapter가 next(err) → expressErrorHandler).
+ */
+export function unhandledErrorReply(err: unknown): CoreReply {
+  return tokenRevokedReply(err) ?? internalErrorReply(err);
+}
+
+/** 명시적으로 고르는 증권사 라우트용(예전 handleBrokerApiError 자리 — `catch (e) { return toErrorReply(e); }`): 밀려남 409 → 증권사 오류 502(문구·본문 가림, 서버 로그에도 가려서) → 그 밖 500. */
 export function toErrorReply(err: unknown): CoreReply {
   const revoked = tokenRevokedReply(err);
   if (revoked) return revoked;

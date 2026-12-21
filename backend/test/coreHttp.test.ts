@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express, { Router } from 'express';
 import { BrokerCredentialsMissingError, BrokerTokenRevokedError } from '@ultracat/korea-broker-api';
-import { fail, matchRoute, noContent, ok, type CoreRequest, type RouteDef } from '../src/core/http';
-import { toErrorReply } from '../src/core/errors';
-import { mountCoreRoutes } from '../src/expressAdapter';
+import { fail, matchRoute, noContent, ok, validateRoutes, type CoreRequest, type RouteDef } from '../src/core/http';
+import { toErrorReply, unhandledErrorReply } from '../src/core/errors';
+import { expressErrorHandler, mountCoreRoutes } from '../src/expressAdapter';
 import { setNotifier } from '../src/alerts';
 import { clearBrokerRevokedNotice } from '../src/brokerRevokedNotice';
 
@@ -16,9 +16,12 @@ import { clearBrokerRevokedNotice } from '../src/brokerRevokedNotice';
 
 const FAKE_ACCOUNT = '1234567890';
 
-// 일부러 오류 경로를 타므로 서버 쪽 오류 로그는 조용히 한다.
+// 일부러 오류 경로를 타므로 서버 쪽 오류 로그는 조용히 한다 — 첫 인자만 모아 두고 단언에 쓴다.
 const realConsoleError = console.error;
-console.error = () => {};
+let errorLogs: unknown[] = [];
+console.error = (first: unknown) => {
+  errorLogs.push(first);
+};
 after(() => {
   console.error = realConsoleError;
 });
@@ -43,6 +46,7 @@ async function withApp<T>(routes: RouteDef[], fn: (base: string) => Promise<T>):
   const router = Router();
   mountCoreRoutes(router, routes);
   app.use('/api', router);
+  app.use(expressErrorHandler); // server.ts와 같은 마지막 안전망
   const server = app.listen(0, '127.0.0.1');
   try {
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
@@ -82,6 +86,20 @@ test('matchRoute: 끝 슬래시 하나는 허용, 둘·빈 세그먼트·남는 
   assert.equal(matchRoute(ROUTES, 'GET', '/holdings/toss/1/extra'), null);
   assert.deepEqual(matchRoute(ROUTES, 'GET', '/HOLDINGS/Toss/1')?.params, { broker: 'Toss', accountId: '1' });
   assert.equal(matchRoute(ROUTES, 'GET', '')?.route.path, '/');
+});
+
+test('matchRoute: 경로에 붙은 ?쿼리·#조각은 떼고 본다', () => {
+  assert.deepEqual(matchRoute(ROUTES, 'GET', '/holdings/toss/1?refresh=true')?.params, { broker: 'toss', accountId: '1' });
+  assert.equal(matchRoute(ROUTES, 'GET', '/accounts/?x=1')?.route.path, '/accounts');
+  assert.equal(matchRoute(ROUTES, 'GET', '/accounts#top')?.route.path, '/accounts');
+  assert.equal(matchRoute(ROUTES, 'GET', '/dividends/upcoming?a=b#c')?.route.path, '/dividends/upcoming');
+});
+
+test('validateRoutes·mountCoreRoutes: 잘못된 경로 문법은 꽂을 때(시작 때) 던진다', () => {
+  assert.doesNotThrow(() => validateRoutes(ROUTES));
+  const bad: RouteDef[] = [...ROUTES, { method: 'GET', path: '/files/*rest', handler: echo('/files/*rest') }];
+  assert.throws(() => validateRoutes(bad), /지원하지 않는 경로/);
+  assert.throws(() => mountCoreRoutes(Router(), bad), /지원하지 않는 경로/);
 });
 
 test('matchRoute: 지원하지 않는 경로 문법(와일드카드·선택·정규식)은 던진다', () => {
@@ -155,6 +173,15 @@ test('toErrorReply: 그 밖은 500 + 화면용 문구(가림 적용)', () => {
   });
 });
 
+test('unhandledErrorReply: 밀려남 409, 증권사 오류도 500(전역 처리기와 같다)', () => {
+  setNotifier(() => {});
+  clearBrokerRevokedNotice('toss');
+  assert.equal(unhandledErrorReply(new BrokerTokenRevokedError('toss')).status, 409);
+  clearBrokerRevokedNotice('toss');
+  const err = Object.assign(new Error(`계좌 ${FAKE_ACCOUNT} 조회 실패`), { status: 500, body: 'x' });
+  assert.deepEqual(unhandledErrorReply(err), { status: 500, json: { error: '계좌 ########## 조회 실패' } });
+});
+
 test('ok·noContent·fail 모양', () => {
   assert.deepEqual(ok({ a: 1 }), { status: 200, json: { a: 1 } });
   assert.deepEqual(noContent(), { status: 204 });
@@ -200,8 +227,45 @@ test('mountCoreRoutes: 쿼리는 문자열만(배열은 undefined), params·body
     assert.equal(r3.status, 400);
     assert.deepEqual(await r3.json(), { error: '잘못된 요청' });
 
+    errorLogs = [];
     const r4 = await fetch(`${base}/throws`);
     assert.equal(r4.status, 500);
     assert.deepEqual(await r4.json(), { error: '계좌 ########## 실패' });
+    assert.deepEqual(errorLogs, ['[server] Unhandled error:']);
   });
+});
+
+test('mountCoreRoutes: 핸들러가 던진 증권사 오류는 전역 처리기처럼 500(502 아님), 밀려남은 409·스택 로그 없음', async () => {
+  setNotifier(() => {});
+  clearBrokerRevokedNotice('toss');
+  const routes: RouteDef[] = [
+    {
+      method: 'GET',
+      path: '/broker-error',
+      handler: async () => {
+        throw Object.assign(new Error(`계좌 ${FAKE_ACCOUNT} 조회 실패`), { status: 503, body: `{"acct":"${FAKE_ACCOUNT}"}` });
+      },
+    },
+    {
+      method: 'GET',
+      path: '/revoked',
+      handler: async () => {
+        throw new BrokerTokenRevokedError('toss');
+      },
+    },
+  ];
+  await withApp(routes, async (base) => {
+    errorLogs = [];
+    const r1 = await fetch(`${base}/broker-error`);
+    assert.equal(r1.status, 500);
+    assert.deepEqual(await r1.json(), { error: '계좌 ########## 조회 실패' });
+    assert.deepEqual(errorLogs, ['[server] Unhandled error:']);
+
+    errorLogs = [];
+    const r2 = await fetch(`${base}/revoked`);
+    assert.equal(r2.status, 409);
+    assert.deepEqual(await r2.json(), { error: '다른 기기에서 사용 중이라 토스증권 연결이 끊어졌습니다.', code: 'BROKER_TOKEN_REVOKED', broker: 'toss' });
+    assert.deepEqual(errorLogs, []);
+  });
+  clearBrokerRevokedNotice('toss');
 });

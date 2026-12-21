@@ -77,14 +77,20 @@ function decodeParam(val: string): string {
   }
 }
 
-/** `path`는 '/api' 아래 경로(쿼리 없이, 인코딩된 그대로). 일치하는 첫 라우트와 매개변수, 없으면 null. */
+/** 표 전체의 경로 문법을 한 번에 검사한다 — 잘못된 경로가 있으면 던진다(앱 시작 때 부른다: mountCoreRoutes·모바일 라우터). */
+export function validateRoutes(routes: RouteDef[]): void {
+  for (const route of routes) compile(route);
+}
+
+/** `path`는 '/api' 아래 경로(인코딩된 그대로 — `?쿼리`·`#조각`이 붙어 있으면 떼고 본다). 일치하는 첫 라우트와 매개변수, 없으면 null. */
 export function matchRoute(
   routes: RouteDef[],
   method: string,
   path: string,
 ): { route: RouteDef; params: Record<string, string> } | null {
   const upper = method.toUpperCase();
-  const parts = splitPath(path);
+  const end = path.search(/[?#]/);
+  const parts = splitPath(end === -1 ? path : path.slice(0, end));
   for (const route of routes) {
     const segments = compile(route);
     if (route.method !== upper || segments.length !== parts.length) continue;

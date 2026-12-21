@@ -1,12 +1,8 @@
 import type { Response } from 'express';
 import { tokenRevokedReply, toErrorReply } from '../core/errors';
-import type { CoreReply } from '../core/http';
+import { sendCoreReply as send } from '../expressAdapter';
 
 // 남은 Express 라우트용 얇은 래퍼 — 본문·알림은 core/errors.ts가 정한다(코어 라우트와 같은 응답).
-
-function send(res: Response, reply: CoreReply): void {
-  res.status(reply.status).json(reply.json);
-}
 
 /**
  * 증권사 연결이 "다른 기기에 밀려남"이면 409 + `code: 'BROKER_TOKEN_REVOKED'`로 응답하고 OS 알림(다시 연결 전까지 한 번) → true.

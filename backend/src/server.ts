@@ -27,7 +27,7 @@ import { kiwoomReportsRouter } from './routes/kiwoomReports';
 import { stockLinksRouter } from './routes/stockLinks';
 import { plannerRouter } from './routes/planner';
 import { reportRouter } from './routes/report';
-import { internalErrorReply, tokenRevokedReply } from './core/errors';
+import { expressErrorHandler } from './expressAdapter';
 
 // 127.0.0.1에만 리슨해도 **같은 머신의 브라우저에서 열린 아무 웹페이지**가 이 서버로
 // fetch할 수 있다(로컬 리슨은 다른 머신만 막는다) — 예전엔 `cors()`가 모든 origin을
@@ -102,26 +102,8 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/account-tax-types', accountTaxTypesRouter);
   app.use('/api/stock-links', stockLinksRouter);
 
-  // Last-resort safety net: any route that throws without its own
-  // try/catch would otherwise fall through to Express's default HTML error
-  // page, which the frontend can't parse as JSON and reports as a bare
-  // "요청 실패: 500". This guarantees a JSON body with the real message
-  // instead, and logs the stack server-side for debugging.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    // 밀려남(다른 기기가 같은 키로 새로 발급)은 예상한 상태라 스택을 찍지 않고 409로 — core/errors.ts.
-    const revoked = res.headersSent ? null : tokenRevokedReply(err);
-    if (revoked) {
-      res.status(revoked.status).json(revoked.json);
-      return;
-    }
-    console.error('[server] Unhandled error:', err);
-    if (res.headersSent) return;
-    // 응답 문장도 로그처럼 긴 숫자열(계좌번호 등)을 가린다(internalErrorReply). ⚠ 여기선 증권사 오류도 502가 아니라 500 —
-    // 예전부터 try/catch 없이 던진 라우트의 응답이 그랬다(toErrorReply의 502 갈래를 쓰지 않는 이유, 데스크톱 응답 그대로).
-    const reply = internalErrorReply(err);
-    res.status(reply.status).json(reply.json);
-  });
+  // 마지막 안전망 — try/catch 없이 던진 라우트(코어 라우트 포함)를 JSON 오류로(expressAdapter.ts).
+  app.use(expressErrorHandler);
 
   return app;
 }

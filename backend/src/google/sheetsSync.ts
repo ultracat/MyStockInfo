@@ -7,14 +7,24 @@ import { importDividendsRecords } from '../routes/dividends';
 import type { ImportResult } from '../routes/importResult';
 import { getAdapter } from '@ultracat/korea-broker-api';
 import { listAccountLabels } from '../db/accountLabels';
+import { listSnapshots } from '../db/portfolioSnapshots';
+import { getSettings } from '../db/settings';
+import { resolveUsdKrwRate } from '../exchangeRateResolver';
+import { APP_VERSION } from '../generated/appInfo';
 import * as store from './store';
 import * as sheetsApi from './sheetsApi';
 import {
+  ACCOUNT_LABELS_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
+  META_SHEET_HEADER,
+  SHEET_DATA_TYPES,
+  SHEET_SCHEMA_VERSION,
   SHEET_TAB_TITLES,
+  SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
   type SheetDataType,
+  type SheetTab,
 } from './sheetSchemas';
 
 /** 토스증권만 내부 accountId(Toss Open API가 요구하는 accountSeq, 예: "1")와
@@ -168,12 +178,84 @@ const ROW_BUILDERS: Record<SheetDataType, (tossMap: Map<string, string>) => stri
 
 export async function exportDataType(dataType: SheetDataType): Promise<{ spreadsheetUrl: string; rowCount: number }> {
   const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
-  const tossMap = await buildTossAccountNumberMap();
-  const rows = ROW_BUILDERS[dataType](tossMap);
-  const values = [HEADERS[dataType], ...rows];
+  const values = tabValues(dataType, await buildTossAccountNumberMap());
   // 범위를 탭 이름만으로 주면 Sheets API가 "그 탭 전체"로 해석해 A1부터 쓴다.
   await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[dataType], values);
-  return { spreadsheetUrl, rowCount: rows.length };
+  return { spreadsheetUrl, rowCount: values.length - 1 };
+}
+
+/** 한 탭에 쓰는 값(헤더 + 행) — 탭별 내보내기와 전체 내보내기가 같이 쓴다. */
+function tabValues(dataType: SheetDataType, tossMap: Map<string, string>): string[][] {
+  return [HEADERS[dataType], ...ROW_BUILDERS[dataType](tossMap)];
+}
+
+/** 별칭은 저장된 accountId(토스는 accountSeq)를 그대로 쓰고 표시 번호를 accountNumber에 둔다 — 폰이 시트 행의
+ *  표시 번호로 별칭을 찾을 수 있게 두 값이 다 있어야 한다. 토스에서 번호를 직접 넣지 않은 별칭은 데이터 탭에
+ *  쓴 것과 같은 번호(API accountNo)로 채운다. 별칭이 없는 계좌의 행은 만들지 않는다. */
+function accountLabelsToRows(tossMap: Map<string, string>): string[][] {
+  return listAccountLabels().map((l) => [
+    l.broker,
+    l.accountId,
+    l.label ?? '',
+    l.accountNumber || (l.broker === 'toss' ? (tossMap.get(l.accountId) ?? '') : ''),
+  ]);
+}
+
+function snapshotsToRows(): string[][] {
+  return listSnapshots().map((s) => [
+    s.date,
+    numStr(s.totalMarketValueKrw),
+    numStr(s.totalPurchaseAmountKrw),
+    numStr(s.totalProfitLossKrw),
+  ]);
+}
+
+/** PC 화면이 쓰는 환율과 같은 순서(설정의 수동 환율 → 실시간 중간값). 알 수 없으면 빈칸 — 내보내기는 막지 않는다. */
+async function exportUsdKrwRate(): Promise<string> {
+  const manual = getSettings().usdKrwRate;
+  if (manual && manual > 0) return numStr(manual);
+  try {
+    const live = await resolveUsdKrwRate();
+    const rate = live ? (live.midRate ?? live.rate) : null;
+    return rate && rate > 0 ? numStr(rate) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** 전체 내보내기의 탭별 값(헤더 포함). Meta의 `exportedAt`은 넣지 않는다 — 쓸 때 붙이므로 내용끼리 비교할 수 있다. */
+export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>> {
+  const tossMap = await buildTossAccountNumberMap();
+  return {
+    holdings: tabValues('holdings', tossMap),
+    trades: tabValues('trades', tossMap),
+    dividends: tabValues('dividends', tossMap),
+    accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
+    snapshots: [SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
+    meta: [
+      META_SHEET_HEADER,
+      ['schemaVersion', String(SHEET_SCHEMA_VERSION)],
+      ['usdKrwRate', await exportUsdKrwRate()],
+      ['appVersion', APP_VERSION],
+    ],
+  };
+}
+
+export async function exportAll(): Promise<{ spreadsheetId: string; spreadsheetUrl: string; exportedAt: string }> {
+  const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
+  const payload = await buildExportPayload();
+  const [header, schemaVersion, ...rest] = payload.meta;
+  const writeMeta = (exportedAt: string) =>
+    sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES.meta, [header, schemaVersion, ['exportedAt', exportedAt], ...rest]);
+  // Meta를 먼저 exportedAt 빈칸("내보내는 중")으로 덮고, 데이터 탭을 다 쓴 뒤에만 시각을 채운다 — 중간에 실패하거나
+  // 쓰는 도중에 폰이 읽어도 옛 시각의 Meta와 새/빈 탭이 섞여 "다 쓴 내보내기"로 보이지 않는다.
+  await writeMeta('');
+  for (const tab of [...SHEET_DATA_TYPES, 'accountLabels', 'snapshots'] as const) {
+    await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[tab], payload[tab]);
+  }
+  const exportedAt = new Date().toISOString();
+  await writeMeta(exportedAt);
+  return { spreadsheetId, spreadsheetUrl, exportedAt };
 }
 
 /** 시트의 헤더 행(맨 위)을 기준으로 컬럼을 찾아 객체 배열로 바꾼다 — CSV

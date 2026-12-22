@@ -42,12 +42,23 @@ export const TRADES_SHEET_HEADER = [
 // amount = 세후(실수령), tax = 원천징수 세금(선택, 맨 뒤 — 예전 시트도 그대로 읽힌다).
 export const DIVIDENDS_SHEET_HEADER = ['broker', 'accountId', 'symbol', 'currency', 'amount', 'paidDate', 'memo', 'tax'];
 
+// ---- 내보내기 전용 탭(폰이 읽는다) — PC 가져오기 대상이 아니라 `SheetDataType`에 넣지 않는다.
+export const ACCOUNT_LABELS_SHEET_HEADER = ['broker', 'accountId', 'label', 'accountNumber'];
+export const SNAPSHOTS_SHEET_HEADER = ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw'];
+export const META_SHEET_HEADER = ['key', 'value'];
+export const SHEET_SCHEMA_VERSION = 1;
+
 export type SheetDataType = 'holdings' | 'trades' | 'dividends';
 
 export const SHEET_DATA_TYPES: SheetDataType[] = ['holdings', 'trades', 'dividends'];
 
-export const SHEET_TAB_TITLES: Record<SheetDataType, string> = {
+export type SheetTab = SheetDataType | 'accountLabels' | 'snapshots' | 'meta';
+
+export const SHEET_TAB_TITLES: Record<SheetTab, string> = {
   holdings: 'Holdings',
   trades: 'Trades',
   dividends: 'Dividends',
+  accountLabels: 'AccountLabels',
+  snapshots: 'Snapshots',
+  meta: 'Meta',
 };

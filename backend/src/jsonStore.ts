@@ -116,6 +116,14 @@ export function blockedDataFiles(dataDir: string): string[] {
   return [...out].sort();
 }
 
+const writeListeners = new Set<(fileName: string) => void>();
+
+/** 저장 파일이 쓰일 때마다 알림(파일 이름) — 자동 내보내기(google/autoExport.ts)가 쓴다. 돌려주는 함수로 해지. */
+export function onJsonStoreWrite(listener: (fileName: string) => void): () => void {
+  writeListeners.add(listener);
+  return () => writeListeners.delete(listener);
+}
+
 export interface JsonStoreOptions {
   /** 파일이 손상됐을 때 — 'block'(기본, 사용자 데이터): 격리 후 복원 전까지 읽기·쓰기 거부. 'reset'(다시 받으면 되는
    *  캐시): 격리 후 기본값으로 계속. 위 "손상된 파일" 주석 참고. */
@@ -199,6 +207,13 @@ export class JsonStore<T> {
     writeFileDurably(this.filePath, JSON.stringify(data, null, 2));
     const stat = fs.statSync(this.filePath);
     fileCache.set(this.filePath, { mtimeMs: stat.mtimeMs, size: stat.size, value: data });
+    for (const listener of writeListeners) {
+      try {
+        listener(path.basename(this.filePath));
+      } catch (err) {
+        console.error('[jsonStore] 쓰기 알림 실패:', err); // 저장은 이미 끝났다 — 호출부를 실패시키지 않는다
+      }
+    }
   }
 
   update(mutator: (current: T) => T): T {

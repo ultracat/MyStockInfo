@@ -9,6 +9,7 @@ import {
 import * as store from '../google/store';
 import * as oauth from '../google/oauth';
 import * as sheetsSync from '../google/sheetsSync';
+import { getAutoExportStatus, setAutoExportEnabled } from '../google/autoExport';
 import { SHEET_DATA_TYPES, type SheetDataType } from '../google/sheetSchemas';
 import { redactText } from '@ultracat/korea-broker-api/util';
 
@@ -17,10 +18,13 @@ export const googleRouter = Router();
 // ⚠ 저장소 접근은 전부 비동기(safeStorage 비동기 API) — express 4는 async 핸들러 예외를 못 잡으니 next(err)로 넘긴다.
 googleRouter.get('/status', async (_req, res, next) => {
   try {
+    // 다시 연결·복원 뒤 아직 확인 안 한 시트가 있으면 여기서 확인한다(실행마다 한 번).
+    await sheetsSync.confirmStoredSpreadsheet();
     // 풀 수 없는 상태(다른 PC의 키체인 등)면 연결 안 됨으로 보여 준다 — 다시 연결하면 된다.
     const state = await store.getState().catch(() => null);
     const client = await getGoogleClientCredentials();
     const connectStatus = oauth.getConnectStatus();
+    const { enabled, lastAt, lastError } = getAutoExportStatus();
     res.json({
       // 사용자가 설정에 OAuth 클라이언트를 넣었는지(google/clientCredentials.ts) — 없으면 프론트가 입력칸을 보여 주고
       // "Google 계정 연결"을 막는다. Client ID는 비밀이 아니라 알아보기용으로 준다(Secret은 절대 안 준다).
@@ -28,7 +32,10 @@ googleRouter.get('/status', async (_req, res, next) => {
       clientId: client?.clientId ?? null,
       connected: Boolean(state?.refreshToken),
       email: state?.email ?? null,
-      spreadsheetUrl: state?.spreadsheetUrl ?? null,
+      // 지금 계정 것으로 확인된 시트만. ID는 폰 앱에 붙여 넣는 값.
+      spreadsheetUrl: state && !state.spreadsheetUnconfirmed ? state.spreadsheetUrl : null,
+      spreadsheetId: state && !state.spreadsheetUnconfirmed ? state.spreadsheetId : null,
+      autoExport: { enabled, lastAt, lastError },
       connectStatus: connectStatus.state,
       connectError: connectStatus.state === 'error' ? connectStatus.message : null,
     });
@@ -101,6 +108,14 @@ googleRouter.post('/disconnect', async (_req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// 자동 내보내기 켜기/끄기 — 이 PC에만 저장(기본 꺼짐).
+googleRouter.post('/auto-export', (req, res) => {
+  const enabled = req.body?.enabled;
+  if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled는 true 또는 false여야 합니다.' });
+  setAutoExportEnabled(enabled);
+  res.json({ enabled });
 });
 
 function parseDataType(value: string): SheetDataType | null {

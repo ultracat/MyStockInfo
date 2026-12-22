@@ -697,8 +697,23 @@ The app automatically keeps a copy of your data on this PC **once a day** and **
    - If you **Change** ("바꾸기") to a different client, the existing Google connection is disconnected (you need to connect again with the new client).
 2. Click **Connect Google account** and a sign-in window opens in your browser. Because it's a client you created yourself, a "Google hasn't verified this app" screen
    may appear — click **Advanced → Go to (app name)** to continue.
-3. Once connected, a "MyStock" spreadsheet is created in Google Drive, and an **Open MyStock spreadsheet** ("MyStock 스프레드시트 열기") link appears.
+3. On the first export, a "MyStock" spreadsheet is created in Google Drive (or the existing one is used), and an **Open MyStock spreadsheet** ("MyStock 스프레드시트 열기") link appears.
 4. Use the **Export to Google Sheets / Import from Google Sheets** ("Google Sheets로 내보내기 / Google Sheets에서 가져오기") buttons on the Holdings, Trade History and Dividends screens.
+
+**Automatic export (turn it on on the PC to view data on your phone)** — it is **off** by default. Check **Automatic export** ("자동 내보내기")
+in the Google Sheets card in Settings: it exports once shortly after, and from then on about 30 seconds after your holdings, trades, dividends,
+account nicknames or net worth history change, it **overwrites the whole spreadsheet with this PC's data** (skipped when the content is the same
+as last time). The setting is per PC; turn it on only on the one PC that has all your data.
+
+- On a new PC, fill in the data first (**Import from Google Sheets** or restore a backup) before turning it on.
+- The card shows the last automatic export time, or the error if it failed. A failed run is retried once after 5 minutes. Automatic export never opens a sign-in window, so if your sign-in
+  has expired, click **Disconnect** ("연결 해제") and connect again. A run is skipped if the Toss Securities account list can't be fetched.
+
+**Pasting the sheet ID into the phone app** — click **Copy** ("복사") next to **Spreadsheet ID** ("스프레드시트 ID") in the same card and paste it when
+the phone app asks for the sheet (reading the sheet on the phone arrives in a later update).
+
+> ⚠ **Turn automatic export off before editing the sheet by hand and importing it.** While it is on, your edits in the sheet are lost when the
+> app's data (including prices) changes. You can find overwritten content in the **version history** of Google Sheets.
 
 > ⚠ **Importing from Google Sheets is different from importing CSV.** It **completely replaces** the data of accounts you manage yourself (CSV-only)
 > with the sheet's contents, and if even one row is invalid, the whole import is canceled.

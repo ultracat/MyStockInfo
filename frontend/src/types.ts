@@ -500,3 +500,10 @@ export interface PlannerState {
   simulation: SimulationPlan | null;
   savingsPlans: SavingsPlan[];
 }
+
+/** Google Sheets 자동 내보내기 결과(backend google/autoExport.ts). `lastAt`은 마지막 성공 시각(ISO). */
+export interface GoogleAutoExportStatus {
+  enabled: boolean;
+  lastAt: string | null;
+  lastError: string | null;
+}

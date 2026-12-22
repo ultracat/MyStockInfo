@@ -135,3 +135,33 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.
 ⚠ 폰은 Meta의 `exportedAt`이 비어 있는 시트를 적용하면 안 된다(내보내는 중이거나 중간에 실패한 상태).
+
+## 자동 내보내기 (2026-12-22, `google/autoExport.ts`)
+
+- **트리거는 저장소 쓰기 한 곳** — `jsonStore.ts`의 `onJsonStoreWrite`. 보는 파일은 `holdings`·`trades`·`dividends`·`accountLabels`·
+  `portfolio-snapshots`.json. **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
+  백업 복원은 파일을 직접 쓰므로 알림이 없다 — 다음 쓰기 때 내보낸다.
+- **PC마다 켜야 한다(기본 꺼짐)** — 일부 데이터만 있는 PC(새 PC에 API 키만 등록)가 시트를 덮지 않게, 손으로 고친 시트를 모르는 사이
+  덮지 않게. 상태 파일의 `enabled`, `POST /google/auto-export {enabled}`. 켜면 해시를 지우고 한 번 예약, 끄면 대기 중인 것을 취소.
+  연결 해제해도 설정은 남는다.
+- **토스 계좌 목록(`listAccounts`)을 못 받은 회차는 자동 경로만 건너뛴다**(`lastError`) — accountSeq가 시트에 나가지 않게. 수동은 그대로.
+- **계정이 바뀌면**(연결·해제·클라이언트 변경·복원, `store.onAccountChanged`) 지난 해시와 예약한 재시도를 버린다. 저장해 둔 스프레드시트는
+  `spreadsheetUnconfirmed`가 되고, 로그인 직후(그리고 `/status`, 실행마다 한 번, 비대화형) `confirmStoredSpreadsheet`가 메타데이터 GET으로
+  확인한다 — 200이면 그대로 보이고, 404 또는 403 `PERMISSION_DENIED`(API 미사용 설정·스코프·한도 사유 제외, `isNoAccessError`)면 ID를 지워 다음 내보내기가 찾거나 만들게 하고, 그 밖의 오류면 미확인(ID 숨김)으로 둔다. `ensureSpreadsheet`도 확인하면 풀린다. 다른 계정의 파일은 404가 아니라
+  403 `PERMISSION_DENIED`라 **확인 전 상태일 때만** "없다"로 보고 이름으로 찾거나 새로 만든다.
+- **실패하면 5분 뒤 한 번** 다시(Toss 건너뜀 포함). 재시도가 또 실패하면 다음 쓰기를 기다린다. 끄거나 해제하면 취소.
+- 시작은 `startServer()`에서만(`startAutoExport`) — 테스트의 `createApp()`에는 걸리지 않는다.
+- **첫 쓰기 30초 뒤 한 번**(쓰기가 더 와도 미루지 않는다 — 1분 자동 새로고침이 계속 밀어내지 않게).
+- **같으면 건너뜀**: 데이터 탭 + `schemaVersion`의 해시. Meta의 `usdKrwRate`·`exportedAt`·`appVersion`은 뺀다. 행은 정렬해서 비교한다
+  (write-through가 계좌를 조회한 순서대로 다시 붙여 행 순서가 바뀐다). 해시는 내보내기를 **시작할 때 지우고 성공하면 저장** —
+  중간에 실패한 시트를 "같다"고 넘기지 않는다.
+- **데이터 탭이 전부 비었으면 쓰지 않는다**(새로 설치한 PC를 연결하자마자 시트를 비우지 않게). 일부만 빈 PC까지는 막지 못한다.
+- **브라우저를 띄우지 않는다** — `oauth.runNonInteractive()`(AsyncLocalStorage) 안에서는 `reconnectAndGetAccessToken()`이 오류를 던진다
+  (`invalid_grant`·스코프 부족 둘 다 이 함수를 거친다).
+- **잠금 하나**(`sheetsSync.ts`의 `withSheetsLock`) — `exportAll`·`exportDataType`·`importDataType`·자동 내보내기가 한 줄로 선다.
+  수동 탭 내보내기는 Meta를 건드리지 않으므로, 그 짧은 순간에 시트를 읽는 쪽(폰)은 빈 탭을 볼 수 있다 — 폰은 빈 탭으로 덮지 않는 규칙을 지킨다.
+- 상태는 `google-auto-export.json`(`enabled`·`hash`·`spreadsheetId`·`dirty`·`lastAt`·`lastError`, 백업에서 제외). 앱 종료는 막지 않고, `dirty`면
+  다음 실행에서 내보낸다.
+- ⚠ **시트를 손으로 고쳐 가져오는 흐름과 부딪친다** — 데이터(시세 포함)가 바뀌면 30초 뒤 시트를 덮는다. 매뉴얼에 "자동 내보내기를 끄고 고치기"·
+  버전 기록 안내를 적었다.
+- 설정 카드의 "복사"는 `document.execCommand('copy')` — Electron 메인이 브라우저 권한을 전부 거절해 `navigator.clipboard`는 실패한다.

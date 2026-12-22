@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import * as store from './store';
 import { getGoogleClientCredentials, hasGoogleClientCredentials } from './clientCredentials';
@@ -28,6 +29,21 @@ const SCOPES = [
 ];
 
 const CONNECT_TIMEOUT_MS = 5 * 60 * 1000;
+
+// 자동 내보내기처럼 사용자가 누르지 않은 작업은 브라우저를 띄우면 안 된다 — 이 안에서 부른 모든 Sheets·Drive 호출은
+// 재로그인이 필요해지면 로그인 플로우 대신 오류를 던진다(invalid_grant·스코프 부족 둘 다 reconnectAndGetAccessToken을 거친다).
+const nonInteractive = new AsyncLocalStorage<true>();
+
+export function runNonInteractive<T>(fn: () => Promise<T>): Promise<T> {
+  return nonInteractive.run(true, fn);
+}
+
+let afterConnect: (() => Promise<void>) | null = null;
+
+/** 로그인이 끝난 직후 할 일(sheetsSync.ts가 저장해 둔 스프레드시트 확인을 건다 — 이 파일이 그쪽을 import하면 순환). */
+export function setAfterConnect(fn: () => Promise<void>): void {
+  afterConnect = fn;
+}
 
 export type ConnectStatus =
   | { state: 'idle' }
@@ -148,6 +164,8 @@ async function exchangeCode(code: string, codeVerifier: string, redirectUri: str
     expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
   });
   await store.setEmail(await fetchUserEmail(body.access_token));
+  await store.markNewConnection();
+  await afterConnect?.();
 }
 
 const CALLBACK_SUCCESS_HTML =
@@ -261,6 +279,9 @@ function sleep(ms: number): Promise<void> {
  *  뜬 브라우저에서 로그인/동의만 다시 하면 되고, 설정 화면에서 수동으로 "연결
  *  해제 → 재연결"을 할 필요가 없다. */
 export async function reconnectAndGetAccessToken(): Promise<string> {
+  if (nonInteractive.getStore()) {
+    throw new Error('Google 로그인이 만료되었거나 권한이 부족합니다. 설정에서 연결을 해제한 뒤 다시 연결해 주세요.');
+  }
   await store.clearAccount();
   await startConnectFlow();
 

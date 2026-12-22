@@ -1,4 +1,4 @@
-import { resetDataDir } from './setup';
+import { readJson, resetDataDir } from './setup';
 import { request } from './helpers/appRequest';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,14 @@ import * as googleStore from '../src/google/store';
 import * as oauth from '../src/google/oauth';
 import { setGoogleClientCredentials } from '../src/google/clientCredentials';
 import { exportAll, exportDataType, importDataType } from '../src/google/sheetsSync';
-import { _flushForTest, getAutoExportStatus, startAutoExport, stopAutoExport } from '../src/google/autoExport';
+import { getAdapter } from '@ultracat/korea-broker-api';
+import {
+  _flushForTest,
+  getAutoExportStatus,
+  setAutoExportEnabled,
+  startAutoExport,
+  stopAutoExport,
+} from '../src/google/autoExport';
 
 const SHEET_ID = 'fake-sheet-id';
 const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'Meta'];
@@ -75,6 +82,7 @@ beforeEach(async () => {
   setUsdKrwRate(1000);
   mock.timers.enable({ apis: ['setTimeout'] });
   startAutoExport();
+  setAutoExportEnabled(true);
 });
 
 afterEach(async () => {
@@ -203,7 +211,7 @@ test('설정 화면 상태 — 시트 ID와 자동 내보내기 결과를 준다
   assert.equal(status, 200);
   const reply = body as { spreadsheetId: string; autoExport: { lastAt: string; lastError: string | null } };
   assert.equal(reply.spreadsheetId, SHEET_ID);
-  assert.deepEqual(Object.keys(reply.autoExport), ['lastAt', 'lastError']);
+  assert.deepEqual(Object.keys(reply.autoExport), ['enabled', 'lastAt', 'lastError']);
   assert.equal(reply.autoExport.lastError, null);
 });
 
@@ -212,5 +220,73 @@ test('앞 작업이 실패해도 잠금은 풀린다', async () => {
   await assert.rejects(exportDataType('holdings'), /fake failure/);
   failSheets = null;
   await exportDataType('holdings');
+  assert.equal(exportCount(), 1);
+});
+
+/** 새 PC 상태(자동 내보내기를 켠 적 없음)로 되돌린다. */
+function freshPc(): void {
+  stopAutoExport();
+  resetDataDir();
+  startAutoExport();
+}
+
+test('기본은 꺼져 있다 — 쓰기가 있어도 예약·내보내기를 하지 않는다', async () => {
+  freshPc();
+  await connect();
+  assert.equal(getAutoExportStatus().enabled, false);
+  setHoldings(holding('000001'));
+  assert.equal(getAutoExportStatus().pending, false);
+  await elapse();
+  assert.deepEqual(calls, []);
+});
+
+test('켜면 쓰기가 없어도 한 번 내보낸다 — 지난번과 내용이 같아도', async () => {
+  setHoldings(holding('000001'));
+  await elapse();
+  setAutoExportEnabled(false);
+  calls = [];
+  setAutoExportEnabled(true);
+  assert.equal(getAutoExportStatus().pending, true);
+  await elapse();
+  assert.equal(exportCount(), 1);
+});
+
+test('켠 설정은 파일에 남아 다시 시작해도 유지되고, 끄면 대기 중인 것도 취소한다', async () => {
+  assert.equal(readJson<{ enabled: boolean }>('google-auto-export.json').enabled, true);
+  stopAutoExport();
+  startAutoExport();
+  assert.equal(getAutoExportStatus().enabled, true);
+
+  setHoldings(holding('000001'));
+  setAutoExportEnabled(false);
+  assert.equal(getAutoExportStatus().pending, false);
+  await elapse();
+  assert.deepEqual(calls, []);
+});
+
+test('POST /google/auto-export — 켜고 끄며 boolean이 아니면 400', async () => {
+  setAutoExportEnabled(false);
+  mock.timers.reset();
+  assert.equal((await request('POST', '/api/google/auto-export', { enabled: 'yes' })).status, 400);
+  assert.equal(getAutoExportStatus().enabled, false);
+  const on = await request('POST', '/api/google/auto-export', { enabled: true });
+  assert.equal(on.status, 200);
+  assert.equal(getAutoExportStatus().enabled, true);
+  await request('POST', '/api/google/auto-export', { enabled: false });
+  assert.equal(getAutoExportStatus().enabled, false);
+});
+
+test('토스 계좌 목록을 못 받으면 자동 내보내기만 건너뛴다 — 수동은 그대로', async () => {
+  const toss = getAdapter('toss');
+  mock.method(toss, 'isConfigured', () => true);
+  mock.method(toss, 'listAccounts', async () => {
+    throw new Error('fake toss failure');
+  });
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.deepEqual(calls, []);
+  assert.equal(getAutoExportStatus().lastError, '토스 계좌 목록을 못 받아 이번 자동 내보내기를 건너뜀');
+
+  await exportAll();
   assert.equal(exportCount(), 1);
 });

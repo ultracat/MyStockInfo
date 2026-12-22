@@ -141,6 +141,10 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
 - **트리거는 저장소 쓰기 한 곳** — `jsonStore.ts`의 `onJsonStoreWrite`. 보는 파일은 `holdings`·`trades`·`dividends`·`accountLabels`·
   `portfolio-snapshots`.json. **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
   백업 복원은 파일을 직접 쓰므로 알림이 없다 — 다음 쓰기 때 내보낸다.
+- **PC마다 켜야 한다(기본 꺼짐)** — 일부 데이터만 있는 PC(새 PC에 API 키만 등록)가 시트를 덮지 않게, 손으로 고친 시트를 모르는 사이
+  덮지 않게. 상태 파일의 `enabled`, `POST /google/auto-export {enabled}`. 켜면 해시를 지우고 한 번 예약, 끄면 대기 중인 것을 취소.
+  연결 해제해도 설정은 남는다.
+- **토스 계좌 목록(`listAccounts`)을 못 받은 회차는 자동 경로만 건너뛴다**(`lastError`) — accountSeq가 시트에 나가지 않게. 수동은 그대로.
 - 시작은 `startServer()`에서만(`startAutoExport`) — 테스트의 `createApp()`에는 걸리지 않는다.
 - **첫 쓰기 30초 뒤 한 번**(쓰기가 더 와도 미루지 않는다 — 1분 자동 새로고침이 계속 밀어내지 않게).
 - **같으면 건너뜀**: 데이터 탭 + `schemaVersion`의 해시. Meta의 `usdKrwRate`·`exportedAt`·`appVersion`은 뺀다. 행은 정렬해서 비교한다
@@ -151,8 +155,8 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
   (`invalid_grant`·스코프 부족 둘 다 이 함수를 거친다).
 - **잠금 하나**(`sheetsSync.ts`의 `withSheetsLock`) — `exportAll`·`exportDataType`·`importDataType`·자동 내보내기가 한 줄로 선다.
   수동 탭 내보내기는 Meta를 건드리지 않으므로, 그 짧은 순간에 시트를 읽는 쪽(폰)은 빈 탭을 볼 수 있다 — 폰은 빈 탭으로 덮지 않는 규칙을 지킨다.
-- 상태는 `google-auto-export.json`(`hash`·`spreadsheetId`·`dirty`·`lastAt`·`lastError`, 백업에서 제외). 앱 종료는 막지 않고, `dirty`면
+- 상태는 `google-auto-export.json`(`enabled`·`hash`·`spreadsheetId`·`dirty`·`lastAt`·`lastError`, 백업에서 제외). 앱 종료는 막지 않고, `dirty`면
   다음 실행에서 내보낸다.
-- ⚠ **시트를 손으로 고쳐 가져오는 흐름과 부딪친다** — 데이터(시세 포함)가 바뀌면 30초 뒤 시트를 덮는다. 매뉴얼에 "고친 뒤 바로 가져오기"·
+- ⚠ **시트를 손으로 고쳐 가져오는 흐름과 부딪친다** — 데이터(시세 포함)가 바뀌면 30초 뒤 시트를 덮는다. 매뉴얼에 "자동 내보내기를 끄고 고치기"·
   버전 기록 안내를 적었다.
 - 설정 카드의 "복사"는 `document.execCommand('copy')` — Electron 메인이 브라우저 권한을 전부 거절해 `navigator.clipboard`는 실패한다.

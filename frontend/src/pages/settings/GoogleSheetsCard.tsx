@@ -42,6 +42,16 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
+  async function onToggleAutoExport(enabled: boolean) {
+    notify.clear();
+    try {
+      await api.setGoogleAutoExport(enabled);
+      await refreshGoogleStatus();
+    } catch (e) {
+      notify.fail(errorText(e));
+    }
+  }
+
   // navigator.clipboard는 앱이 브라우저 권한을 전부 거절해서(electron main의 denyAllPermissions) 쓸 수 없다.
   function onCopyId() {
     idInput.current?.select();
@@ -209,19 +219,30 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
               </p>
             )}
             <p style={{ fontSize: 13 }}>
-              자동 내보내기:{' '}
-              {googleStatus.autoExport.lastAt
-                ? formatLocalDateTime(googleStatus.autoExport.lastAt)
-                : '아직 없음 — 데이터가 바뀌면 약 30초 뒤에 내보냅니다'}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={googleStatus.autoExport.enabled}
+                  onChange={(e) => void onToggleAutoExport(e.target.checked)}
+                />{' '}
+                자동 내보내기 — 데이터가 바뀌면 30초 뒤 시트 전체를 이 PC의 데이터로 덮어씁니다(시트에서 직접 고친 내용은
+                사라집니다).
+              </label>
             </p>
-            {googleStatus.autoExport.lastError && (
+            {(googleStatus.autoExport.enabled || googleStatus.autoExport.lastAt) && (
+              <p style={{ fontSize: 13 }}>
+                마지막 자동 내보내기:{' '}
+                {googleStatus.autoExport.lastAt ? formatLocalDateTime(googleStatus.autoExport.lastAt) : '아직 없음'}
+              </p>
+            )}
+            {googleStatus.autoExport.enabled && googleStatus.autoExport.lastError && (
               <p className="text-critical" style={{ fontSize: 13 }}>
                 자동 내보내기 오류: {googleStatus.autoExport.lastError}
               </p>
             )}
             <Hint>
-              연결돼 있으면 데이터가 바뀔 때 시트 전체를 자동으로 덮어씁니다. 휴대폰 앱에서 이 데이터를 보려면 위 스프레드시트
-              ID를 휴대폰 앱에 붙여 넣으세요. 시트를 직접 고쳐 가져올 때는 자동 내보내기가 덮어쓰기 전에(고친 뒤 바로) 가져오세요.
+              휴대폰 앱에서 이 데이터를 보려면 자동 내보내기를 켜고, 위 스프레드시트 ID를 휴대폰 앱에 붙여 넣으세요. 여러 PC를
+              쓴다면 데이터가 모두 있는 PC 한 대에서만 켜세요.
             </Hint>
             <button className="ghost" onClick={onDisconnect}>
               연결 해제

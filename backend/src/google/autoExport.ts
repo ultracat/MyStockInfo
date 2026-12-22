@@ -26,6 +26,8 @@ const WATCHED_FILES = new Set([
 const DEBOUNCE_MS = 30_000;
 
 interface AutoExportState {
+  /** 이 PC에서 사용자가 켰는가 — 기본 꺼짐(일부 데이터만 있는 PC가 시트를 덮지 않게). */
+  enabled: boolean;
   /** 마지막으로 **성공한** 내보내기 내용의 해시 — 내보내기를 시작하면 지운다(중간에 실패한 시트를 "같다"고 건너뛰지 않게). */
   hash: string | null;
   spreadsheetId: string | null;
@@ -35,7 +37,7 @@ interface AutoExportState {
   lastError: string | null;
 }
 
-const EMPTY: AutoExportState = { hash: null, spreadsheetId: null, dirty: false, lastAt: null, lastError: null };
+const EMPTY: AutoExportState = { enabled: false, hash: null, spreadsheetId: null, dirty: false, lastAt: null, lastError: null };
 
 function stateStore() {
   return new JsonStore<AutoExportState>(AUTO_EXPORT_STATE_FILE, getDataDir(), EMPTY, { onCorrupt: 'reset' });
@@ -49,9 +51,12 @@ let timer: NodeJS.Timeout | null = null;
 let running: Promise<void> = Promise.resolve();
 let unsubscribe: (() => void) | null = null;
 
-/** 30초 뒤 한 번 — 이미 예약돼 있으면 그대로 둔다(쓰기가 계속 와도 미뤄지지 않게). 연결 여부는 실행할 때 본다. */
+/** 30초 뒤 한 번 — 이미 예약돼 있으면 그대로 둔다(쓰기가 계속 와도 미뤄지지 않게). 꺼져 있으면 아무것도 안 하고,
+ *  연결 여부는 실행할 때 본다. */
 export function scheduleAutoExport(): void {
-  if (!stateStore().read().dirty) patchState({ dirty: true });
+  const state = stateStore().read();
+  if (!state.enabled) return;
+  if (!state.dirty) patchState({ dirty: true });
   if (timer) return;
   timer = setTimeout(() => {
     timer = null;
@@ -78,9 +83,21 @@ export function stopAutoExport(): void {
   timer = null;
 }
 
-export function getAutoExportStatus(): { lastAt: string | null; lastError: string | null; pending: boolean } {
-  const { lastAt, lastError } = stateStore().read();
-  return { lastAt, lastError, pending: timer !== null };
+/** 켜면 곧바로 한 번 예약한다(지난번과 내용이 같아도 — 그 사이 시트가 바뀌었을 수 있다). 끄면 대기 중인 것을 취소한다. */
+export function setAutoExportEnabled(enabled: boolean): void {
+  if (enabled) {
+    patchState({ enabled: true, hash: null, lastError: null });
+    scheduleAutoExport();
+  } else {
+    patchState({ enabled: false, dirty: false, lastError: null });
+    if (timer) clearTimeout(timer);
+    timer = null;
+  }
+}
+
+export function getAutoExportStatus(): { enabled: boolean; lastAt: string | null; lastError: string | null; pending: boolean } {
+  const { enabled, lastAt, lastError } = stateStore().read();
+  return { enabled, lastAt, lastError, pending: timer !== null };
 }
 
 /** 테스트용 — 이미 시작한 내보내기가 끝날 때까지 기다린다. */
@@ -104,12 +121,17 @@ function dataTabs(payload: Record<SheetTab, string[][]>): [string, string[][]][]
 }
 
 async function runOnce(): Promise<void> {
+  if (!stateStore().read().enabled) return;
   // 연결 안 됨(해제·클라이언트 변경 포함) — 조용히 건너뛴다. dirty는 남아 연결한 뒤 다음 실행·쓰기에서 내보낸다.
   if (!(await isConnected())) return;
   let hash = '';
   try {
     const result = await runNonInteractive(() =>
-      exportAllIfChanged(async (payload) => {
+      exportAllIfChanged(async (payload, { tossMapComplete }) => {
+        // 잠금을 기다리는 사이 껐을 수 있다.
+        if (!stateStore().read().enabled) return false;
+        // 계좌번호 대신 accountSeq가 시트에 나가면 폰에서 다른 계좌로 보인다.
+        if (!tossMapComplete) throw new Error('토스 계좌 목록을 못 받아 이번 자동 내보내기를 건너뜀');
         // 데이터가 하나도 없으면 쓰지 않는다 — 새로 설치한 PC를 연결하자마자 시트를 비워 버리지 않게.
         if (dataTabs(payload).every(([, rows]) => rows.length <= 1)) return false;
         hash = contentHash(payload);

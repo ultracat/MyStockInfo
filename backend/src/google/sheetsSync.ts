@@ -32,19 +32,20 @@ import {
  *  삼성은 accountId 자체가 이미 실제 계좌번호다. Toss Open API 호출(getPortfolio/
  *  getTradeHistory)이 accountSeq를 그대로 요구하므로 Local DB의 accountId는
  *  건드리지 않고, 구글시트에 내보낼 때만 표시용으로 accountNo로 바꿔치기한다. */
-async function fetchTossApiAccountNumbers(): Promise<Map<string, string>> {
+async function fetchTossApiAccountNumbers(): Promise<{ map: Map<string, string>; complete: boolean }> {
   const map = new Map<string, string>();
   try {
     const adapter = getAdapter('toss');
-    if (!adapter.isConfigured()) return map;
+    if (!adapter.isConfigured()) return { map, complete: true };
     const accounts = await adapter.listAccounts();
     for (const a of accounts) {
       if (a.accountNumber) map.set(a.id, a.accountNumber);
     }
   } catch {
-    // 조회 실패해도 내보내기 전체를 막지 않는다 — accountSeq를 그대로 보여준다.
+    // 조회 실패해도 수동 내보내기는 막지 않는다 — accountSeq를 그대로 보여준다. 자동 내보내기는 complete를 보고 건너뛴다.
+    return { map, complete: false };
   }
-  return map;
+  return { map, complete: true };
 }
 
 /** 설정 화면 "계좌 별칭"에서 사용자가 직접 입력한 표시용 계좌번호 — API의
@@ -57,8 +58,9 @@ function tossAccountNumberOverrides(): Map<string, string> {
   return map;
 }
 
-async function buildTossAccountNumberMap(): Promise<Map<string, string>> {
-  return new Map([...(await fetchTossApiAccountNumbers()), ...tossAccountNumberOverrides()]);
+async function buildTossAccountNumbers(): Promise<{ map: Map<string, string>; complete: boolean }> {
+  const { map, complete } = await fetchTossApiAccountNumbers();
+  return { map: new Map([...map, ...tossAccountNumberOverrides()]), complete };
 }
 
 /** 가져오기용 역방향 맵 — API accountNo와 사용자 입력 번호 둘 다 accountSeq로
@@ -66,7 +68,7 @@ async function buildTossAccountNumberMap(): Promise<Map<string, string>> {
  *  다시 가져올 수 있게). */
 async function buildTossReverseMap(): Promise<Map<string, string>> {
   const r = new Map<string, string>();
-  for (const m of [await fetchTossApiAccountNumbers(), tossAccountNumberOverrides()]) {
+  for (const m of [(await fetchTossApiAccountNumbers()).map, tossAccountNumberOverrides()]) {
     for (const [k, v] of m) r.set(v, k);
   }
   return r;
@@ -191,7 +193,7 @@ export function exportDataType(dataType: SheetDataType): Promise<{ spreadsheetUr
 
 async function exportDataTypeUnlocked(dataType: SheetDataType): Promise<{ spreadsheetUrl: string; rowCount: number }> {
   const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
-  const values = tabValues(dataType, await buildTossAccountNumberMap());
+  const values = tabValues(dataType, (await buildTossAccountNumbers()).map);
   // 범위를 탭 이름만으로 주면 Sheets API가 "그 탭 전체"로 해석해 A1부터 쓴다.
   await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[dataType], values);
   return { spreadsheetUrl, rowCount: values.length - 1 };
@@ -238,8 +240,13 @@ async function exportUsdKrwRate(): Promise<string> {
 
 /** 전체 내보내기의 탭별 값(헤더 포함). Meta의 `exportedAt`은 넣지 않는다 — 쓸 때 붙이므로 내용끼리 비교할 수 있다. */
 export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>> {
-  const tossMap = await buildTossAccountNumberMap();
-  return {
+  return (await buildPayload()).payload;
+}
+
+/** `tossMapComplete`: 토스가 설정돼 있는데 계좌 목록을 못 받았으면 false — 토스 행의 accountId가 accountSeq로 남는다. */
+async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; tossMapComplete: boolean }> {
+  const { map: tossMap, complete: tossMapComplete } = await buildTossAccountNumbers();
+  const payload: Record<SheetTab, string[][]> = {
     holdings: tabValues('holdings', tossMap),
     trades: tabValues('trades', tossMap),
     dividends: tabValues('dividends', tossMap),
@@ -252,6 +259,7 @@ export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>
       ['appVersion', APP_VERSION],
     ],
   };
+  return { payload, tossMapComplete };
 }
 
 export interface ExportAllResult {
@@ -269,11 +277,11 @@ export function exportAll(): Promise<ExportAllResult> {
 
 /** 자동 내보내기용 — 내용을 먼저 만들어 `shouldExport`가 참일 때만 Sheets를 부른다. 안 썼으면 null. */
 export function exportAllIfChanged(
-  shouldExport: (payload: Record<SheetTab, string[][]>) => Promise<boolean>
+  shouldExport: (payload: Record<SheetTab, string[][]>, info: { tossMapComplete: boolean }) => Promise<boolean>
 ): Promise<ExportAllResult | null> {
   return withSheetsLock(async () => {
-    const payload = await buildExportPayload();
-    if (!(await shouldExport(payload))) return null;
+    const { payload, tossMapComplete } = await buildPayload();
+    if (!(await shouldExport(payload, { tossMapComplete }))) return null;
     return writeAll(await ensureSpreadsheet(), payload);
   });
 }

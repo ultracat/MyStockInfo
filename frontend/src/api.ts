@@ -389,6 +389,8 @@ export const api = {
       connectStatus: 'idle' | 'waiting' | 'connected' | 'error';
       connectError: string | null;
     }>('/google/status'),
+  setGoogleAutoExport: (enabled: boolean) =>
+    request<{ enabled: boolean }>('/google/auto-export', { method: 'POST', body: JSON.stringify({ enabled }) }),
   connectGoogle: () => request<{ started: boolean }>('/google/connect', { method: 'POST' }),
   disconnectGoogle: () => request<void>('/google/disconnect', { method: 'POST' }),
   // 사용자 자신의 Google OAuth 클라이언트(Client ID/Secret) — Secret은 서버가 다시 돌려주지 않는다.

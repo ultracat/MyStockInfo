@@ -848,6 +848,13 @@ cloud backup or device transfer.
 the PC, **only the device that connected last** can query, and the other shows the "In use on another device" banner ([explained above](#when-in-use-on-another-device-appears-toss-securities)).
 On the phone, tap **Reconnect** ("다시 연결") in the banner or open the app again (bring it to the front) to reconnect — this time the PC is cut off.
 
+**Toss Securities works only on Wi-Fi whose IP you registered** — the Toss Securities Open API accepts queries only from IPs registered in the WTS under
+**Settings > Open API > Allowed IP management** ("설정 > Open API > 허용 IP 관리"). Your phone's **mobile data (LTE/5G) keeps changing IP, so it can't be
+registered**, and Toss Securities can't be queried while you're out (even if it was already connected). Connect to Wi-Fi whose IP you registered, such as
+at home or work. When it's blocked, the dashboard and holdings screens show the reason. Other brokerages (KIS and so on) have no such limit and work on
+mobile data; Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way. Showing the Toss Securities data your PC last
+fetched while you're out is planned together with the next update (receiving PC data via Google Sheets).
+
 **What doesn't work yet**
 
 - **Getting your PC's data** — data from the PC app, such as dividend records and net worth history, doesn't come to the phone yet. A coming update

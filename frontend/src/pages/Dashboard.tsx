@@ -11,6 +11,7 @@ import { anyMarketOpen, describeMarket, useStockWarnings } from '../marketInsigh
 import { AmountTile, RateTile } from './holdings/StatTiles';
 import { HoldingsTransferButtons, useHoldingsTransfer } from './holdings/HoldingsTransfer';
 import { useHoldings } from './holdings/useHoldings';
+import { ipNotAllowedHint, isIpNotAllowed } from '../brokerErrors';
 
 // 보유 종목 화면 — 2026-11-17 나눴다: 데이터는 holdings/useHoldings.ts, CSV·Google Sheets는 holdings/HoldingsTransfer.tsx,
 // 타일은 holdings/StatTiles.tsx, 표 행 계산(비중·배당 포함 손익)은 calc/portfolio.ts의 holdingRows. 여기엔 선택칸·안내·타일 배치만.
@@ -86,9 +87,12 @@ export default function Dashboard() {
   if (loading && brokers.length === 0) return <p>불러오는 중...</p>;
   if (error)
     return (
-      <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
-        {error}
-      </p>
+      <>
+        <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
+          {error}
+        </p>
+        {selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
+      </>
     );
 
   return (

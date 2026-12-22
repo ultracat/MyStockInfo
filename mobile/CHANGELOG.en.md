@@ -16,6 +16,7 @@ The first preview version (Android 8.0 or later). It only views data.
   (5, or 10 when expanded — tap to open Holdings), a stacked bar of brokerage weights, this year's monthly dividend bars with the monthly average, and the net-worth trend (1M, 3M, 1Y, All).
   Pull down on the Dashboard to refresh. Holdings rows use two lines (name and value / code, quantity and P&L), and dividend records are grouped by month with that month's total.
   Screen titles stay at the top while you scroll.
+- **Pull to refresh** — switching tabs mid-drag no longer leaves the indicator half open when you come back.
 - **Brokerages** — enter Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom, LS, DB and KB Securities keys on the phone separately and query them directly (keys aren't shared with the PC).
   Toss Securities can be queried only on Wi-Fi whose IP you registered — when it's blocked, the reason is shown too.
 - **Seeing PC data** — connect the "MyStock (휴대폰용)" (phone) sheet that the PC exports automatically to Google Sheets (read-only permission) to match the PC for CSV accounts'

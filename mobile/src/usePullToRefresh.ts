@@ -70,6 +70,9 @@ export function usePullToRefresh(
       scroller.removeEventListener('touchmove', onMove);
       scroller.removeEventListener('touchend', onEnd);
       scroller.removeEventListener('touchcancel', onEnd);
+      // 끌던 중 화면이 숨으면 touchend를 못 받는다 — 돌아왔을 때 반쯤 열린 표시기가 남지 않게 접는다.
+      el.style.height = '';
+      if (shown !== 'idle') setPhase('idle');
     };
   }, [indicator, active]);
 

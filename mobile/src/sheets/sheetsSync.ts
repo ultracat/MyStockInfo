@@ -1,0 +1,158 @@
+import { appStore } from '@mystock/backend/core';
+import { GoogleAuthCanceledError, GoogleAuthError, GoogleAuthRequiredError } from '../platform/googleAuth';
+import type { ApplyResult, TabSkip } from './sheetImport';
+import { parseSpreadsheetId, SheetsReadError, type SheetSnapshot } from './sheetsClient';
+
+// 시트 가져오기 상태와 시점 — 앱 시작·재개 때 자동(5분에 한 번까지, 권한 창 없음), 설정의 [지금 가져오기]·[Google 다시 연결]은 사용자가 누를 때(권한 창 가능).
+// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다 — 가져온 데이터는 그대로 둔다.
+// 화면은 React 훅(useSheetsSync.ts)으로 구독한다. 노트: mobile/notes/모바일-골격.md "Sheets 가져오기"
+
+export const SHEETS_STATE_FILE = 'googleSheets.json';
+export const AUTO_SYNC_MIN_INTERVAL_MS = 5 * 60_000;
+
+export const META_INVALID_MESSAGE = 'PC에서 내보내는 중이거나 시트 형식이 맞지 않습니다. 이전 데이터를 그대로 둡니다.';
+export const INVALID_ID_MESSAGE = 'Google 시트 주소나 ID를 알아볼 수 없습니다. 주소 전체를 붙여 넣어 보세요.';
+const REQUIRED_MESSAGE = 'Google 권한이 필요합니다. [Google 다시 연결]을 눌러 주세요.';
+const CANCELED_MESSAGE = 'Google 권한 요청을 취소했습니다.';
+const UNKNOWN_MESSAGE = '시트를 읽지 못했습니다.';
+
+export interface SheetsPersisted {
+  spreadsheetId: string | null;
+  /** 마지막으로 시트를 반영한 시각(ISO). */
+  lastImportAt: string | null;
+  /** 그때 시트 Meta의 PC 내보낸 시각. */
+  exportedAt: string | null;
+  usdKrwRate: number | null;
+  skipped: TabSkip[];
+}
+
+export interface SheetsSyncState extends SheetsPersisted {
+  busy: boolean;
+  error: string | null;
+  /** 비대화형으로는 권한을 못 받는다 — [Google 다시 연결]을 보인다. */
+  needsReconnect: boolean;
+}
+
+const EMPTY: SheetsPersisted = { spreadsheetId: null, lastImportAt: null, exportedAt: null, usdKrwRate: null, skipped: [] };
+
+export interface SheetsSyncDeps {
+  read(id: string, opts: { interactive: boolean }): Promise<SheetSnapshot>;
+  apply(snap: SheetSnapshot): ApplyResult;
+  invalidateToken(): Promise<void>;
+  /** 반영한 뒤 — 화면이 다시 읽게(markDataChanged). */
+  onApplied(): void;
+  now?: () => number;
+}
+
+export interface SheetsSync {
+  getState(): SheetsSyncState;
+  subscribe(fn: () => void): () => void;
+  /** 시작·재개 — ID가 있고 지난 시도에서 5분이 지났을 때만, 권한 창 없이. */
+  syncAuto(): Promise<void>;
+  /** 사용자가 누름 — 간격 무시. `interactive`면 권한 창이 뜰 수 있다. */
+  syncNow(opts: { interactive: boolean }): Promise<void>;
+  /** 주소 또는 ID 저장. 알아볼 수 없으면 오류 문구를 돌려주고 아무것도 안 바꾼다. */
+  setSpreadsheet(input: string): { ok: true } | { ok: false; error: string };
+  /** ID를 지우고 토큰을 버린다 — 가져온 데이터는 지우지 않는다. */
+  disconnect(): Promise<void>;
+}
+
+function errorState(err: unknown): { error: string; needsReconnect: boolean } {
+  if (err instanceof GoogleAuthRequiredError) return { error: REQUIRED_MESSAGE, needsReconnect: true };
+  if (err instanceof SheetsReadError && err.kind === 'auth') return { error: err.message, needsReconnect: true };
+  if (err instanceof GoogleAuthCanceledError) return { error: CANCELED_MESSAGE, needsReconnect: false };
+  // 우리 오류 문구는 토큰·내용을 담지 않는다. 그 밖의 오류 문구는 보이지 않는다(무엇이 들었는지 모른다).
+  if (err instanceof SheetsReadError || err instanceof GoogleAuthError) return { error: err.message, needsReconnect: false };
+  return { error: UNKNOWN_MESSAGE, needsReconnect: false };
+}
+
+export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
+  const now = deps.now ?? Date.now;
+  const listeners = new Set<() => void>();
+  const file = () => appStore<SheetsPersisted>(SHEETS_STATE_FILE, EMPTY, { onCorrupt: 'reset' });
+  let runtime = { busy: false, error: null as string | null, needsReconnect: false };
+  let snapshot: SheetsSyncState | null = null;
+  let lastAttempt = Number.NEGATIVE_INFINITY;
+  let inflight: Promise<void> | null = null;
+
+  function persisted(): SheetsPersisted {
+    return { ...EMPTY, ...file().read() };
+  }
+
+  function emit(): void {
+    snapshot = null;
+    for (const l of listeners) l();
+  }
+
+  function setRuntime(patch: Partial<typeof runtime>): void {
+    runtime = { ...runtime, ...patch };
+    emit();
+  }
+
+  function run(interactive: boolean): Promise<void> {
+    if (inflight) return inflight;
+    const id = persisted().spreadsheetId;
+    if (!id) return Promise.resolve();
+    lastAttempt = now();
+    setRuntime({ busy: true });
+    inflight = (async () => {
+      try {
+        const snap = await deps.read(id, { interactive });
+        if (persisted().spreadsheetId !== id) return; // 읽는 사이 해제·변경 — 버린다
+        const result = deps.apply(snap);
+        if (!result.ok) {
+          setRuntime({ error: META_INVALID_MESSAGE, needsReconnect: false });
+          return;
+        }
+        file().update((p) => ({
+          ...EMPTY,
+          ...p,
+          lastImportAt: new Date(now()).toISOString(),
+          exportedAt: result.exportedAt,
+          usdKrwRate: result.usdKrwRate,
+          skipped: result.skipped,
+        }));
+        setRuntime({ error: null, needsReconnect: false });
+        deps.onApplied();
+      } catch (err) {
+        setRuntime(errorState(err));
+      } finally {
+        inflight = null;
+        setRuntime({ busy: false });
+      }
+    })();
+    return inflight;
+  }
+
+  return {
+    getState() {
+      snapshot ??= { ...persisted(), ...runtime };
+      return snapshot;
+    },
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    syncAuto() {
+      if (!persisted().spreadsheetId || now() - lastAttempt < AUTO_SYNC_MIN_INTERVAL_MS) return Promise.resolve();
+      return run(false);
+    },
+    syncNow({ interactive }) {
+      return run(interactive);
+    },
+    setSpreadsheet(input) {
+      const id = parseSpreadsheetId(input);
+      if (!id) return { ok: false, error: INVALID_ID_MESSAGE };
+      file().update((p) => (p.spreadsheetId === id ? { ...EMPTY, ...p } : { ...EMPTY, ...p, spreadsheetId: id, skipped: [] }));
+      runtime = { ...runtime, error: null, needsReconnect: false };
+      emit();
+      return { ok: true };
+    },
+    async disconnect() {
+      file().update((p) => ({ ...EMPTY, ...p, spreadsheetId: null }));
+      runtime = { ...runtime, error: null, needsReconnect: false };
+      emit();
+      await deps.invalidateToken();
+    },
+  };
+}

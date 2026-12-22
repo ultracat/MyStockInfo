@@ -858,6 +858,12 @@ cloud backup or device transfer.
 **What works now**
 
 - **Settings** ("설정") — add and remove brokerage API keys. The phone app doesn't share keys with the PC app, so you enter them on the phone separately.
+- **Settings → Google Sheets** — paste the ID (or the full address) of the "phone sheet" ("휴대폰용 시트") from PC Settings > Google and tap **Connect** ("연결").
+  The phone then reads the sheet the PC exported and matches the PC for CSV accounts' holdings and trades, dividends, account aliases and the monthly trend.
+  It reads automatically when the app opens or comes back (at most once every 5 minutes), or when you tap **Import now** ("지금 가져오기").
+  The card shows "last import · PC export time" and the PC exchange rate. The phone only **reads** the sheet. If the PC is still exporting or the sheet
+  doesn't have the expected format, nothing changes; a missing or malformed tab is skipped and keeps its previous data. When Google access expires,
+  **Reconnect Google** ("Google 다시 연결") appears. **Disconnect** ("연결 해제") only stops importing — data already imported stays.
 - **Dashboard** ("대시보드") — total assets, unrealized P&L, dividends this year, weight by brokerage, net worth over time.
 - **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L.
 - **Dividends** ("배당") — dividends received by year (monthly totals and records), and upcoming dividends (with a Korea Investment & Securities key).

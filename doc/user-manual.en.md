@@ -872,7 +872,9 @@ cloud backup or device transfer.
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
   After you disconnect, PC-basis values are no longer used.
 - **Dashboard** ("대시보드") — total assets, unrealized P&L, dividends this year, weight by brokerage, net worth over time.
-- **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L.
+- **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L. If a **refresh** fails while you're looking at live values (for example, Toss Securities is blocked
+  after the phone switches from Wi-Fi to mobile data), the last values you received stay on screen with a short notice, and the summary shows when they were fetched, like
+  "Last live fetch · Dec 22, 3:05 PM" ("마지막 실시간 조회 · …"). The brokerage's original error is under **More** ("자세히").
 - **Dividends** ("배당") — dividends received by year (monthly totals and records), and upcoming dividends (with a Korea Investment & Securities key).
 - If you have no keys and no data from the sheet, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
 

@@ -9,7 +9,7 @@ import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { holdingsFallbackLines, pcBasisFxNote } from '../view/pcBasis';
-import { brokerOptions, brokerToSelect, emptyReason, holdingCard, summaryLine } from '../view/holdings';
+import { brokerOptions, brokerToSelect, emptyReason, holdingCard, staleRefreshLines, summaryLine } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 보유 화면 — 데이터는 데스크톱 useHoldings 그대로(1분 자동 새로고침·수동 새로고침 쿨다운·KB 동기화·다시 연결 후 갱신),
@@ -61,6 +61,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
     handleRefresh,
     fallback,
     fxFallbackAt,
+    lastFetchedAt,
     refreshAfterSheetImport,
   } = useHoldings();
   // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — PC 행·CSV 전용 증권사·별칭·배당(4단계 작업 5).
@@ -99,6 +100,15 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   // 고른 증권사를 시트의 PC 행으로 보이는 중(키 없음·실시간 실패) — 증권사 단위로 "PC 기준 · 시각"(공급자는 boot.ts).
   const fallbackLines = fallback && selectedBroker ? holdingsFallbackLines(selectedBroker, fallback) : null;
   const fxNote = pcBasisFxNote(fxFallbackAt);
+  // 실시간 행을 보던 중 새로고침이 통째로 실패 — 옛 행은 두고(PC 값보다 새롭다) 짧은 안내 + 언제 받은 값인지. 원문 오류는 "자세히" 안에.
+  const stale = staleRefreshLines({
+    broker: selectedBroker,
+    error,
+    rows: rows.length,
+    isApiBroker: isCurrentBrokerApi,
+    fallback: fallback !== null,
+    lastFetchedAt,
+  });
 
   if (reason === 'noKeys') {
     return (
@@ -182,13 +192,22 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
       {kbSyncing && <p className="notice">KB증권 최신 데이터를 백그라운드에서 가져오는 중…</p>}
       {kbSyncNotice && <p className="notice text-critical">{kbSyncNotice}</p>}
       {failedNotice && <p className="notice text-critical">{failedNotice}</p>}
-      {/* 목록이 있는데 새로고침만 실패했으면 목록은 두고 오류 한 줄만 */}
-      {error && rows.length > 0 && (
+      {/* 목록이 있는데 새로고침만 실패했으면 목록은 두고 짧은 안내만 — 증권사 원문 오류(JSON)는 "자세히" 안에 */}
+      {stale && (
+        <div className="notice m-stale" role="alert">
+          <p>{stale.message}</p>
+          <details className="m-detail">
+            <summary>자세히</summary>
+            <p className="text-muted">{stale.detail}</p>
+          </details>
+        </div>
+      )}
+      {!stale && error && rows.length > 0 && (
         <p className="notice text-critical" role="alert">
           {error}
         </p>
       )}
-      {error && rows.length > 0 && selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
+      {!stale && error && rows.length > 0 && selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
 
       {summary && (
         <div className="m-card m-summary">
@@ -197,6 +216,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
             {summary.plText} <span>{summary.rateText}</span>
           </div>
           {fallbackLines && <p className="m-note text-muted">PC 기준 값</p>}
+          {stale?.fetchedText && <p className="m-note text-muted">{stale.fetchedText}</p>}
           {fxNote && rows.some((r) => r.currency === 'USD') && <p className="m-note text-muted">{fxNote}</p>}
           {(summary.fxMissing || unconvertedUsd) && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}
         </div>

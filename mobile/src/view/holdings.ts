@@ -1,5 +1,6 @@
 import { API_BROKER_IDS } from '@frontend/brokers';
-import { formatKrwValue, formatMoneyIn, formatRatePct, formatSignedKrw, qtyFmt, usdFmt } from '@frontend/format';
+import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
+import { formatKrwValue, formatMoneyIn, formatMonthDayTime, formatRatePct, formatSignedKrw, qtyFmt, usdFmt } from '@frontend/format';
 import type { BrokerId, BrokerSummary, HoldingPosition, PortfolioOverview } from '@frontend/types';
 
 // 모바일 보유 화면 계산 — 데스크톱 보유 표·타일(HoldingsTable·StatTiles)과 같은 규칙을 좁은 화면의 카드 문구로.
@@ -145,4 +146,36 @@ export function emptyReason(
   if (error !== null) return 'error';
   if (configuredBrokers.length === 0) return 'noKeys';
   return 'noHoldings';
+}
+
+export interface StaleRefreshLines {
+  /** 짧은 안내 — 허용 IP 밖이면 그 안내 문구, 아니면 "새로고침 실패 — 마지막 값" 한 줄. */
+  message: string;
+  /** 증권사가 준 원래 오류(JSON이 섞일 수 있다) — 화면은 "자세히"를 눌러야 보인다. */
+  detail: string;
+  /** 요약 카드의 "마지막 실시간 조회 · 12월 22일 오후 3:05". 시각을 읽을 수 없으면 null. */
+  fetchedText: string | null;
+}
+
+/**
+ * 실시간 증권사를 보던 중 새로고침(수동·1분 자동·다시 보기)이 통째로 실패해 **옛 실시간 행을 그대로 보이는 중**인지와 그 문구.
+ * 옛 행이 PC 값보다 새로워 그대로 두되(PC 기준 대체는 첫 조회 실패일 때만), 원문 오류 대신 짧은 안내와 언제 받은 값인지를 보인다.
+ * 오류가 없거나·보일 행이 없거나·CSV 전용(로컬 저장소)이거나·이미 PC 기준 대체 중이거나·받은 적이 없으면 null.
+ */
+export function staleRefreshLines(input: {
+  broker: BrokerId | null;
+  error: string | null;
+  rows: number;
+  isApiBroker: boolean;
+  fallback: boolean;
+  lastFetchedAt: number | null;
+}): StaleRefreshLines | null {
+  const { broker, error, rows, isApiBroker, fallback, lastFetchedAt } = input;
+  if (!broker || !error || rows === 0 || !isApiBroker || fallback || lastFetchedAt === null) return null;
+  const when = formatMonthDayTime(new Date(lastFetchedAt).toISOString());
+  return {
+    message: isIpNotAllowed(error) ? ipNotAllowedHint(broker) : '새로고침하지 못해 마지막으로 받은 값을 보여 줍니다.',
+    detail: error,
+    fetchedText: when === null ? null : `마지막 실시간 조회 · ${when}`,
+  };
 }

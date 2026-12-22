@@ -727,6 +727,8 @@ export function useHoldings() {
     fallback: fallback && fallback.broker === selectedBroker ? { exportedAt: fallback.exportedAt, reason: fallback.reason, error: fallback.error } : null,
     /** 환율이 PC 기준 환율이면 그 내보낸 시각. */
     fxFallbackAt,
+    /** 마지막으로 보유를 받은 시각(ms) — 휴대폰이 새로고침 실패 때 "마지막 실시간 조회"로 보인다. 데스크톱은 쓰지 않는다. */
+    lastFetchedAt,
     accountLabels,
     dividends,
     marketStatus,

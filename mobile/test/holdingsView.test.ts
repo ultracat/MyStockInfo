@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BrokerSummary, PortfolioOverview } from '@frontend/types';
-import { brokerOptions, brokerToSelect, emptyReason, holdingCard, keyedBrokers, sheetBrokerIds, summaryLine, type HoldingCardInput } from '../src/view/holdings';
+import { brokerOptions, brokerToSelect, emptyReason, holdingCard, keyedBrokers, sheetBrokerIds, staleRefreshLines, summaryLine, type HoldingCardInput } from '../src/view/holdings';
 
 // 모바일 보유 화면 계산 — 종목·금액은 가짜 값.
 
@@ -156,4 +156,29 @@ test('보유 화면 증권사 고르기: 바깥(useKeyedBrokers)의 목록 그�
   assert.equal(brokerToSelect(keyed, 'kb'), 'toss');
   assert.equal(brokerToSelect(keyed, null), 'toss');
   assert.equal(brokerToSelect([], 'kb'), null);
+});
+
+test('staleRefreshLines: 실시간 행을 보던 중 새로고침 실패 — 짧은 안내·원문은 detail·마지막 조회 시각', () => {
+  const at = new Date(2026, 11, 22, 15, 5).getTime();
+  const raw = '토스증권 API 호출 실패: /api/v1/holdings [상세] {"error":{"requestId":"fake-0000","code":"ip-not-allowed"}}';
+  const base = { broker: 'toss' as const, error: raw, rows: 3, isApiBroker: true, fallback: false, lastFetchedAt: at };
+  const s = staleRefreshLines(base);
+  assert.ok(s);
+  assert.match(s.message, /허용 IP/); // 허용 IP 막힘이면 기존 IP 안내 문구 그대로
+  assert.doesNotMatch(s.message, /requestId/);
+  assert.equal(s.detail, raw);
+  assert.equal(s.fetchedText, '마지막 실시간 조회 · 12월 22일 오후 3:05');
+
+  // IP가 아닌 실패는 일반 한 줄
+  assert.equal(staleRefreshLines({ ...base, error: '네트워크 오류' })?.message, '새로고침하지 못해 마지막으로 받은 값을 보여 줍니다.');
+});
+
+test('staleRefreshLines: 오류 없음·행 없음·CSV 전용·PC 기준 대체 중·받은 적 없음·증권사 없음이면 null', () => {
+  const base = { broker: 'toss' as const, error: '네트워크 오류', rows: 3, isApiBroker: true, fallback: false, lastFetchedAt: 1 };
+  assert.equal(staleRefreshLines({ ...base, error: null }), null);
+  assert.equal(staleRefreshLines({ ...base, rows: 0 }), null);
+  assert.equal(staleRefreshLines({ ...base, isApiBroker: false }), null);
+  assert.equal(staleRefreshLines({ ...base, fallback: true }), null);
+  assert.equal(staleRefreshLines({ ...base, lastFetchedAt: null }), null);
+  assert.equal(staleRefreshLines({ ...base, broker: null }), null);
 });

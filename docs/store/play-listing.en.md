@@ -108,10 +108,11 @@ Check the final list once on the release APK with `aapt dump permissions mystock
   - `MYSTOCK_RELEASE_KEY_ALIAS`
   - `MYSTOCK_RELEASE_KEY_PASSWORD`
 - [ ] **Matching versions**: tag `mobile-v<version>` = `mobile/package.json` `version` = `build.gradle` `versionName` (the workflow fails otherwise). From the second release on, raise `versionCode` too.
-- [ ] **Push the tag** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → download `mystock-0.1.0.aab` and `mystock-0.1.0.apk` from the "Mobile Release" Actions run artifacts (kept 30 days).
-- [ ] **GitHub release (APK distribution)**: create a release for the `mobile-v0.1.0` tag and attach the APK. ⚠ **Turn off "Set as the latest release" or make it a pre-release** —
-      the desktop app's new-version notice reads `releases/latest`, so if a mobile release becomes latest, desktop update notices stop
-      (`gh release create mobile-v0.1.0 mystock-0.1.0.apk --latest=false --notes-file <notes file>`, with only that version's section of `mobile/CHANGELOG.md`).
+- [ ] **Push the tag** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` (the AAB and APK are also in the "Mobile Release" run artifacts, kept 30 days).
+- [ ] **Publish the draft after checking**: the tag push makes "Mobile Release" create a **draft release** for `mobile-v0.1.0` after the signed build (pre-release, not latest,
+      `mystock-0.1.0.apk` and `.aab` attached, notes from the "## 모바일 0.1.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
+      Check the notes and files, then `gh release edit mobile-v0.1.0 --draft=false --latest=false` (or Publish on the web **with Pre-release still on** and "Set as the latest release" off).
+      If a mobile release becomes latest, old desktop installs (1.7.0 and earlier) read `releases/latest` and their new-version notice stops — newer desktop versions pick only `vX.Y.Z` from the release list.
 - [ ] **Upload the AAB in the Play Console** (internal testing track first, by hand). Keep the default Play App Signing (Google-managed app signing key).
 - [ ] **Google Cloud OAuth — add Android clients** (for the sheet connection; no client secret, nothing goes into the build). Package `io.github.ultracat.mystock` +:
   - the **app signing key SHA-1** from Play Console → App integrity → App signing → client for the app installed from Play

@@ -106,10 +106,12 @@ AndroidX가 자동으로 넣는 앱 내부용 `io.github.ultracat.mystock.DYNAMI
   - `MYSTOCK_RELEASE_KEY_ALIAS`
   - `MYSTOCK_RELEASE_KEY_PASSWORD`
 - [ ] **버전 맞추기**: 태그 `mobile-v<버전>` = `mobile/package.json` `version` = `build.gradle` `versionName`(워크플로가 다르면 실패시킨다). 두 번째 출시부터 `versionCode`도 올린다.
-- [ ] **태그 올리기** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → Actions "Mobile Release" 실행 결과물에서 `mystock-0.1.0.aab`·`mystock-0.1.0.apk` 받기(30일 보관).
-- [ ] **GitHub 릴리스(APK 배포)**: `mobile-v0.1.0` 태그로 릴리스를 만들고 APK를 붙인다. ⚠ **"Set as the latest release"를 끄거나 사전 릴리스로** 올린다 —
-      데스크톱 앱의 새 버전 알림은 `releases/latest`를 읽어서, 모바일 릴리스가 최신이 되면 데스크톱 새 버전 알림이 멈춘다
-      (`gh release create mobile-v0.1.0 mystock-0.1.0.apk --latest=false --notes-file <노트 파일>`, 노트는 `mobile/CHANGELOG.md`의 그 버전 절만).
+- [ ] **태그 올리기** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → Actions "Mobile Release"가 서명 빌드 후 `mobile-v0.1.0` **초안 릴리스**를
+      만든다(사전 릴리스·latest 아님, `mystock-0.1.0.apk`·`.aab` 첨부, 노트는 `mobile/CHANGELOG.md`의 "## 모바일 0.1.0" 절 — 절이 없으면 실패).
+      AAB·APK는 실행 결과물(30일)에도 있다.
+- [ ] **초안 확인 후 공개**: 릴리스 페이지에서 노트·첨부를 확인하고 `gh release edit mobile-v0.1.0 --draft=false --latest=false`
+      (또는 웹에서 **Pre-release는 켠 채**, "Set as the latest release"는 끈 채 Publish). 모바일 릴리스가 latest가 되면 옛 데스크톱 설치본(1.7.0 이하)은
+      `releases/latest`를 읽어 새 버전 알림이 멈춘다 — 새 데스크톱 버전부터는 목록에서 `vX.Y.Z`만 고른다.
 - [ ] **Play 콘솔에 AAB 업로드**(내부 테스트 트랙부터, 손으로). Play 앱 서명은 기본(Google 관리 앱 서명 키) 그대로.
 - [ ] **Google Cloud OAuth — Android 클라이언트 추가**(시트 연결용, 클라이언트 비밀 없음, 빌드에 넣는 값 없음). 패키지 `io.github.ultracat.mystock` +:
   - Play 콘솔 → 앱 무결성 → 앱 서명의 **앱 서명 키 SHA-1** → Play에서 받은 앱용 클라이언트

@@ -848,7 +848,8 @@ MyStock을 Android 휴대폰에서 보는 앱을 만들고 있습니다. 지금�
 
 ### 설치와 처음 실행
 
-휴대폰 앱은 PC 앱과 따로 버전을 매기고, GitHub Releases에 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`)로 올라갑니다.
+휴대폰 앱은 PC 앱과 따로 버전을 매기고, GitHub Releases에 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, **Pre-release** 표시가 붙음)로 올라갑니다.
+릴리스 목록 맨 위의 "Latest"는 PC 앱이니, 모바일은 목록에서 `mobile-v…`를 찾으세요.
 Google Play 스토어 출시는 **준비 중**입니다. Android 8.0 이상이 필요합니다.
 
 1. **APK 받기** — 휴대폰 브라우저로 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)를 열어 `mobile-v…` 릴리스의

@@ -857,7 +857,8 @@ cloud backup or device transfer.
 
 ### Install and first run
 
-The phone app is versioned separately from the PC app and is published on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`).
+The phone app is versioned separately from the PC app and is published on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked **Pre-release**).
+The "Latest" release at the top of the list is the PC app — look for `mobile-v…` in the list.
 A Google Play Store release is **in preparation**. Android 8.0 or later is required.
 
 1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser and download

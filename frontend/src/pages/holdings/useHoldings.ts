@@ -6,6 +6,7 @@ import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../c
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
 import { API_BROKER_IDS } from '../../brokers';
+import { holdingsRefreshTarget } from '../../calc/holdingsRefresh';
 import { useOnReconnected } from '../../brokerSession';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { anyMarketOpen, useMarketStatus } from '../../marketInsights';
@@ -390,6 +391,11 @@ export function useHoldings() {
       }
       // 위 await 사이에 선택이 바뀌었을 수 있다 — 클로저 값이 아니라 지금 선택(ref)으로 받고, 받는 사이 또 바뀌면 버린다.
       const { broker, accountId: accId } = selectionRef.current;
+      const target = holdingsRefreshTarget(broker, accId);
+      if (target === 'accounts' && broker) {
+        await reloadAccounts(broker); // 계좌 목록부터 실패했던 증권사 — 받으면 첫 계좌를 골라 위 조회 effect가 보유를 받는다
+        return;
+      }
       if (!broker || !accId) return;
       if (!API_BROKER_IDS.includes(broker)) {
         if (accId === ALL_ACCOUNTS) await loadStoredPortfolioAll(broker);
@@ -418,11 +424,7 @@ export function useHoldings() {
       try {
         const accId = selectionRef.current.accountId;
         if (!accId) {
-          const accs = await api.listAccounts(b, { includePaper: true });
-          if (selectionRef.current.broker !== b || selectionRef.current.accountId) return;
-          setError(null);
-          setAccounts(accs);
-          if (accs.length > 0) setAccountId(accs[0].id);
+          await reloadAccounts(b);
           return;
         }
         const data = accId === ALL_ACCOUNTS ? await loadLivePortfolioAll(b) : await api.getPortfolio(b, accId);
@@ -436,9 +438,34 @@ export function useHoldings() {
     })();
   });
 
+  // 계좌 목록 조회부터 실패해 계좌가 없는 API 증권사의 계좌 목록을 다시 받는다(새로고침·다시 보기·다시 연결 공용). 받는 사이 다른 증권사로
+  // 옮겼거나 계좌가 이미 골라졌으면 버린다. 받으면 첫 계좌를 골라 위 조회 effect가 보유를 받는다. 실패는 호출한 쪽이 처리한다.
+  async function reloadAccounts(b: BrokerId) {
+    const accs = await api.listAccounts(b, { includePaper: true });
+    if (selectionRef.current.broker !== b || selectionRef.current.accountId) return;
+    setError(null);
+    setAccounts(accs);
+    if (accs.length > 0) setAccountId(accs[0].id);
+  }
+
   async function handleRefresh() {
-    if (!selectedBroker || !accountId) return;
+    const target = holdingsRefreshTarget(selectedBroker, accountId);
+    if (target === 'none' || !selectedBroker) return;
     setRefreshNotice(null);
+    if (target === 'accounts') {
+      const b = selectedBroker;
+      setRefreshing(true);
+      setError(null);
+      try {
+        await reloadAccounts(b);
+      } catch (e) {
+        if (selectionRef.current.broker === b) setError((e as Error).message);
+      } finally {
+        setRefreshing(false);
+      }
+      return;
+    }
+    if (!accountId) return;
 
     // API 호출 제한 보호용 쿨다운 — 직전 라이브 조회(초기 로드/자동 갱신/이전 수동
     // 새로고침 무엇이든)로부터 MANUAL_REFRESH_COOLDOWN_MS가 안 지났으면 강제

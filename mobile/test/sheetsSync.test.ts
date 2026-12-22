@@ -1,0 +1,146 @@
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createMemoryPlatform, setPlatform } from '@mystock/backend/core';
+import { GoogleAuthRequiredError } from '../src/platform/googleAuth';
+import type { ApplyResult } from '../src/sheets/sheetImport';
+import { SheetsReadError, type SheetSnapshot } from '../src/sheets/sheetsClient';
+import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, STORE_WRITE_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
+
+// 가져오기 시점·상태 — 읽기·반영은 가짜. ID는 가짜 값.
+
+beforeEach(() => setPlatform(createMemoryPlatform()));
+
+const ID = 'FAKE_sheet-id_0123456789abcdefABCDEF';
+const OK: ApplyResult = { ok: true, exportedAt: '2026-12-22T06:00:00.000Z', usdKrwRate: 1400, skipped: [] };
+
+function setup(opts: { read?: SheetsSyncDeps['read']; apply?: () => ApplyResult } = {}) {
+  let t = 1_000_000_000_000;
+  const calls = { read: [] as boolean[], applied: 0, invalidated: 0 };
+  const sync = createSheetsSync({
+    read: opts.read ?? ((_id, o) => (calls.read.push(o.interactive), Promise.resolve<SheetSnapshot>({ tabs: {} }))),
+    apply: opts.apply ?? (() => OK),
+    invalidateToken: () => (calls.invalidated++, Promise.resolve()),
+    onApplied: () => calls.applied++,
+    now: () => t,
+  });
+  return { sync, calls, advance: (ms: number) => (t += ms) };
+}
+
+test('ID가 없으면 자동 가져오기는 아무것도 안 한다', async () => {
+  const { sync, calls } = setup();
+  await sync.syncAuto();
+  assert.deepEqual(calls.read, []);
+});
+
+test('잘못된 주소는 저장하지 않는다', () => {
+  const { sync } = setup();
+  assert.deepEqual(sync.setSpreadsheet('not a sheet'), { ok: false, error: INVALID_ID_MESSAGE });
+  assert.equal(sync.getState().spreadsheetId, null);
+});
+
+test('자동 가져오기: 비대화형, 5분에 한 번까지 — 수동은 간격 무시', async () => {
+  const { sync, calls, advance } = setup();
+  assert.deepEqual(sync.setSpreadsheet(`https://docs.google.com/spreadsheets/d/${ID}/edit`), { ok: true });
+  await sync.syncAuto();
+  await sync.syncAuto();
+  assert.deepEqual(calls.read, [false]);
+  await sync.syncNow({ interactive: true });
+  assert.deepEqual(calls.read, [false, true]);
+  advance(AUTO_SYNC_MIN_INTERVAL_MS - 1);
+  await sync.syncAuto();
+  assert.equal(calls.read.length, 2);
+  advance(1);
+  await sync.syncAuto();
+  assert.equal(calls.read.length, 3);
+
+  const s = sync.getState();
+  assert.equal(s.exportedAt, OK.exportedAt);
+  assert.equal(s.usdKrwRate, 1400);
+  assert.ok(s.lastImportAt);
+  assert.equal(s.error, null);
+  assert.equal(calls.applied, 3);
+});
+
+test('Meta가 맞지 않으면 오류 문구, 마지막 가져오기 시각은 그대로', async () => {
+  const { sync, calls } = setup({ apply: () => ({ ok: false, reason: 'meta' }) });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: false });
+  assert.equal(sync.getState().error, META_INVALID_MESSAGE);
+  assert.equal(sync.getState().lastImportAt, null);
+  assert.equal(calls.applied, 0);
+});
+
+test('권한 창이 필요하면 "다시 연결" 상태(창을 띄우지 않음)', async () => {
+  for (const err of [new GoogleAuthRequiredError(), new SheetsReadError('auth', 401)]) {
+    const { sync } = setup({ read: () => Promise.reject(err) });
+    sync.setSpreadsheet(ID);
+    await sync.syncAuto();
+    assert.equal(sync.getState().needsReconnect, true);
+    assert.equal(sync.getState().busy, false);
+  }
+});
+
+test('모르는 오류의 문구는 보이지 않는다', async () => {
+  const { sync } = setup({ read: () => Promise.reject(new Error('secret-ish detail')) });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: false });
+  assert.equal(sync.getState().error, '시트를 읽지 못했습니다.');
+});
+
+test('연결 해제: ID를 지우고 토큰을 버린다 — 가져온 결과 기록은 남는다', async () => {
+  const { sync, calls } = setup();
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: false });
+  await sync.disconnect();
+  const s = sync.getState();
+  assert.equal(s.spreadsheetId, null);
+  assert.equal(calls.invalidated, 1);
+  assert.equal(s.exportedAt, OK.exportedAt);
+});
+
+test('읽는 사이 해제하면 결과를 반영하지 않는다', async () => {
+  let release!: () => void;
+  const { sync, calls } = setup({ read: () => new Promise<SheetSnapshot>((r) => (release = () => r({ tabs: {} }))) });
+  sync.setSpreadsheet(ID);
+  const p = sync.syncNow({ interactive: false });
+  assert.equal(sync.getState().busy, true);
+  await sync.disconnect();
+  release();
+  await p;
+  assert.equal(calls.applied, 0);
+});
+
+test('조용한 읽기 중에 사용자가 누르면 끝난 뒤 대화형으로 한 번 더 — 같은 종류면 합친다', async () => {
+  const pending: Array<() => void> = [];
+  const reads: boolean[] = [];
+  const { sync } = setup({
+    read: (_id, o) => {
+      reads.push(o.interactive);
+      return new Promise<SheetSnapshot>((r) => pending.push(() => r({ tabs: {} })));
+    },
+  });
+  sync.setSpreadsheet(ID);
+  const quiet = sync.syncAuto();
+  const quiet2 = sync.syncNow({ interactive: false });
+  const loud = sync.syncNow({ interactive: true });
+  assert.deepEqual(reads, [false]);
+  pending.shift()!();
+  await quiet;
+  await quiet2;
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(reads, [false, true]);
+  pending.shift()!();
+  await loud;
+  assert.equal(sync.getState().busy, false);
+});
+
+test('반영 중 저장소 쓰기가 실패하면 저장소 오류 문구', async () => {
+  const { sync } = setup({
+    apply: () => {
+      throw new Error('disk');
+    },
+  });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: false });
+  assert.equal(sync.getState().error, STORE_WRITE_MESSAGE);
+});

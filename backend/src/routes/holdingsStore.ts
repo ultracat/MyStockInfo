@@ -6,7 +6,7 @@ import {
 } from '../db/holdingsStore';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
 import { isTossConfigured } from '@ultracat/korea-broker-api';
-import { BROKER_IDS } from '../knownBrokers';
+import { normalizeSymbol, parseHoldingImportRow, type HoldingImportRow } from '../importRows';
 import { loadSyncOwnership } from '../rowOwnership';
 import type { ImportResult } from './importResult';
 import type { BrokerId } from '../brokerIds';
@@ -14,96 +14,9 @@ import type { BrokerId } from '../brokerIds';
 export const holdingsStoreRouter = Router();
 
 // GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
+// 행 형식 검증(parseHoldingImportRow·normalizeSymbol)은 ../importRows.ts(폰과 같이 쓴다).
+export { normalizeSymbol };
 
-interface ImportRowShape {
-  broker: BrokerId;
-  accountId: string;
-  symbol: string;
-  currency: 'KRW' | 'USD';
-  quantity: number;
-  averagePurchasePrice: number;
-  market?: string | null;
-  lastPrice?: number;
-  purchaseAmount?: number;
-  marketValue?: number;
-  commission?: number | null;
-  tax?: number | null;
-  memo?: string | null;
-}
-
-// 국내(KR) 심볼은 6자리다 — CSV에 "5930"처럼 앞자리 0이 빠진 채로 입력되면
-// 이름/현재가 자동조회(토스 API)가 못 찾는다. market이 KR이고 숫자만 6자리
-// 이하면 0으로 채워 6자리로 맞춘다. 해외 심볼(예: AAPL)이나 market이 KR이
-// 아닌 행은 그대로 둔다.
-export function normalizeSymbol(symbol: string, market: string | null | undefined): string {
-  if (market === 'KR' && /^\d{1,6}$/.test(symbol)) {
-    return symbol.padStart(6, '0');
-  }
-  return symbol;
-}
-
-function parseImportRowShape(body: unknown): { input: ImportRowShape } | { error: string } {
-  const {
-    broker,
-    accountId,
-    symbol,
-    currency,
-    quantity,
-    averagePurchasePrice,
-    market,
-    lastPrice,
-    purchaseAmount,
-    marketValue,
-    commission,
-    tax,
-    memo,
-  } = (body ?? {}) as Record<string, unknown>;
-
-  if (
-    typeof broker !== 'string' ||
-    !BROKER_IDS.includes(broker as BrokerId) ||
-    typeof accountId !== 'string' ||
-    !accountId ||
-    typeof symbol !== 'string' ||
-    !symbol ||
-    (currency !== 'KRW' && currency !== 'USD') ||
-    typeof quantity !== 'number' ||
-    !Number.isFinite(quantity) ||
-    quantity <= 0 ||
-    typeof averagePurchasePrice !== 'number' ||
-    !Number.isFinite(averagePurchasePrice) ||
-    averagePurchasePrice < 0
-  ) {
-    return {
-      error:
-        `broker(${BROKER_IDS.join('|')}), accountId, symbol, currency(KRW|USD), ` +
-        `quantity(양수), averagePurchasePrice(0 이상)가 필요합니다.`,
-    };
-  }
-
-  const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-  const numOrNull = (v: unknown): number | null | undefined =>
-    v === null || v === '' || v === undefined ? undefined : num(v);
-  const marketValueNorm = typeof market === 'string' && market ? market : null;
-
-  return {
-    input: {
-      broker: broker as BrokerId,
-      accountId,
-      symbol: normalizeSymbol(symbol, marketValueNorm),
-      currency,
-      quantity,
-      averagePurchasePrice,
-      market: marketValueNorm,
-      lastPrice: num(lastPrice),
-      purchaseAmount: num(purchaseAmount),
-      marketValue: num(marketValue),
-      commission: numOrNull(commission) ?? null,
-      tax: numOrNull(tax) ?? null,
-      memo: typeof memo === 'string' && memo.trim() ? memo.trim() : null,
-    },
-  };
-}
 
 // CSV 가져오기 — name(종목명)은 CSV에 없다(배당금과 같은 이유: 심볼로 자동조회).
 // lastPrice/marketValue/profitLossAmount/profitLossRate 넷 다 사용자가 CSV/시트에
@@ -136,8 +49,8 @@ export async function importHoldingsRecords(
   options?: { fullReplace?: boolean }
 ): Promise<ImportResult> {
   const isSyncOwned = await loadSyncOwnership();
-  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseImportRowShape(r) }));
-  const shapedRows = shapeResults.filter((r): r is { row: number; input: ImportRowShape } => 'input' in r);
+  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseHoldingImportRow(r) }));
+  const shapedRows = shapeResults.filter((r): r is { row: number; input: HoldingImportRow } => 'input' in r);
   const validRows = shapedRows.filter((r) => !isSyncOwned(r.input.broker, r.input.accountId));
   const skipped = shapedRows.length - validRows.length;
   const failed: Array<{ row: number; error: string }> = shapeResults

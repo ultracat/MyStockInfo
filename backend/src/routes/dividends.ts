@@ -18,18 +18,14 @@ import type { ImportResult } from './importResult';
 import { BROKER_IDS } from '../knownBrokers';
 import { isDividendSyncOwned } from '../rowOwnership';
 import type { BrokerId } from '../brokerIds';
+import { parseDividendImportRow, parseTax, type DividendImportRow } from '../importRows';
 
 export const dividendsRouter = Router();
 
 // 단건 추가(POST /)용 검증 — 종목명 자동조회는 프론트가 이미 하고 그 결과를 같이
 // 보내므로 name을 그대로 요구한다. CSV 가져오기(POST /import)는 name 없이 심볼만
-// 받고 서버가 자동조회한다 — 아래 `parseImportRowShape` 참고.
+// 받고 서버가 자동조회한다 — ../importRows.ts `parseDividendImportRow` 참고.
 
-/** 세금(선택) — 0 이상의 숫자만 받고, 빈 값·잘못된 값은 "모름"(null). CSV에서는 문자열로 온다. */
-function parseTax(tax: unknown): number | null {
-  const n = typeof tax === 'number' ? tax : typeof tax === 'string' && tax.trim() ? Number(tax) : NaN;
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
 
 function parseDividendInput(body: unknown): { input: NewDividendInput } | { error: string } {
   const { broker, accountId, symbol, name, currency, amount, paidDate, memo, tax } = (body ?? {}) as Record<
@@ -71,41 +67,6 @@ function parseDividendInput(body: unknown): { input: NewDividendInput } | { erro
   };
 }
 
-type ImportRowShape = Omit<NewDividendInput, 'name'>;
-
-function parseImportRowShape(body: unknown): { input: ImportRowShape } | { error: string } {
-  const { broker, accountId, symbol, currency, amount, paidDate, memo, tax } = (body ?? {}) as Record<string, unknown>;
-
-  if (
-    typeof broker !== 'string' ||
-    !BROKER_IDS.includes(broker as BrokerId) ||
-    typeof symbol !== 'string' ||
-    !symbol ||
-    (currency !== 'KRW' && currency !== 'USD') ||
-    typeof amount !== 'number' ||
-    !Number.isFinite(amount) ||
-    amount <= 0 ||
-    typeof paidDate !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(paidDate)
-  ) {
-    return {
-      error: `broker(${BROKER_IDS.join('|')}), symbol, currency(KRW|USD), amount(양수), paidDate(YYYY-MM-DD)가 필요합니다.`,
-    };
-  }
-
-  return {
-    input: {
-      broker: broker as BrokerId,
-      accountId: typeof accountId === 'string' && accountId.trim() ? accountId.trim() : null,
-      symbol,
-      currency,
-      amount,
-      paidDate,
-      memo: typeof memo === 'string' && memo ? memo : null,
-      tax: parseTax(tax),
-    },
-  };
-}
 
 // GET /·/upcoming은 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
@@ -198,9 +159,9 @@ export async function importDividendsRecords(
   records: unknown[],
   options?: { fullReplace?: boolean }
 ): Promise<ImportResult> {
-  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseImportRowShape(r) }));
+  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseDividendImportRow(r) }));
   const validRows = shapeResults.filter(
-    (r): r is { row: number; input: ImportRowShape } => 'input' in r
+    (r): r is { row: number; input: DividendImportRow } => 'input' in r
   );
   const failed: Array<{ row: number; error: string }> = shapeResults
     .filter((r): r is { row: number; error: string } => 'error' in r)

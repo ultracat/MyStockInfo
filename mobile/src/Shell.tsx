@@ -9,6 +9,7 @@ import { Dividends } from './pages/Dividends';
 import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
+import { sheetsSync } from './sheets/useSheetsSync';
 import { backAction, keyboardOpen, TAB_LABELS, TAB_ORDER, type MobileTab } from './view/shell';
 
 // 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개. 라우터 없이 상태로 전환한다.
@@ -99,9 +100,15 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
     () =>
       CapacitorApp.addListener('resume', () => {
         if (revokedBrokers().length > 0) void reconnectRevoked();
+        void sheetsSync().syncAuto(); // 시트 ID가 있고 5분이 지났을 때만, 권한 창 없이(sheets/sheetsSync.ts)
       }),
     'resume',
   );
+
+  // 앱 시작 때 시트 한 번(권한 창 없이) — 재개는 위 resume 리스너.
+  useEffect(() => {
+    void sheetsSync().syncAuto();
+  }, []);
 
   const kbOpen = useKeyboardOpen();
 

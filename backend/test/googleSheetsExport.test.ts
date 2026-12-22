@@ -135,7 +135,7 @@ test('exportAll — 데이터 탭 쓰기가 실패하면 마지막 Meta의 expor
   assert.deepEqual(lastMeta?.values.find((r) => r[0] === 'exportedAt'), ['exportedAt', '']);
 });
 
-test('AccountLabels — 표시 번호가 빈 토스 별칭은 API 계좌번호로 채우고, 직접 입력한 번호가 우선하며 행은 만들지 않는다', async () => {
+test('AccountLabels — 표시 번호가 빈 토스 별칭은 API 계좌번호로 채우고, 직접 입력한 번호가 우선하며 별칭 없는 토스 계좌도 행을 만든다(폰 역맵)', async () => {
   const toss = getAdapter('toss');
   mock.method(toss, 'isConfigured', () => true);
   mock.method(toss, 'listAccounts', async () => [
@@ -151,6 +151,7 @@ test('AccountLabels — 표시 번호가 빈 토스 별칭은 API 계좌번호�
     ['toss', '1', '예시계좌', '123-45-678901'],
     ['toss', '2', '번호없음', '222-22-222222'],
     ['kis', '2', '다른증권사', ''],
+    ['toss', '3', '', '333-33-333333'],
   ]);
 });
 

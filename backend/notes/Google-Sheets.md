@@ -149,7 +149,8 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
 ### 내보내기 전용 탭과 전체 내보내기(2026-12-22, 폰 연동용)
 
 `exportAll()`(휴대폰용 시트)은 기존 세 탭에 더해 `AccountLabels`(broker·accountId·label·accountNumber — 토스도 저장된 accountSeq 그대로, 표시 번호는
-accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움), `Snapshots`(일별 원화 총액), `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 쓴다.
+accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움. **별칭이 없는 토스 계좌도 label 빈칸으로 한 줄씩** — 폰이 데이터 탭의 표시 번호를
+accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 쓴다.
 Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마지막**에 시각을 채워 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.
@@ -184,3 +185,4 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
 - 시트를 손으로 고쳐 가져오는 흐름과는 시트를 나눠 부딪치지 않는다(위 "시트 두 개"). 처음엔 같은 시트를 덮어 매뉴얼에 "끄고 고치기"를
   적었으나 사용자 결정으로 바꿨다.
 - 설정 카드의 "복사"는 `document.execCommand('copy')` — Electron 메인이 브라우저 권한을 전부 거절해 `navigator.clipboard`는 실패한다.
+- 가져오기의 시트 행 → 입력 변환(`cellsToRecords`·`*RowToInput`)은 `src/sheetRows.ts`(코어 — 폰과 같이 씀). 행 형식 검증은 `src/importRows.ts`.

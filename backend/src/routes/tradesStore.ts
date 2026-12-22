@@ -8,15 +8,13 @@ import {
   upsertFromImport,
   type ImportTradeInput,
 } from '../db/tradesStore';
-import { BROKER_IDS } from '../knownBrokers';
+import { parseTradeImportRow } from '../importRows';
 import { loadSyncOwnership } from '../rowOwnership';
 import type { ImportResult } from './importResult';
 import type { BrokerId } from '../brokerIds';
 import { resolveStockNames } from '../stockNameResolver';
 
 export const tradesStoreRouter = Router();
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // GET /는 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
@@ -39,60 +37,6 @@ tradesStoreRouter.post('/refresh-names', asyncRoute(async (_req, res) => {
   res.json({ updated, resolved: Object.keys(namesBySymbol).length, failed: Array.from(unresolved) });
 }));
 
-function parseImportRowShape(body: unknown): { input: ImportTradeInput } | { error: string } {
-  const { broker, accountId, id, symbol, name, side, quantity, price, amount, currency, commission, tax, executedAt } =
-    (body ?? {}) as Record<string, unknown>;
-
-  if (
-    typeof broker !== 'string' ||
-    !BROKER_IDS.includes(broker as BrokerId) ||
-    typeof accountId !== 'string' ||
-    !accountId ||
-    typeof symbol !== 'string' ||
-    !symbol ||
-    (side !== 'BUY' && side !== 'SELL') ||
-    typeof quantity !== 'number' ||
-    !Number.isFinite(quantity) ||
-    quantity <= 0 ||
-    typeof price !== 'number' ||
-    !Number.isFinite(price) ||
-    price < 0 ||
-    typeof amount !== 'number' ||
-    !Number.isFinite(amount) ||
-    amount < 0 ||
-    typeof currency !== 'string' ||
-    !currency ||
-    typeof executedAt !== 'string' ||
-    !DATE_RE.test(executedAt)
-  ) {
-    return {
-      error:
-        `broker(${BROKER_IDS.join('|')}), accountId, symbol, side(BUY|SELL), quantity(양수), ` +
-        `price(0 이상), amount(0 이상), currency, executedAt(YYYY-MM-DD)가 필요합니다.`,
-    };
-  }
-
-  const numOrNull = (v: unknown): number | null | undefined =>
-    v === null || v === '' || v === undefined ? undefined : typeof v === 'number' && Number.isFinite(v) ? v : undefined;
-
-  return {
-    input: {
-      broker: broker as BrokerId,
-      accountId,
-      id: typeof id === 'string' && id ? id : undefined,
-      symbol,
-      name: typeof name === 'string' && name.trim() ? name.trim() : null,
-      side,
-      quantity,
-      price,
-      amount,
-      currency,
-      commission: numOrNull(commission) ?? null,
-      tax: numOrNull(tax) ?? null,
-      executedAt,
-    },
-  };
-}
 
 // CSV 가져오기 — id는 선택 컬럼이다(내보내기엔 들어 있음). 없으면 내용이 같은
 // 기존 행의 id를 이어받고, 그것도 없으면 서버가 새로 발급한다(db/tradesStore.ts). name(종목명)은 선택 컬럼 — API 연동이 있으면(토스/KIS/KB 중 하나라도)
@@ -112,7 +56,7 @@ export async function importTradesRecords(
   options?: { fullReplace?: boolean }
 ): Promise<ImportResult> {
   const isSyncOwned = await loadSyncOwnership();
-  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseImportRowShape(r) }));
+  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseTradeImportRow(r) }));
   const shapedRows = shapeResults.filter((r): r is { row: number; input: ImportTradeInput } => 'input' in r);
   const validRows = shapedRows.filter((r) => !isSyncOwned(r.input.broker, r.input.accountId));
   const skipped = shapedRows.length - validRows.length;

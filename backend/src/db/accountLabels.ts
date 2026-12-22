@@ -54,3 +54,16 @@ export function deleteAccountLabel(broker: BrokerId, accountId: string): boolean
   });
   return removed;
 }
+
+/** 폰의 Sheets 반영 전용(mobile/src/sheets/sheetImport.ts) — 별칭 전체를 시트 내용으로 바꾼다(폰은 별칭을 직접 고치지 않고 PC가 출처).
+ *  label·accountNumber가 둘 다 빈 항목은 넣지 않는다(위 upsert와 같은 규칙). 데스크톱은 부르지 않는다. */
+export function replaceAllAccountLabels(labels: AccountLabel[]): void {
+  const next: AccountLabel[] = [];
+  for (const l of labels) {
+    const entry: AccountLabel = { broker: l.broker, accountId: l.accountId };
+    if (l.label) entry.label = l.label;
+    if (l.accountNumber) entry.accountNumber = l.accountNumber;
+    if (entry.label || entry.accountNumber) next.push(entry);
+  }
+  store().write(next);
+}

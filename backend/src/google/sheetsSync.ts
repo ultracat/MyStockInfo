@@ -119,8 +119,11 @@ async function ensureTabsExist(spreadsheetId: string, tabTitles: string[]): Prom
 }
 
 async function ensureSpreadsheet(target: SheetTarget): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> {
-  const { id, url, unconfirmed } = target.stored(await store.getState());
-  if (id && url) {
+  const state = await store.getState();
+  const { id, url, unconfirmed } = target.stored(state);
+  // 휴대폰용 시트는 절대 기본 시트와 같은 파일이 아니어야 한다(덮어쓰면 사용자가 고친 내용이 사라진다) — 같은 ID면 "없음"으로 본다.
+  const forbidden = target === MOBILE_SHEET ? state.spreadsheetId : null;
+  if (id && url && id !== forbidden) {
     const exists = await sheetsApi.spreadsheetExists(id, { maybeOtherAccount: unconfirmed });
     if (exists) {
       if (unconfirmed) await target.save(id, url);
@@ -135,7 +138,7 @@ async function ensureSpreadsheet(target: SheetTarget): Promise<{ spreadsheetId: 
   // 자연스럽게 넘어간다, sheetsApi.findSpreadsheetByName 주석 참고). 이름은 정확히 일치해야 하므로
   // "MyStock"과 "MyStock (휴대폰용)"이 서로를 찾지 않는다.
   const found = await sheetsApi.findSpreadsheetByName(target.title);
-  if (found) {
+  if (found && found.spreadsheetId !== forbidden) {
     await ensureTabsExist(found.spreadsheetId, target.tabTitles);
     await target.save(found.spreadsheetId, found.spreadsheetUrl);
     return found;
@@ -163,7 +166,10 @@ export async function confirmStoredSpreadsheet(): Promise<void> {
     return id && unconfirmed;
   });
   if (pending.length === 0) return;
-  confirmation ??= Promise.all(pending.map((t) => checkSpreadsheet(t, t.stored(state).id!))).then(() => {});
+  // 하나씩 — 저장소 쓰기는 store.ts가 줄 세우지만, 확인 자체도 겹칠 이유가 없다.
+  confirmation ??= (async () => {
+    for (const t of pending) await checkSpreadsheet(t, t.stored(state).id!);
+  })();
   return confirmation;
 }
 

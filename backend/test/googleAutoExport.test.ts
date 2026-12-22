@@ -12,6 +12,7 @@ import { exportAll, exportDataType, importDataType } from '../src/google/sheetsS
 import { getAdapter } from '@ultracat/korea-broker-api';
 import {
   _flushForTest,
+  _startupCheckForTest,
   getAutoExportStatus,
   setAutoExportEnabled,
   startAutoExport,
@@ -296,6 +297,48 @@ function freshPc(): void {
   resetDataDir();
   startAutoExport();
 }
+
+test('켜 둔 채 시작했는데 휴대폰용 시트가 없으면 데이터 쓰기 없이도 한 번 내보내 시트를 만든다', async () => {
+  setHoldings(holding('000001'));
+  await elapse();
+  stopAutoExport();
+  await googleStore.clearMobileSpreadsheetInfo();
+  calls = [];
+  startAutoExport();
+  await _startupCheckForTest();
+  assert.equal(getAutoExportStatus().pending, true);
+  await elapse();
+  assert.equal(calls.filter((c) => c === 'create').length, 1);
+  assert.equal((await googleStore.getState()).mobileSpreadsheetId, 'new-sheet-id');
+});
+
+test('휴대폰용 시트가 이미 있으면 시작할 때 아무것도 안 한다 — 꺼져 있거나 연결 안 돼 있어도', async () => {
+  setHoldings(holding('000001'));
+  await elapse();
+  stopAutoExport();
+  calls = [];
+  startAutoExport();
+  await _startupCheckForTest();
+  assert.equal(getAutoExportStatus().pending, false);
+
+  stopAutoExport();
+  await googleStore.clearMobileSpreadsheetInfo();
+  setAutoExportEnabled(false);
+  startAutoExport();
+  await _startupCheckForTest();
+  assert.equal(getAutoExportStatus().pending, false);
+
+  stopAutoExport();
+  setAutoExportEnabled(true);
+  mock.timers.tick(30_000);
+  await _flushForTest();
+  await googleStore.clearAccount();
+  await googleStore.clearMobileSpreadsheetInfo();
+  stopAutoExport();
+  startAutoExport();
+  await _startupCheckForTest();
+  assert.equal(getAutoExportStatus().pending, false);
+});
 
 test('기본은 꺼져 있다 — 쓰기가 있어도 예약·내보내기를 하지 않는다', async () => {
   freshPc();

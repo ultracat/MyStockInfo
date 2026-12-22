@@ -69,6 +69,21 @@ function blobStore() {
 // writeState가 호출되면 암호문 자체가 바뀌어 자연히 다시 복호화된다.
 let cachedState: { data: string; state: GoogleAccountState } | null = null;
 
+// 모든 읽기·저장을 한 줄로 세운다 — 저장은 "읽기 → 암호화(키체인, await) → 쓰기"라 두 저장이 겹치면(예: 다시 연결한 뒤 기본·휴대폰용
+// 시트 확인이 동시에 끝남) 나중에 쓴 쪽이 먼저 쓴 쪽의 변경을 지운다. 읽기도 넣는 이유는 readState가 다시 봉해 쓰기도 하기 때문.
+// ⚠ 이 줄 안에서 export된 함수를 다시 부르지 않는다(서로 기다린다) — 안에서는 readState/writeState만.
+let queue: Promise<unknown> = Promise.resolve();
+
+function serialized<T>(fn: () => Promise<T>): Promise<T> {
+  const next = queue.then(fn);
+  queue = next.catch(() => {});
+  return next;
+}
+
+async function update(patch: (current: GoogleAccountState) => GoogleAccountState): Promise<void> {
+  await serialized(async () => writeState(patch(await readState())));
+}
+
 async function readState(): Promise<GoogleAccountState> {
   const stored = blobStore().read();
   if (!stored) {
@@ -115,65 +130,64 @@ export async function hasInsecureTokens(): Promise<boolean> {
   const stored = blobStore().read();
   if (!stored) return false;
   if (stored.encrypted && (await getSecureStorageState()).kind !== 'unavailable') return false;
-  const state = await readState();
+  const state = await serialized(readState);
   return Boolean(state.refreshToken || state.accessToken);
 }
 
 export async function getState(): Promise<GoogleAccountState> {
-  return readState();
+  return serialized(readState);
 }
 
 /** 백업 복원 전용(backup.ts) — 비밀번호로 풀어낸 상태를 이 PC의 키체인으로 다시 잠가
  *  통째로 저장한다. 키링 없는 Linux에서 토큰이 있으면 sealJson이 거부한다. */
 export async function replaceState(state: GoogleAccountState): Promise<void> {
-  await writeState({ ...EMPTY_STATE, ...state, spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true });
+  await serialized(() => writeState({ ...EMPTY_STATE, ...state, spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true }));
   accountChanged();
 }
 
 export async function setTokens(tokens: { refreshToken?: string; accessToken: string; expiresAt: number }): Promise<void> {
-  const current = await readState();
-  await writeState({
+  await update((current) => ({
     ...current,
     refreshToken: tokens.refreshToken ?? current.refreshToken,
     accessToken: tokens.accessToken,
     accessTokenExpiresAt: tokens.expiresAt,
-  });
+  }));
 }
 
 export async function setEmail(email: string | null): Promise<void> {
-  await writeState({ ...(await readState()), email });
+  await update((current) => ({ ...current, email }));
 }
 
 /** oauth.ts의 `invalidateAccessToken()`이 위임하는 실제 저장소 갱신 — accessToken만
  *  지우고 refreshToken/email/spreadsheet 정보는 그대로 둔다. */
 export async function invalidateAccessToken(): Promise<void> {
-  await writeState({ ...(await readState()), accessToken: null, accessTokenExpiresAt: null });
+  await update((current) => ({ ...current, accessToken: null, accessTokenExpiresAt: null }));
 }
 
 export async function setSpreadsheetInfo(spreadsheetId: string, spreadsheetUrl: string): Promise<void> {
-  await writeState({ ...(await readState()), spreadsheetId, spreadsheetUrl, spreadsheetUnconfirmed: false });
+  await update((current) => ({ ...current, spreadsheetId, spreadsheetUrl, spreadsheetUnconfirmed: false }));
 }
 
 export async function clearSpreadsheetInfo(): Promise<void> {
-  await writeState({ ...(await readState()), spreadsheetId: null, spreadsheetUrl: null, spreadsheetUnconfirmed: false });
+  await update((current) => ({ ...current, spreadsheetId: null, spreadsheetUrl: null, spreadsheetUnconfirmed: false }));
 }
 
 export async function setMobileSpreadsheetInfo(spreadsheetId: string, spreadsheetUrl: string): Promise<void> {
-  await writeState({
-    ...(await readState()),
+  await update((current) => ({
+    ...current,
     mobileSpreadsheetId: spreadsheetId,
     mobileSpreadsheetUrl: spreadsheetUrl,
     mobileSpreadsheetUnconfirmed: false,
-  });
+  }));
 }
 
 export async function clearMobileSpreadsheetInfo(): Promise<void> {
-  await writeState({ ...(await readState()), mobileSpreadsheetId: null, mobileSpreadsheetUrl: null, mobileSpreadsheetUnconfirmed: false });
+  await update((current) => ({ ...current, mobileSpreadsheetId: null, mobileSpreadsheetUrl: null, mobileSpreadsheetUnconfirmed: false }));
 }
 
 /** 로그인(연결)이 끝났을 때 — 저장해 둔 스프레드시트는 다른 계정 것일 수 있다. */
 export async function markNewConnection(): Promise<void> {
-  await writeState({ ...(await readState()), spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true });
+  await update((current) => ({ ...current, spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true }));
   accountChanged();
 }
 
@@ -189,15 +203,17 @@ export async function markNewConnection(): Promise<void> {
 // 여전히 잘 처리된다.
 export async function clearAccount(): Promise<void> {
   // 풀 수 없는 상태(다른 PC의 키체인 등)라도 연결 해제는 돼야 한다 — 그땐 스프레드시트 정보 없이 비운다.
-  const current = await readState().catch(() => ({ ...EMPTY_STATE }));
-  await writeState({
-    ...EMPTY_STATE,
-    spreadsheetId: current.spreadsheetId,
-    spreadsheetUrl: current.spreadsheetUrl,
-    spreadsheetUnconfirmed: true,
-    mobileSpreadsheetId: current.mobileSpreadsheetId ?? null,
-    mobileSpreadsheetUrl: current.mobileSpreadsheetUrl ?? null,
-    mobileSpreadsheetUnconfirmed: true,
+  await serialized(async () => {
+    const current = await readState().catch(() => ({ ...EMPTY_STATE }));
+    await writeState({
+      ...EMPTY_STATE,
+      spreadsheetId: current.spreadsheetId,
+      spreadsheetUrl: current.spreadsheetUrl,
+      spreadsheetUnconfirmed: true,
+      mobileSpreadsheetId: current.mobileSpreadsheetId ?? null,
+      mobileSpreadsheetUrl: current.mobileSpreadsheetUrl ?? null,
+      mobileSpreadsheetUnconfirmed: true,
+    });
   });
   accountChanged();
 }

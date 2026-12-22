@@ -57,6 +57,8 @@ let retryTimer: NodeJS.Timeout | null = null;
 let accountGeneration = 0;
 let running: Promise<void> = Promise.resolve();
 let unsubscribe: (() => void) | null = null;
+/** 시작할 때 "휴대폰용 시트가 아직 없나" 확인 — 테스트가 기다릴 수 있게 둔다. */
+let startupCheck: Promise<void> = Promise.resolve();
 
 /** 30초 뒤 한 번 — 이미 예약돼 있으면 그대로 둔다(쓰기가 계속 와도 미뤄지지 않게). 꺼져 있으면 아무것도 안 하고,
  *  연결 여부는 실행할 때 본다. */
@@ -107,7 +109,19 @@ export function startAutoExport(): void {
   unsubscribe = onJsonStoreWrite((fileName) => {
     if (WATCHED_FILES.has(fileName)) scheduleAutoExport();
   });
-  if (stateStore().read().dirty) scheduleAutoExport();
+  if (stateStore().read().dirty) {
+    scheduleAutoExport();
+    return;
+  }
+  // 켜져 있는데 휴대폰용 시트가 아직 없다(이 기능 이전 버전에서 켜 둔 경우 등) — 데이터 쓰기를 기다리지 않고 한 번 내보내 시트를 만든다.
+  if (stateStore().read().enabled) {
+    startupCheck = store
+      .getState()
+      .then((account) => {
+        if (account.refreshToken && !account.mobileSpreadsheetId && unsubscribe) scheduleAutoExport();
+      })
+      .catch(() => {});
+  }
 }
 
 export function stopAutoExport(): void {
@@ -137,6 +151,10 @@ export function getAutoExportStatus(): { enabled: boolean; lastAt: string | null
 }
 
 /** 테스트용 — 이미 시작한 내보내기가 끝날 때까지 기다린다. */
+export async function _startupCheckForTest(): Promise<void> {
+  await startupCheck;
+}
+
 export function _flushForTest(): Promise<void> {
   return running;
 }

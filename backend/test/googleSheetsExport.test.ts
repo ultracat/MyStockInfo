@@ -210,3 +210,13 @@ test('저장된 휴대폰용 시트 ID가 없으면 같은 이름의 시트를 D
   assert.deepEqual(created, []);
   assert.equal((await googleStore.getState()).mobileSpreadsheetId, PHONE_ID);
 });
+
+test('휴대폰용 시트로 저장된 ID나 이름으로 찾은 시트가 기본 시트와 같으면 쓰지 않고 새로 만든다', async () => {
+  await googleStore.setMobileSpreadsheetInfo(SHEET_ID, `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`);
+  driveFiles = { [MOBILE_SPREADSHEET_TITLE]: SHEET_ID };
+  const result = await exportAll();
+  assert.notEqual(result.spreadsheetId, SHEET_ID);
+  assert.deepEqual(created, [{ title: MOBILE_SPREADSHEET_TITLE, tabs: TABS }]);
+  assert.ok(writes.every((w) => w.sheet !== SHEET_ID));
+  assert.deepEqual(addedTabs, []);
+});

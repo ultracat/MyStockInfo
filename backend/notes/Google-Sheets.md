@@ -139,7 +139,11 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
   (`ensureSpreadsheet(target)` 하나를 `MAIN_SHEET`·`MOBILE_SHEET` 대상으로 같이 쓴다). 이름 검색은 `name = '…'` 정확 일치라 두 시트가 서로를 찾지 않는다.
   Drive `appProperties` 표식은 쓰지 않는다 — 사용자가 휴대폰용 시트 이름을 바꾸고 저장된 ID까지 잃으면(다른 계정 확인 실패 등) 새로 만든다.
 - **자동 내보내기는 기본 시트를 읽지도 쓰지도 않는다.** 잠금(`withSheetsLock`)은 두 시트 작업 전부를 한 줄로 세운다.
-- 다시 연결·복원 뒤 확인(`confirmStoredSpreadsheet`)은 두 ID를 각각 같은 규칙(200 확인 / 404·파일 권한 403 → 그 ID만 지움 / 그 밖 미확인)으로 본다.
+- 다시 연결·복원 뒤 확인(`confirmStoredSpreadsheet`)은 두 ID를 **하나씩 차례로** 같은 규칙(200 확인 / 404·파일 권한 403 → 그 ID만 지움 / 그 밖 미확인)으로 본다.
+- 휴대폰용 시트로 저장된 ID나 이름으로 찾은 파일이 **기본 시트 ID와 같으면 쓰지 않고** 새로 만든다(기본 시트를 덮지 않는 마지막 방어선).
+- 자동 내보내기가 켜진 채 시작했는데 휴대폰용 시트 ID가 없고 연결돼 있으면(이 기능 전 버전에서 켜 둔 경우) 데이터 쓰기 없이도 한 번 예약한다.
+- ⚠ **`google-account.json`의 읽기·저장은 `store.ts` 안에서 한 줄로 선다**(`serialized`) — 저장이 "읽기 → 키체인 암호화(await) → 쓰기"라 두 저장이 겹치면
+  한쪽 변경이 사라졌다(두 시트 확인이 동시에 끝날 때 재현, `test/googleStoreConcurrency.test.ts`). 그 줄 안에서 export된 store 함수를 다시 부르면 서로 기다린다.
 - `/status`의 `mobileSpreadsheet {id,url}`(확인된 것만, 아니면 null) — 설정 카드가 "휴대폰용 시트" ID·복사·열기로 보여 준다. 휴대폰 앱에 넣는 ID는 이것.
 
 ### 내보내기 전용 탭과 전체 내보내기(2026-12-22, 폰 연동용)

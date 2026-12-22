@@ -45,8 +45,11 @@ pitfalls that span tasks; write new details and measurements in the note.
 
 ## Pitfalls
 
-- **No Java/Android SDK on the dev machine — don't install one.** The Android build is checked only by `.github/workflows/mobile-android.yml`
-  (wrapper validation, temurin 21, `npx cap sync android`, `./gradlew assembleDebug`). Root `npm run build` is desktop-only; `npm run build:mobile` builds this bundle. Push the branch and watch that run. Locally you can only run `npx cap sync android`.
+- **Builds come from CI only.** The owner installed Android Studio (2026-12-22) for the **emulator and adb** — run the emulator, install the CI APK
+  (`mystock-debug-apk`), inspect over CDP. Don't build the Android app locally, don't commit Android Studio/Gradle output or changed generated files, and
+  don't install or upgrade SDK packages yourself. The build of record is `.github/workflows/mobile-android.yml` (wrapper validation, temurin 21,
+  `npx cap sync android`, `./gradlew assembleDebug`). Root `npm run build` is desktop-only; `npm run build:mobile` builds this bundle. Push the branch and watch that run.
+  Never put real broker keys into an emulator.
 - **Never enable the global `CapacitorHttp` patch.** The patched `fetch` ignores `signal` and timeouts on POST, so an unresponsive broker server
   would hang forever. Broker HTTP goes only through the injected `nativeFetch`. The WebView itself makes no network calls (CSP `connect-src 'self'`).
 - **Keys and data never leave the device**: `allowBackup="false"`, `fullBackupContent="false"`, and `dataExtractionRules` excluding every domain from

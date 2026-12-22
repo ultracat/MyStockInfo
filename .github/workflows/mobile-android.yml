@@ -1,13 +1,15 @@
 # 모바일 앱(mobile/) Android 디버그 빌드 — 개발자 PC에는 Java·Android SDK를 두지 않아서 Android 빌드 확인은 여기서만 한다(2026-12-22).
 # - 웹 번들(mobile/dist) → `npx cap sync android`(웹 파일·플러그인 목록을 android/로 복사) → Gradle `assembleDebug`.
 # - 웹 쪽 빌드·테스트(타입 검사·린트·tsx 테스트)는 ci.yml이 이미 돈다 — 여기는 네이티브 빌드가 깨지지 않는지만 본다.
-# - 서명·배포(Play 스토어)는 아직 없다. 디버그 APK는 올리지 않는다(실기기 점검은 로컬 받기 대신 나중에 따로 정한다).
+# - 서명·배포(Play 스토어)는 아직 없다. 실기기 점검용으로 디버그 APK를 실행 결과물(artifact, 7일 보관)로 올린다 — 디버그 키 서명이라
+#   배포용이 아니다. Actions 탭에서 "Run workflow"(workflow_dispatch)로 main을 손으로 빌드할 수도 있다.
 # - 경로 필터: 모바일 번들에 들어가는 소스 전부 — 화면(frontend/src), 코어와 그 import(backend/src), 증권사 패키지 소스(backend/brokers/src,
 #   `@ultracat/source` 조건으로 소스를 번들), 의존성(루트·워크스페이스 package.json, package-lock.json).
 # - 외부 액션은 ci.yml·release.yml과 같이 커밋 해시로 고정(Dependabot이 갱신 PR을 올린다). 노트: mobile/notes/모바일-골격.md
 name: Mobile Android
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -80,3 +82,11 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 디버그 APK 올리기(실기기 점검용)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mystock-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

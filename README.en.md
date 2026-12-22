@@ -60,7 +60,7 @@ For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
 
 A **read-only** Android app for your phone (preview, versioned separately from the desktop app — [mobile changelog](mobile/CHANGELOG.en.md)).
 
-- **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, dividends this year, brokerage weights), **Holdings**
+- **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, dividends this year, top holdings and brokerage weights, monthly dividends, net worth — pull to refresh), **Holdings**
   (stocks and P&L per brokerage and account) and **Dividends** (received and upcoming). Editing, CSV import, dividend sync and the other screens stay in the PC app.
 - **Keys stay on the phone** — like the PC app, there is no server. Keys are in secure storage encrypted with the Android Keystore, records in the app's folder, and both are
   excluded from device backup and device transfer. The app connects directly only to the brokerages' official APIs and (when connected) Google Sheets.

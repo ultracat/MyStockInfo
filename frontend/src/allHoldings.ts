@@ -147,14 +147,19 @@ export function holdingsFallbackMessage(
   all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons'>>,
   now: number = Date.now()
 ): string | null {
-  const entries = Object.entries(all.fallbackBrokers) as [BrokerId, string][];
-  if (!entries.length) return null;
-  return entries
-    .map(([b, at]) => {
-      const hint = isIpNotAllowed(all.failedReasons?.[b]) ? ` ${ipNotAllowedHint(b)}` : '';
-      return `${BROKER_LABELS[b]} — ${pcBasisText(at, now)}${hint}`;
-    })
-    .join(' ');
+  const lines = holdingsFallbackLines(all, now);
+  return lines.length ? lines.join(' ') : null;
+}
+
+/** 같은 안내를 증권사마다 한 줄씩(휴대폰 대시보드가 줄마다 그린다 — 한 문단으로 이으면 증권사 경계가 안 보였다). 없으면 빈 배열. */
+export function holdingsFallbackLines(
+  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons'>>,
+  now: number = Date.now()
+): string[] {
+  return (Object.entries(all.fallbackBrokers) as [BrokerId, string][]).map(([b, at]) => {
+    const hint = isIpNotAllowed(all.failedReasons?.[b]) ? ` ${ipNotAllowedHint(b)}` : '';
+    return `${BROKER_LABELS[b]} — ${pcBasisText(at, now)}${hint}`;
+  });
 }
 
 /** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. */

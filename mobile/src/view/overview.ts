@@ -66,53 +66,91 @@ export function usesCurrentRate(
   return rows.some((r) => r.totalUsd > 0 && !!rateFor(r.month) && !hasMonthlyAvg(r.month));
 }
 
+/** 대시보드 요약 카드(휴대폰용 재설계) — 큰 총자산 아래 평가손익·수익률, 배당 포함 수익, 올해 배당. 값·안내 문구는 `summaryTiles`와 한 벌. */
+export interface HeroSummary {
+  totalText: string;
+  plText: string;
+  /** 매입 대비 수익률("+13.97%", 매입이 0이면 "-"). */
+  plRateText: string;
+  plRate: number | null;
+  tone: Tone;
+  /** 배당 기록이 있을 때만 — 평가손익 + 지금 보유 계좌·종목의 누적 배당(`heldDividendTotal`). */
+  withDividend: { text: string; tone: Tone; unconverted: boolean } | null;
+  /** 배당 기록이 없으면 "-" + `DIVIDENDS_EMPTY_TEXT`. */
+  yearDividend: { text: string; rateText: string | null; notes: string[] };
+}
+
 /**
- * 상단 타일 — 모든 % 는 데스크톱처럼 **총 매입금액 대비**. 평가손익의 "배당 포함"은 데스크톱 "총 손익금액(배당 포함)"과 같은
+ * 요약 값 — 모든 % 는 데스크톱처럼 **총 매입금액 대비**. "배당 포함"은 데스크톱 "총 손익금액(배당 포함)"과 같은
  * `heldDividendTotal`(지금 보유 중인 계좌·종목의 누적 배당), 올해 배당은 `year`년 지급분(달러는 지급월 평균 환율).
  * 색은 데스크톱 그대로 손익 0 이상이면 good. 배당 기록이 없으면 "배당 포함"을 빼고 올해 배당은 "-" + `DIVIDENDS_EMPTY_TEXT`.
- * 환율이 없어 빠진 달러 배당이 있으면 그 타일에 `UNCONVERTED_DIVIDEND_TEXT`를 붙인다(조용히 줄어든 합계를 보이지 않게).
+ * 환율이 없어 빠진 달러 배당이 있으면 `UNCONVERTED_DIVIDEND_TEXT`를 붙인다(조용히 줄어든 합계를 보이지 않게).
  * 올해 배당에 월평균 없이 현재 환율로 바꾼 달러가 있으면 `USD_CURRENT_RATE_TEXT`(PC와 다를 수 있는 이유)를 붙인다.
  */
-export function summaryTiles(state: OverviewTileInput, year: number): SummaryTile[] {
+export function heroSummary(state: OverviewTileInput, year: number): HeroSummary {
   const { totalPurchaseKrw, totalMarketKrw, dividendFxRateFor } = state;
   const totalPl = totalMarketKrw - totalPurchaseKrw;
   const plRate = ratioOf(totalPl, totalPurchaseKrw);
-  const marketTile: SummaryTile = {
-    label: '총자산',
-    value: formatKrwValue(totalMarketKrw),
-    sub: plRate === null ? null : `매입 대비 ${formatRatePct(plRate)}`,
-    tone: 'flat',
+  const base = {
+    totalText: formatKrwValue(totalMarketKrw),
+    plText: formatSignedKrw(totalPl),
+    plRateText: formatRatePct(plRate),
+    plRate,
+    tone: (totalPl >= 0 ? 'good' : 'critical') as Tone,
   };
-  const plTone: Tone = totalPl >= 0 ? 'good' : 'critical';
   if (state.dividends.length === 0) {
-    return [
-      marketTile,
-      { label: '평가손익', value: formatSignedKrw(totalPl), sub: `수익률 ${formatRatePct(plRate)}`, tone: plTone },
-      { label: '올해 배당', value: '-', sub: DIVIDENDS_EMPTY_TEXT, tone: 'flat' },
-    ];
+    return { ...base, withDividend: null, yearDividend: { text: '-', rateText: null, notes: [DIVIDENDS_EMPTY_TEXT] } };
   }
   const held = heldDividendTotal(state.holdings, state.dividends, state.accountLabels, dividendFxRateFor);
   const yearRows = dividendMonthlyRows(state.dividends, year);
   const yearDividends = yearDividendTotal(yearRows, dividendFxRateFor);
+  const withDiv = totalPl + held.totalKrw;
+  return {
+    ...base,
+    withDividend: { text: formatSignedKrw(withDiv), tone: withDiv >= 0 ? 'good' : 'critical', unconverted: held.unconverted },
+    yearDividend: {
+      text: formatKrwValue(yearDividends.totalKrw),
+      rateText: formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false),
+      notes: [
+        ...(usesCurrentRate(yearRows, dividendFxRateFor, (m) => !!state.monthlyAvgFxRates[m]?.rate) ? [USD_CURRENT_RATE_TEXT] : []),
+        ...(yearDividends.hasUnconvertedUsd ? [UNCONVERTED_DIVIDEND_TEXT] : []),
+      ],
+    },
+  };
+}
+
+/**
+ * 상단 타일 셋(예전 배치) — `heroSummary`와 같은 값을 데스크톱 상단 타일 모양 문구로. 데스크톱과 같은 값인지는 이 함수의 테스트가 고정한다
+ * (test/overviewView.test.ts — 휴대폰 요약 카드도 같은 `heroSummary`에서 나온다).
+ */
+export function summaryTiles(state: OverviewTileInput, year: number): SummaryTile[] {
+  const h = heroSummary(state, year);
+  const marketTile: SummaryTile = {
+    label: '총자산',
+    value: h.totalText,
+    sub: h.plRate === null ? null : `매입 대비 ${h.plRateText}`,
+    tone: 'flat',
+  };
+  if (h.withDividend === null) {
+    return [
+      marketTile,
+      { label: '평가손익', value: h.plText, sub: `수익률 ${h.plRateText}`, tone: h.tone },
+      { label: '올해 배당', value: '-', sub: DIVIDENDS_EMPTY_TEXT, tone: 'flat' },
+    ];
+  }
   const withUnconverted = (parts: string[], unconverted: boolean) => [...parts, ...(unconverted ? [UNCONVERTED_DIVIDEND_TEXT] : [])].join(' · ');
   return [
     marketTile,
     {
       label: '평가손익',
-      value: formatSignedKrw(totalPl),
-      sub: withUnconverted([`수익률 ${formatRatePct(plRate)}`, `배당 포함 ${formatSignedKrw(totalPl + held.totalKrw)}`], held.unconverted),
-      tone: plTone,
+      value: h.plText,
+      sub: withUnconverted([`수익률 ${h.plRateText}`, `배당 포함 ${h.withDividend.text}`], h.withDividend.unconverted),
+      tone: h.tone,
     },
     {
       label: '올해 배당',
-      value: formatKrwValue(yearDividends.totalKrw),
-      sub: withUnconverted(
-        [
-          `투자금 대비 ${formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false)}`,
-          ...(usesCurrentRate(yearRows, dividendFxRateFor, (m) => !!state.monthlyAvgFxRates[m]?.rate) ? [USD_CURRENT_RATE_TEXT] : []),
-        ],
-        yearDividends.hasUnconvertedUsd,
-      ),
+      value: h.yearDividend.text,
+      sub: [`투자금 대비 ${h.yearDividend.rateText}`, ...h.yearDividend.notes].join(' · '),
       tone: 'flat',
     },
   ];

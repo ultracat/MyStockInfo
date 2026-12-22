@@ -43,6 +43,8 @@ test('holdingCard: 원화 종목 — 수량·평가액·손익·손익률, 이�
   assert.equal(c.name, '가짜전자');
   assert.equal(c.quantityText, '10주');
   assert.equal(c.valueText, '120,000원');
+  assert.equal(c.amountText, '120,000원');
+  assert.equal(c.approxKrwText, null);
   assert.equal(c.plText, '+20,000원');
   assert.equal(c.plRateText, '+20.00%');
   assert.equal(c.tone, 'good');
@@ -53,6 +55,9 @@ test('holdingCard: 달러 종목 — 달러 그대로 + 환율이 있으면 원�
   const c = holdingCard(r, 1400);
   assert.equal(c.quantityText, '1.5주');
   assert.equal(c.valueText, '$100.00 (≈140,000원)');
+  assert.equal(c.amountText, '$100.00');
+  assert.equal(c.approxKrwText, '≈140,000원');
+  assert.equal(holdingCard(r, null).approxKrwText, null);
   assert.equal(c.plText, '-$12.50');
   assert.equal(c.plRateText, '-11.10%');
   assert.equal(c.tone, 'critical');

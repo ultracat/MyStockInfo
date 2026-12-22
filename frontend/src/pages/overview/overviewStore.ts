@@ -1,6 +1,6 @@
 import { api } from '../../api';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
-import { holdingsFailureMessage, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
+import { holdingsFailureMessage, holdingsFallbackLines, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
 import { localToday } from '../../format';
 import type { AccountLabel, BrokerId, DividendRecord, SnapshotRecord, StoredTrade } from '../../types';
 import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overview';
@@ -43,6 +43,8 @@ export interface OverviewState {
   fxFallbackAt: string | null;
   /** PC 기준으로 채운 증권사 안내(holdingsFallbackMessage) — 없으면 null. */
   fallbackNotice: string | null;
+  /** 같은 안내를 증권사마다 한 줄씩(holdingsFallbackLines — 휴대폰 대시보드용, 데스크톱은 쓰지 않음). */
+  fallbackNoticeLines: string[];
 }
 
 const INITIAL: OverviewState = {
@@ -67,6 +69,7 @@ const INITIAL: OverviewState = {
   fallbackBrokers: {},
   fxFallbackAt: null,
   fallbackNotice: null,
+  fallbackNoticeLines: [],
 };
 
 let state: OverviewState = INITIAL;
@@ -182,6 +185,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     fallbackBrokers: all.fallbackBrokers,
     fxFallbackAt: all.fxFallbackAt,
     fallbackNotice: holdingsFallbackMessage(all),
+    fallbackNoticeLines: holdingsFallbackLines(all),
   });
   // PC 기준 값(휴대폰 대체 보유·환율)이 섞인 합계는 오늘 순자산이 아니다
   const usedPcBasis = Object.keys(all.fallbackBrokers).length > 0 || all.fxFallbackAt !== null;

@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
 import { fxFallbackAtOf, loadUsdKrwRates } from '@frontend/fxLoader';
-import { currentYear, localToday } from '@frontend/format';
+import { currentYear, formatKrwValue, localToday } from '@frontend/format';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
 import type { BrokerId, DividendRecord } from '@frontend/types';
-import { monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
+import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
+import { MonthBarsChart } from '../components/DashboardCharts';
 import { KeyStatusGate } from '../KeyStatusGate';
+import { monthlyDividendBars } from '../view/dashboard';
 import { useSheetApplied } from '../useSheetApplied';
 import { dividendsPcFxNote } from '../view/pcBasis';
 import { useKeyedBrokers } from '../useKeyedBrokers';
@@ -103,6 +105,14 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
     [records, year, rateFor, monthlyFx],
   );
   const rows = useMemo(() => recordRows(records ?? [], year), [records, year]);
+  const groups = useMemo(() => groupRecordsByMonth(rows, months), [rows, months]);
+  const thisYear = Number(today.slice(0, 4));
+  const thisMonth = Number(today.slice(5, 7));
+  // 월별 막대 — 합계는 위 연도 합계와 같은 식(yearDividendTotal). 월평균 분모는 올해면 이번 달까지, 지난 해면 12.
+  const bars = useMemo(
+    () => monthlyDividendBars(records ?? [], year, rateFor, year === thisYear ? thisMonth : 12),
+    [records, year, rateFor, thisYear, thisMonth],
+  );
   const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackAt);
   const cards = useMemo(
     () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today)) : null),
@@ -126,7 +136,9 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
 
   return (
     <section className="m-page">
-      <h1 className="m-page-title">배당</h1>
+      <div className="m-page-head m-sticky">
+        <h1 className="m-page-title">배당</h1>
+      </div>
 
       <h2 className="m-section-title">받은 배당</h2>
       {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
@@ -169,27 +181,38 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
           ) : (
             <>
               <h2 className="m-section-title">월별 합계</h2>
-              <ul className="m-list">
-                {months.map((m) => (
-                  <li key={m.month} className="m-row">
-                    <span>{m.month}월</span>
-                    <span>{m.text}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="m-card">
+                <div className="m-line-summary">
+                  <span className="text-muted">
+                    월평균 {formatKrwValue(bars.averageKrw)} ({bars.months}개월)
+                  </span>
+                </div>
+                <MonthBarsChart data={bars} year={year} currentMonth={year === thisYear ? thisMonth : null} />
+              </div>
               <h2 className="m-section-title">배당 기록</h2>
+              {/* 달마다 머리 줄(그 달 합계 — 위 월별 합계와 같은 글자) + 그 달 기록 */}
               <ul className="m-list">
-                {rows.map((r) => (
-                  <li key={r.key} className="m-holding">
-                    <div className="m-holding-line">
-                      <span className="m-holding-name">
-                        <span className="cell-name-truncate">{r.name}</span>
-                        <span className="cell-sub">
-                          {r.dateText} · {r.brokerText}
-                        </span>
-                      </span>
-                      <span className="m-holding-value">{r.amountText}</span>
+                {groups.map((g) => (
+                  <li key={g.month}>
+                    <div className="m-group-head">
+                      <span>{g.title}</span>
+                      <span>{g.totalText}</span>
                     </div>
+                    <ul className="m-list-inner">
+                      {g.rows.map((r) => (
+                        <li key={r.key} className="m-holding">
+                          <div className="m-holding-line">
+                            <span className="m-holding-title">{r.name}</span>
+                            <span className="m-holding-value">{r.amountText}</span>
+                          </div>
+                          <div className="m-holding-line m-holding-sub">
+                            <span className="text-muted">
+                              {r.dateText} · {r.brokerText}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 ))}
               </ul>
@@ -244,14 +267,14 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
                 {cards.map((c) => (
                   <li key={c.key} className="m-holding">
                     <div className="m-holding-line">
-                      <span className="m-holding-name">
-                        <span className="cell-name-truncate">{c.name}</span>
-                        <span className="cell-sub">
-                          {c.dateText} · {c.brokerText} ·{' '}
-                          <span className={c.statusText === '확정' ? 'text-good' : undefined}>{c.statusText}</span>
-                        </span>
-                      </span>
+                      <span className="m-holding-title">{c.name}</span>
                       <span className="m-holding-value">{c.amountText}</span>
+                    </div>
+                    <div className="m-holding-line m-holding-sub">
+                      <span className="text-muted">
+                        {c.dateText} · {c.brokerText} ·{' '}
+                        <span className={c.statusText === '확정' ? 'text-good' : undefined}>{c.statusText}</span>
+                      </span>
                     </div>
                   </li>
                 ))}

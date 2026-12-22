@@ -15,6 +15,14 @@ test('initialTab: 키를 넣은 증권사가 없으면 설정, 있으면 대시�
   assert.equal(initialTab(3), 'overview');
 });
 
+test('initialTab: 키가 없어도 시트에서 받은 데이터가 있으면 — 보일 증권사가 있으면 대시보드, 배당 기록만 있으면 배당', () => {
+  assert.equal(initialTab(0, { shownBrokers: 2, records: 0 }), 'overview');
+  assert.equal(initialTab(0, { shownBrokers: 1, records: 5 }), 'overview');
+  assert.equal(initialTab(0, { shownBrokers: 0, records: 5 }), 'dividends');
+  assert.equal(initialTab(0, { shownBrokers: 0, records: 0 }), 'settings');
+  assert.equal(initialTab(1, { shownBrokers: 0, records: 0 }), 'overview');
+});
+
 test('configuredCount: 연결됨(true)인 증권사만 센다, 상태를 못 받았으면 0', () => {
   assert.equal(configuredCount({ toss: true, kis: false, nh: true }), 2);
   assert.equal(configuredCount({}), 0);

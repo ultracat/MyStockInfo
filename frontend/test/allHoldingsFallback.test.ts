@@ -133,6 +133,17 @@ test('허용 IP 막힘으로 증권사 전체가 실패 → failed로 대체, �
   const msg = m.holdingsFallbackMessage(all) ?? '';
   assert.match(msg, /^토스증권 — PC 기준 · .+ 내보냄/);
   assert.match(msg, /허용 IP/, 'IP 안내는 남는다');
+  assert.deepEqual(m.holdingsFallbackLines(all), [msg], '증권사 하나면 줄도 하나, 글자는 같다');
+});
+
+test('holdingsFallbackLines: 증권사마다 한 줄, 한 줄로 이으면 holdingsFallbackMessage', () => {
+  const all = { fallbackBrokers: { toss: EXPORTED_AT, kis: EXPORTED_AT } };
+  const lines = m.holdingsFallbackLines(all);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^토스증권 — PC 기준/);
+  assert.match(lines[1], /^한국투자증권 — PC 기준/);
+  assert.equal(m.holdingsFallbackMessage(all), lines.join(' '));
+  assert.deepEqual(m.holdingsFallbackLines({ fallbackBrokers: {} }), []);
 });
 
 test('밀려남(409)·계좌마다 모두 실패도 증권사 전체 실패 → 대체', async () => {

@@ -13,7 +13,8 @@ import { INITIAL_KEY_STATUS, keyStatusReducer, type KeyInfo } from './view/keySt
 // 상태 전이(첫 조회 실패 = failed, 다시 볼 때 실패 = 이전 값 유지)는 view/keyStatus.ts.
 // 시트에서 받은 증권사(키 없는 API 증권사의 PC 행, 로컬 행이 있는 CSV 전용)도 "보여 줄 증권사"에 넣는다 — 시트 반영 뒤 다시 읽는다(4단계 작업 5).
 
-function fetchKeyInfo(): Promise<KeyInfo> {
+/** 앱 첫 탭 고르기(App.tsx)도 같은 판단을 쓴다. */
+export function fetchKeyInfo(): Promise<KeyInfo> {
   return Promise.all([
     api.listBrokers(),
     getKbLinkStatus(),

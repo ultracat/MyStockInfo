@@ -4,12 +4,41 @@ import { fetchWithTimeout } from '@ultracat/korea-broker-api/util';
 
 const BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets';
 
+/** Google 오류 본문의 `error` — `status`는 'PERMISSION_DENIED' 같은 코드, 사유는 `details[]`(새 형식)나 `errors[]`(옛 형식)에 온다. */
+interface GoogleErrorBody {
+  message?: string;
+  status?: string;
+  details?: { reason?: string }[];
+  errors?: { reason?: string }[];
+}
+
 class SheetsApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code: string | undefined;
+  reasons: string[];
+  constructor(status: number, message: string, body?: GoogleErrorBody) {
     super(message);
     this.status = status;
+    this.code = body?.status;
+    this.reasons = [...(body?.details ?? []), ...(body?.errors ?? [])].flatMap((d) => (d.reason ? [d.reason] : []));
   }
+}
+
+/** 403 PERMISSION_DENIED라도 이 사유면 "이 파일을 못 연다"가 아니라 설정·스코프·한도 문제다. */
+const NOT_ABOUT_THE_FILE = new Set([
+  'SERVICE_DISABLED',
+  'accessNotConfigured',
+  'ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+  'insufficientPermissions',
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+]);
+
+/** 지금 계정으로 이 파일을 열 수 없다(없거나 권한 없음) — 저장해 둔 ID를 버려도 되는 경우만. */
+function isNoAccessError(err: unknown): boolean {
+  if (!(err instanceof SheetsApiError)) return false;
+  if (err.status === 404) return true;
+  return err.status === 403 && err.code === 'PERMISSION_DENIED' && !err.reasons.some((r) => NOT_ABOUT_THE_FILE.has(r));
 }
 
 async function rawFetch(path: string, init: RequestInit | undefined, token: string): Promise<any> {
@@ -19,10 +48,11 @@ async function rawFetch(path: string, init: RequestInit | undefined, token: stri
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    const body = (await res.json().catch(() => ({}))) as { error?: GoogleErrorBody };
     throw new SheetsApiError(
       res.status,
-      body?.error?.message ? `Google Sheets API 오류: ${body.error.message}` : `Google Sheets API 요청 실패: ${res.status}`
+      body?.error?.message ? `Google Sheets API 오류: ${body.error.message}` : `Google Sheets API 요청 실패: ${res.status}`,
+      body?.error
     );
   }
   if (res.status === 204) return null;
@@ -95,20 +125,18 @@ export async function spreadsheetExists(spreadsheetId: string, opts: { maybeOthe
   } catch (err) {
     if (err instanceof SheetsApiError && err.status === 404) return false;
     // 다른 계정의 파일은 404가 아니라 403이다 — 계정이 바뀌었을 수 있을 때만 "없다"로 본다.
-    if (opts.maybeOtherAccount && err instanceof SheetsApiError && err.status === 403 && /does not have permission/i.test(err.message)) {
-      return false;
-    }
+    if (opts.maybeOtherAccount && isNoAccessError(err)) return false;
     throw err;
   }
 }
 
-/** 다시 연결한 뒤의 확인용 — 지금 계정으로 열 수 없으면(403·404) false, 그 밖의 오류는 던진다. */
+/** 다시 연결한 뒤의 확인용 — 지금 계정으로 열 수 없으면(isNoAccessError) false, 그 밖의 오류는 던진다. */
 export async function canAccessSpreadsheet(spreadsheetId: string): Promise<boolean> {
   try {
     await sheetsFetch(`/${spreadsheetId}?fields=spreadsheetId`);
     return true;
   } catch (err) {
-    if (err instanceof SheetsApiError && (err.status === 403 || err.status === 404)) return false;
+    if (isNoAccessError(err)) return false;
     throw err;
   }
 }

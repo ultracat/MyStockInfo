@@ -24,7 +24,7 @@ const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', '
 const realFetch = globalThis.fetch;
 /** 가짜 Google이 받은 요청 순서 — 'put:<탭>', 'clear:<탭>', 'read:<탭>', 'token', 'other' */
 let calls: string[] = [];
-let failSheets: { status: number; message: string } | null = null;
+let failSheets: { status: number; message: string; code?: string; details?: { reason: string }[] } | null = null;
 /** 이 ID의 스프레드시트는 다른 계정 것 — 403. */
 let foreignSheetId: string | null = null;
 /** 토큰 교환(로그인 콜백)이 성공하게. */
@@ -48,7 +48,7 @@ const fakeGoogle = (async (input: string | URL | Request, init?: RequestInit) =>
   assert.equal(url.hostname, 'sheets.googleapis.com');
   if (foreignSheetId && url.pathname.includes(foreignSheetId)) {
     calls.push('other');
-    return Response.json({ error: { message: 'The caller does not have permission' } }, { status: 403 });
+    return Response.json({ error: { message: 'The caller does not have permission', status: 'PERMISSION_DENIED' } }, { status: 403 });
   }
   if (url.pathname === '/v4/spreadsheets' && init?.method === 'POST') {
     calls.push('create');
@@ -56,7 +56,8 @@ const fakeGoogle = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   if (failSheets) {
     calls.push('other');
-    return Response.json({ error: { message: failSheets.message } }, { status: failSheets.status });
+    const { status, message, code, details } = failSheets;
+    return Response.json({ error: { message, status: code, details } }, { status });
   }
   const values = /\/values\/([^:]+)(:clear)?$/.exec(url.pathname);
   if (init?.method === 'PUT') calls.push(`put:${(JSON.parse(String(init.body)) as { range: string }).range}`);
@@ -345,15 +346,35 @@ test('다시 연결한 뒤 상태 조회에서 시트가 확인되면 ID·링크
   assert.equal(calls.length, 1);
 });
 
-for (const status of [403, 404]) {
-  test(`확인이 ${status}면 저장해 둔 시트 ID를 지운다`, async () => {
+for (const [name, error] of [
+  ['404', { status: 404, message: 'Requested entity was not found.', code: 'NOT_FOUND' }],
+  ['권한 없음(403 PERMISSION_DENIED)', { status: 403, message: 'The caller does not have permission', code: 'PERMISSION_DENIED' }],
+] as const) {
+  test(`확인이 ${name}이면 저장해 둔 시트 ID를 지운다`, async () => {
     mock.timers.reset();
     await reconnect();
-    failSheets = { status, message: 'The caller does not have permission' };
+    failSheets = error;
     assert.equal((await statusReply()).spreadsheetId, null);
     assert.equal((await googleStore.getState()).spreadsheetId, null);
   });
 }
+
+test('API가 꺼져 있다는 403은 ID를 지우지 않고 미확인으로 둔다 — 내보내기도 새 시트를 만들지 않는다', async () => {
+  mock.timers.reset();
+  await reconnect();
+  failSheets = {
+    status: 403,
+    message: 'Google Sheets API has not been used in project 0 before or it is disabled.',
+    code: 'PERMISSION_DENIED',
+    details: [{ reason: 'SERVICE_DISABLED' }],
+  };
+  assert.equal((await statusReply()).spreadsheetId, null);
+  setHoldings(holding('000001'));
+  await assert.rejects(exportAll(), /disabled/);
+  assert.ok(!calls.includes('create'));
+  const state = await googleStore.getState();
+  assert.deepEqual([state.spreadsheetId, state.spreadsheetUnconfirmed], [SHEET_ID, true]);
+});
 
 test('확인이 그 밖의 오류면 미확인으로 두고 이번 실행에서는 다시 묻지 않는다', async () => {
   mock.timers.reset();

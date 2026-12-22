@@ -147,8 +147,8 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
 - **토스 계좌 목록(`listAccounts`)을 못 받은 회차는 자동 경로만 건너뛴다**(`lastError`) — accountSeq가 시트에 나가지 않게. 수동은 그대로.
 - **계정이 바뀌면**(연결·해제·클라이언트 변경·복원, `store.onAccountChanged`) 지난 해시와 예약한 재시도를 버린다. 저장해 둔 스프레드시트는
   `spreadsheetUnconfirmed`가 되고, 로그인 직후(그리고 `/status`, 실행마다 한 번, 비대화형) `confirmStoredSpreadsheet`가 메타데이터 GET으로
-  확인한다 — 200이면 그대로 보이고, 403·404면 ID를 지워 다음 내보내기가 찾거나 만들게 하고, 그 밖의 오류면 미확인(ID 숨김)으로 둔다. `ensureSpreadsheet`도 확인하면 풀린다. 다른 계정의 파일은 404가 아니라
-  403(`does not have permission`)이라 **확인 전 상태일 때만** "없다"로 보고 이름으로 찾거나 새로 만든다.
+  확인한다 — 200이면 그대로 보이고, 404 또는 403 `PERMISSION_DENIED`(API 미사용 설정·스코프·한도 사유 제외, `isNoAccessError`)면 ID를 지워 다음 내보내기가 찾거나 만들게 하고, 그 밖의 오류면 미확인(ID 숨김)으로 둔다. `ensureSpreadsheet`도 확인하면 풀린다. 다른 계정의 파일은 404가 아니라
+  403 `PERMISSION_DENIED`라 **확인 전 상태일 때만** "없다"로 보고 이름으로 찾거나 새로 만든다.
 - **실패하면 5분 뒤 한 번** 다시(Toss 건너뜀 포함). 재시도가 또 실패하면 다음 쓰기를 기다린다. 끄거나 해제하면 취소.
 - 시작은 `startServer()`에서만(`startAutoExport`) — 테스트의 `createApp()`에는 걸리지 않는다.
 - **첫 쓰기 30초 뒤 한 번**(쓰기가 더 와도 미루지 않는다 — 1분 자동 새로고침이 계속 밀어내지 않게).

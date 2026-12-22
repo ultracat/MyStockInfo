@@ -1,6 +1,7 @@
 import { resetDataDir } from './setup';
-import { beforeEach, afterEach, test } from 'node:test';
+import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { getAdapter } from '@ultracat/korea-broker-api';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
 import { upsertAccountLabel } from '../src/db/accountLabels';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
@@ -47,6 +48,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  mock.restoreAll();
 });
 
 test('exportAll — 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
@@ -89,6 +91,25 @@ test('exportAll — 데이터 탭 쓰기가 실패하면 마지막 Meta의 expor
   await assert.rejects(exportAll(), /fake failure/);
   const lastMeta = writes.filter((w) => w.tab === 'Meta').at(-1);
   assert.deepEqual(lastMeta?.values.find((r) => r[0] === 'exportedAt'), ['exportedAt', '']);
+});
+
+test('AccountLabels — 표시 번호가 빈 토스 별칭은 API 계좌번호로 채우고, 직접 입력한 번호가 우선하며 행은 만들지 않는다', async () => {
+  const toss = getAdapter('toss');
+  mock.method(toss, 'isConfigured', () => true);
+  mock.method(toss, 'listAccounts', async () => [
+    { id: '1', accountNumber: '999-99-999999' },
+    { id: '2', accountNumber: '222-22-222222' },
+    { id: '3', accountNumber: '333-33-333333' },
+  ]);
+  upsertAccountLabel('toss', '2', { label: '번호없음' });
+  upsertAccountLabel('kis', '2', { label: '다른증권사' });
+
+  const { accountLabels } = await buildExportPayload();
+  assert.deepEqual(accountLabels.slice(1), [
+    ['toss', '1', '예시계좌', '123-45-678901'],
+    ['toss', '2', '번호없음', '222-22-222222'],
+    ['kis', '2', '다른증권사', ''],
+  ]);
 });
 
 test('buildExportPayload — 두 번 만들어도 같고 exportedAt이 없으며 시트를 부르지 않는다', async () => {

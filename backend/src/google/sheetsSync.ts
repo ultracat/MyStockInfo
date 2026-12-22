@@ -189,10 +189,16 @@ function tabValues(dataType: SheetDataType, tossMap: Map<string, string>): strin
   return [HEADERS[dataType], ...ROW_BUILDERS[dataType](tossMap)];
 }
 
-/** 별칭은 저장된 accountId(토스는 accountSeq)와 accountNumber를 그대로 쓴다 — 폰이 시트 행의 표시 번호로
- *  별칭을 찾을 수 있게 두 값이 다 있어야 한다. */
-function accountLabelsToRows(): string[][] {
-  return listAccountLabels().map((l) => [l.broker, l.accountId, l.label ?? '', l.accountNumber ?? '']);
+/** 별칭은 저장된 accountId(토스는 accountSeq)를 그대로 쓰고 표시 번호를 accountNumber에 둔다 — 폰이 시트 행의
+ *  표시 번호로 별칭을 찾을 수 있게 두 값이 다 있어야 한다. 토스에서 번호를 직접 넣지 않은 별칭은 데이터 탭에
+ *  쓴 것과 같은 번호(API accountNo)로 채운다. 별칭이 없는 계좌의 행은 만들지 않는다. */
+function accountLabelsToRows(tossMap: Map<string, string>): string[][] {
+  return listAccountLabels().map((l) => [
+    l.broker,
+    l.accountId,
+    l.label ?? '',
+    l.accountNumber || (l.broker === 'toss' ? (tossMap.get(l.accountId) ?? '') : ''),
+  ]);
 }
 
 function snapshotsToRows(): string[][] {
@@ -224,7 +230,7 @@ export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>
     holdings: tabValues('holdings', tossMap),
     trades: tabValues('trades', tossMap),
     dividends: tabValues('dividends', tossMap),
-    accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows()],
+    accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
     snapshots: [SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
     meta: [
       META_SHEET_HEADER,

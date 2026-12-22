@@ -9,7 +9,7 @@ import { Dividends } from './pages/Dividends';
 import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
-import { backAction, TAB_LABELS, TAB_ORDER, type MobileTab } from './view/shell';
+import { backAction, keyboardOpen, TAB_LABELS, TAB_ORDER, type MobileTab } from './view/shell';
 
 // 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개. 라우터 없이 상태로 전환한다.
 // 데스크톱 App.tsx처럼 한 번 연 화면은 지우지 않고 숨겨 두고(PageActivity로 보이는 화면만 활성 — 숨은 화면은 폴링을 멈추고
@@ -103,8 +103,10 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
     'resume',
   );
 
+  const kbOpen = useKeyboardOpen();
+
   return (
-    <div className="m-shell">
+    <div className={`m-shell${kbOpen ? ' keyboard-open' : ''}`}>
       <div className="m-content" ref={contentRef}>
         <RevokedBanner />
         {visited.map((id) => (
@@ -137,4 +139,25 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
 function TabPage({ id, goTo }: { id: Exclude<MobileTab, 'settings'> } & PageProps) {
   const Page = PAGES[id];
   return <Page goTo={goTo} />;
+}
+
+/** 소프트 키보드가 열렸는지(창 높이로 판단, `view/shell.ts` keyboardOpen). 폭이 바뀌면(화면 회전) 기준 높이를 다시 잡는다. */
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let width = window.innerWidth;
+    let baseline = window.innerHeight;
+    const onResize = () => {
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        baseline = window.innerHeight;
+      } else {
+        baseline = Math.max(baseline, window.innerHeight);
+      }
+      setOpen(keyboardOpen(window.innerHeight, baseline));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return open;
 }

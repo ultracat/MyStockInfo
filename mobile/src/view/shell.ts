@@ -29,3 +29,12 @@ export function backAction(tab: MobileTab, settingsFormOpen: boolean): BackActio
   if (tab === 'settings' && settingsFormOpen) return 'closeForm';
   return tab === 'overview' ? 'minimize' : 'toOverview';
 }
+
+/**
+ * 소프트 키보드가 열렸는지 — Android WebView는 키보드가 열리면 창 높이를 줄인다(adjustResize, 실기기에서 832 → 473).
+ * 기준은 같은 폭에서 가장 컸던 높이. 3/4 아래로 줄면 열린 것으로 본다(키보드가 열리면 하단 탭을 숨긴다 — 2026-12-22 실기기에서
+ * 탭 막대가 키보드 바로 위로 올라와 입력 화면을 좁혔다).
+ */
+export function keyboardOpen(height: number, baseline: number): boolean {
+  return baseline > 0 && height < baseline * 0.75;
+}

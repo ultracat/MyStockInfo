@@ -152,6 +152,8 @@ MyStock은 **이중 라이선스**로 배포됩니다.
 기여는 fork → Pull Request로 받으며, 기여 코드도 두 라이선스로 배포할 수 있도록
 [기여자 라이선스 동의서(CLA)](CLA.md)에 동의해 주셔야 합니다 — [CONTRIBUTING.md](CONTRIBUTING.md) 참고.
 
+Android 앱이 쓰는 Google Play 서비스 라이브러리와 결합해 배포할 수 있도록 AGPL-3.0 제7조의 [추가 허가](LICENSE-EXCEPTION.md)를 둡니다.
+
 단, `backend/brokers/`(증권사 연동 라이브러리 [@ultracat/korea-broker-api](https://github.com/ultracat/korea-broker-api))는 **MIT 라이선스**입니다([backend/brokers/LICENSE](backend/brokers/LICENSE)). 그 폴더의 증권사 공식 명세 사본은 MIT 대상이 아니며 권리는 각 증권사에 있습니다([NOTICE](backend/brokers/NOTICE)). 이 폴더에 대한 기여는 라이브러리 저장소로 보내 주세요.
 
 Copyright © 2026 ChangWoo Lee

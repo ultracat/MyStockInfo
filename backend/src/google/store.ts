@@ -19,6 +19,11 @@ export interface GoogleAccountState {
   spreadsheetUrl: string | null;
   /** 저장된 스프레드시트가 지금 연결한 계정 것인지 아직 확인 못 함(다시 연결·복원 뒤) — 그동안 화면에 ID를 보이지 않는다. */
   spreadsheetUnconfirmed?: boolean;
+  /** 휴대폰용 스프레드시트("MyStock (휴대폰용)") — 자동 내보내기만 쓴다. 사용자가 직접 고치는 위 "MyStock" 시트와
+   *  따로 둬서 자동 내보내기가 그 시트를 덮어쓰지 않게 한다. 확인 규칙은 위와 같다. */
+  mobileSpreadsheetId?: string | null;
+  mobileSpreadsheetUrl?: string | null;
+  mobileSpreadsheetUnconfirmed?: boolean;
 }
 
 const accountListeners = new Set<() => void>();
@@ -40,6 +45,9 @@ const EMPTY_STATE: GoogleAccountState = {
   spreadsheetId: null,
   spreadsheetUrl: null,
   spreadsheetUnconfirmed: false,
+  mobileSpreadsheetId: null,
+  mobileSpreadsheetUrl: null,
+  mobileSpreadsheetUnconfirmed: false,
 };
 
 /** 자동 내보내기(autoExport.ts) 상태 파일. 백업에서 뺀다(backup.ts) — 시트의 지금 상태에 대한 기록이라 복원하면 틀린 값이 된다. */
@@ -118,7 +126,7 @@ export async function getState(): Promise<GoogleAccountState> {
 /** 백업 복원 전용(backup.ts) — 비밀번호로 풀어낸 상태를 이 PC의 키체인으로 다시 잠가
  *  통째로 저장한다. 키링 없는 Linux에서 토큰이 있으면 sealJson이 거부한다. */
 export async function replaceState(state: GoogleAccountState): Promise<void> {
-  await writeState({ ...EMPTY_STATE, ...state, spreadsheetUnconfirmed: true });
+  await writeState({ ...EMPTY_STATE, ...state, spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true });
   accountChanged();
 }
 
@@ -150,9 +158,22 @@ export async function clearSpreadsheetInfo(): Promise<void> {
   await writeState({ ...(await readState()), spreadsheetId: null, spreadsheetUrl: null, spreadsheetUnconfirmed: false });
 }
 
+export async function setMobileSpreadsheetInfo(spreadsheetId: string, spreadsheetUrl: string): Promise<void> {
+  await writeState({
+    ...(await readState()),
+    mobileSpreadsheetId: spreadsheetId,
+    mobileSpreadsheetUrl: spreadsheetUrl,
+    mobileSpreadsheetUnconfirmed: false,
+  });
+}
+
+export async function clearMobileSpreadsheetInfo(): Promise<void> {
+  await writeState({ ...(await readState()), mobileSpreadsheetId: null, mobileSpreadsheetUrl: null, mobileSpreadsheetUnconfirmed: false });
+}
+
 /** 로그인(연결)이 끝났을 때 — 저장해 둔 스프레드시트는 다른 계정 것일 수 있다. */
 export async function markNewConnection(): Promise<void> {
-  await writeState({ ...(await readState()), spreadsheetUnconfirmed: true });
+  await writeState({ ...(await readState()), spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true });
   accountChanged();
 }
 
@@ -174,6 +195,9 @@ export async function clearAccount(): Promise<void> {
     spreadsheetId: current.spreadsheetId,
     spreadsheetUrl: current.spreadsheetUrl,
     spreadsheetUnconfirmed: true,
+    mobileSpreadsheetId: current.mobileSpreadsheetId ?? null,
+    mobileSpreadsheetUrl: current.mobileSpreadsheetUrl ?? null,
+    mobileSpreadsheetUnconfirmed: true,
   });
   accountChanged();
 }

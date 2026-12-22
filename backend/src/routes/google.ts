@@ -32,9 +32,14 @@ googleRouter.get('/status', async (_req, res, next) => {
       clientId: client?.clientId ?? null,
       connected: Boolean(state?.refreshToken),
       email: state?.email ?? null,
-      // 지금 계정 것으로 확인된 시트만. ID는 폰 앱에 붙여 넣는 값.
+      // 지금 계정 것으로 확인된 시트만. 사용자가 직접 고치고 화면별로 내보내기·가져오기하는 기본 시트.
       spreadsheetUrl: state && !state.spreadsheetUnconfirmed ? state.spreadsheetUrl : null,
       spreadsheetId: state && !state.spreadsheetUnconfirmed ? state.spreadsheetId : null,
+      // 자동 내보내기가 쓰는 휴대폰용 시트 — 휴대폰 앱에 붙여 넣는 ID. 지금 계정 것으로 확인된 것만.
+      mobileSpreadsheet:
+        state?.mobileSpreadsheetId && state.mobileSpreadsheetUrl && !state.mobileSpreadsheetUnconfirmed
+          ? { id: state.mobileSpreadsheetId, url: state.mobileSpreadsheetUrl }
+          : null,
       autoExport: { enabled, lastAt, lastError },
       connectStatus: connectStatus.state,
       connectError: connectStatus.state === 'error' ? connectStatus.message : null,

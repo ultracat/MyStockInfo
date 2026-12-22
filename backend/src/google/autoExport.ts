@@ -8,7 +8,9 @@ import { exportAllIfChanged } from './sheetsSync';
 import * as store from './store';
 import { AUTO_EXPORT_STATE_FILE } from './store';
 
-// PC → Google Sheets 자동 내보내기(폰이 그 시트를 읽는다). 데이터 저장 파일이 바뀌면 30초 뒤 전체 내보내기를 한 번 한다.
+// PC → Google Sheets 자동 내보내기(폰이 그 시트를 읽는다). 쓰는 곳은 휴대폰용 시트("MyStock (휴대폰용)")뿐 —
+// 사용자가 직접 고치고 화면별로 가져오는 기본 "MyStock" 시트는 읽지도 쓰지도 않는다(sheetsSync.ts).
+// 데이터 저장 파일이 바뀌면 30초 뒤 전체 내보내기를 한 번 한다.
 // - 트리거는 저장소 쓰기 한 곳(jsonStore.ts의 onJsonStoreWrite) — 라우트·동기화마다 따로 걸지 않는다.
 // - 내용이 지난 성공 때와 같으면 Sheets를 부르지 않는다(실시간 조회 write-through가 같은 값을 계속 다시 쓴다).
 // - 사용자가 모르는 사이 브라우저가 뜨면 안 된다 — runNonInteractive: 재로그인이 필요하면 lastError만 남긴다.
@@ -31,6 +33,7 @@ interface AutoExportState {
   enabled: boolean;
   /** 마지막으로 **성공한** 내보내기 내용의 해시 — 내보내기를 시작하면 지운다(중간에 실패한 시트를 "같다"고 건너뛰지 않게). */
   hash: string | null;
+  /** 그 내보내기를 쓴 휴대폰용 시트 ID. */
   spreadsheetId: string | null;
   /** 아직 반영하지 못한 쓰기가 있다. */
   dirty: boolean;
@@ -170,8 +173,8 @@ async function runOnce(isRetry: boolean): Promise<void> {
         if (dataTabs(payload).every(([, rows]) => rows.length <= 1)) return false;
         hash = contentHash(payload);
         const saved = stateStore().read();
-        const { spreadsheetId } = await store.getState();
-        if (saved.hash === hash && saved.spreadsheetId === spreadsheetId) return false;
+        const { mobileSpreadsheetId } = await store.getState();
+        if (saved.hash === hash && saved.spreadsheetId === mobileSpreadsheetId) return false;
         patchState({ hash: null });
         return true;
       })

@@ -75,42 +75,78 @@ async function buildTossReverseMap(): Promise<Map<string, string>> {
   return r;
 }
 
+/** 사용자가 직접 고치기도 하는 기본 시트(KB처럼 API가 없는 계좌의 행 등) — 화면별 내보내기·가져오기만 쓴다. */
 const SPREADSHEET_TITLE = 'MyStock';
+/** 휴대폰 앱이 읽는 시트 — 자동(전체) 내보내기만 쓰고, 매번 통째로 덮어쓴다. */
+export const MOBILE_SPREADSHEET_TITLE = 'MyStock (휴대폰용)';
 
-async function ensureTabsExist(spreadsheetId: string): Promise<void> {
-  // 기존 스프레드시트를 재사용하는데 탭이 하나라도 빠져 있으면(과거 버전이
-  // 만든 파일, 사용자가 실수로 탭을 지운 경우 등) 채워 넣는다.
-  await Promise.all(Object.values(SHEET_TAB_TITLES).map((title) => sheetsApi.ensureTab(spreadsheetId, title)));
+/** 기본 시트에는 데이터 탭 세 개만 둔다 — AccountLabels·Snapshots·Meta는 휴대폰용 시트에만 만든다. */
+const MAIN_TAB_TITLES = SHEET_DATA_TYPES.map((t) => SHEET_TAB_TITLES[t]);
+const MOBILE_TAB_TITLES = Object.values(SHEET_TAB_TITLES);
+
+interface SheetTarget {
+  title: string;
+  tabTitles: string[];
+  stored: (state: store.GoogleAccountState) => { id: string | null; url: string | null; unconfirmed: boolean };
+  save: (spreadsheetId: string, spreadsheetUrl: string) => Promise<void>;
+  clear: () => Promise<void>;
 }
 
-async function ensureSpreadsheet(): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> {
-  const state = await store.getState();
-  if (state.spreadsheetId && state.spreadsheetUrl) {
-    const exists = await sheetsApi.spreadsheetExists(state.spreadsheetId, { maybeOtherAccount: state.spreadsheetUnconfirmed });
+const MAIN_SHEET: SheetTarget = {
+  title: SPREADSHEET_TITLE,
+  tabTitles: MAIN_TAB_TITLES,
+  stored: (s) => ({ id: s.spreadsheetId, url: s.spreadsheetUrl, unconfirmed: Boolean(s.spreadsheetUnconfirmed) }),
+  save: store.setSpreadsheetInfo,
+  clear: store.clearSpreadsheetInfo,
+};
+
+const MOBILE_SHEET: SheetTarget = {
+  title: MOBILE_SPREADSHEET_TITLE,
+  tabTitles: MOBILE_TAB_TITLES,
+  stored: (s) => ({
+    id: s.mobileSpreadsheetId ?? null,
+    url: s.mobileSpreadsheetUrl ?? null,
+    unconfirmed: Boolean(s.mobileSpreadsheetUnconfirmed),
+  }),
+  save: store.setMobileSpreadsheetInfo,
+  clear: store.clearMobileSpreadsheetInfo,
+};
+
+async function ensureTabsExist(spreadsheetId: string, tabTitles: string[]): Promise<void> {
+  // 기존 스프레드시트를 재사용하는데 탭이 하나라도 빠져 있으면(과거 버전이
+  // 만든 파일, 사용자가 실수로 탭을 지운 경우 등) 채워 넣는다. 그 시트에 원래 없던 탭은 만들지 않는다.
+  await Promise.all(tabTitles.map((title) => sheetsApi.ensureTab(spreadsheetId, title)));
+}
+
+async function ensureSpreadsheet(target: SheetTarget): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> {
+  const { id, url, unconfirmed } = target.stored(await store.getState());
+  if (id && url) {
+    const exists = await sheetsApi.spreadsheetExists(id, { maybeOtherAccount: unconfirmed });
     if (exists) {
-      if (state.spreadsheetUnconfirmed) await store.setSpreadsheetInfo(state.spreadsheetId, state.spreadsheetUrl);
-      await ensureTabsExist(state.spreadsheetId);
-      return { spreadsheetId: state.spreadsheetId, spreadsheetUrl: state.spreadsheetUrl };
+      if (unconfirmed) await target.save(id, url);
+      await ensureTabsExist(id, target.tabTitles);
+      return { spreadsheetId: id, spreadsheetUrl: url };
     }
   }
 
   // 저장된 spreadsheetId가 없거나 더는 유효하지 않다 — 새로 만들기 전에 이름이
   // 정확히 일치하는 기존 파일이 Drive에 있는지 먼저 찾는다(Drive 범위가
   // 없는 옛 refresh_token이면 조용히 null이 와서 아래 createSpreadsheet로
-  // 자연스럽게 넘어간다, sheetsApi.findSpreadsheetByName 주석 참고).
-  const found = await sheetsApi.findSpreadsheetByName(SPREADSHEET_TITLE);
+  // 자연스럽게 넘어간다, sheetsApi.findSpreadsheetByName 주석 참고). 이름은 정확히 일치해야 하므로
+  // "MyStock"과 "MyStock (휴대폰용)"이 서로를 찾지 않는다.
+  const found = await sheetsApi.findSpreadsheetByName(target.title);
   if (found) {
-    await ensureTabsExist(found.spreadsheetId);
-    await store.setSpreadsheetInfo(found.spreadsheetId, found.spreadsheetUrl);
+    await ensureTabsExist(found.spreadsheetId, target.tabTitles);
+    await target.save(found.spreadsheetId, found.spreadsheetUrl);
     return found;
   }
 
-  const created = await sheetsApi.createSpreadsheet(SPREADSHEET_TITLE, Object.values(SHEET_TAB_TITLES));
-  await store.setSpreadsheetInfo(created.spreadsheetId, created.spreadsheetUrl);
+  const created = await sheetsApi.createSpreadsheet(target.title, target.tabTitles);
+  await target.save(created.spreadsheetId, created.spreadsheetUrl);
   return created;
 }
 
-// 다시 연결한 뒤 저장해 둔 스프레드시트가 이 계정 것인지 확인 — 연결마다(앱을 다시 켜면 또) 한 번. 잠금은 잡지 않는다:
+// 다시 연결한 뒤 저장해 둔 스프레드시트(기본·휴대폰용)가 이 계정 것인지 확인 — 연결마다(앱을 다시 켜면 또) 한 번. 잠금은 잡지 않는다:
 // 내보내기 도중의 재로그인에서도 불리므로 잠그면 서로 기다린다. 대신 그사이 바뀐 것이 있으면 결과를 버린다.
 let confirmation: Promise<void> | null = null;
 let accountGeneration = 0;
@@ -121,19 +157,24 @@ store.onAccountChanged(() => {
 
 export async function confirmStoredSpreadsheet(): Promise<void> {
   const state = await store.getState().catch(() => null);
-  if (!state?.refreshToken || !state.spreadsheetId || !state.spreadsheetUnconfirmed) return;
-  confirmation ??= checkSpreadsheet(state.spreadsheetId);
+  if (!state?.refreshToken) return;
+  const pending = [MAIN_SHEET, MOBILE_SHEET].filter((t) => {
+    const { id, unconfirmed } = t.stored(state);
+    return id && unconfirmed;
+  });
+  if (pending.length === 0) return;
+  confirmation ??= Promise.all(pending.map((t) => checkSpreadsheet(t, t.stored(state).id!))).then(() => {});
   return confirmation;
 }
 
-async function checkSpreadsheet(spreadsheetId: string): Promise<void> {
+async function checkSpreadsheet(target: SheetTarget, spreadsheetId: string): Promise<void> {
   const generation = accountGeneration;
   try {
     const accessible = await runNonInteractive(() => sheetsApi.canAccessSpreadsheet(spreadsheetId));
-    const state = await store.getState();
-    if (generation !== accountGeneration || state.spreadsheetId !== spreadsheetId || !state.spreadsheetUnconfirmed) return;
-    if (accessible && state.spreadsheetUrl) await store.setSpreadsheetInfo(spreadsheetId, state.spreadsheetUrl);
-    else await store.clearSpreadsheetInfo(); // 다음 내보내기가 이 계정의 시트를 찾거나 만든다
+    const { id, url, unconfirmed } = target.stored(await store.getState());
+    if (generation !== accountGeneration || id !== spreadsheetId || !unconfirmed) return;
+    if (accessible && url) await target.save(spreadsheetId, url);
+    else await target.clear(); // 다음 내보내기가 이 계정의 시트를 찾거나 만든다
   } catch {
     // 오프라인 등 — 미확인으로 두고 다음 실행에서 다시
   }
@@ -224,7 +265,7 @@ export function exportDataType(dataType: SheetDataType): Promise<{ spreadsheetUr
 }
 
 async function exportDataTypeUnlocked(dataType: SheetDataType): Promise<{ spreadsheetUrl: string; rowCount: number }> {
-  const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
+  const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet(MAIN_SHEET);
   const values = tabValues(dataType, (await buildTossAccountNumbers()).map);
   // 범위를 탭 이름만으로 주면 Sheets API가 "그 탭 전체"로 해석해 A1부터 쓴다.
   await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[dataType], values);
@@ -300,21 +341,23 @@ export interface ExportAllResult {
   exportedAt: string;
 }
 
-export function exportAll(): Promise<ExportAllResult> {
+/** 전체 내보내기 — 6개 탭을 통째로 덮어쓴다. 대상을 주지 않으면 휴대폰용 시트(없으면 찾거나 만든다).
+ *  사용자가 직접 고치는 기본 "MyStock" 시트에는 쓰지 않는다. */
+export function exportAll(target?: { spreadsheetId: string; spreadsheetUrl: string }): Promise<ExportAllResult> {
   return withSheetsLock(async () => {
-    const spreadsheet = await ensureSpreadsheet();
+    const spreadsheet = target ?? (await ensureSpreadsheet(MOBILE_SHEET));
     return writeAll(spreadsheet, await buildExportPayload());
   });
 }
 
-/** 자동 내보내기용 — 내용을 먼저 만들어 `shouldExport`가 참일 때만 Sheets를 부른다. 안 썼으면 null. */
+/** 자동 내보내기용 — 내용을 먼저 만들어 `shouldExport`가 참일 때만 휴대폰용 시트에 쓴다. 안 썼으면 null. */
 export function exportAllIfChanged(
   shouldExport: (payload: Record<SheetTab, string[][]>, info: { tossMapComplete: boolean }) => Promise<boolean>
 ): Promise<ExportAllResult | null> {
   return withSheetsLock(async () => {
     const { payload, tossMapComplete } = await buildPayload();
     if (!(await shouldExport(payload, { tossMapComplete }))) return null;
-    return writeAll(await ensureSpreadsheet(), payload);
+    return writeAll(await ensureSpreadsheet(MOBILE_SHEET), payload);
   });
 }
 
@@ -464,7 +507,7 @@ export function importDataType(dataType: SheetDataType): Promise<ImportResult> {
 }
 
 async function importDataTypeUnlocked(dataType: SheetDataType): Promise<ImportResult> {
-  const { spreadsheetId } = await ensureSpreadsheet();
+  const { spreadsheetId } = await ensureSpreadsheet(MAIN_SHEET);
   const [rawRows, tossReverseMap] = await Promise.all([
     sheetsApi.readValues(spreadsheetId, SHEET_TAB_TITLES[dataType]),
     buildTossReverseMap(),

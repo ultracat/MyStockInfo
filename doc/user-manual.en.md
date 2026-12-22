@@ -891,7 +891,7 @@ The phone app reads the data the PC app exported to Google Sheets. [Google Sheet
 5. The phone reads the sheet right away and updates the dashboard, holdings and dividends screens. The card shows "last import · PC export time" and the PC exchange rate.
 
 **What comes over** — holdings and trades of the accounts you manage yourself (CSV), dividend records, account aliases and the monthly net worth records
-(net worth over time) become the same as on the PC. API brokerages' holdings are also kept and used as **PC basis** when the phone has no key for that
+(net worth over time) and the monthly average rates for dollar dividends become the same as on the PC. API brokerages' holdings are also kept and used as **PC basis** when the phone has no key for that
 brokerage or can't query it right now ("PC basis" above). Brokerages that have a key and can be queried use the live values the phone fetched itself.
 
 **How often** — the PC rewrites the phone sheet about **30 seconds** after its data changes. The phone reads it **when the app opens or comes back**
@@ -904,9 +904,10 @@ time is shown next to it, and "(stale)" ("(오래됨)") is added after 7 days.
 **Good to know**
 
 - **Don't edit the phone sheet by hand.** The PC overwrites it whole every time its data changes. Make changes in the PC app (or edit the "MyStock" sheet and import it on the PC).
-- **Dollar dividend totals can differ slightly from the PC.** The PC converts dollar dividends at **the average rate of the month they were paid**, using the
-  Korea Eximbank key; the phone doesn't have that key and uses the **current rate**. Won dividends and the dividend records themselves are the same. The phone's
-  dividends-this-year figure says "Dollars converted at the current rate (PC uses the pay month's average)" ("달러는 현재 환율로 환산(PC는 지급월 평균 환율)").
+- **Exchange rate for dollar dividends** — the PC converts dollar dividends at **the average rate of the month they were paid**, using the Korea Eximbank key.
+  The phone doesn't have that key, so it uses the monthly averages the PC exports to the sheet along with the data, and the amounts match the PC. If the PC has no
+  Eximbank key or couldn't get a month's rate, that month alone is converted at the **current rate**, and dividends this year show "Some dollar dividends converted at
+  the current rate" ("일부 달러 배당은 현재 환율로 환산") — then they can differ slightly from the PC.
 - **Reconnect Google every 7 days** — the phone app's Google sign-in is still in **testing mode** (before Google's app verification), so only accounts registered
   as test users can connect and the permission **expires every 7 days**. When it expires, automatic reads stop and the card shows **Reconnect Google**
   ("Google 다시 연결") — tap it and allow again.

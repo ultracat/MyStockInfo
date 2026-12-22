@@ -150,11 +150,18 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
 
 `exportAll()`(휴대폰용 시트)은 기존 세 탭에 더해 `AccountLabels`(broker·accountId·label·accountNumber — 토스도 저장된 accountSeq 그대로, 표시 번호는
 accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움. **별칭이 없는 토스 계좌도 label 빈칸으로 한 줄씩** — 폰이 데이터 탭의 표시 번호를
-accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 쓴다.
+accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `FxMonthly`(month·usdKrwRate — 아래),
+`Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 이 순서로 쓴다(Meta는 맨 끝).
 Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마지막**에 시각을 채워 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.
 ⚠ 폰은 Meta의 `exportedAt`이 비어 있는 시트를 적용하면 안 된다(내보내는 중이거나 중간에 실패한 상태).
+
+**`FxMonthly` 탭(2026-12-22)** — 달러 배당이 있는 달(`listDividends()`의 USD `paidDate` 달, 대시보드 `overviewStore`가 묻는 달 목록과 같음)마다
+PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximbankMonthlyAvgUsdKrwRate`). 못 구한 달(키 없음·조회 실패·던짐)은 행을 만들지 않고 내보내기는 막지 않는다.
+폰에는 수출입은행 키가 없어 월평균이 늘 비었고, 그래서 같은 배당 기록인데 폰 "올해 배당"이 PC보다 조금 작았다(실기기) — 폰은 이 탭 값을 월평균 라우트 대신 돌려준다
+(`mobile/src/sheets/fxMonthlyRoute.ts`). 내용 비교 해시에 들어간다: 지난 달 값은 캐시로 고정이지만 **이번 달 평균은 날마다 바뀌어** 이번 달 달러 배당이 있으면
+하루 한 번쯤 자동 내보내기가 더 돈다. 테스트는 `_setMonthlyAvgRateSourceForTest`로 가짜 환율을 넣는다. 옛 휴대폰용 시트에는 다음 전체 내보내기 때 `ensureTabsExist`가 탭을 더한다.
 
 ## 자동 내보내기 (2026-12-22, `google/autoExport.ts`)
 

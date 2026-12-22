@@ -62,27 +62,30 @@ const INPUT: OverviewTileInput = {
   totalPurchaseKrw: 100_000 + 60_000 + 80 * FX,
   totalMarketKrw: 120_000 + 50_000 + 100 * FX,
   dividendFxRateFor: rateFor,
+  monthlyAvgFxRates: { '2026-06': { rate: FX } }, // PC 시트에서 받은 월평균(가짜)
 };
 
 test('summaryTiles: 데스크톱 Overview 상단 타일과 같은 식(총자산·평가손익·올해 배당)', () => {
   assert.deepEqual(summaryTiles(INPUT, 2026), [
     { label: '총자산', value: '310,000원', sub: '매입 대비 +13.97%', tone: 'flat' },
     { label: '평가손익', value: '+38,000원', sub: '수익률 +13.97% · 배당 포함 +53,099원', tone: 'good' },
-    { label: '올해 배당', value: '5,100원', sub: '투자금 대비 1.88% · 달러는 현재 환율로 환산(PC는 지급월 평균 환율)', tone: 'flat' },
+    { label: '올해 배당', value: '5,100원', sub: '투자금 대비 1.88%', tone: 'flat' },
   ]);
 });
 
 // 2026-12-22 실기기: 같은 배당 기록인데 폰 "올해 배당"이 PC "올해 받은 배당금"보다 조금 작았다. 계산 함수는 같다(yearDividendTotal) —
-// 다른 것은 달러 환율 입력이다. PC는 한국수출입은행 키로 지급월 평균 환율을 쓰지만, 폰은 그 키를 두지 않아(mobilePlatform secrets = null)
-// 월평균이 모두 null → useOverviewData의 dividendFxRateFor가 모든 달에 현재 환율을 쓴다. 그래서 폰 타일에 그 기준을 적는다.
-test('summaryTiles: PC(지급월 평균 환율)와 폰(현재 환율)의 올해 배당 차이는 달러 환율 입력 차이뿐 — 폰 타일에 기준을 적는다', () => {
-  const desktopMonthlyAvg = (month: string) => (month === '2026-06' ? 1_500 : null) ?? FX; // PC: 6월 평균 1,500원
-  const phoneCurrent = () => FX; // 폰: 월평균 없음 → 현재 환율 1,400원
-  const pc = summaryTiles({ ...INPUT, dividendFxRateFor: desktopMonthlyAvg }, 2026)[2];
-  const phone = summaryTiles({ ...INPUT, dividendFxRateFor: phoneCurrent }, 2026)[2];
+// 다른 것은 달러 환율 입력이었다. PC는 한국수출입은행 지급월 평균 환율, 폰은 그 키가 없어 현재 환율. 이제 PC가 월평균을 시트 FxMonthly로
+// 내보내고 폰의 월평균 라우트가 그 값을 돌려주므로(sheets/fxMonthlyRoute.ts) 같은 환율 함수 → 같은 금액. 월평균을 못 받은 달만 표시한다.
+test('summaryTiles: PC와 같은 월평균 환율을 받으면 올해 배당이 PC와 같고 표시가 없다, 못 받은 달이 있으면 표시', () => {
+  const monthlyAvg: Record<string, { rate: number }> = { '2026-06': { rate: 1_500 } };
+  const pcRateFor = (month: string) => monthlyAvg[month]?.rate ?? FX; // useOverviewData와 같은 식
+  const pc = summaryTiles({ ...INPUT, dividendFxRateFor: pcRateFor, monthlyAvgFxRates: monthlyAvg }, 2026)[2];
   assert.equal(pc.value, '5,250원'); // 3,000 + 1.5 × 1,500
-  assert.equal(phone.value, '5,100원'); // 3,000 + 1.5 × 1,400 — 원화 배당은 같고 달러분만 다르다
-  assert.match(phone.sub ?? '', /달러는 현재 환율로 환산\(PC는 지급월 평균 환율\)$/);
+  assert.equal(pc.sub, '투자금 대비 1.93%');
+  // 시트에 그 달이 없으면 현재 환율 → 금액이 다르고 그렇다고 적는다
+  const missing = summaryTiles({ ...INPUT, dividendFxRateFor: () => FX, monthlyAvgFxRates: {} }, 2026)[2];
+  assert.equal(missing.value, '5,100원');
+  assert.equal(missing.sub, '투자금 대비 1.88% · 일부 달러 배당은 현재 환율로 환산');
   // 그 해 달러 배당이 없으면 붙이지 않는다
   assert.equal(summaryTiles(INPUT, 2025)[2].sub, '투자금 대비 3.68%');
 });

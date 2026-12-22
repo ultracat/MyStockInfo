@@ -3,11 +3,10 @@ import { dividendMonthlyRows, yearDividendTotal, type RateFor } from '@frontend/
 import { excludeReceived, monthlySummaryRows, sortUpcoming } from '@frontend/calc/dividends';
 import { formatKrwValue, formatMoneyIn, usdFmt } from '@frontend/format';
 import type { DividendRecord, UpcomingDividend } from '@frontend/types';
-import { DIVIDENDS_EMPTY_TEXT, hasConvertedUsd, UNCONVERTED_DIVIDEND_TEXT, USD_CURRENT_RATE_TEXT } from './overview';
+import { DIVIDENDS_EMPTY_TEXT, UNCONVERTED_DIVIDEND_TEXT, USD_CURRENT_RATE_TEXT, usesCurrentRate } from './overview';
 
 // 모바일 배당 화면 계산 — 받은 배당(로컬 배당 기록, Sheets로 받기 전엔 보통 비어 있음)과 다가오는 배당(한국투자증권 키로 만든 일정).
-// 달러 배당은 데스크톱과 같은 `rateFor`(지급월 평균 환율, 없으면 오늘 환율)를 받는다 — 폰은 월평균이 늘 없어 현재 환율(USD_CURRENT_RATE_TEXT).
-// 환율이 없으면 합치지 않고 따로 알린다.
+// 달러 배당은 데스크톱과 같은 `rateFor`(지급월 평균 환율 — 폰은 PC가 시트로 보낸 값, 없으면 오늘 환율)를 받는다. 환율이 없으면 합치지 않고 따로 알린다.
 
 /** 받은 배당 기록이 비었을 때 — 대시보드 "올해 배당" 타일과 같은 문구(한 곳에서만 정의). */
 export const recordsEmptyText = DIVIDENDS_EMPTY_TEXT;
@@ -37,14 +36,19 @@ export function monthTotals(records: DividendRecord[], year: number, rateFor: Ra
 }
 
 /**
- * 그 해 합계 — 대시보드 "올해 배당"과 같은 식(`yearDividendTotal`). 환산한 달러가 있으면 환율 기준(`USD_CURRENT_RATE_TEXT`),
- * 환율이 없어 빠진 달러가 있으면 대시보드와 같은 안내.
+ * 그 해 합계 — 대시보드 "올해 배당"과 같은 식(`yearDividendTotal`). 월평균 없이 현재 환율로 바꾼 달러가 있으면 `USD_CURRENT_RATE_TEXT`
+ * (`hasMonthlyAvg` — 그 달 월평균을 받았는지), 환율이 없어 빠진 달러가 있으면 대시보드와 같은 안내.
  */
-export function yearTotal(records: DividendRecord[], year: number, rateFor: RateFor): { text: string; note: string | null } {
+export function yearTotal(
+  records: DividendRecord[],
+  year: number,
+  rateFor: RateFor,
+  hasMonthlyAvg: (month: string) => boolean,
+): { text: string; note: string | null } {
   const rows = dividendMonthlyRows(records, year);
   const total = yearDividendTotal(rows, rateFor);
   const notes = [
-    ...(hasConvertedUsd(rows, rateFor) ? [USD_CURRENT_RATE_TEXT] : []),
+    ...(usesCurrentRate(rows, rateFor, hasMonthlyAvg) ? [USD_CURRENT_RATE_TEXT] : []),
     ...(total.hasUnconvertedUsd ? [UNCONVERTED_DIVIDEND_TEXT] : []),
   ];
   return { text: formatKrwValue(total.totalKrw), note: notes.length > 0 ? notes.join(' · ') : null };

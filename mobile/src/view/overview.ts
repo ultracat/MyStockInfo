@@ -26,6 +26,8 @@ export interface OverviewTileInput {
   totalPurchaseKrw: number;
   totalMarketKrw: number;
   dividendFxRateFor: RateFor;
+  /** 받은 월평균 환율(`useOverviewData`) — 폰은 PC가 시트 FxMonthly로 내보낸 값. 없는 달은 현재 환율로 바뀐 것. */
+  monthlyAvgFxRates: Record<string, { rate: number } | null>;
 }
 
 export interface SummaryTile {
@@ -45,26 +47,31 @@ export const DIVIDENDS_EMPTY_TEXT = '배당 기록이 없습니다. 설정 → G
 export const NET_WORTH_EMPTY_TEXT = '순자산 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 월별 기록을 받아 옵니다.';
 
 /**
- * 달러 배당의 환율 기준 — PC는 한국수출입은행 키로 **지급월 평균 환율**을 쓰지만, 폰은 그 키를 두지 않아(`mobilePlatform` secrets = null)
- * 월평균 조회가 늘 비고 `dividendFxRateFor`가 모든 달에 **현재 환율**(실시간 또는 PC 기준 환율)을 쓴다. 계산 함수(`yearDividendTotal`)는
- * 데스크톱과 같으므로, 같은 기록이어도 달러분만 PC "올해 받은 배당금"과 조금 다를 수 있다(2026-12-22 실기기) — 그 기준을 숫자 옆에 적는다.
+ * 달러 배당의 환율 기준 — PC는 한국수출입은행 **지급월 평균 환율**로 바꾼다. 폰에는 그 키가 없어(`mobilePlatform` secrets = null) PC가 시트
+ * FxMonthly 탭으로 내보낸 월평균을 월평균 라우트가 대신 돌려준다(`sheets/fxMonthlyRoute.ts`) — 그러면 계산 함수(`yearDividendTotal`)와 환율이
+ * 같아 PC와 같은 금액이다. 그 달 값을 못 받았으면(옛 PC·PC에 키 없음·시트 연결 없음) `dividendFxRateFor`가 현재 환율을 써서 PC와 다를 수 있다 —
+ * 그때만 이 문구를 붙인다(2026-12-22 실기기에서 폰이 조금 작게 나온 원인).
  */
-export const USD_CURRENT_RATE_TEXT = '달러는 현재 환율로 환산(PC는 지급월 평균 환율)';
-
-/** 그 해 원화로 환산해 더한 달러 배당이 있는지 — 있을 때만 `USD_CURRENT_RATE_TEXT`를 붙인다(환율이 없어 빠진 달은 따로 알린다). */
-export function hasConvertedUsd(rows: Array<{ month: string; totalUsd: number }>, rateFor: RateFor): boolean {
-  return rows.some((r) => r.totalUsd > 0 && !!rateFor(r.month));
-}
+export const USD_CURRENT_RATE_TEXT = '일부 달러 배당은 현재 환율로 환산';
 
 /** 환율이 없어 합계에서 빠진 달러 배당이 있을 때 — 데스크톱 Overview.tsx "총 손익금액(배당 포함)" 타일 문구 그대로. */
 export const UNCONVERTED_DIVIDEND_TEXT = '일부 배당은 환율이 없어 빠짐';
+
+/** 그 해 달러 배당 중 월평균 없이 현재 환율로 바꿔 더한 달이 있는지(환율이 아예 없어 빠진 달은 `UNCONVERTED_DIVIDEND_TEXT`가 따로 알린다). */
+export function usesCurrentRate(
+  rows: Array<{ month: string; totalUsd: number }>,
+  rateFor: RateFor,
+  hasMonthlyAvg: (month: string) => boolean,
+): boolean {
+  return rows.some((r) => r.totalUsd > 0 && !!rateFor(r.month) && !hasMonthlyAvg(r.month));
+}
 
 /**
  * 상단 타일 — 모든 % 는 데스크톱처럼 **총 매입금액 대비**. 평가손익의 "배당 포함"은 데스크톱 "총 손익금액(배당 포함)"과 같은
  * `heldDividendTotal`(지금 보유 중인 계좌·종목의 누적 배당), 올해 배당은 `year`년 지급분(달러는 지급월 평균 환율).
  * 색은 데스크톱 그대로 손익 0 이상이면 good. 배당 기록이 없으면 "배당 포함"을 빼고 올해 배당은 "-" + `DIVIDENDS_EMPTY_TEXT`.
  * 환율이 없어 빠진 달러 배당이 있으면 그 타일에 `UNCONVERTED_DIVIDEND_TEXT`를 붙인다(조용히 줄어든 합계를 보이지 않게).
- * 올해 배당에 환산한 달러가 있으면 `USD_CURRENT_RATE_TEXT`(폰은 현재 환율 — PC와 다를 수 있는 이유)를 붙인다.
+ * 올해 배당에 월평균 없이 현재 환율로 바꾼 달러가 있으면 `USD_CURRENT_RATE_TEXT`(PC와 다를 수 있는 이유)를 붙인다.
  */
 export function summaryTiles(state: OverviewTileInput, year: number): SummaryTile[] {
   const { totalPurchaseKrw, totalMarketKrw, dividendFxRateFor } = state;
@@ -102,7 +109,7 @@ export function summaryTiles(state: OverviewTileInput, year: number): SummaryTil
       sub: withUnconverted(
         [
           `투자금 대비 ${formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false)}`,
-          ...(hasConvertedUsd(yearRows, dividendFxRateFor) ? [USD_CURRENT_RATE_TEXT] : []),
+          ...(usesCurrentRate(yearRows, dividendFxRateFor, (m) => !!state.monthlyAvgFxRates[m]?.rate) ? [USD_CURRENT_RATE_TEXT] : []),
         ],
         yearDividends.hasUnconvertedUsd,
       ),

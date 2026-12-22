@@ -7,7 +7,15 @@ import { upsertAccountLabel } from '../src/db/accountLabels';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
 import { setUsdKrwRate } from '../src/db/settings';
 import * as googleStore from '../src/google/store';
-import { buildExportPayload, exportAll, exportDataType, importDataType, MOBILE_SPREADSHEET_TITLE } from '../src/google/sheetsSync';
+import { addDividend } from '../src/db/dividends';
+import {
+  _setMonthlyAvgRateSourceForTest,
+  buildExportPayload,
+  exportAll,
+  exportDataType,
+  importDataType,
+  MOBILE_SPREADSHEET_TITLE,
+} from '../src/google/sheetsSync';
 import { APP_VERSION } from '../src/generated/appInfo';
 
 /** 사용자가 직접 고치는 기본 "MyStock" 시트 — 데이터 탭 세 개만 있다. */
@@ -15,7 +23,7 @@ const SHEET_ID = 'fake-sheet-id';
 const MAIN_TABS = ['Holdings', 'Trades', 'Dividends'];
 /** 휴대폰용 시트 — 자동(전체) 내보내기만 쓴다. */
 const PHONE_ID = 'fake-phone-sheet-id';
-const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'Meta'];
+const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Meta'];
 
 const realFetch = globalThis.fetch;
 let writes: { sheet: string; tab: string; values: string[][] }[] = [];
@@ -89,6 +97,7 @@ beforeEach(async () => {
 afterEach(() => {
   globalThis.fetch = realFetch;
   mock.restoreAll();
+  _setMonthlyAvgRateSourceForTest(null);
 });
 
 test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
@@ -160,6 +169,44 @@ test('buildExportPayload — 두 번 만들어도 같고 exportedAt이 없으며
   assert.deepEqual(await buildExportPayload(), first);
   assert.deepEqual(first.meta.map((r) => r[0]), ['key', 'schemaVersion', 'usdKrwRate', 'appVersion']);
   assert.equal(writes.length, 0);
+});
+
+function usdDividend(paidDate: string, amount: number) {
+  addDividend({ broker: 'kis', accountId: '123-45-678901', symbol: 'FAKE', name: 'Fake Corp', currency: 'USD', amount, paidDate, memo: null, tax: null });
+}
+
+test('FxMonthly — 달러 배당이 있는 달마다 PC가 배당 환산에 쓰는 월평균 환율(달 순서), 원화 배당 달·환율 없는 달은 빼고 Meta 앞에 쓴다', async () => {
+  usdDividend('2026-03-10', 1.5);
+  usdDividend('2026-01-15', 2);
+  usdDividend('2026-03-20', 1);
+  usdDividend('2025-12-05', 3); // 환율 없음 — 행을 만들지 않는다(폰은 현재 환율)
+  addDividend({ broker: 'kis', accountId: '123-45-678901', symbol: '000001', name: '가짜전자', currency: 'KRW', amount: 500, paidDate: '2026-02-01', memo: null, tax: null });
+  const asked: string[] = [];
+  _setMonthlyAvgRateSourceForTest(async (month) => {
+    asked.push(month);
+    return month === '2025-12' ? null : { rate: month === '2026-01' ? 1450.25 : 1400.5, sampleCount: 20 };
+  });
+  const { fxMonthly } = await buildExportPayload();
+  assert.deepEqual(fxMonthly, [
+    ['month', 'usdKrwRate'],
+    ['2026-01', '1450.25'],
+    ['2026-03', '1400.5'],
+  ]);
+  assert.deepEqual(asked.sort(), ['2025-12', '2026-01', '2026-03']);
+
+  await exportAll();
+  const tabs = writes.map((w) => w.tab);
+  assert.deepEqual(tabs.slice(-2), ['FxMonthly', 'Meta']);
+  assert.deepEqual(writes.find((w) => w.tab === 'FxMonthly')?.values, fxMonthly);
+});
+
+test('FxMonthly — 환율 조회가 던져도 내보내기는 막지 않고 그 달만 뺀다, 달러 배당이 없으면 헤더만', async () => {
+  assert.deepEqual((await buildExportPayload()).fxMonthly, [['month', 'usdKrwRate']]);
+  usdDividend('2026-01-15', 2);
+  _setMonthlyAvgRateSourceForTest(async () => {
+    throw new Error('fake network');
+  });
+  assert.deepEqual((await buildExportPayload()).fxMonthly, [['month', 'usdKrwRate']]);
 });
 
 test('환율을 알 수 없으면 usdKrwRate는 빈칸', async () => {

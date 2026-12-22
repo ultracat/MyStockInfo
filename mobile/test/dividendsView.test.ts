@@ -111,10 +111,12 @@ test('yearTotal — 원화 환산 합계, 환율이 없어 빠진 달러가 있�
     dividend({ id: 'a', paidDate: '2026-04-15', amount: 3_000 }),
     dividend({ id: 'b', paidDate: '2026-05-20', amount: 2, currency: 'USD' }),
   ];
-  assert.deepEqual(yearTotal(records, 2026, () => 1_000), { text: '5,000원', note: USD_CURRENT_RATE_TEXT });
-  assert.deepEqual(yearTotal([records[0]], 2026, () => 1_000), { text: '3,000원', note: null }); // 달러가 없으면 기준 안내 없음
+  // 5월 월평균을 PC 시트에서 받았으면 표시 없음, 못 받았으면(현재 환율) 표시
+  assert.deepEqual(yearTotal(records, 2026, () => 1_000, (m) => m === '2026-05'), { text: '5,000원', note: null });
+  assert.deepEqual(yearTotal(records, 2026, () => 1_000, () => false), { text: '5,000원', note: USD_CURRENT_RATE_TEXT });
+  assert.deepEqual(yearTotal([records[0]], 2026, () => 1_000, () => false), { text: '3,000원', note: null }); // 달러가 없으면 기준 안내 없음
   assert.deepEqual(
-    yearTotal(records, 2026, (m) => (m === '2026-04' ? 1_000 : null)),
+    yearTotal(records, 2026, (m) => (m === '2026-04' ? 1_000 : null), () => false),
     { text: '3,000원', note: UNCONVERTED_DIVIDEND_TEXT },
   );
 });

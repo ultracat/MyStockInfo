@@ -23,7 +23,7 @@ import {
 const SHEET_ID = 'fake-sheet-id';
 /** 휴대폰용 시트 — 자동 내보내기가 쓰는 곳. */
 const PHONE_ID = 'fake-phone-sheet-id';
-const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'Meta'];
+const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Meta'];
 
 const realFetch = globalThis.fetch;
 /** 가짜 Google이 받은 요청 순서 — 'put:<탭>', 'clear:<탭>', 'read:<탭>', 'token', 'other' */

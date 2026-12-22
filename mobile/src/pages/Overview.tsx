@@ -46,12 +46,12 @@ export function Overview({ goTo }: { goTo: (tab: MobileTab) => void }) {
 
 function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
   const data = useOverviewData();
-  const { holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, toKrw } = data;
+  const { holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, toKrw } = data;
   const year = currentYear();
 
   const tiles = useMemo(
-    () => summaryTiles({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor }, year),
-    [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, year],
+    () => summaryTiles({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates }, year),
+    [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, year],
   );
   const slices = useMemo(() => brokerSlices(holdings, toKrw), [holdings, toKrw]);
   const fxNotice = unconvertedNotice(unconvertedUsdCount(holdings, toKrw));

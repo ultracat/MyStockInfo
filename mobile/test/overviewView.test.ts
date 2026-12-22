@@ -143,3 +143,11 @@ test('unconvertedUsdCount·unconvertedNotice: 환산 못 한 달러 종목 수�
     '환율 미적용 — 환율을 가져오지 못해 달러 종목 2개(환산 못 함)를 합계에서 뺐습니다.',
   );
 });
+
+test('brokerSlices: 증권사가 준 평가금액(marketValue)이 있으면 그것으로 — 가운데 총자산과 같은 출처(2026-12-22 실기기 불일치)', () => {
+  const slices = brokerSlices([holding({ quantity: 10, lastPrice: 1_000, marketValue: 10_050 })], toKrw);
+  assert.deepEqual(
+    slices.map((s) => s.value),
+    [10_050],
+  );
+});

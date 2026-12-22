@@ -34,6 +34,14 @@ export interface FlatHolding {
   /** 오늘 기준 이 보유종목의 총 매입금액(원화 환산 전, currency 기준) — 월별
    * 투자금 차트가 "오늘 실제 매입원가 ÷ 오늘 수량"으로 평단가를 구할 때 쓴다. */
   purchaseAmount: number;
+  /** 증권사가 준 평가금액(currency 기준). 합계(총 평가금액)는 이것으로 내므로 비중 조각도 이것을 먼저 쓴다 — 수량 × 현재가로
+   *  다시 계산하면 증권사 평가와 조금 달라 "100%" 조각 금액이 가운데 합계와 어긋났다(2026-12-22). 없으면(예전 데이터) 수량 × 현재가. */
+  marketValue?: number;
+}
+
+/** 보유 한 줄의 평가금액(원화 환산 전) — `marketValue`가 있으면 그것, 없으면 수량 × 현재가. */
+export function holdingValue(h: Pick<FlatHolding, 'quantity' | 'lastPrice' | 'marketValue'>): number {
+  return h.marketValue ?? h.quantity * h.lastPrice;
 }
 
 /** 종목별 금액 → 상위 5 + "기타 N종목"(회색) 도넛 조각. 0 이하는 뺀다. */
@@ -59,9 +67,7 @@ export function topNSlices(bySymbol: Map<string, { name: string; valueKrw: numbe
   return slices;
 }
 
-// marketValue를 직접 안 갖고 있어(FlatHolding엔 quantity/lastPrice만 남김) — quantity*lastPrice로 재계산한다
-// (평가금액과 사실상 같음, 배당락 등 미세한 차이는 이 요약 화면 목적엔 무시 가능).
-const holdingValueKrw = (h: FlatHolding, toKrw: ToKrw) => toKrw(h.quantity * h.lastPrice, h.currency);
+const holdingValueKrw = (h: FlatHolding, toKrw: ToKrw) => toKrw(holdingValue(h), h.currency);
 
 /** 전체 계좌 보유종목 비중(도넛). */
 export function holdingSlices(holdings: FlatHolding[], toKrw: ToKrw): DonutSlice[] {

@@ -2,6 +2,7 @@ import { SHEET_TAB_TITLES, type SheetTab } from '@mystock/backend/core';
 
 // PC가 내보낸 Google 시트 읽기 — `spreadsheets.values:batchGet` 한 번(네이티브 HTTP, Authorization Bearer). 폰은 쓰지 않는다(readonly 범위).
 // 401이면 토큰을 버리고 비대화형으로 한 번 다시 받아 재시도 — 그래도 401이거나 권한 창이 필요하면 호출부가 "Google 다시 연결"을 보인다.
+// 날짜 칸은 FORMATTED_STRING(사람이 시트에서 날짜를 고치면 Sheets가 날짜 값으로 바꾼다 — 기본값이면 일련번호가 와서 행 검증에 걸린다).
 // 탭이 하나라도 없으면 batchGet 전체가 400이라, 그때만 탭 목록(메타데이터)을 받아 있는 탭만 다시 읽는다.
 // 토큰·응답 내용은 로그·오류 문구에 넣지 않는다. 노트: mobile/notes/모바일-골격.md "Sheets 가져오기"
 
@@ -59,7 +60,7 @@ function cellText(v: unknown): string {
 
 export function batchGetUrl(id: string, tabs: SheetTab[]): string {
   const ranges = tabs.map((t) => `ranges=${encodeURIComponent(SHEET_TAB_TITLES[t])}`).join('&');
-  return `${SHEETS_API_BASE}/${encodeURIComponent(id)}/values:batchGet?${ranges}&valueRenderOption=UNFORMATTED_VALUE`;
+  return `${SHEETS_API_BASE}/${encodeURIComponent(id)}/values:batchGet?${ranges}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;
 }
 
 export async function readSheet(id: string, deps: ReadSheetDeps, opts: { interactive: boolean }): Promise<SheetSnapshot> {

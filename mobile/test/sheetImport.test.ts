@@ -12,12 +12,13 @@ import {
   listHoldings,
   listSnapshots,
   listTrades,
+  replaceAllAccountLabels,
   replaceAllHoldings,
   replaceAllDividends,
   setPlatform,
   type SheetTab,
 } from '@mystock/backend/core';
-import { applySheetSnapshot, readSheetFallback } from '../src/sheets/sheetImport';
+import { applySheetSnapshot, normalizeSheetDate, readSheetFallback } from '../src/sheets/sheetImport';
 import type { SheetSnapshot } from '../src/sheets/sheetsClient';
 
 // 시트 → 폰 저장소 반영. 계좌·금액·종목은 가짜 값.
@@ -180,4 +181,24 @@ test('환율 빈칸이면 null', () => {
   const r = applySheetSnapshot(fullSheet({ meta: meta({ usdKrwRate: '' }) }));
   assert.ok(r.ok);
   assert.equal(r.usdKrwRate, null);
+});
+
+test('별칭 탭을 건너뛰면 지난번 별칭으로 토스 번호를 되돌린다', () => {
+  replaceAllAccountLabels([{ broker: 'toss', accountId: '7', accountNumber: '111-22-333333' }]);
+  const r = applySheetSnapshot(fullSheet({ accountLabels: [['broker']] }));
+  assert.ok(r.ok);
+  assert.deepEqual(r.skipped, [{ tab: 'accountLabels', reason: 'header' }]);
+  assert.equal(listDividends()[0].accountId, '7');
+});
+
+test('사람이 고친 날짜 칸(로캘 형식)도 받는다', () => {
+  assert.equal(normalizeSheetDate('2026-01-05'), '2026-01-05');
+  assert.equal(normalizeSheetDate('2026. 1. 5'), '2026-01-05');
+  assert.equal(normalizeSheetDate('2026/1/5'), '2026-01-05');
+  assert.equal(normalizeSheetDate('1/5/2026'), '1/5/2026');
+  const divs = tab(DIVIDENDS_SHEET_HEADER, [{ broker: 'kb', symbol: '000001', currency: 'KRW', amount: '10', paidDate: '2026. 1. 5' }]);
+  const r = applySheetSnapshot(fullSheet({ dividends: divs }));
+  assert.ok(r.ok);
+  assert.deepEqual(r.skipped, []);
+  assert.equal(listDividends()[0].paidDate, '2026-01-05');
 });

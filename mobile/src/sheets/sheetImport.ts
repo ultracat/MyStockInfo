@@ -12,6 +12,7 @@ import {
   cellsToRecords,
   dividendsRowToInput,
   holdingsRowToInput,
+  listAccountLabels,
   listDividends,
   listHoldings,
   missingColumns,
@@ -76,6 +77,16 @@ export type ApplyResult =
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 날짜 칸 — PC는 'YYYY-MM-DD' 문자열로 쓰지만, 사람이 시트에서 고친 칸은 Sheets가 날짜 값으로 바꾸고 읽을 때 시트 로캘 형식
+ * (FORMATTED_STRING, 한국 로캘 '2026. 1. 5', 그 밖 '2026/1/5')으로 온다. 연·월·일 순서인 것만 'YYYY-MM-DD'로 맞추고 나머지는 그대로(검증에서 걸린다).
+ */
+export function normalizeSheetDate(v: string): string {
+  const t = v.trim();
+  const m = /^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?$/.exec(t);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : t;
+}
 
 export function isApiBroker(broker: string): boolean {
   return KNOWN_BROKERS.some((b) => b.id === broker && b.hasApiIntegration);
@@ -146,7 +157,8 @@ export function applySheetSnapshot(snap: SheetSnapshot): ApplyResult {
     );
   }
   const tossReverse = new Map<string, string>();
-  for (const l of labels ?? []) if (l.broker === 'toss' && l.accountNumber) tossReverse.set(l.accountNumber, l.accountId);
+  // 별칭 탭을 건너뛴 회차는 지난번에 받은 별칭으로(PC는 별칭 없는 토스 계좌도 행을 쓴다 — 역맵의 유일한 출처).
+  for (const l of labels ?? listAccountLabels()) if (l.broker === 'toss' && l.accountNumber) tossReverse.set(l.accountNumber, l.accountId);
 
   // ---- 매매(이름 출처로도 쓴다 — API 증권사 행까지)
   const tradeRecs = tabRecords(snap, 'trades', TRADES_SHEET_HEADER, skipped);
@@ -160,7 +172,7 @@ export function applySheetSnapshot(snap: SheetSnapshot): ApplyResult {
   let trades: ImportTradeInput[] | null = null;
   if (tradeRecs) {
     const items = tradeRecs
-      .map((r, i) => ({ row: i + 1, input: tradesRowToInput(r, tossReverse) }))
+      .map((r, i) => ({ row: i + 1, input: tradesRowToInput({ ...r, executedAt: normalizeSheetDate(r.executedAt) }, tossReverse) }))
       .filter((x) => !isApiBroker(String(x.input.broker)))
       .map((x) => ({ row: x.row, result: parseTradeImportRow(x.input) }));
     trades = validateAll('trades', items, skipped)?.map((t) => ({ ...t, name: t.name ?? nameOf(t.symbol) })) ?? null;
@@ -179,7 +191,7 @@ export function applySheetSnapshot(snap: SheetSnapshot): ApplyResult {
   let dividends: NewDividendInput[] | null = null;
   const dividendRecs = tabRecords(snap, 'dividends', DIVIDENDS_SHEET_HEADER, skipped);
   if (dividendRecs) {
-    const items = dividendRecs.map((r, i) => ({ row: i + 1, result: parseDividendImportRow(dividendsRowToInput(r, tossReverse)) }));
+    const items = dividendRecs.map((r, i) => ({ row: i + 1, result: parseDividendImportRow(dividendsRowToInput({ ...r, paidDate: normalizeSheetDate(r.paidDate) }, tossReverse)) }));
     dividends = validateAll('dividends', items, skipped)?.map((d) => ({ ...d, name: nameOf(d.symbol) })) ?? null;
   }
 
@@ -189,7 +201,7 @@ export function applySheetSnapshot(snap: SheetSnapshot): ApplyResult {
   if (snapshotRecs) {
     const items = snapshotRecs.map((r, i) => {
       const rec = {
-        date: r.date.trim(),
+        date: normalizeSheetDate(r.date),
         totalMarketValueKrw: Number(r.totalMarketValueKrw.trim()),
         totalPurchaseAmountKrw: Number(r.totalPurchaseAmountKrw.trim()),
         totalProfitLossKrw: Number(r.totalProfitLossKrw.trim()),

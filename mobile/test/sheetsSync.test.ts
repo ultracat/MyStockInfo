@@ -4,7 +4,7 @@ import { createMemoryPlatform, setPlatform } from '@mystock/backend/core';
 import { GoogleAuthRequiredError } from '../src/platform/googleAuth';
 import type { ApplyResult } from '../src/sheets/sheetImport';
 import { SheetsReadError, type SheetSnapshot } from '../src/sheets/sheetsClient';
-import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
+import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, STORE_WRITE_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
 
 // 가져오기 시점·상태 — 읽기·반영은 가짜. ID는 가짜 값.
 
@@ -108,4 +108,39 @@ test('읽는 사이 해제하면 결과를 반영하지 않는다', async () => 
   release();
   await p;
   assert.equal(calls.applied, 0);
+});
+
+test('조용한 읽기 중에 사용자가 누르면 끝난 뒤 대화형으로 한 번 더 — 같은 종류면 합친다', async () => {
+  const pending: Array<() => void> = [];
+  const reads: boolean[] = [];
+  const { sync } = setup({
+    read: (_id, o) => {
+      reads.push(o.interactive);
+      return new Promise<SheetSnapshot>((r) => pending.push(() => r({ tabs: {} })));
+    },
+  });
+  sync.setSpreadsheet(ID);
+  const quiet = sync.syncAuto();
+  const quiet2 = sync.syncNow({ interactive: false });
+  const loud = sync.syncNow({ interactive: true });
+  assert.deepEqual(reads, [false]);
+  pending.shift()!();
+  await quiet;
+  await quiet2;
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(reads, [false, true]);
+  pending.shift()!();
+  await loud;
+  assert.equal(sync.getState().busy, false);
+});
+
+test('반영 중 저장소 쓰기가 실패하면 저장소 오류 문구', async () => {
+  const { sync } = setup({
+    apply: () => {
+      throw new Error('disk');
+    },
+  });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: false });
+  assert.equal(sync.getState().error, STORE_WRITE_MESSAGE);
 });

@@ -15,6 +15,7 @@ export const INVALID_ID_MESSAGE = 'Google 시트 주소나 ID를 알아볼 수 �
 const REQUIRED_MESSAGE = 'Google 권한이 필요합니다. [Google 다시 연결]을 눌러 주세요.';
 const CANCELED_MESSAGE = 'Google 권한 요청을 취소했습니다.';
 const UNKNOWN_MESSAGE = '시트를 읽지 못했습니다.';
+export const STORE_WRITE_MESSAGE = '기기 저장소에 쓰지 못했습니다. 앱을 다시 켜 보세요.';
 
 export interface SheetsPersisted {
   spreadsheetId: string | null;
@@ -73,7 +74,7 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
   let runtime = { busy: false, error: null as string | null, needsReconnect: false };
   let snapshot: SheetsSyncState | null = null;
   let lastAttempt = Number.NEGATIVE_INFINITY;
-  let inflight: Promise<void> | null = null;
+  let inflight: { promise: Promise<void>; id: string; interactive: boolean } | null = null;
 
   function persisted(): SheetsPersisted {
     return { ...EMPTY, ...file().read() };
@@ -90,16 +91,26 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
   }
 
   function run(interactive: boolean): Promise<void> {
-    if (inflight) return inflight;
     const id = persisted().spreadsheetId;
+    if (inflight) {
+      // 진행 중인 것으로 충분하면 합친다. 조용한 읽기 중에 사용자가 눌렀거나(권한 창이 필요할 수 있다) ID가 바뀌었으면 끝난 뒤 다시.
+      if (inflight.id === id && (inflight.interactive || !interactive)) return inflight.promise;
+      return inflight.promise.then(() => run(interactive));
+    }
     if (!id) return Promise.resolve();
     lastAttempt = now();
     setRuntime({ busy: true });
-    inflight = (async () => {
+    const promise = (async () => {
       try {
         const snap = await deps.read(id, { interactive });
         if (persisted().spreadsheetId !== id) return; // 읽는 사이 해제·변경 — 버린다
-        const result = deps.apply(snap);
+        let result: ApplyResult;
+        try {
+          result = deps.apply(snap);
+        } catch {
+          setRuntime({ error: STORE_WRITE_MESSAGE, needsReconnect: false });
+          return;
+        }
         if (!result.ok) {
           setRuntime({ error: META_INVALID_MESSAGE, needsReconnect: false });
           return;
@@ -121,7 +132,8 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
         setRuntime({ busy: false });
       }
     })();
-    return inflight;
+    inflight = { promise, id, interactive };
+    return promise;
   }
 
   return {

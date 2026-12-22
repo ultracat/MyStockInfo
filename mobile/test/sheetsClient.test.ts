@@ -19,7 +19,7 @@ test('batchGetUrl: 탭 6개를 ranges로, 서식 없는 값', () => {
   const url = batchGetUrl(ID, READ_TABS);
   assert.equal(
     url,
-    `https://sheets.googleapis.com/v4/spreadsheets/${ID}/values:batchGet?ranges=Holdings&ranges=Trades&ranges=Dividends&ranges=AccountLabels&ranges=Snapshots&ranges=Meta&valueRenderOption=UNFORMATTED_VALUE`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${ID}/values:batchGet?ranges=Holdings&ranges=Trades&ranges=Dividends&ranges=AccountLabels&ranges=Snapshots&ranges=Meta&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`,
   );
 });
 
@@ -100,4 +100,12 @@ test('readSheet: 탭이 빠져 400이면 탭 목록을 받아 있는 탭만 다�
   assert.match(f.requests[1].url, /\?fields=sheets\.properties\.title$/);
   assert.match(f.requests[2].url, /ranges=Holdings&ranges=Dividends&/);
   assert.deepEqual(snap.tabs, { holdings: [['broker']], dividends: [] });
+});
+
+test('readSheet: 날짜 칸은 문자열 그대로(FORMATTED_STRING)', async () => {
+  const body = { valueRanges: READ_TABS.map((t) => ({ values: t === 'dividends' ? [['paidDate'], ['2026-01-05']] : [] })) };
+  const f = fakes([{ status: 200, body }]);
+  const snap = await readSheet(ID, f.deps, { interactive: false });
+  assert.match(f.requests[0].url, /dateTimeRenderOption=FORMATTED_STRING/);
+  assert.deepEqual(snap.tabs.dividends, [['paidDate'], ['2026-01-05']]);
 });

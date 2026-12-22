@@ -1,0 +1,101 @@
+# 모바일 앱(mobile/) 출시용 빌드 — Play 스토어에 올릴 AAB와 같은 키로 서명한 APK(설치 확인용)를 실행 결과물로 남긴다(2026-12-22).
+# - 태그 `mobile-v<버전>`(예: mobile-v0.1.0)을 올리면 돈다. 태그 버전 = mobile/package.json `version` = build.gradle `versionName`이어야 한다.
+#   Play는 `versionCode`(정수)가 올라가야 받으므로 출시마다 build.gradle에서 함께 올린다. 데스크톱 `v*` 태그·release.yml과는 따로다.
+# - 배포 서명 키는 저장소에 두지 않는다. GitHub 비밀값 4개(MYSTOCK_RELEASE_KEYSTORE_BASE64 = keystore 파일의 base64, …_STORE_PASSWORD,
+#   …_KEY_ALIAS, …_KEY_PASSWORD)를 이 빌드 단계에만 환경변수로 넘기고, 키 파일은 러너 임시 폴더에 풀었다가 끝나면 지운다.
+# - 비밀값이 없을 때: 태그 빌드는 실패한다(서명 안 된 출시본을 만들지 않게). 손으로 실행(workflow_dispatch)하면 저장소의 디버그 키로
+#   서명해 `-debugsigned` 결과물을 남긴다 — release 빌드(R8 축소)가 실기기에서 도는지 보는 용도뿐, 스토어에 올릴 수 없다.
+# - Play 업로드는 자동으로 하지 않는다(첫 업로드는 Play 콘솔에서 손으로 해야 하고, 출시 판단은 사람이 한다). 노트: mobile/notes/모바일-골격.md
+# - 외부 액션은 다른 워크플로와 같이 커밋 해시로 고정.
+name: Mobile Release
+
+on:
+  push:
+    tags: ['mobile-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundle-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 버전 확인(태그 = package.json = versionName)
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          pkg=$(node -p "require('./mobile/package.json').version")
+          gradle=$(sed -nE 's/^ *versionName "([^"]+)".*/\1/p' mobile/android/app/build.gradle)
+          echo "package.json=$pkg versionName=$gradle"
+          [ "$pkg" = "$gradle" ] || { echo "::error::mobile/package.json version($pkg)과 build.gradle versionName($gradle)이 다릅니다"; exit 1; }
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "mobile-v$pkg" ]; then
+            echo "::error::태그 $REF_NAME 가 버전 mobile-v$pkg 와 다릅니다"; exit 1
+          fi
+          echo "MOBILE_VERSION=$pkg" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: 모바일 웹 번들
+        run: npm run build --workspace @mystock/mobile
+
+      - name: Capacitor sync(웹 파일·플러그인 → android/)
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: 출시용 빌드(AAB + APK)
+        working-directory: mobile/android
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          KEYSTORE_B64: ${{ secrets.MYSTOCK_RELEASE_KEYSTORE_BASE64 }}
+          MYSTOCK_RELEASE_STORE_PASSWORD: ${{ secrets.MYSTOCK_RELEASE_STORE_PASSWORD }}
+          MYSTOCK_RELEASE_KEY_ALIAS: ${{ secrets.MYSTOCK_RELEASE_KEY_ALIAS }}
+          MYSTOCK_RELEASE_KEY_PASSWORD: ${{ secrets.MYSTOCK_RELEASE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          suffix=""
+          if [ -n "$KEYSTORE_B64" ]; then
+            ks="$RUNNER_TEMP/release.keystore"
+            trap 'rm -f "$ks"' EXIT
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+            export MYSTOCK_RELEASE_KEYSTORE="$ks"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            echo "::error::배포 서명 키 비밀값(MYSTOCK_RELEASE_KEYSTORE_BASE64 등)이 없습니다 — 태그 빌드는 서명 없이 만들지 않습니다"; exit 1
+          else
+            echo "::warning::배포 서명 키가 없어 디버그 키로 서명합니다(실기기 확인용, 스토어에 올릴 수 없음)"
+            export MYSTOCK_RELEASE_DEBUG_SIGN=1
+            suffix="-debugsigned"
+          fi
+          ./gradlew bundleRelease assembleRelease --no-daemon --stacktrace
+          mkdir -p "$RUNNER_TEMP/out"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/mystock-$MOBILE_VERSION$suffix.aab"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/mystock-$MOBILE_VERSION$suffix.apk"
+          echo "ARTIFACT_NAME=mystock-release-$MOBILE_VERSION$suffix" >> "$GITHUB_ENV"
+
+      - name: 결과물 올리기
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 30

@@ -857,9 +857,13 @@ cloud backup or device transfer.
 
 ### Install and first run
 
-The phone app is versioned separately from the PC app and is published on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked **Pre-release**).
+The phone app is versioned separately from the PC app and, once released, appears on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked **Pre-release**).
 The "Latest" release at the top of the list is the PC app — look for `mobile-v…` in the list.
 A Google Play Store release is **in preparation**. Android 8.0 or later is required.
+
+**If there is no `mobile-v…` release yet** (before the first release), there is no installer. To try it early, install the **Mobile Android** Actions run artifact
+`mystock-debug-apk` (needs a GitHub login, kept 7 days, debug build — unzip it to get `app-debug.apk`) as in step 2 below, or build from source
+(`npm run build:mobile` → `cd mobile && npx cap sync android` → Android Studio). Connecting a Google sheet may not work in a debug build.
 
 1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser and download
    `mystock-<version>.apk` (e.g. `mystock-0.1.0.apk`) from a `mobile-v…` release. Don't confuse it with the `v…` releases that carry the PC installers (`.dmg`, `.exe`, `.deb`, `.AppImage`).

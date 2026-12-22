@@ -9,7 +9,7 @@ import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { holdingsFallbackLines, pcBasisFxNote } from '../view/pcBasis';
-import { brokerOptions, brokerToSelect, emptyReason, holdingCard, staleRefreshLines, summaryLine } from '../view/holdings';
+import { brokerOptions, brokerToSelect, emptyReason, holdingCard, rowsMatchSelection, staleRefreshLines, summaryLine } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 보유 화면 — 데이터는 데스크톱 useHoldings 그대로(1분 자동 새로고침·수동 새로고침 쿨다운·KB 동기화·다시 연결 후 갱신),
@@ -62,6 +62,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
     fallback,
     fxFallbackAt,
     lastFetchedAt,
+    fetchedFor,
     refreshAfterSheetImport,
   } = useHoldings();
   // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — PC 행·CSV 전용 증권사·별칭·배당(4단계 작업 5).
@@ -79,8 +80,10 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
     }
   }, [keyed, selectedBroker, setSelectedBroker, setAccountId]);
 
+  // 계좌를 바꾼 직후·새 계좌 조회 실패 때 남은 옛 계좌 행은 보이지 않는다(불러오는 중·오류로) — 새 계좌 것처럼 보이면 안 된다.
+  const current = rowsMatchSelection(fetchedFor, selectedBroker, accountId);
   const rows = useMemo(() => {
-    if (!portfolio) return [];
+    if (!portfolio || !current) return [];
     const base = holdingRows(portfolio, {
       broker: selectedBroker,
       selectedAccountId: accountId,
@@ -91,10 +94,10 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
     });
     const sort = SORTS.find((s) => s.key === sortKey)!;
     return sortHoldingRows(base, sort.key, sort.asc, effectiveFxRate);
-  }, [portfolio, selectedBroker, accountId, accounts, dividends, accountLabels, effectiveFxRate, sortKey]);
+  }, [portfolio, current, selectedBroker, accountId, accounts, dividends, accountLabels, effectiveFxRate, sortKey]);
 
   const reason = emptyReason(keyed, loading, error, rows.length);
-  const summary = portfolio && rows.length > 0 ? summaryLine(portfolio, effectiveFxRate) : null;
+  const summary = portfolio && rows.length > 0 ? summaryLine(portfolio, effectiveFxRate) : null; // rows가 비면(옛 계좌 값) 요약도 없음
   const unconvertedUsd = !effectiveFxRate && rows.some((r) => r.currency === 'USD');
   const failedNotice = failedMarketsNotice(portfolio?.failedMarkets);
   // 고른 증권사를 시트의 PC 행으로 보이는 중(키 없음·실시간 실패) — 증권사 단위로 "PC 기준 · 시각"(공급자는 boot.ts).
@@ -103,6 +106,8 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   // 실시간 행을 보던 중 새로고침이 통째로 실패 — 옛 행은 두고(PC 값보다 새롭다) 짧은 안내 + 언제 받은 값인지. 원문 오류는 "자세히" 안에.
   const stale = staleRefreshLines({
     broker: selectedBroker,
+    accountId,
+    fetchedFor,
     error,
     rows: rows.length,
     isApiBroker: isCurrentBrokerApi,

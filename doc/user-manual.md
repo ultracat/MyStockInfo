@@ -848,9 +848,13 @@ MyStock을 Android 휴대폰에서 보는 앱을 만들고 있습니다. 지금�
 
 ### 설치와 처음 실행
 
-휴대폰 앱은 PC 앱과 따로 버전을 매기고, GitHub Releases에 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, **Pre-release** 표시가 붙음)로 올라갑니다.
+휴대폰 앱은 PC 앱과 따로 버전을 매기고, 출시하면 GitHub Releases에 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, **Pre-release** 표시가 붙음)로 올라옵니다.
 릴리스 목록 맨 위의 "Latest"는 PC 앱이니, 모바일은 목록에서 `mobile-v…`를 찾으세요.
 Google Play 스토어 출시는 **준비 중**입니다. Android 8.0 이상이 필요합니다.
+
+**아직 `mobile-v…` 릴리스가 없으면**(첫 출시 전) 설치 파일이 없습니다. 미리 써 보려면 저장소 Actions의 **Mobile Android** 실행 결과물
+`mystock-debug-apk`(GitHub 로그인 필요, 7일 보관, 디버그 빌드 — 압축을 풀면 `app-debug.apk`)를 아래 2번처럼 설치하거나, 소스에서 빌드합니다
+(`npm run build:mobile` → `cd mobile && npx cap sync android` → Android Studio). 디버그 빌드에서는 Google 시트 연결이 되지 않을 수 있습니다.
 
 1. **APK 받기** — 휴대폰 브라우저로 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)를 열어 `mobile-v…` 릴리스의
    `mystock-<버전>.apk`(예: `mystock-0.1.0.apk`)를 받습니다. PC용 설치 파일(`.dmg`·`.exe`·`.deb`·`.AppImage`)이 있는 `v…` 릴리스와 헷갈리지 마세요.

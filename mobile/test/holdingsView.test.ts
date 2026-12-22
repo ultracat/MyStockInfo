@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL_ACCOUNTS } from '@frontend/calc/portfolio';
 import type { BrokerSummary, PortfolioOverview } from '@frontend/types';
-import { brokerOptions, brokerToSelect, emptyReason, holdingCard, keyedBrokers, sheetBrokerIds, staleRefreshLines, summaryLine, type HoldingCardInput } from '../src/view/holdings';
+import { brokerOptions, brokerToSelect, emptyReason, holdingCard, keyedBrokers, rowsMatchSelection, sheetBrokerIds, staleRefreshLines, summaryLine, type HoldingCardInput } from '../src/view/holdings';
 
 // 모바일 보유 화면 계산 — 종목·금액은 가짜 값.
 
@@ -161,7 +162,8 @@ test('보유 화면 증권사 고르기: 바깥(useKeyedBrokers)의 목록 그�
 test('staleRefreshLines: 실시간 행을 보던 중 새로고침 실패 — 짧은 안내·원문은 detail·마지막 조회 시각', () => {
   const at = new Date(2026, 11, 22, 15, 5).getTime();
   const raw = '토스증권 API 호출 실패: /api/v1/holdings [상세] {"error":{"requestId":"fake-0000","code":"ip-not-allowed"}}';
-  const base = { broker: 'toss' as const, error: raw, rows: 3, isApiBroker: true, fallback: false, lastFetchedAt: at };
+  const fetchedFor = { broker: 'toss' as const, accountId: '1' };
+  const base = { broker: 'toss' as const, accountId: '1', fetchedFor, error: raw, rows: 3, isApiBroker: true, fallback: false, lastFetchedAt: at };
   const s = staleRefreshLines(base);
   assert.ok(s);
   assert.match(s.message, /허용 IP/); // 허용 IP 막힘이면 기존 IP 안내 문구 그대로
@@ -174,11 +176,34 @@ test('staleRefreshLines: 실시간 행을 보던 중 새로고침 실패 — 짧
 });
 
 test('staleRefreshLines: 오류 없음·행 없음·CSV 전용·PC 기준 대체 중·받은 적 없음·증권사 없음이면 null', () => {
-  const base = { broker: 'toss' as const, error: '네트워크 오류', rows: 3, isApiBroker: true, fallback: false, lastFetchedAt: 1 };
+  const base = {
+    broker: 'toss' as const,
+    accountId: '1',
+    fetchedFor: { broker: 'toss' as const, accountId: '1' },
+    error: '네트워크 오류',
+    rows: 3,
+    isApiBroker: true,
+    fallback: false,
+    lastFetchedAt: 1,
+  };
   assert.equal(staleRefreshLines({ ...base, error: null }), null);
   assert.equal(staleRefreshLines({ ...base, rows: 0 }), null);
   assert.equal(staleRefreshLines({ ...base, isApiBroker: false }), null);
   assert.equal(staleRefreshLines({ ...base, fallback: true }), null);
   assert.equal(staleRefreshLines({ ...base, lastFetchedAt: null }), null);
   assert.equal(staleRefreshLines({ ...base, broker: null }), null);
+  // 계좌 1에서 받은 값인데 계좌 2를 골랐다(계좌를 바꿨는데 새 계좌 조회가 실패) — 1의 시각을 2의 것으로 보이지 않는다
+  assert.equal(staleRefreshLines({ ...base, accountId: '2' }), null);
+  assert.equal(staleRefreshLines({ ...base, broker: 'kis', isApiBroker: true }), null);
+  assert.equal(staleRefreshLines({ ...base, fetchedFor: null }), null);
+});
+
+test('rowsMatchSelection: 받은 증권사·계좌가 지금 선택과 같을 때만(받은 적 없으면 true)', () => {
+  const f = { broker: 'toss' as const, accountId: '1' };
+  assert.equal(rowsMatchSelection(f, 'toss', '1'), true);
+  assert.equal(rowsMatchSelection(f, 'toss', '2'), false);
+  assert.equal(rowsMatchSelection(f, 'kis', '1'), false);
+  assert.equal(rowsMatchSelection({ broker: 'toss', accountId: ALL_ACCOUNTS }, 'toss', ALL_ACCOUNTS), true);
+  assert.equal(rowsMatchSelection(f, 'toss', ALL_ACCOUNTS), false);
+  assert.equal(rowsMatchSelection(null, 'toss', '1'), true);
 });

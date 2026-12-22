@@ -132,8 +132,6 @@ jobs:
       - name: 릴리스 노트 추출
         env:
           VERSION: ${{ needs.bundle-release.outputs.version }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
           awk -v h="## 모바일 $VERSION" '
             index($0, h " ") == 1 || $0 == h { on = 1; next }
@@ -142,20 +140,29 @@ jobs:
           ' mobile/CHANGELOG.md > notes.md
           if [ "$(grep -c . notes.md)" -eq 0 ]; then echo "::error::mobile/CHANGELOG.md에 '## 모바일 $VERSION' 절이 없습니다"; exit 1; fi
           # 상대 링크는 릴리스 페이지에서 깨지므로 그 태그의 파일 주소로(../X → 저장소 루트, X → mobile/X). http(s)·mailto·#앵커는 그대로.
-          perl -pi -e 's{\]\(\.\./([^)\s]+)\)}{](https://github.com/$ENV{REPO}/blob/$ENV{TAG}/$1)}g; s{\]\((?!https?://|mailto:|#|\.\./)(?:\./)?([^)\s]+)\)}{](https://github.com/$ENV{REPO}/blob/$ENV{TAG}/mobile/$1)}g' notes.md
+          perl -pi -e 's{\]\(\.\./([^)\s]+)\)}{](https://github.com/$ENV{GITHUB_REPOSITORY}/blob/$ENV{GITHUB_REF_NAME}/$1)}g; s{\]\((?!https?://|mailto:|#|\.\./)(?:\./)?([^)\s]+)\)}{](https://github.com/$ENV{GITHUB_REPOSITORY}/blob/$ENV{GITHUB_REF_NAME}/mobile/$1)}g' notes.md
           head -20 notes.md
 
       # 초안 + 프리릴리스 + latest 아님 — 되돌리기 어려운 공개는 소유자가 확인하고 누른다(공개할 때도 "latest"로 바꾸지 않는다).
-      - name: 초안 릴리스 생성
+      # 다시 실행(re-run)하면: 그 태그의 초안이 이미 있으면 파일을 덮어 올리고(--clobber) 노트를 고친다. 이미 공개된 릴리스는 건드리지 않고 실패.
+      - name: 초안 릴리스 생성(또는 기존 초안 갱신)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.bundle-release.outputs.version }}
-          TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" \
-            --repo "${{ github.repository }}" \
-            --draft --prerelease --latest=false \
-            --verify-tag \
-            --title "MyStock Android $VERSION" \
-            --notes-file notes.md \
-            out/*.apk out/*.aab
+          tag="$GITHUB_REF_NAME"
+          if draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != "true" ]; then
+              echo "::error::$tag 릴리스가 이미 공개돼 있습니다 — 덮어쓰지 않습니다"; exit 1
+            fi
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber out/*.apk out/*.aab
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --notes-file notes.md
+          else
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft --prerelease --latest=false \
+              --verify-tag \
+              --title "MyStock Android $VERSION" \
+              --notes-file notes.md \
+              out/*.apk out/*.aab
+          fi

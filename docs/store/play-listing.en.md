@@ -26,8 +26,6 @@ Policies and form wording change, so re-check them against the Play Console help
 Holdings, P&L and dividends across brokerages in one view. Keys stay on-device.
 ```
 
-(The Korean listing is the main one; this English line is for an English store listing if one is added.)
-
 ## Full description (4,000 characters max)
 
 ```
@@ -59,6 +57,7 @@ Source and user manual: https://github.com/ultracat/MyStockInfo
 ## Data safety form answers
 
 Basis: the app has no developer server (`mobile/CLAUDE.md` "Keys and data never leave the device"), and network connections go **directly from the device** to services the user chose.
+But account numbers and API keys do leave the device for brokerage servers, so to fit Play's definition of "collection" (the app transmitting data off the device) the **conservative answer is the default**.
 
 | Destination | What is sent | When |
 |---|---|---|
@@ -66,19 +65,22 @@ Basis: the app has no developer server (`mobile/CLAUDE.md` "Keys and data never 
 | Google (Play services consent screen, Sheets API) | Authorization request, sheet read requests (`spreadsheets.readonly`) | When connecting or reading a sheet in the phone's Settings |
 | Korea Eximbank, GitHub | **Not contacted by the phone** (desktop only — exchange-rate key, new-version check) | — |
 
-| Question | Answer |
+| Question | Answer (default — conservative) |
 |---|---|
-| Does the app collect or share any of the required user data types? | **No** (see "To check" below) |
-| Collected | None — the developer receives no data |
-| Shared | None — nothing is passed to third parties (brokerage and Google connections are the user's own requests to those services) |
+| Does the app collect or share any of the required user data types? | **Yes** — account identifiers (account numbers) and brokerage API keys are sent from the device to the brokerages |
+| Data type | "Financial info > Other financial info" (account numbers, brokerage API keys) |
+| Collected | Yes — but **not received by the developer** (sent directly from the device to the brokerage the user chose; there is no developer server) |
+| Processed ephemerally | Yes — the app only shows the responses on screen and keeps nothing anywhere off the device |
+| Required or optional | Optional — only when the user enters that brokerage's keys |
+| Purpose | App functionality |
+| Shared | No — nothing is passed to third parties (brokerage and Google connections are the user's own requests to those services) |
 | Encrypted in transit | **Yes** — every connection is HTTPS (`usesCleartextTraffic="false"`) |
 | How to request deletion | Uninstalling deletes every key and record on the device; Settings can delete just a brokerage's keys. There are no accounts, so no account-deletion URL applies |
 | On-device storage | Keys: secure storage encrypted with the Android Keystore / records: the app's private folder / Google access token: memory only / excluded from backup and device transfer |
 | Independent security review (MASA) | Not done |
 
-**To check** — Play defines "collection" as transmitting data off the device from the app, so when submitting, re-read the Data safety help's exceptions
-(user-initiated transfers, ephemeral processing, …) and decide whether account numbers and keys going to brokerage servers count. If you decide they do, the conservative answer is:
-"Financial info > Other financial info" — collected, not shared, processed ephemerally, optional (only when the user enters keys), purpose "App functionality".
+**Alternative answer (note)** — when submitting, re-read the Data safety help's exceptions (user-initiated transfers, ephemeral processing, …); if transfers to brokerages turn out
+not to count as "collection", you can answer "no collection, no sharing". If unsure, use the default above (better than under-declaring and breaking the policy). Not legal advice.
 
 ## Content rating (IARC questionnaire) notes
 
@@ -108,11 +110,12 @@ Check the final list once on the release APK with `aapt dump permissions mystock
   - `MYSTOCK_RELEASE_KEY_ALIAS`
   - `MYSTOCK_RELEASE_KEY_PASSWORD`
 - [ ] **Matching versions**: tag `mobile-v<version>` = `mobile/package.json` `version` = `build.gradle` `versionName` (the workflow fails otherwise). From the second release on, raise `versionCode` too.
-- [ ] **Push the tag** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` (the AAB and APK are also in the "Mobile Release" run artifacts, kept 30 days).
-- [ ] **Publish the draft after checking**: the tag push makes "Mobile Release" create a **draft release** for `mobile-v0.1.0` after the signed build (pre-release, not latest,
-      `mystock-0.1.0.apk` and `.aab` attached, notes from the "## 모바일 0.1.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
-      Check the notes and files, then `gh release edit mobile-v0.1.0 --draft=false --latest=false` (or Publish on the web **with Pre-release still on** and "Set as the latest release" off).
-      If a mobile release becomes latest, old desktop installs (1.7.0 and earlier) read `releases/latest` and their new-version notice stops — newer desktop versions pick only `vX.Y.Z` from the release list.
+- [ ] **Push the tag** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → after the signed build, "Mobile Release" creates a **draft release** for `mobile-v0.1.0`
+      (pre-release, not latest, `mystock-0.1.0.apk` and `.aab` attached, notes from the "## 모바일 0.1.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
+      The AAB and APK are also in the run artifacts (30 days).
+- [ ] **Publish the draft after checking**: check the notes and files on the release page, then `gh release edit mobile-v0.1.0 --draft=false --latest=false`
+      (or Publish on the web **with Pre-release still on** and "Set as the latest release" off). If a mobile release becomes latest, old desktop installs (1.7.0 and earlier)
+      read `releases/latest` and their new-version notice stops — newer desktop versions pick only `vX.Y.Z` from the release list.
 - [ ] **Upload the AAB in the Play Console** (internal testing track first, by hand). Keep the default Play App Signing (Google-managed app signing key).
 - [ ] **Google Cloud OAuth — add Android clients** (for the sheet connection; no client secret, nothing goes into the build). Package `io.github.ultracat.mystock` +:
   - the **app signing key SHA-1** from Play Console → App integrity → App signing → client for the app installed from Play

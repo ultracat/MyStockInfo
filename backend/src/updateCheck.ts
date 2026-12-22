@@ -12,7 +12,7 @@ import { fetchWithTimeout } from '@ultracat/korea-broker-api/util';
 // - `releases/latest`가 아니라 **릴리스 목록**을 읽고 데스크톱 태그(`vX.Y.Z`)만 고른다(2026-12-22) — 같은 저장소에 Android 앱 릴리스
 //   (`mobile-v*`)도 올라가서, 그게 "latest"가 되면 데스크톱 새 버전 알림이 멈췄다(태그를 버전으로 못 읽음).
 
-const RELEASES_URL = 'https://api.github.com/repos/ultracat/MyStockInfo/releases?per_page=30';
+const RELEASES_URL = 'https://api.github.com/repos/ultracat/MyStockInfo/releases?per_page=100';
 const RELEASES_PAGE = 'https://github.com/ultracat/MyStockInfo/releases/latest';
 const DESKTOP_TAG_RE = /^v\d+\.\d+\.\d+$/;
 const CACHE_MS = 6 * 60 * 60 * 1000;

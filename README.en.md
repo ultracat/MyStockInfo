@@ -68,8 +68,9 @@ A **read-only** Android app for your phone (preview, versioned separately from t
   The phone only **reads** that sheet to match the PC for CSV accounts, dividends, account aliases and the monthly trend, and shows "PC basis" values for brokerages
   it can't query right now (["Viewing your PC data on the phone" in the manual](doc/user-manual.en.md#viewing-your-pc-data-on-the-phone)).
 - **Toss Securities** can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
-- **Install** — download `mystock-<version>.apk` from a **release whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked Pre-release — "Latest" is the PC app) on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases),
-  **allow installing apps from unknown sources** on the phone, and install it (Android 8.0 or later). **The Google Play Store release is in preparation.**
+- **Install** — once a **release whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked Pre-release — "Latest" is the PC app) is on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases),
+  download `mystock-<version>.apk` from it, **allow installing apps from unknown sources** on the phone, and install it (Android 8.0 or later). **The Google Play Store release is in preparation.**
+  Before the first mobile release there is no installer — to try it early, build from source or use the debug APK from the "Mobile Android" Actions run artifacts (see the manual).
   For the steps, first run and removal, see ["Mobile app" in the manual](doc/user-manual.en.md#16-mobile-app-android-preview).
 - [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
 

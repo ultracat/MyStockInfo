@@ -148,6 +148,18 @@ export function emptyReason(
   return 'noHoldings';
 }
 
+/**
+ * 지금 `portfolio`가 지금 선택(증권사·계좌)에서 받은 것인지. `useHoldings`는 계좌만 바꾸면 portfolio를 비우지 않아, 새 계좌를 받기 전이나
+ * 못 받았을 때 옛 계좌의 행이 남는다 — 휴대폰은 그 행을 새 계좌 것처럼 보이지 않는다. 아직 받은 적이 없으면(`fetchedFor` null) 맞는 것으로 본다(행도 없다).
+ */
+export function rowsMatchSelection(
+  fetchedFor: { broker: BrokerId; accountId: string } | null,
+  broker: BrokerId | null,
+  accountId: string | null,
+): boolean {
+  return fetchedFor === null || (fetchedFor.broker === broker && fetchedFor.accountId === accountId);
+}
+
 export interface StaleRefreshLines {
   /** 짧은 안내 — 허용 IP 밖이면 그 안내 문구, 아니면 "새로고침 실패 — 마지막 값" 한 줄. */
   message: string;
@@ -160,18 +172,22 @@ export interface StaleRefreshLines {
 /**
  * 실시간 증권사를 보던 중 새로고침(수동·1분 자동·다시 보기)이 통째로 실패해 **옛 실시간 행을 그대로 보이는 중**인지와 그 문구.
  * 옛 행이 PC 값보다 새로워 그대로 두되(PC 기준 대체는 첫 조회 실패일 때만), 원문 오류 대신 짧은 안내와 언제 받은 값인지를 보인다.
- * 오류가 없거나·보일 행이 없거나·CSV 전용(로컬 저장소)이거나·이미 PC 기준 대체 중이거나·받은 적이 없으면 null.
+ * 오류가 없거나·보일 행이 없거나·CSV 전용(로컬 저장소)이거나·이미 PC 기준 대체 중이거나·받은 적이 없거나·
+ * 보이는 값이 지금 선택한 계좌에서 받은 것이 아니면(`rowsMatchSelection`) null.
  */
 export function staleRefreshLines(input: {
   broker: BrokerId | null;
+  accountId: string | null;
+  fetchedFor: { broker: BrokerId; accountId: string } | null;
   error: string | null;
   rows: number;
   isApiBroker: boolean;
   fallback: boolean;
   lastFetchedAt: number | null;
 }): StaleRefreshLines | null {
-  const { broker, error, rows, isApiBroker, fallback, lastFetchedAt } = input;
+  const { broker, accountId, fetchedFor, error, rows, isApiBroker, fallback, lastFetchedAt } = input;
   if (!broker || !error || rows === 0 || !isApiBroker || fallback || lastFetchedAt === null) return null;
+  if (fetchedFor === null || !rowsMatchSelection(fetchedFor, broker, accountId)) return null;
   const when = formatMonthDayTime(new Date(lastFetchedAt).toISOString());
   return {
     message: isIpNotAllowed(error) ? ipNotAllowedHint(broker) : '새로고침하지 못해 마지막으로 받은 값을 보여 줍니다.',

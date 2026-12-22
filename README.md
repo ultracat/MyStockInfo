@@ -66,8 +66,9 @@
   휴대폰이 그 시트를 **읽기만** 해서 CSV 계좌·배당·계좌 별칭·월별 흐름을 PC와 맞추고, 휴대폰에서 조회가 안 되는 증권사는 "PC 기준" 값으로 대신 보여 줍니다
   ([매뉴얼의 "PC 데이터를 휴대폰에서 보기"](doc/user-manual.md#pc-데이터를-휴대폰에서-보기)).
 - **토스증권**은 IP를 등록한 와이파이에서만 조회됩니다(모바일 데이터에서는 막힘).
-- **설치** — [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, Pre-release 표시 — "Latest"는 PC 앱)에서 `mystock-<버전>.apk`를 받아,
-  휴대폰에서 **출처를 알 수 없는 앱 설치를 허용**한 뒤 설치합니다(Android 8.0 이상). **Google Play 스토어는 준비 중**입니다.
+- **설치** — **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, Pre-release 표시 — "Latest"는 PC 앱)가 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에 올라오면
+  거기서 `mystock-<버전>.apk`를 받아, 휴대폰에서 **출처를 알 수 없는 앱 설치를 허용**한 뒤 설치합니다(Android 8.0 이상). **Google Play 스토어는 준비 중**입니다.
+  첫 모바일 릴리스 전에는 설치 파일이 없습니다 — 미리 써 보려면 소스에서 빌드하거나 Actions "Mobile Android" 실행 결과물의 디버그 APK를 씁니다(매뉴얼 참고).
   순서·첫 실행·삭제는 [매뉴얼의 "모바일 앱"](doc/user-manual.md#16-모바일-앱-android-미리보기)을 보세요.
 - [개인정보 처리방침](PRIVACY.md) · Google Play 서비스 라이브러리를 위한 [AGPL-3.0 추가 허가](LICENSE-EXCEPTION.md)
 

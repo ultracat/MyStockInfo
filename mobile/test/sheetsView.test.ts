@@ -1,20 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatLocalDateTime } from '@frontend/format';
-import { sheetsFxText, sheetsSkippedText, sheetsStatusText, shortSheetId } from '../src/view/sheets';
+import { sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../src/view/sheets';
 
 // 설정 Google 카드 문구.
 
-test('sheetsStatusText: 가져온 적 없음 / 두 시각', () => {
-  assert.equal(sheetsStatusText({ lastImportAt: null, exportedAt: null }), '아직 가져오지 않았습니다.');
+test('sheetsTimeRows: 가져온 적 없음 / 두 시각 / PC 시각 없음', () => {
+  assert.deepEqual(sheetsTimeRows({ lastImportAt: null, exportedAt: null }), []);
   const a = '2026-12-22T06:10:00.000Z';
   const b = '2026-12-22T06:05:00.000Z';
-  assert.equal(sheetsStatusText({ lastImportAt: a, exportedAt: b }), `마지막 가져오기: ${formatLocalDateTime(a)} · PC 내보낸 시각: ${formatLocalDateTime(b)}`);
+  assert.deepEqual(sheetsTimeRows({ lastImportAt: a, exportedAt: b }), [
+    { label: '마지막 가져오기', value: formatLocalDateTime(a) },
+    { label: 'PC 내보낸 시각', value: formatLocalDateTime(b) },
+  ]);
+  assert.equal(sheetsTimeRows({ lastImportAt: a, exportedAt: null })[1].value, '알 수 없음');
 });
 
-test('sheetsFxText', () => {
-  assert.equal(sheetsFxText(null), null);
-  assert.equal(sheetsFxText(1400.5), 'PC 기준 환율: 1,400.5원');
+test('sheetsFxRow', () => {
+  assert.equal(sheetsFxRow(null), null);
+  assert.deepEqual(sheetsFxRow(1400.5), { label: 'PC 기준 환율', value: '1,400.5원' });
 });
 
 test('sheetsSkippedText', () => {

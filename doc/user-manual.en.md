@@ -895,7 +895,7 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
   (steps below in [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone)).
   The phone then reads the sheet the PC exported and matches the PC for CSV accounts' holdings and trades, dividends, account aliases and the monthly trend.
   It reads automatically when the app opens or comes back (at most once every 5 minutes), or when you tap **Import now** ("지금 가져오기").
-  The card shows "last import · PC export time" and the PC exchange rate. The phone only **reads** the sheet. If the PC is still exporting or the sheet
+  The card shows the last import time, the PC export time and the PC exchange rate. The phone only **reads** the sheet. If the PC is still exporting or the sheet
   doesn't have the expected format, nothing changes; a missing or malformed tab is skipped and keeps its previous data. When Google access expires,
   **Reconnect Google** ("Google 다시 연결") appears. **Disconnect** ("연결 해제") only stops importing — data already imported stays.
 - **PC basis** ("PC 기준") — with Google Sheets connected, a brokerage that has no key on the phone, or that can't be queried at all right now (outside the
@@ -926,7 +926,7 @@ The phone app reads the data the PC app exported to Google Sheets. [Google Sheet
 3. **Phone** — in **Settings → Google Sheets**, paste the ID (or the sheet's full address) into the box and tap **Connect** ("연결").
 4. **Phone** — when the Google account picker and permission screen appear, pick **the same Google account you connected on the PC** and tap **Allow**
    (the app asks only to **read** your spreadsheets).
-5. The phone reads the sheet right away and updates the dashboard, holdings and dividends screens. The card shows "last import · PC export time" and the PC exchange rate.
+5. The phone reads the sheet right away and updates the dashboard, holdings and dividends screens. The card shows the last import time, the PC export time and the PC exchange rate.
 
 **What comes over** — holdings and trades of the accounts you manage yourself (CSV), dividend records, account aliases and the monthly net worth records
 (net worth over time) and the monthly average rates for dollar dividends become the same as on the PC. API brokerages' holdings are also kept and used as **PC basis** when the phone has no key for that

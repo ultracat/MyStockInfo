@@ -872,7 +872,7 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
    (you can turn it off again afterwards). If Play Protect warns about an unknown app, choose **Install anyway** (or **More details → Install anyway**).
 3. **Updating** — download the new APK the same way and install it over the old one. Your keys and data stay.
    (The Play Store app and the GitHub APK are signed differently and can't be installed over each other — to switch, uninstall and reinstall, then enter your keys again.)
-4. **First run** — with no keys yet, the **Settings** ("설정") tab opens first. For each brokerage you use, enter its API keys in **Settings** and save
+4. **First run** — with no keys and no data received from the Google sheet yet, the **Settings** ("설정") tab opens first (if you connected only the sheet, without keys, the **Dashboard** opens). For each brokerage you use, enter its API keys in **Settings** and save
    (getting keys: [Appendix. Getting API keys](#brokerage-api-keys); you can use the same keys as on the PC, but you have to enter them on the phone separately).
    Once saved, that brokerage shows up on the **Dashboard**, **Holdings** and **Dividends** tabs.
 5. **Toss Securities** — it can be queried only on Wi-Fi whose IP you registered (blocked on mobile data — see "Toss Securities works only on Wi-Fi whose IP you registered" below).

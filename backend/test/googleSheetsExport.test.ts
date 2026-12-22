@@ -7,35 +7,75 @@ import { upsertAccountLabel } from '../src/db/accountLabels';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
 import { setUsdKrwRate } from '../src/db/settings';
 import * as googleStore from '../src/google/store';
-import { buildExportPayload, exportAll } from '../src/google/sheetsSync';
+import { buildExportPayload, exportAll, exportDataType, importDataType, MOBILE_SPREADSHEET_TITLE } from '../src/google/sheetsSync';
 import { APP_VERSION } from '../src/generated/appInfo';
 
+/** 사용자가 직접 고치는 기본 "MyStock" 시트 — 데이터 탭 세 개만 있다. */
 const SHEET_ID = 'fake-sheet-id';
+const MAIN_TABS = ['Holdings', 'Trades', 'Dividends'];
+/** 휴대폰용 시트 — 자동(전체) 내보내기만 쓴다. */
+const PHONE_ID = 'fake-phone-sheet-id';
 const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'Meta'];
 
 const realFetch = globalThis.fetch;
-let writes: { tab: string; values: string[][] }[] = [];
+let writes: { sheet: string; tab: string; values: string[][] }[] = [];
 let failTab: string | null = null;
+/** 탭 추가(batchUpdate addSheet) — '<시트 ID>:<탭>' */
+let addedTabs: string[] = [];
+/** 새로 만든 스프레드시트 — 이름과 탭 */
+let created: { title: string; tabs: string[] }[] = [];
+/** Drive 이름 검색에 걸리는 파일 이름 → ID */
+let driveFiles: Record<string, string> = {};
+/** 시트별로 지금 있는 탭 */
+let sheetTabs: Record<string, string[]> = {};
 
-/** 가짜 Sheets API — 연결된 스프레드시트에 6개 탭이 다 있다고 답하고, 쓰기만 순서대로 기록한다. */
+/** 가짜 Sheets·Drive API — 시트마다 있는 탭으로 답하고, 쓰기·탭 추가·생성을 순서대로 기록한다. */
 const fakeSheets = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
+  if (url.hostname === 'www.googleapis.com') {
+    const name = /name = '(.*?)'/.exec(url.searchParams.get('q') ?? '')?.[1] ?? '';
+    const id = driveFiles[name.replace(/\\'/g, "'")];
+    return Response.json({ files: id ? [{ id, webViewLink: `https://docs.google.com/spreadsheets/d/${id}/edit` }] : [] });
+  }
   assert.equal(url.hostname, 'sheets.googleapis.com');
+  if (url.pathname === '/v4/spreadsheets' && init?.method === 'POST') {
+    const body = JSON.parse(String(init.body)) as { properties: { title: string }; sheets: { properties: { title: string } }[] };
+    const id = `new-${created.length}`;
+    created.push({ title: body.properties.title, tabs: body.sheets.map((t) => t.properties.title) });
+    sheetTabs[id] = body.sheets.map((t) => t.properties.title);
+    return Response.json({ spreadsheetId: id, spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${id}/edit` });
+  }
+  const sheet = url.pathname.split('/')[3].replace(/:batchUpdate$/, '');
+  if (url.pathname.endsWith(':batchUpdate')) {
+    const title = (JSON.parse(String(init?.body)) as { requests: { addSheet: { properties: { title: string } } }[] }).requests[0].addSheet
+      .properties.title;
+    addedTabs.push(`${sheet}:${title}`);
+    sheetTabs[sheet] = [...(sheetTabs[sheet] ?? []), title];
+    return Response.json({});
+  }
   if (init?.method === 'PUT') {
     const { range, values } = JSON.parse(String(init.body)) as { range: string; values: string[][] };
     if (range === failTab) return Response.json({ error: { message: 'fake failure' } }, { status: 500 });
-    writes.push({ tab: range, values });
+    writes.push({ sheet, tab: range, values });
   }
-  return Response.json({ sheets: TABS.map((title) => ({ properties: { title } })) });
+  if (/\/values\/[^:]+$/.test(url.pathname) && init?.method !== 'PUT') {
+    return Response.json({ values: [] });
+  }
+  return Response.json({ spreadsheetId: sheet, sheets: (sheetTabs[sheet] ?? []).map((title) => ({ properties: { title } })) });
 }) as typeof fetch;
 
 beforeEach(async () => {
   resetDataDir();
   writes = [];
   failTab = null;
+  addedTabs = [];
+  created = [];
+  driveFiles = {};
+  sheetTabs = { [SHEET_ID]: [...MAIN_TABS], [PHONE_ID]: [...TABS] };
   globalThis.fetch = fakeSheets;
   await googleStore.setTokens({ refreshToken: 'fake-refresh', accessToken: 'fake-access', expiresAt: Date.now() + 3_600_000 });
   await googleStore.setSpreadsheetInfo(SHEET_ID, `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`);
+  await googleStore.setMobileSpreadsheetInfo(PHONE_ID, `https://docs.google.com/spreadsheets/d/${PHONE_ID}/edit`);
 
   replaceAllHoldings(
     [{ broker: 'toss', accountId: '1', symbol: '000000', name: '가짜종목', quantity: 1, averagePurchasePrice: 100 }],
@@ -51,11 +91,13 @@ afterEach(() => {
   mock.restoreAll();
 });
 
-test('exportAll — 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
+test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
   const result = await exportAll();
-  assert.equal(result.spreadsheetId, SHEET_ID);
-  assert.match(result.spreadsheetUrl, /fake-sheet-id/);
+  assert.equal(result.spreadsheetId, PHONE_ID);
+  assert.match(result.spreadsheetUrl, /fake-phone-sheet-id/);
   assert.deepEqual(writes.map((w) => w.tab), ['Meta', ...TABS]);
+  assert.ok(writes.every((w) => w.sheet === PHONE_ID));
+  assert.deepEqual(addedTabs, []);
   // 첫 Meta는 "내보내는 중" — exportedAt만 빈칸이고 나머지는 최종과 같다.
   assert.deepEqual(writes[0].values, [
     ['key', 'value'],
@@ -123,4 +165,58 @@ test('환율을 알 수 없으면 usdKrwRate는 빈칸', async () => {
   setUsdKrwRate(null);
   const { meta } = await buildExportPayload();
   assert.deepEqual(meta.find((r) => r[0] === 'usdKrwRate'), ['usdKrwRate', '']);
+});
+
+test('화면별 내보내기·가져오기는 기본 시트에 쓰고 새 탭을 만들지 않는다', async () => {
+  await exportDataType('holdings');
+  await importDataType('trades');
+  assert.deepEqual(writes.map((w) => `${w.sheet}:${w.tab}`), [`${SHEET_ID}:Holdings`]);
+  assert.deepEqual(addedTabs, []);
+  assert.deepEqual(created, []);
+});
+
+test('기본 시트에서 데이터 탭이 빠졌으면 그 탭만 채운다 — AccountLabels·Snapshots·Meta는 만들지 않는다', async () => {
+  sheetTabs[SHEET_ID] = ['Holdings'];
+  await exportDataType('holdings');
+  assert.deepEqual(addedTabs.sort(), [`${SHEET_ID}:Dividends`, `${SHEET_ID}:Trades`]);
+});
+
+test('기본 시트가 없으면 데이터 탭 세 개로 "MyStock"을 만든다', async () => {
+  await googleStore.clearSpreadsheetInfo();
+  await exportDataType('holdings');
+  assert.deepEqual(created, [{ title: 'MyStock', tabs: MAIN_TABS }]);
+  assert.equal((await googleStore.getState()).mobileSpreadsheetId, PHONE_ID);
+});
+
+test('휴대폰용 시트가 없으면 한 번 만들고 그다음부터는 그 시트를 쓴다 — 기본 시트는 건드리지 않는다', async () => {
+  await googleStore.clearMobileSpreadsheetInfo();
+  const first = await exportAll();
+  assert.deepEqual(created, [{ title: MOBILE_SPREADSHEET_TITLE, tabs: TABS }]);
+  const state = await googleStore.getState();
+  assert.equal(state.mobileSpreadsheetId, first.spreadsheetId);
+  assert.equal(state.spreadsheetId, SHEET_ID);
+
+  const second = await exportAll();
+  assert.equal(second.spreadsheetId, first.spreadsheetId);
+  assert.equal(created.length, 1);
+  assert.ok(writes.every((w) => w.sheet === first.spreadsheetId));
+});
+
+test('저장된 휴대폰용 시트 ID가 없으면 같은 이름의 시트를 Drive에서 찾아 쓴다 — "MyStock"과 헷갈리지 않는다', async () => {
+  await googleStore.clearMobileSpreadsheetInfo();
+  driveFiles = { MyStock: SHEET_ID, [MOBILE_SPREADSHEET_TITLE]: PHONE_ID };
+  const result = await exportAll();
+  assert.equal(result.spreadsheetId, PHONE_ID);
+  assert.deepEqual(created, []);
+  assert.equal((await googleStore.getState()).mobileSpreadsheetId, PHONE_ID);
+});
+
+test('휴대폰용 시트로 저장된 ID나 이름으로 찾은 시트가 기본 시트와 같으면 쓰지 않고 새로 만든다', async () => {
+  await googleStore.setMobileSpreadsheetInfo(SHEET_ID, `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`);
+  driveFiles = { [MOBILE_SPREADSHEET_TITLE]: SHEET_ID };
+  const result = await exportAll();
+  assert.notEqual(result.spreadsheetId, SHEET_ID);
+  assert.deepEqual(created, [{ title: MOBILE_SPREADSHEET_TITLE, tabs: TABS }]);
+  assert.ok(writes.every((w) => w.sheet !== SHEET_ID));
+  assert.deepEqual(addedTabs, []);
 });

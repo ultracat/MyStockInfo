@@ -21,8 +21,9 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
   const [clientSecret, setClientSecret] = useState('');
   const [editing, setEditing] = useState(false);
   const [clientNote, setClientNote] = useState<{ kind: 'good' | 'error'; text: string } | null>(null);
-  const [copyNote, setCopyNote] = useState<string | null>(null);
+  const [copyNote, setCopyNote] = useState<{ which: 'main' | 'mobile'; text: string } | null>(null);
   const idInput = useRef<HTMLInputElement>(null);
+  const mobileIdInput = useRef<HTMLInputElement>(null);
   const active = usePageActive();
   const blocked = secureStorage?.available === false;
   const blockedTitle = blocked ? (secureStorage?.message ?? undefined) : undefined;
@@ -53,9 +54,12 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
   }
 
   // navigator.clipboard는 앱이 브라우저 권한을 전부 거절해서(electron main의 denyAllPermissions) 쓸 수 없다.
-  function onCopyId() {
-    idInput.current?.select();
-    setCopyNote(document.execCommand('copy') ? '복사했습니다.' : '복사하지 못했습니다. 선택된 글자를 직접 복사해 주세요.');
+  function onCopyId(which: 'main' | 'mobile') {
+    (which === 'main' ? idInput : mobileIdInput).current?.select();
+    setCopyNote({
+      which,
+      text: document.execCommand('copy') ? '복사했습니다.' : '복사하지 못했습니다. 선택된 글자를 직접 복사해 주세요.',
+    });
   }
 
   async function onSaveClient() {
@@ -127,7 +131,8 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
         Google 계정을 연결하면 Drive 루트에 "MyStock" 스프레드시트를 만들고(이미 있으면 그대로
         사용) Holdings/Trades/Dividends 세 탭에 보유종목/매매내역/배당금을 내보내거나
         가져올 수 있습니다 — 각 화면(보유 종목/매매내역/배당 기록)의 "Google Sheets" 버튼으로
-        실행합니다. 자동 내보내기는 여기에 AccountLabels(계좌 별칭)/Snapshots(순자산 기록)/Meta(내보낸 시각) 탭까지 씁니다.
+        실행합니다. 이 시트는 직접 고친 뒤(예: API가 없는 증권사 행) 각 화면에서 다시 불러와도 됩니다. 자동 내보내기는 이
+        시트가 아니라 따로 만드는 "MyStock (휴대폰용)" 시트에 씁니다.
       </Hint>
 
       <Hint>
@@ -212,10 +217,10 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
                   value={googleStatus.spreadsheetId}
                   onFocus={(e) => e.target.select()}
                 />{' '}
-                <button className="ghost" onClick={onCopyId}>
+                <button className="ghost" onClick={() => onCopyId('main')}>
                   복사
                 </button>{' '}
-                {copyNote}
+                {copyNote?.which === 'main' && copyNote.text}
               </p>
             )}
             <p style={{ fontSize: 13 }}>
@@ -225,10 +230,29 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
                   checked={googleStatus.autoExport.enabled}
                   onChange={(e) => void onToggleAutoExport(e.target.checked)}
                 />{' '}
-                자동 내보내기 — 데이터가 바뀌면 30초 뒤 시트 전체를 이 PC의 데이터로 덮어씁니다(시트에서 직접 고친 내용은
-                사라집니다).
+                자동 내보내기 — 데이터가 바뀌면 30초 뒤 휴대폰용 시트 전체를 이 PC의 데이터로 덮어씁니다.
               </label>
             </p>
+            {googleStatus.mobileSpreadsheet && (
+              <p style={{ fontSize: 13 }}>
+                휴대폰용 시트:{' '}
+                <input
+                  ref={mobileIdInput}
+                  readOnly
+                  aria-label="휴대폰용 시트 ID"
+                  size={46}
+                  value={googleStatus.mobileSpreadsheet.id}
+                  onFocus={(e) => e.target.select()}
+                />{' '}
+                <button className="ghost" onClick={() => onCopyId('mobile')}>
+                  복사
+                </button>{' '}
+                <a href={googleStatus.mobileSpreadsheet.url} target="_blank" rel="noreferrer">
+                  열기
+                </a>{' '}
+                {copyNote?.which === 'mobile' && copyNote.text}
+              </p>
+            )}
             {(googleStatus.autoExport.enabled || googleStatus.autoExport.lastAt) && (
               <p style={{ fontSize: 13 }}>
                 마지막 자동 내보내기:{' '}
@@ -241,8 +265,9 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
               </p>
             )}
             <Hint>
-              휴대폰 앱에서 이 데이터를 보려면 자동 내보내기를 켜고, 위 스프레드시트 ID를 휴대폰 앱에 붙여 넣으세요. 여러 PC를
-              쓴다면 데이터가 모두 있는 PC 한 대에서만 켜세요.
+              휴대폰 앱은 이 시트를 읽습니다. PC가 자동으로 덮어쓰므로 이 시트는 직접 고치지 마세요. 직접 고치는 시트는 기존
+              'MyStock' 시트입니다. 휴대폰 앱에서 보려면 자동 내보내기를 켜고(처음 내보낼 때 휴대폰용 시트를 만듭니다) 휴대폰용
+              시트 ID를 휴대폰 앱에 붙여 넣으세요. 여러 PC를 쓴다면 데이터가 모두 있는 PC 한 대에서만 켜세요.
             </Hint>
             <button className="ghost" onClick={onDisconnect}>
               연결 해제

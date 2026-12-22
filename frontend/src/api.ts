@@ -385,6 +385,8 @@ export const api = {
       email: string | null;
       spreadsheetUrl: string | null;
       spreadsheetId: string | null;
+      /** 자동 내보내기가 쓰는 휴대폰용 시트("MyStock (휴대폰용)") — 아직 없거나 확인 전이면 null. */
+      mobileSpreadsheet: { id: string; url: string } | null;
       autoExport: GoogleAutoExportStatus;
       connectStatus: 'idle' | 'waiting' | 'connected' | 'error';
       connectError: string | null;

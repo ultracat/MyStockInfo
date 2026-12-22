@@ -127,9 +127,28 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
   클라이언트, 위 `clientCredentials.ts`), `POST /connect`(클라이언트 없으면 400), `POST /disconnect`,
   `POST /sync/:dataType/export`, `POST /sync/:dataType/import` (`dataType`은 `holdings`|`trades`|`dividends`).
 
+### 시트 두 개 — 기본 "MyStock"과 "MyStock (휴대폰용)" (2026-12-22, 사용자 결정)
+
+사용자는 기본 "MyStock" 시트를 **손으로 고친 뒤**(KB증권처럼 API로 못 받는 계좌의 행 등) 각 화면의 "Google Sheets에서 가져오기"로 불러온다.
+자동 내보내기가 그 시트를 덮으면 고친 내용이 사라지므로 **자동(전체) 내보내기는 별도 시트에만 쓴다.**
+
+- **기본 시트**(`spreadsheetId`·`spreadsheetUrl`·`spreadsheetUnconfirmed`) — 화면별 `exportDataType`·`importDataType`만. 탭은 Holdings·Trades·Dividends
+  세 개만 만들고/채운다(`MAIN_TAB_TITLES`). 1단계(내보내기 탭 추가) 때 잠깐 6탭을 만들게 했던 것을 되돌렸다 — 이미 생긴 탭은 지우지 않는다.
+- **휴대폰용 시트**(`mobileSpreadsheetId`·`mobileSpreadsheetUrl`·`mobileSpreadsheetUnconfirmed`, 제목 `MOBILE_SPREADSHEET_TITLE`="MyStock (휴대폰용)") —
+  `exportAll()`·`exportAllIfChanged()`(자동)만. 6탭 전부. 처음 쓸 때 저장된 ID → 이름 정확히 일치 검색(drive.file) → 새로 만들기 순으로 찾는다
+  (`ensureSpreadsheet(target)` 하나를 `MAIN_SHEET`·`MOBILE_SHEET` 대상으로 같이 쓴다). 이름 검색은 `name = '…'` 정확 일치라 두 시트가 서로를 찾지 않는다.
+  Drive `appProperties` 표식은 쓰지 않는다 — 사용자가 휴대폰용 시트 이름을 바꾸고 저장된 ID까지 잃으면(다른 계정 확인 실패 등) 새로 만든다.
+- **자동 내보내기는 기본 시트를 읽지도 쓰지도 않는다.** 잠금(`withSheetsLock`)은 두 시트 작업 전부를 한 줄로 세운다.
+- 다시 연결·복원 뒤 확인(`confirmStoredSpreadsheet`)은 두 ID를 **하나씩 차례로** 같은 규칙(200 확인 / 404·파일 권한 403 → 그 ID만 지움 / 그 밖 미확인)으로 본다.
+- 휴대폰용 시트로 저장된 ID나 이름으로 찾은 파일이 **기본 시트 ID와 같으면 쓰지 않고** 새로 만든다(기본 시트를 덮지 않는 마지막 방어선).
+- 자동 내보내기가 켜진 채 시작했는데 휴대폰용 시트 ID가 없고 연결돼 있으면(이 기능 전 버전에서 켜 둔 경우) 데이터 쓰기 없이도 한 번 예약한다.
+- ⚠ **`google-account.json`의 읽기·저장은 `store.ts` 안에서 한 줄로 선다**(`serialized`) — 저장이 "읽기 → 키체인 암호화(await) → 쓰기"라 두 저장이 겹치면
+  한쪽 변경이 사라졌다(두 시트 확인이 동시에 끝날 때 재현, `test/googleStoreConcurrency.test.ts`). 그 줄 안에서 export된 store 함수를 다시 부르면 서로 기다린다.
+- `/status`의 `mobileSpreadsheet {id,url}`(확인된 것만, 아니면 null) — 설정 카드가 "휴대폰용 시트" ID·복사·열기로 보여 준다. 휴대폰 앱에 넣는 ID는 이것.
+
 ### 내보내기 전용 탭과 전체 내보내기(2026-12-22, 폰 연동용)
 
-`exportAll()`은 기존 세 탭에 더해 `AccountLabels`(broker·accountId·label·accountNumber — 토스도 저장된 accountSeq 그대로, 표시 번호는
+`exportAll()`(휴대폰용 시트)은 기존 세 탭에 더해 `AccountLabels`(broker·accountId·label·accountNumber — 토스도 저장된 accountSeq 그대로, 표시 번호는
 accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움), `Snapshots`(일별 원화 총액), `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 쓴다.
 Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마지막**에 시각을 채워 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
@@ -160,8 +179,8 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
   (`invalid_grant`·스코프 부족 둘 다 이 함수를 거친다).
 - **잠금 하나**(`sheetsSync.ts`의 `withSheetsLock`) — `exportAll`·`exportDataType`·`importDataType`·자동 내보내기가 한 줄로 선다.
   수동 탭 내보내기는 Meta를 건드리지 않으므로, 그 짧은 순간에 시트를 읽는 쪽(폰)은 빈 탭을 볼 수 있다 — 폰은 빈 탭으로 덮지 않는 규칙을 지킨다.
-- 상태는 `google-auto-export.json`(`enabled`·`hash`·`spreadsheetId`·`dirty`·`lastAt`·`lastError`, 백업에서 제외). 앱 종료는 막지 않고, `dirty`면
+- 상태는 `google-auto-export.json`(`enabled`·`hash`·`spreadsheetId`(휴대폰용 시트)·`dirty`·`lastAt`·`lastError`, 백업에서 제외). 앱 종료는 막지 않고, `dirty`면
   다음 실행에서 내보낸다.
-- ⚠ **시트를 손으로 고쳐 가져오는 흐름과 부딪친다** — 데이터(시세 포함)가 바뀌면 30초 뒤 시트를 덮는다. 매뉴얼에 "자동 내보내기를 끄고 고치기"·
-  버전 기록 안내를 적었다.
+- 시트를 손으로 고쳐 가져오는 흐름과는 시트를 나눠 부딪치지 않는다(위 "시트 두 개"). 처음엔 같은 시트를 덮어 매뉴얼에 "끄고 고치기"를
+  적었으나 사용자 결정으로 바꿨다.
 - 설정 카드의 "복사"는 `document.execCommand('copy')` — Electron 메인이 브라우저 권한을 전부 거절해 `navigator.clipboard`는 실패한다.

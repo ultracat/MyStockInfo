@@ -1,0 +1,53 @@
+# MyStock Privacy Policy
+
+[한국어](PRIVACY.md)
+
+Effective date: 2026-12-22
+
+MyStock (the desktop app and the Android app) is an open-source app that gathers my holdings, trades and dividends from several
+Korean brokerages' Open APIs onto one screen. This document explains what information the app handles, where it keeps it, and where it sends it.
+The Korean version is the original; if the two differ, the Korean version applies.
+
+## Summary
+
+- **The developer receives no personal information.** MyStock has no server run by the developer.
+- What the app handles (brokerage API keys and account, holdings, trade and dividend records) is stored **only on my device**.
+- The app connects directly only to the places a feature I turned on needs (such as my brokerage's official API servers — table below).
+- No analytics, advertising or crash-reporting tools are included. Information is never sold or handed to anyone.
+
+## Information the app handles
+
+| Information | Where it comes from | Where it is kept |
+|---|---|---|
+| Brokerage API keys (app key, secret etc.) and account numbers | Entered by me on the Settings screen | On the device. Desktop: encrypted with the OS keychain. Android: secure storage encrypted with the Android Keystore |
+| Brokerage access tokens | Issued by the brokerage | On the device, encrypted the same way as the keys (the Toss Securities token is not stored at all — memory only while the app runs) |
+| Holdings, trades, dividends, account aliases, plans | Brokerage APIs, CSV files I import, my own entries | The app's data folder on the device |
+| Google account email (desktop, only when Google Sheets is connected) | Google sign-in | On the device, only to show the connected account on the Settings screen |
+
+The Android app excludes all of its data from device backup and device-to-device transfer, so keys and records are not uploaded to Google backup.
+
+## Where the app connects
+
+The app connects to the servers below **directly**, never through a developer server. What each server receives is governed by that company's privacy policy.
+
+| Destination | When | What is sent |
+|---|---|---|
+| The official Open API servers of the brokerages whose keys I entered (Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom Securities, LS Securities, DB Securities, KB Securities) | When I view that brokerage's data | My API keys and tokens, the account numbers and stocks being looked up |
+| Export-Import Bank of Korea exchange-rate API (desktop) | When I entered an exchange-rate key | My key and the dates being looked up |
+| Google (sign-in, Sheets, Drive — desktop) | When I connect Google Sheets and export or import | The records I export. The app only touches spreadsheets it created (`drive.file`) |
+| GitHub (desktop) | When checking for a new version | Only a request for public release information (none of my information) |
+
+Any server the app connects to can see my IP address. This is why some brokerages ask me to register allowed IP addresses.
+
+## Deleting
+
+- **Android**: uninstalling the app deletes every key and record stored on the device. The Settings screen can also delete just a brokerage's keys.
+- **Desktop**: keys can be deleted on the Settings screen, and deleting the app's data folder deletes every record (location: see the [user manual](doc/user-manual.en.md)).
+- Spreadsheets exported with Google Sheets are in my Google Drive; delete them there.
+- API keys issued by a brokerage are revoked or reissued on that brokerage's portal.
+
+## Other
+
+- MyStock gives no investment advice and has no ordering or transfer features (it only reads).
+- If this policy changes, this document is updated along with its effective date. The history is visible in the repository's commit log.
+- Contact: [GitHub issues](https://github.com/ultracat/MyStockInfo/issues). Please report security problems through [private vulnerability reporting](https://github.com/ultracat/MyStockInfo/security/advisories/new).

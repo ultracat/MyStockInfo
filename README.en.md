@@ -138,6 +138,10 @@ npm run kis:verify       # KIS: compare official examples, recorded real respons
 - Confirm Kiwoom, LS and DB with real keys, verify NH and KIS overseas with real data, KIS paper trading
 - Code signing/notarization, an installer for Intel Macs
 
+## Privacy
+
+There is no developer-run server; keys and records are stored only on your own device — [privacy policy](PRIVACY.en.md).
+
 ## License
 
 MyStock is distributed under a **dual license**.

@@ -2,6 +2,7 @@ import { BROKER_LABELS } from '@frontend/brokers';
 import {
   dividendMonthlyRows,
   heldDividendTotal,
+  holdingValue,
   OTHER_COLOR,
   SERIES_COLORS,
   yearDividendTotal,
@@ -100,7 +101,7 @@ const MAX_SLICES = SERIES_COLORS.length;
 export function brokerSlices(holdings: FlatHolding[], toKrw: ToKrw): DonutSlice[] {
   const byBroker = new Map<BrokerId, number>();
   for (const h of holdings) {
-    const v = toKrw(h.quantity * h.lastPrice, h.currency);
+    const v = toKrw(holdingValue(h), h.currency);
     if (v === null) continue;
     byBroker.set(h.broker, (byBroker.get(h.broker) ?? 0) + v);
   }
@@ -117,7 +118,7 @@ export function brokerSlices(holdings: FlatHolding[], toKrw: ToKrw): DonutSlice[
 
 /** 원화로 바꾸지 못한(환율 없음) 달러 보유 종목 수 — 데스크톱 `unconvertedUsdHoldings`와 같은 판정(`toKrw`가 null). 수량 0인 줄은 세지 않는다. */
 export function unconvertedUsdCount(holdings: FlatHolding[], toKrw: ToKrw): number {
-  return holdings.filter((h) => h.quantity > 0 && toKrw(h.quantity * h.lastPrice, h.currency) === null).length;
+  return holdings.filter((h) => h.quantity > 0 && toKrw(holdingValue(h), h.currency) === null).length;
 }
 
 /** 환율이 없어 합계에서 빠진 달러 종목 안내 — 보유 화면과 같은 "환율 미적용" 낱말. 없으면 null. */

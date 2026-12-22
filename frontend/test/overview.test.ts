@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountDividendRows,
+  holdingValue,
   dividendSymbolRows,
   heldDividendTotal,
   holdingAccountRows,
@@ -116,4 +117,9 @@ test('월별 투자금: 같은 종목을 여러 계좌에 들고 있으면 평�
   const trades = [trade('A', 'BUY', 4, '2026-04-01')];
   const rows = monthlyAmountRows(holdings, trades, {}, toKrw, new Date('2026-04-15T00:00:00'));
   assert.deepEqual(rows, [{ month: '2026-04', investedKrw: 1000, currentKrw: 1200 }]);
+});
+
+test('holdingValue: 증권사 평가금액(marketValue)을 먼저, 없으면 수량 × 현재가', () => {
+  assert.equal(holdingValue({ quantity: 10, lastPrice: 1_000, marketValue: 10_050 }), 10_050);
+  assert.equal(holdingValue({ quantity: 10, lastPrice: 1_000 }), 10_000);
 });

@@ -144,6 +144,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
       quantity: r.quantity,
       lastPrice: r.lastPrice,
       purchaseAmount: r.purchaseAmount,
+      marketValue: r.marketValue,
     });
     const pv = toKrwNow(r.purchaseAmount, r.currency);
     const mv = toKrwNow(r.marketValue, r.currency);

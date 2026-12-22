@@ -53,6 +53,8 @@ export const SHEET_FALLBACK_FILE = 'sheetFallback.json';
 
 /** API 증권사 보유 행(시트 그대로 — 토스 accountId는 PC가 바꿔 쓴 표시용 계좌번호). 작업 5가 "PC 기준"으로 보인다. */
 export interface SheetFallback {
+  /** 이 행을 받은 시트 ID — 지금 연결된 시트와 다르면(또는 없으면) 화면이 쓰지 않는다(fallbackProvider.ts). */
+  spreadsheetId?: string;
   exportedAt: string;
   usdKrwRate: number | null;
   holdings: StoredHolding[];
@@ -133,7 +135,7 @@ function validateAll<T>(tab: SheetTab, items: Array<{ row: number; result: RowRe
   return items.map((i) => (i.result as { input: T }).input);
 }
 
-export function applySheetSnapshot(snap: SheetSnapshot): ApplyResult {
+export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string): ApplyResult {
   const meta = readMeta(snap.tabs.meta);
   if (!meta) return { ok: false, reason: 'meta' };
   const skipped: TabSkip[] = [];
@@ -224,7 +226,7 @@ export function applySheetSnapshot(snap: SheetSnapshot): ApplyResult {
       full.filter((h) => !isApiBroker(h.broker)),
       (h) => isApiBroker(h.broker),
     );
-    const fallback: SheetFallback = { exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, holdings: full.filter((h) => isApiBroker(h.broker)) };
+    const fallback: SheetFallback = { spreadsheetId, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, holdings: full.filter((h) => isApiBroker(h.broker)) };
     appStore<SheetFallback | null>(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' }).write(fallback);
   }
   if (dividends) replaceAllDividends(dividends);

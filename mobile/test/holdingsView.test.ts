@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BrokerSummary, PortfolioOverview } from '@frontend/types';
-import { emptyReason, holdingCard, keyedBrokers, summaryLine, type HoldingCardInput } from '../src/view/holdings';
+import { brokerOptions, brokerToSelect, emptyReason, holdingCard, keyedBrokers, sheetBrokerIds, summaryLine, type HoldingCardInput } from '../src/view/holdings';
 
 // 모바일 보유 화면 계산 — 종목·금액은 가짜 값.
 
@@ -106,6 +106,21 @@ test('keyedBrokers: KB 키가 있어도 목록에 KB가 없으면 넣지 않고,
   assert.deepEqual(keyedBrokers([{ id: 'mirae', displayName: '미래에셋증권', configured: true }], true), []);
 });
 
+test('sheetBrokerIds + keyedBrokers: 키 없는 API 증권사는 PC 행이 있을 때만, CSV 전용은 로컬 행이 있을 때만 더한다', () => {
+  const list: BrokerSummary[] = [
+    { id: 'toss', displayName: '토스증권', configured: false },
+    { id: 'kis', displayName: '한국투자증권', configured: false },
+    { id: 'nh', displayName: 'NH투자증권', configured: true },
+    { id: 'kb', displayName: 'KB증권', configured: true },
+    { id: 'samsung', displayName: '삼성증권', configured: true },
+    { id: 'mirae', displayName: '미래에셋증권', configured: true },
+  ];
+  const sheet = sheetBrokerIds(list, ['kb', 'samsung', 'nh'], (b) => b === 'toss' || b === 'nh');
+  assert.deepEqual(sheet, ['toss', 'kb', 'samsung'], '키 있는 NH는 시트 몫이 아니고, 로컬 행 없는 미래에셋·PC 행 없는 KIS는 빠진다');
+  assert.deepEqual(keyedBrokers(list, false, sheet), ['toss', 'nh', 'kb', 'samsung']);
+  assert.deepEqual(keyedBrokers(list, true, []), ['nh', 'kb'], '시트가 없으면 예전과 같다');
+});
+
 test('emptyReason: 다섯 경우', () => {
   // 키가 하나도 없다
   assert.equal(emptyReason([], false, null, 0), 'noKeys');
@@ -122,4 +137,23 @@ test('emptyReason: 다섯 경우', () => {
   assert.equal(emptyReason(['toss'], false, null, 3), null);
   // 키가 없어도 기록이 있으면 그것을 보인다(배당 화면 — Sheets로 받은 기록)
   assert.equal(emptyReason([], false, null, 3), null);
+});
+
+test('보유 화면 증권사 고르기: 바깥(useKeyedBrokers)의 목록 그대로 — 키 없는 토스·CSV 전용도 시트 행이 있으면 고를 수 있고 선택이 되돌아가지 않는다', () => {
+  const list: BrokerSummary[] = [
+    { id: 'toss', displayName: '토스증권', configured: false },
+    { id: 'nh', displayName: 'NH투자증권', configured: true },
+    { id: 'kb', displayName: 'KB증권', configured: true },
+    { id: 'samsung', displayName: '삼성증권', configured: true },
+  ];
+  const keyed = keyedBrokers(list, false, sheetBrokerIds(list, ['samsung'], (b) => b === 'toss'));
+  assert.deepEqual(brokerOptions(list, keyed).map((b) => b.id), ['toss', 'nh', 'samsung']);
+  // 훅은 처음에 configured인 첫 증권사(nh)를 고른다 — 목록 안이면 그대로, 사용자가 고른 키 없는 토스도 그대로
+  assert.equal(brokerToSelect(keyed, 'nh'), null);
+  assert.equal(brokerToSelect(keyed, 'toss'), null);
+  assert.equal(brokerToSelect(keyed, 'samsung'), null);
+  // 목록 밖(KB 키 없음·행 없음)이나 아직 안 골랐으면 첫 증권사로
+  assert.equal(brokerToSelect(keyed, 'kb'), 'toss');
+  assert.equal(brokerToSelect(keyed, null), 'toss');
+  assert.equal(brokerToSelect([], 'kb'), null);
 });

@@ -106,9 +106,10 @@ test('정상 시트: 배당·별칭·스냅숏 통째 교체, CSV 증권사 보�
 });
 
 test('API 증권사 보유 행은 (키 유무와 상관없이) 대체 저장소에 시트 계좌 번호 그대로', () => {
-  applySheetSnapshot(fullSheet());
+  applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789');
   const fb = readSheetFallback();
   assert.ok(fb);
+  assert.equal(fb.spreadsheetId, 'fake-sheet-id-0123456789', '어느 시트에서 받은 PC 행인지 — 다른 시트로 바꾸면 화면이 무시한다');
   assert.equal(fb.exportedAt, EXPORTED_AT);
   assert.equal(fb.usdKrwRate, 1400.5);
   assert.deepEqual(fb.holdings.map((h) => `${h.broker}:${h.accountId}:${h.symbol}`), ['toss:111-22-333333:000002']);

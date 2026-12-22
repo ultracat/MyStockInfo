@@ -1,9 +1,10 @@
 import { api } from './api';
 import { API_BROKER_IDS, BROKER_LABELS } from './brokers';
-import { loadUsdKrwRates } from './fxLoader';
+import { fxFallbackAtOf, loadUsdKrwRates } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
-import type { BrokerId } from './types';
+import { pcBasisText } from './format';
+import type { BrokerId, StoredHolding } from './types';
 import { ipNotAllowedHint, isIpNotAllowed, objectParticle } from './brokerErrors';
 
 /** 모든 증권사·계좌의 보유 한 줄(원래 통화 기준) — 리밸런싱·보고서가 쓴다. */
@@ -45,11 +46,120 @@ export interface AllHoldings {
   failedAccounts: { broker: BrokerId; accountId: string }[];
   /** 보유는 받았지만 일부 시장(해외 잔고)만 못 받은 계좌 — 그 시장 종목이 합계에서 빠져 있다(PortfolioOverview.failedMarkets). */
   partialAccounts: { broker: BrokerId; accountId: string; markets: string[] }[];
+  /**
+   * 대체 보유(휴대폰 — 시트의 PC 행)로 채운 증권사와 그 PC 내보낸 시각. 데스크톱은 늘 빈 객체. 이 증권사는 `failedBrokers`·`failedAccounts`에 없다
+   * (합계에 들어가 있다). 실패 원인은 `failedReasons`에 남는다(허용 IP 안내용).
+   */
+  fallbackBrokers: Partial<Record<BrokerId, string>>;
+  /** `fxRate`가 대체 환율(PC 기준)이면 그 내보낸 시각, 아니면 null. */
+  fxFallbackAt: string | null;
+}
+
+/** 대체 보유를 부르는 이유 — 이 기기에 키가 없음, 또는 이번 조회에서 그 증권사 **전체**가 실패(허용 IP 막힘·밀려남·네트워크 등). */
+export type HoldingsFallbackReason = 'no-key' | 'failed';
+
+/** 증권사 하나의 대체 보유 — PC가 내보낸 시각과 그때의 보유 행(계좌 id는 시트 그대로 — 토스는 표시용 계좌번호). 없으면 null. */
+export type HoldingsFallbackProvider = (
+  broker: BrokerId,
+  reason: HoldingsFallbackReason
+) => { exportedAt: string; rows: StoredHolding[] } | null;
+
+let fallbackProvider: HoldingsFallbackProvider | null = null;
+
+/**
+ * 대체 보유 공급자 주입(휴대폰 boot.ts — 데스크톱은 부르지 않는다). 바꾸면 30초 재사용 캐시를 비운다.
+ * 규칙(4단계 계획 작업 5): 키 없는 API 증권사 → 'no-key', 키가 있어도 그 증권사 **전체**가 실패 → 'failed'. 계좌 하나만 실패하면 대체하지 않는다
+ * (같은 증권사의 실시간 행과 PC 행이 같은 계좌를 두 번 합계에 넣을 수 있다 — 토스는 계좌 id 모양도 다르다).
+ */
+export function setHoldingsFallback(provider: HoldingsFallbackProvider | null): void {
+  fallbackProvider = provider;
+  resetAllHoldingsCache();
+}
+
+/** 공급자에게 대체 보유를 묻는다(보유 화면 useHoldings도 쓴다). 공급자가 없거나 행이 없으면 null. 공급자 오류는 없는 것으로. */
+export function holdingsFallbackFor(broker: BrokerId, reason: HoldingsFallbackReason): { exportedAt: string; rows: StoredHolding[] } | null {
+  if (!fallbackProvider) return null;
+  try {
+    const fb = fallbackProvider(broker, reason);
+    return fb && fb.rows.length > 0 ? fb : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 증권사 **전체** 실패인지 — 계좌 목록부터 실패했거나, 계좌가 있는데 하나도 못 받았다. 대체 보유('failed')는 이때만
+ * (계좌 일부만 실패하면 실시간 행과 PC 행이 섞인다). 대시보드(fetchAllHoldings)와 보유 화면(useHoldings)이 같이 쓴다.
+ */
+export function isWholeBrokerFailure(r: { listFailed: boolean; accounts: number; succeeded: number }): boolean {
+  return r.listFailed || (r.accounts > 0 && r.succeeded === 0);
+}
+
+/**
+ * 보유 화면용 — 고른 계좌 조회가 실패했을 때, 공급자(휴대폰)가 PC 행을 갖고 있으면 그 증권사의 계좌를 모두 조회해 보고
+ * **전부** 실패면 PC 행을 돌려준다. 공급자가 없으면(데스크톱) 조회하지 않고 null.
+ */
+export async function failedFallbackAfterProbe(
+  broker: BrokerId,
+  accountIds: string[],
+  fetchOne: (accountId: string) => Promise<unknown>
+): Promise<{ exportedAt: string; rows: StoredHolding[] } | null> {
+  const fb = holdingsFallbackFor(broker, 'failed');
+  if (!fb) return null;
+  const rs = await Promise.allSettled(accountIds.map((id) => fetchOne(id)));
+  const succeeded = rs.filter((r) => r.status === 'fulfilled').length;
+  return isWholeBrokerFailure({ listFailed: false, accounts: accountIds.length, succeeded }) ? fb : null;
+}
+
+/** PC 행을 보이는 중 실시간 복귀를 확인하는 최소 간격 — 오프라인 동안 다시 보일 때·새로고침마다 계좌 수만큼 호출하지 않게. */
+export const LIVE_PROBE_COOLDOWN_MS = 60_000;
+
+/**
+ * 보유 화면이 PC 행(대체 보유)을 보이는 중 실시간으로 돌아갈지 — 화면 상태는 건드리지 않고 뒤에서 확인만 한다.
+ * 계좌 목록이 받아진 것만으로는 복귀로 보지 않는다(KIS·DB의 계좌 목록은 자격증명만 읽고, 토스는 짧게 캐시한다). 실제 계좌 조회가
+ * 증권사 전체 실패(isWholeBrokerFailure)가 아니어야 'live'. 'cooldown' = 지난 확인에서 LIVE_PROBE_COOLDOWN_MS가 안 지나 부르지 않음.
+ */
+export async function probeLiveRecovery(o: {
+  configured: boolean;
+  lastProbeAt: number | null;
+  now: number;
+  listAccounts: () => Promise<{ id: string; paper?: boolean }[]>;
+  getPortfolio: (accountId: string) => Promise<unknown>;
+}): Promise<'live' | 'fallback' | 'cooldown'> {
+  if (!o.configured) return 'fallback'; // 키가 없으면 부를 것도 없다(쿨다운과 무관 — 설정에서 키를 넣고 돌아오면 바로 확인하게)
+  if (o.lastProbeAt !== null && o.now - o.lastProbeAt < LIVE_PROBE_COOLDOWN_MS) return 'cooldown';
+  let ids: string[];
+  try {
+    ids = (await o.listAccounts()).filter((a) => !a.paper).map((a) => a.id);
+  } catch {
+    return 'fallback';
+  }
+  const rs = await Promise.allSettled(ids.map((id) => o.getPortfolio(id)));
+  const succeeded = rs.filter((r) => r.status === 'fulfilled').length;
+  return isWholeBrokerFailure({ listFailed: false, accounts: ids.length, succeeded }) || ids.length === 0 ? 'fallback' : 'live';
+}
+
+/**
+ * PC 기준으로 채운 증권사 안내 — "토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄", 그 증권사가 허용 IP 막힘으로 실패했으면 IP 안내를 덧붙인다.
+ * 없으면 null(데스크톱은 늘 null).
+ */
+export function holdingsFallbackMessage(
+  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons'>>,
+  now: number = Date.now()
+): string | null {
+  const entries = Object.entries(all.fallbackBrokers) as [BrokerId, string][];
+  if (!entries.length) return null;
+  return entries
+    .map(([b, at]) => {
+      const hint = isIpNotAllowed(all.failedReasons?.[b]) ? ` ${ipNotAllowedHint(b)}` : '';
+      return `${BROKER_LABELS[b]} — ${pcBasisText(at, now)}${hint}`;
+    })
+    .join(' ');
 }
 
 /** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. */
 export function holdingsFailureMessage(
-  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons'>>
+  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons' | 'fallbackBrokers'>>
 ): string | null {
   const parts = all.failedBrokers.map((b) => BROKER_LABELS[b]);
   const accountCounts = new Map<BrokerId, number>();
@@ -69,7 +179,9 @@ export function holdingsFailureMessage(
   const subject = parts.join('·');
   let msg = `${subject}${objectParticle(subject)} 불러오지 못해 합계에서 빠졌습니다.`;
   // 원인을 알 수 있으면 덧붙인다 — 허용 IP 밖(토스: 휴대폰 모바일 데이터 등)은 문구만으로는 이유를 알 수 없었다(2026-12-22 실기기).
+  // PC 기준으로 채운 증권사의 안내는 holdingsFallbackMessage가 한다(여기 넣으면 두 번 나온다).
   for (const [b, reason] of Object.entries(all.failedReasons ?? {}) as [BrokerId, string][]) {
+    if (all.fallbackBrokers?.[b]) continue;
     if (isIpNotAllowed(reason)) msg += ` ${ipNotAllowedHint(b)}`;
   }
   return msg;
@@ -109,62 +221,113 @@ export function loadAllHoldings(opts: { forceRefresh?: boolean; skipCache?: bool
 }
 
 async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHoldings> {
-  const [{ manual, live }, brokers] = await Promise.all([loadUsdKrwRates(opts), api.listBrokers()]);
+  const [rates, brokers] = await Promise.all([loadUsdKrwRates(opts), api.listBrokers()]);
+  const { manual, live } = rates;
   const lines: HoldingLine[] = [];
   const failedBrokers: BrokerId[] = [];
   const failedReasons: Partial<Record<BrokerId, string>> = {};
+  const fallbackBrokers: Partial<Record<BrokerId, string>> = {};
   const noteReason = (b: BrokerId, e: unknown) => {
     if (!failedReasons[b]) failedReasons[b] = (e as Error)?.message ?? String(e);
   };
   const failedAccounts: { broker: BrokerId; accountId: string }[] = [];
   const partialAccounts: { broker: BrokerId; accountId: string; markets: string[] }[] = [];
+
+  type Row = Omit<HoldingLine, 'broker'>;
+  // API 증권사 하나 — 계좌 목록이 실패하면 listFailed, 계좌가 있는데 **모두** 실패하면 wholeFailed(둘 다 대체 보유 후보).
+  // 계좌 일부만 실패하면 받은 것만. 계좌 실패는 이 증권사 몫으로 따로 모아, 대체하면 버리고 아니면 결과에 넣는다.
+  const loadApiBroker = async (
+    b: BrokerId
+  ): Promise<{ rows: Row[]; listFailed: boolean; wholeFailed: boolean; failed: string[]; partial: typeof partialAccounts }> => {
+    let accounts;
+    try {
+      accounts = await api.listAccounts(b, opts);
+    } catch (e) {
+      noteReason(b, e);
+      return { rows: [], listFailed: true, wholeFailed: isWholeBrokerFailure({ listFailed: true, accounts: 0, succeeded: 0 }), failed: [], partial: [] };
+    }
+    const failed: string[] = [];
+    const ps = await Promise.all(
+      accounts.map((a) =>
+        api.getPortfolio(b, a.id, opts).catch((e: unknown) => {
+          noteReason(b, e);
+          failed.push(a.id);
+          return null;
+        })
+      )
+    );
+    const got = ps.filter((p): p is NonNullable<typeof p> => p !== null);
+    return {
+      rows: got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId }))),
+      listFailed: false,
+      wholeFailed: isWholeBrokerFailure({ listFailed: false, accounts: accounts.length, succeeded: got.length }),
+      failed,
+      partial: got.filter((p) => p.failedMarkets?.length).map((p) => ({ broker: b, accountId: p.accountId, markets: p.failedMarkets! })),
+    };
+  };
+
+  /** 대체 보유가 있으면 그 행(휴대폰만 — 공급자가 없으면 늘 null). */
+  const takeFallback = (b: BrokerId, reason: HoldingsFallbackReason): Row[] | null => {
+    const fb = holdingsFallbackFor(b, reason);
+    if (!fb) return null;
+    fallbackBrokers[b] = fb.exportedAt;
+    return fb.rows;
+  };
+
   await Promise.all(
-    brokers
-      .filter((b) => b.configured)
-      .map(async (b) => {
-        const rows = API_BROKER_IDS.includes(b.id)
-          ? await api
-              .listAccounts(b.id, opts)
-              .then((accounts) =>
-                Promise.all(
-                  accounts.map((a) =>
-                    api.getPortfolio(b.id, a.id, opts).catch((e: unknown) => {
-                      noteReason(b.id, e);
-                      failedAccounts.push({ broker: b.id, accountId: a.id });
-                      return null;
-                    })
-                  )
-                )
-              )
-              .then((ps) => {
-                const got = ps.filter((p): p is NonNullable<typeof p> => p !== null);
-                for (const p of got) if (p.failedMarkets?.length) partialAccounts.push({ broker: b.id, accountId: p.accountId, markets: p.failedMarkets });
-                return got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId })));
-              })
-              .catch((e: unknown) => {
-                noteReason(b.id, e);
-                failedBrokers.push(b.id);
-                return [];
-              })
-          : await api.listHoldingsStore({ broker: b.id }).catch(() => {
-              failedBrokers.push(b.id);
-              return [];
-            });
-        for (const r of rows) {
-          lines.push({
-            broker: b.id,
-            accountId: r.accountId ?? '',
-            symbol: r.symbol,
-            name: r.name,
-            currency: r.currency,
-            quantity: r.quantity,
-            lastPrice: r.lastPrice,
-            purchaseAmount: r.purchaseAmount,
-            marketValue: r.marketValue,
-            profitLossAmount: r.profitLossAmount,
-          });
+    brokers.map(async (b) => {
+      const isApi = API_BROKER_IDS.includes(b.id);
+      let rows: Row[];
+      if (!b.configured) {
+        // 키 없는 API 증권사 — 휴대폰은 시트의 PC 행으로(데스크톱은 공급자가 없어 예전처럼 건너뜀)
+        if (!isApi) return;
+        const fb = takeFallback(b.id, 'no-key');
+        if (!fb) return;
+        rows = fb;
+      } else if (isApi) {
+        const r = await loadApiBroker(b.id);
+        const fb = r.wholeFailed ? takeFallback(b.id, 'failed') : null;
+        if (fb) {
+          rows = fb; // 그 증권사의 실시간 행은 하나도 없다 — 섞이지 않는다
+        } else {
+          rows = r.rows;
+          // 예전과 같은 분류: 계좌 목록부터 실패 = 증권사 실패, 계좌 조회 실패 = 계좌 실패
+          if (r.listFailed) failedBrokers.push(b.id);
+          for (const id of r.failed) failedAccounts.push({ broker: b.id, accountId: id });
+          partialAccounts.push(...r.partial);
         }
-      })
+      } else {
+        rows = await api.listHoldingsStore({ broker: b.id }).catch(() => {
+          failedBrokers.push(b.id);
+          return [];
+        });
+      }
+      for (const r of rows) {
+        lines.push({
+          broker: b.id,
+          accountId: r.accountId ?? '',
+          symbol: r.symbol,
+          name: r.name,
+          currency: r.currency,
+          quantity: r.quantity,
+          lastPrice: r.lastPrice,
+          purchaseAmount: r.purchaseAmount,
+          marketValue: r.marketValue,
+          profitLossAmount: r.profitLossAmount,
+        });
+      }
+    })
   );
-  return { lines, fxRate: effectiveRate(manual, live), manualFxRate: manual, liveFxRate: live, failedBrokers, failedReasons, failedAccounts, partialAccounts };
+  return {
+    lines,
+    fxRate: effectiveRate(manual, live),
+    manualFxRate: manual,
+    liveFxRate: live,
+    failedBrokers,
+    failedReasons,
+    failedAccounts,
+    partialAccounts,
+    fallbackBrokers,
+    fxFallbackAt: fxFallbackAtOf(rates),
+  };
 }

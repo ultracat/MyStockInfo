@@ -38,7 +38,8 @@ const EMPTY: SheetsPersisted = { spreadsheetId: null, lastImportAt: null, export
 
 export interface SheetsSyncDeps {
   read(id: string, opts: { interactive: boolean }): Promise<SheetSnapshot>;
-  apply(snap: SheetSnapshot): ApplyResult;
+  /** `spreadsheetId` = 지금 연결된 시트(대체 보유 파일에 적어 둔다 — 다른 시트로 바꾸면 화면이 그 PC 행을 쓰지 않게). */
+  apply(snap: SheetSnapshot, spreadsheetId: string): ApplyResult;
   invalidateToken(): Promise<void>;
   /** 반영한 뒤 — 화면이 다시 읽게(markDataChanged). */
   onApplied(): void;
@@ -106,7 +107,7 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
         if (persisted().spreadsheetId !== id) return; // 읽는 사이 해제·변경 — 버린다
         let result: ApplyResult;
         try {
-          result = deps.apply(snap);
+          result = deps.apply(snap, id);
         } catch {
           setRuntime({ error: STORE_WRITE_MESSAGE, needsReconnect: false });
           return;

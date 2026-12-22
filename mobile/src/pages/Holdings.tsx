@@ -7,7 +7,9 @@ import type { BrokerId } from '@frontend/types';
 import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
-import { emptyReason, holdingCard, keyedBrokers, summaryLine } from '../view/holdings';
+import { useSheetApplied } from '../useSheetApplied';
+import { holdingsFallbackLines, pcBasisFxNote } from '../view/pcBasis';
+import { brokerOptions, brokerToSelect, emptyReason, holdingCard, summaryLine } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 보유 화면 — 데이터는 데스크톱 useHoldings 그대로(1분 자동 새로고침·수동 새로고침 쿨다운·KB 동기화·다시 연결 후 갱신),
@@ -29,12 +31,12 @@ export function Holdings({ goTo }: { goTo: (tab: MobileTab) => void }) {
   const status = useKeyedBrokers();
   return (
     <KeyStatusGate title="보유" status={status}>
-      {({ kbKey }) => <HoldingsBody key={String(kbKey)} kbKey={kbKey} goTo={goTo} />}
+      {({ kbKey, keyed }) => <HoldingsBody key={String(kbKey)} keyed={keyed} goTo={goTo} />}
     </KeyStatusGate>
   );
 }
 
-function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) => void }) {
+function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTab) => void }) {
   const {
     loading,
     error,
@@ -57,16 +59,21 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
     refreshing,
     refreshNotice,
     handleRefresh,
+    fallback,
+    fxFallbackAt,
+    refreshAfterSheetImport,
   } = useHoldings();
+  // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — PC 행·CSV 전용 증권사·별칭·배당(4단계 작업 5).
+  useSheetApplied(() => void refreshAfterSheetImport());
   const [sortKey, setSortKey] = useState<HoldingSortKey>('market');
 
-  const keyed = useMemo(() => keyedBrokers(brokers, kbKey), [brokers, kbKey]);
-
-  // 키가 없을 때 useHoldings는 늘 configured인 CSV 전용 증권사를 골라 둔다 — 그 뒤 설정에서 키를 넣고 돌아오면
-  // 훅은 지금 선택을 그대로 두므로, 키 있는 첫 증권사로 옮긴다(증권사 바꾸기 규칙대로 계좌도 같은 때 비움).
+  // 보여 줄 증권사는 바깥(useKeyedBrokers)이 정한 목록 그대로 — 키 있는 증권사 + 시트에서 받은 증권사(키 없는 API 증권사의 PC 행, 로컬 행이 있는 CSV 전용).
+  // 여기서 다시 계산하면 시트 증권사가 빠져 고를 수 없고 선택이 되돌아간다(작업 5 리뷰).
+  // 키가 없을 때 useHoldings는 늘 configured인 CSV 전용 증권사를 골라 둔다 — 그 선택이 목록 밖이면 첫 증권사로 옮긴다(증권사 바꾸기 규칙대로 계좌도 같은 때 비움).
   useEffect(() => {
-    if (keyed.length > 0 && (selectedBroker === null || !keyed.includes(selectedBroker))) {
-      setSelectedBroker(keyed[0]);
+    const next = brokerToSelect(keyed, selectedBroker);
+    if (next !== null) {
+      setSelectedBroker(next);
       setAccountId(null);
     }
   }, [keyed, selectedBroker, setSelectedBroker, setAccountId]);
@@ -89,6 +96,9 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
   const summary = portfolio && rows.length > 0 ? summaryLine(portfolio, effectiveFxRate) : null;
   const unconvertedUsd = !effectiveFxRate && rows.some((r) => r.currency === 'USD');
   const failedNotice = failedMarketsNotice(portfolio?.failedMarkets);
+  // 고른 증권사를 시트의 PC 행으로 보이는 중(키 없음·실시간 실패) — 증권사 단위로 "PC 기준 · 시각"(공급자는 boot.ts).
+  const fallbackLines = fallback && selectedBroker ? holdingsFallbackLines(selectedBroker, fallback) : null;
+  const fxNote = pcBasisFxNote(fxFallbackAt);
 
   if (reason === 'noKeys') {
     return (
@@ -133,9 +143,7 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
                   setAccountId(null);
                 }}
               >
-                {brokers
-                  .filter((b) => keyed.includes(b.id))
-                  .map((b) => (
+                {brokerOptions(brokers, keyed).map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.displayName}
                     </option>
@@ -168,6 +176,8 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
       {accounts.find((a) => a.id === accountId)?.paper && (
         <p className="notice">모의투자 계좌입니다 — 가상 자산이라 대시보드·배당 합계에는 넣지 않고 이 화면에서만 보여줍니다.</p>
       )}
+      {fallbackLines && <p className="notice">{fallbackLines.notice}</p>}
+      {fallbackLines?.ipHint && <p className="notice">{fallbackLines.ipHint}</p>}
       {refreshNotice && <p className="notice">{refreshNotice}</p>}
       {kbSyncing && <p className="notice">KB증권 최신 데이터를 백그라운드에서 가져오는 중…</p>}
       {kbSyncNotice && <p className="notice text-critical">{kbSyncNotice}</p>}
@@ -186,6 +196,8 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
           <div className={toneClass(summary.tone)}>
             {summary.plText} <span>{summary.rateText}</span>
           </div>
+          {fallbackLines && <p className="m-note text-muted">PC 기준 값</p>}
+          {fxNote && rows.some((r) => r.currency === 'USD') && <p className="m-note text-muted">{fxNote}</p>}
           {(summary.fxMissing || unconvertedUsd) && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}
         </div>
       )}

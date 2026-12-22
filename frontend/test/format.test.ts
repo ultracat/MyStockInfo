@@ -22,3 +22,15 @@ test('배당 meta: 보유 수량이 없으면 건수만', () => {
   assert.equal(formatDividendMeta(3, undefined), '배당 3건');
   assert.equal(formatDividendMeta(3, 0), '배당 3건');
 });
+
+test('pcBasisText — "PC 기준 · 12월 22일 오후 3:05 내보냄", 7일보다 오래되면 "(오래됨)"', async () => {
+  const { formatMonthDayTime, pcBasisText } = await import('../src/format');
+  const at = new Date(2026, 11, 22, 15, 5).toISOString(); // 이 기기 시간대의 12월 22일 15:05
+  assert.equal(formatMonthDayTime(at), '12월 22일 오후 3:05');
+  const now = new Date(2026, 11, 23, 9, 0).getTime();
+  assert.equal(pcBasisText(at, now), 'PC 기준 · 12월 22일 오후 3:05 내보냄');
+  const day = 24 * 60 * 60_000;
+  assert.equal(pcBasisText(at, new Date(at).getTime() + 7 * day), 'PC 기준 · 12월 22일 오후 3:05 내보냄', '딱 7일은 아직');
+  assert.equal(pcBasisText(at, new Date(at).getTime() + 7 * day + 1), 'PC 기준 · 12월 22일 오후 3:05 내보냄 (오래됨)');
+  assert.equal(pcBasisText('잘못된 값', now), 'PC 기준 · 시각 모름');
+});

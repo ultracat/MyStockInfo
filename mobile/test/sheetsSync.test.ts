@@ -13,7 +13,7 @@ beforeEach(() => setPlatform(createMemoryPlatform()));
 const ID = 'FAKE_sheet-id_0123456789abcdefABCDEF';
 const OK: ApplyResult = { ok: true, exportedAt: '2026-12-22T06:00:00.000Z', usdKrwRate: 1400, skipped: [] };
 
-function setup(opts: { read?: SheetsSyncDeps['read']; apply?: () => ApplyResult } = {}) {
+function setup(opts: { read?: SheetsSyncDeps['read']; apply?: SheetsSyncDeps['apply'] } = {}) {
   let t = 1_000_000_000_000;
   const calls = { read: [] as boolean[], applied: 0, invalidated: 0 };
   const sync = createSheetsSync({
@@ -143,4 +143,12 @@ test('반영 중 저장소 쓰기가 실패하면 저장소 오류 문구', asyn
   sync.setSpreadsheet(ID);
   await sync.syncNow({ interactive: false });
   assert.equal(sync.getState().error, STORE_WRITE_MESSAGE);
+});
+
+test('반영할 때 지금 연결된 시트 ID를 함께 넘긴다(sheetFallback.json에 적힌다)', async () => {
+  const ids: (string | undefined)[] = [];
+  const { sync } = setup({ apply: (_snap, id) => (ids.push(id), OK) });
+  assert.deepEqual(sync.setSpreadsheet('fake-sheet-id-0123456789'), { ok: true });
+  await sync.syncNow({ interactive: true });
+  assert.deepEqual(ids, ['fake-sheet-id-0123456789']);
 });

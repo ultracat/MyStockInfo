@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { effectiveRate } from '../../fx';
-import { loadUsdKrwRates } from '../../fxLoader';
+import { fxFallbackAtOf, loadUsdKrwRates } from '../../fxLoader';
+import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallbackReason } from '../../allHoldings';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
@@ -33,6 +34,26 @@ export function useHoldings() {
   const [manualFxRate, setManualFxRate] = useState<number | null>(null);
   const [liveFxRate, setLiveFxRate] = useState<number | null>(null);
   const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
+  // 실시간 환율 자리에 PC 기준 환율(휴대폰 대체 환율)이 들어 있으면 그 내보낸 시각(수동 환율이 있으면 null).
+  const [fxFallbackAt, setFxFallbackAt] = useState<string | null>(null);
+
+  // 대체 보유(휴대폰만 — allHoldings.ts setHoldingsFallback). 고른 API 증권사가 이 기기에 키가 없거나 계좌 목록부터 실패하면 시트의 PC 행을
+  // CSV 전용처럼 로컬로 합성해 보여 준다(폴링 없음). 계좌 하나의 조회만 실패하면 대체하지 않는다(실시간 행과 섞이지 않게). 데스크톱은 늘 null.
+  const [fallback, setFallback] = useState<{
+    broker: BrokerId;
+    exportedAt: string;
+    rows: StoredHolding[];
+    reason: HoldingsFallbackReason;
+    /** 'failed'일 때 실시간 조회 오류 문구(허용 IP 안내용). */
+    error: string | null;
+  } | null>(null);
+  const fallbackRef = useRef(fallback);
+  fallbackRef.current = fallback;
+  // 대체 중인 증권사를 실시간으로 다시 시도할 때 아래 증권사 effect를 다시 돌린다.
+  const [liveRetry, setLiveRetry] = useState(0);
+  // PC 행을 보이는 중 마지막으로 실시간 복귀를 확인한 시각(retryLiveFromFallback — 쿨다운).
+  const lastLiveProbeRef = useRef<number | null>(null);
+  const brokersRef = useRef<BrokerSummary[]>([]);
 
   // 지금 화면의 선택(증권사·계좌) — 늦게 온 비동기 응답(KB 동기화·로컬 저장소 읽기·다시 보일 때 갱신·수동 새로고침)이
   // 그 사이 다른 증권사·계좌로 옮긴 화면을 덮어쓰지 않게, 반영하기 직전에 요청 때의 선택과 비교한다.
@@ -51,6 +72,7 @@ export function useHoldings() {
   marketOpenRef.current = anyMarketOpen(marketStatus);
 
   const configuredBrokers = brokers.filter((b) => b.configured);
+  brokersRef.current = brokers;
 
   // 계좌 별칭은 Settings.tsx에서만 관리하고 여기선 읽기만 한다 — 마운트 시 한 번만
   // 불러오면 충분(브로커/계좌를 바꿔도 라벨 목록 자체는 안 바뀜).
@@ -140,15 +162,33 @@ export function useHoldings() {
         userPickedAccountRef.current = false;
         setManualFxRate(null);
         setLiveFxRate(null);
+        setFxFallbackAt(null);
+        setFallback(null);
 
         // CSV 전용 브로커(KB/삼성/미래에셋)는 listAccounts API 자체가 없다 — 로컬
         // 저장소에 실제로 CSV로 넣어둔 (broker, accountId) 쌍의 accountId를 모아
         // 계좌 목록처럼 쓴다(새 백엔드 엔드포인트 불필요, 이미 있는 조회로 충분).
-        const accs = API_BROKER_IDS.includes(selectedBroker)
-          ? await api.listAccounts(selectedBroker, { includePaper: true })
-          : await api
-              .listHoldingsStore({ broker: selectedBroker })
-              .then((rows) => Array.from(new Set(rows.map((r) => r.accountId))).map((id) => ({ id })));
+        // API 증권사는 대체 보유(휴대폰)가 있으면 키 없음·계좌 목록 실패 때 그 PC 행의 계좌로.
+        let accs: BrokerAccount[];
+        if (API_BROKER_IDS.includes(selectedBroker)) {
+          const noKey = brokersRef.current.find((b) => b.id === selectedBroker)?.configured === false;
+          const fb = noKey ? holdingsFallbackFor(selectedBroker, 'no-key') : null;
+          if (fb) {
+            accs = enterFallback(selectedBroker, fb, 'no-key', null);
+          } else {
+            try {
+              accs = await api.listAccounts(selectedBroker, { includePaper: true });
+            } catch (e) {
+              const fbFailed = holdingsFallbackFor(selectedBroker, 'failed');
+              if (!fbFailed || cancelled) throw e;
+              accs = enterFallback(selectedBroker, fbFailed, 'failed', (e as Error).message);
+            }
+          }
+        } else {
+          accs = await api
+            .listHoldingsStore({ broker: selectedBroker })
+            .then((rows) => Array.from(new Set(rows.map((r) => r.accountId))).map((id) => ({ id })));
+        }
         if (cancelled) return;
         setAccounts(accs);
         if (accs.length > 0) setAccountId(accs[0].id);
@@ -158,10 +198,11 @@ export function useHoldings() {
         // 환율 조회 자체는 토스 연동 여부와 무관하게 getUsdKrwRate가 토스→수출입은행 순으로 처리한다(아래).
         {
           // 수동·실시간을 동시에(fxLoader.ts — 던지지 않음). 실시간이 없으면 수동 환율, 그것도 없으면 달러 종목은 비중에서 빠진다.
-          const { manual, live } = await loadUsdKrwRates();
+          const rates = await loadUsdKrwRates();
           if (cancelled) return;
-          setManualFxRate(manual);
-          if (live !== null) setLiveFxRate(live);
+          setManualFxRate(rates.manual);
+          if (rates.live !== null) setLiveFxRate(rates.live);
+          setFxFallbackAt(fxFallbackAtOf(rates));
         }
       } catch (e) {
         if (!cancelled) setError((e as Error).message);
@@ -173,7 +214,55 @@ export function useHoldings() {
     return () => {
       cancelled = true;
     };
-  }, [selectedBroker]);
+  }, [selectedBroker, liveRetry]);
+
+  /** 대체 보유로 들어간다 — 계좌 목록은 PC 행의 계좌들. */
+  function enterFallback(
+    broker: BrokerId,
+    fb: { exportedAt: string; rows: StoredHolding[] },
+    reason: HoldingsFallbackReason,
+    error: string | null
+  ): BrokerAccount[] {
+    // 방금 실시간이 실패했다 — 쿨다운이 지나야 다시 확인(키 없음은 확인에 호출이 없어 쿨다운이 필요 없다)
+    lastLiveProbeRef.current = reason === 'failed' ? Date.now() : null;
+    setFallback({ broker, exportedAt: fb.exportedAt, rows: fb.rows, reason, error });
+    return Array.from(new Set(fb.rows.map((r) => r.accountId))).map((id) => ({ id }));
+  }
+
+  /**
+   * 대체 중인 증권사를 실시간으로 다시 시도한다(새로고침·다시 보일 때·다시 연결). **보이는 PC 행과 계좌 선택은 건드리지 않고** 뒤에서
+   * 그 증권사 계좌를 조회해 보고(probeLiveRecovery — 계좌 목록만 받아진 것은 복귀가 아니다, 60초 쿨다운), 증권사 전체 실패가 아니면
+   * 증권사 effect를 다시 돌려 실시간으로 바꾸고 true. 아니면 PC 행만 새로 읽어(시트를 그 사이 다시 가져왔을 수 있다) 조용히 두고 false.
+   */
+  async function retryLiveFromFallback(): Promise<boolean> {
+    const fb = fallbackRef.current;
+    if (!fb) return false;
+    try {
+      const list = await api.listBrokers();
+      if (fallbackRef.current !== fb) return false;
+      const now = Date.now();
+      const configured = !!list.find((b) => b.id === fb.broker)?.configured;
+      const decision = await probeLiveRecovery({
+        configured,
+        lastProbeAt: lastLiveProbeRef.current,
+        now,
+        listAccounts: () => api.listAccounts(fb.broker, { includePaper: true }),
+        getPortfolio: (id) => api.getPortfolio(fb.broker, id),
+      });
+      if (configured && decision !== 'cooldown') lastLiveProbeRef.current = now; // 실제로 조회해 본 때만
+      if (fallbackRef.current !== fb) return false;
+      if (decision === 'live') {
+        setBrokers(list);
+        setLiveRetry((n) => n + 1);
+        return true;
+      }
+    } catch {
+      // 아직 실패 — PC 행을 그대로 쓴다
+    }
+    const fresh = holdingsFallbackFor(fb.broker, fb.reason);
+    if (fresh && fallbackRef.current === fb && fresh.exportedAt !== fb.exportedAt) setFallback({ ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows });
+    return false;
+  }
 
   // KB증권의 API 연동 계좌를 계좌 목록에 합쳐 넣고, 기본 선택 계좌로 강제한다.
   // **"기본 선택 계좌로 강제"가 핵심 — 그냥 null일 때만 채우는 걸로는 부족하다.**
@@ -304,6 +393,15 @@ export function useHoldings() {
     if (!selectedBroker || !accountId) return;
     let cancelled = false;
 
+    // 대체 보유(PC 행) — CSV 전용처럼 그 자리에서 합성, 폴링 없음.
+    if (fallback && fallback.broker === selectedBroker) {
+      setPortfolio(buildFallbackPortfolio(selectedBroker, accountId, fallback.rows));
+      setLastFetchedAt(Date.now());
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     // CSV 전용 브로커는 폴링할 라이브 소스가 없다 — 한 번만 로컬 저장소를 읽고
     // 인터벌을 안 돌린다.
     if (!API_BROKER_IDS.includes(selectedBroker)) {
@@ -327,6 +425,8 @@ export function useHoldings() {
       };
     }
 
+    // 이 선택에서 한 번이라도 받았는지 — 첫 조회가 실패했을 때만 대체 보유('failed')를 따져 본다(1분 새로고침 실패는 지금 화면 유지).
+    let gotOnce = false;
     async function fetchPortfolio(opts?: { forceRefresh?: boolean }) {
       try {
         setLoading(true);
@@ -336,10 +436,28 @@ export function useHoldings() {
             ? await loadLivePortfolioAll(selectedBroker!, opts)
             : await api.getPortfolio(selectedBroker!, accountId!, opts);
         if (cancelled) return;
+        gotOnce = true;
         setPortfolio(data);
         setLastFetchedAt(Date.now());
       } catch (e) {
-        if (!cancelled) setError((e as Error).message);
+        if (cancelled) return;
+        // 휴대폰: 이 증권사 계좌를 **모두** 못 받으면 PC 행으로(대시보드와 같은 판단 — isWholeBrokerFailure). 데스크톱은 공급자가 없어 조회 없이 null.
+        if (!gotOnce) {
+          const broker = selectedBroker!;
+          const fb = await failedFallbackAfterProbe(
+            broker,
+            accountsRef.current.filter((a) => !a.paper).map((a) => a.id),
+            (id) => api.getPortfolio(broker, id)
+          );
+          if (cancelled) return;
+          if (fb) {
+            const accs = enterFallback(broker, fb, 'failed', (e as Error).message);
+            setAccounts(accs);
+            setAccountId(accs[0]?.id ?? null);
+            return;
+          }
+        }
+        setError((e as Error).message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -354,7 +472,7 @@ export function useHoldings() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [selectedBroker, accountId, loadLivePortfolioAll, loadStoredPortfolio, loadStoredPortfolioAll]);
+  }, [selectedBroker, accountId, fallback, loadLivePortfolioAll, loadStoredPortfolio, loadStoredPortfolioAll]);
 
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNotice, setRefreshNotice] = useState<string | null>(null);
@@ -365,6 +483,10 @@ export function useHoldings() {
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api.listDividends().then(setDividends).catch(() => {});
     reloadLiveRateIfMissing();
+    if (fallbackRef.current) {
+      await retryLiveFromFallback();
+      return;
+    }
     try {
       if (dataChanged) {
         // 설정에서 키를 등록·해제했거나 CSV를 가져왔을 수 있다 — 증권사·계좌 목록만 맞춘다(지금 선택은 남아 있으면 유지).
@@ -423,6 +545,10 @@ export function useHoldings() {
     // 환율은 어느 증권사를 보든 토스에서 받으므로 토스가 다시 연결되면 그것부터.
     if (pageActiveRef.current && b === 'toss') reloadLiveRateIfMissing();
     if (!pageActiveRef.current || selectionRef.current.broker !== b) return;
+    if (fallbackRef.current?.broker === b) {
+      void retryLiveFromFallback();
+      return;
+    }
     void (async () => {
       try {
         const accId = selectionRef.current.accountId;
@@ -454,10 +580,12 @@ export function useHoldings() {
   // 실시간 환율이 없으면 다시 받는다 — 증권사를 고를 때만 받아서, 그때 토스가 밀려나 있었으면(다른 기기에서 사용 중) 다시 연결·
   // 새로고침 뒤에도 "환율 미적용"이 남았다(2026-12-22 실기기와 PC 번갈아 쓰기). 받는 사이 증권사를 옮겼으면 버린다. 실패는 조용히.
   function reloadLiveRateIfMissing() {
-    if (liveFxRate !== null) return;
+    if (liveFxRate !== null && fxFallbackAt === null) return; // PC 기준 환율이면 실시간을 다시 시도한다
     const b = selectionRef.current.broker;
-    void loadUsdKrwRates().then(({ live }) => {
-      if (live !== null && selectionRef.current.broker === b) setLiveFxRate(live);
+    void loadUsdKrwRates().then((rates) => {
+      if (rates.live === null || selectionRef.current.broker !== b) return;
+      setLiveFxRate(rates.live);
+      setFxFallbackAt(fxFallbackAtOf(rates));
     });
   }
 
@@ -466,6 +594,15 @@ export function useHoldings() {
     if (target === 'none' || !selectedBroker) return;
     reloadLiveRateIfMissing();
     setRefreshNotice(null);
+    if (fallbackRef.current) {
+      setRefreshing(true);
+      try {
+        if (!(await retryLiveFromFallback())) setRefreshNotice('아직 실시간으로 받지 못해 PC 기준 값을 보여 줍니다.');
+      } finally {
+        setRefreshing(false);
+      }
+      return;
+    }
     if (target === 'accounts') {
       const b = selectedBroker;
       setRefreshing(true);
@@ -535,6 +672,31 @@ export function useHoldings() {
     }
   }
 
+  /**
+   * 휴대폰이 시트를 다시 가져온 뒤(보이는 화면) — 별칭·배당을 다시 읽고, PC 행(대체 보유)이면 새 PC 행으로, CSV 전용이면 로컬 저장소를 다시 읽는다.
+   * 실시간 API 증권사는 시트와 무관해 건드리지 않는다. PC 기준 환율이면 새 값으로. 데스크톱은 부르지 않는다.
+   */
+  async function refreshAfterSheetImport() {
+    api.listAccountLabels().then(setAccountLabels).catch(() => {});
+    api.listDividends().then(setDividends).catch(() => {});
+    if (fxFallbackAt !== null) reloadLiveRateIfMissing();
+    const fb = fallbackRef.current;
+    if (fb) {
+      const fresh = holdingsFallbackFor(fb.broker, fb.reason);
+      if (fallbackRef.current !== fb) return;
+      if (fresh) {
+        setFallback({ ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows });
+        const ids = Array.from(new Set(fresh.rows.map((r) => r.accountId)));
+        setAccounts(ids.map((id) => ({ id })));
+        if (accountId && accountId !== ALL_ACCOUNTS && !ids.includes(accountId)) setAccountId(ids[0] ?? null);
+      } else {
+        setLiveRetry((n) => n + 1); // PC 행이 없어졌다(시트에서 빠짐) — 처음부터 다시
+      }
+      return;
+    }
+    await refreshAfterStoreImport();
+  }
+
   // A manually-entered rate (Settings) always overrides the live one, in
   // case the user wants to pin a specific rate; otherwise fall back to
   // Toss's GET /api/v1/exchange-rate (USD->KRW mid rate).
@@ -561,6 +723,10 @@ export function useHoldings() {
     portfolio,
     manualFxRate,
     effectiveFxRate,
+    /** 대체 보유 중이면 그 PC 내보낸 시각·이유·실시간 오류(휴대폰만, 데스크톱은 늘 null). */
+    fallback: fallback && fallback.broker === selectedBroker ? { exportedAt: fallback.exportedAt, reason: fallback.reason, error: fallback.error } : null,
+    /** 환율이 PC 기준 환율이면 그 내보낸 시각. */
+    fxFallbackAt,
     accountLabels,
     dividends,
     marketStatus,
@@ -573,5 +739,20 @@ export function useHoldings() {
     refreshNotice,
     handleRefresh,
     refreshAfterStoreImport,
+    refreshAfterSheetImport,
   };
+}
+
+/** 대체 보유(PC 행)를 계좌 하나 또는 "전체 계좌"로 합성한다 — CSV 전용 증권사의 로컬 합성과 같은 규칙. */
+function buildFallbackPortfolio(broker: BrokerId, accountId: string, rows: StoredHolding[]): PortfolioOverview {
+  if (accountId !== ALL_ACCOUNTS) return buildPortfolioFromStored(broker, accountId, rows.filter((r) => r.accountId === accountId));
+  const byAccount = new Map<string, StoredHolding[]>();
+  for (const r of rows) {
+    if (!byAccount.has(r.accountId)) byAccount.set(r.accountId, []);
+    byAccount.get(r.accountId)!.push(r);
+  }
+  return mergePortfolios(
+    broker,
+    Array.from(byAccount.entries()).map(([accId, accRows]) => ({ accountId: accId, overview: buildPortfolioFromStored(broker, accId, accRows) }))
+  );
 }

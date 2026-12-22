@@ -73,6 +73,9 @@ export function useOverviewData() {
     monthlyClosePrices: s.monthlyClosePrices,
     loadingClosePrices: s.loadingClosePrices,
     indexCloses: s.indexCloses,
+    fallbackBrokers: s.fallbackBrokers,
+    fxFallbackAt: s.fxFallbackAt,
+    fallbackNotice: s.fallbackNotice,
     toKrw,
     dividendFxRateFor,
   };

@@ -78,6 +78,28 @@ export function formatLocalDateTime(iso: string): string {
   return `${formatLocalDate(d)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const monthDayTimeFmt = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** ISO 시각 → 이 기기 시간대의 "12월 22일 오후 3:05". 읽을 수 없는 값은 null. */
+export function formatMonthDayTime(iso: string): string | null {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : monthDayTimeFmt.format(d);
+}
+
+/** "PC 기준" 표시가 오래됐다고 알리는 나이 — 7일. */
+export const PC_BASIS_STALE_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * 휴대폰이 시트에서 받은 PC 값(대체 보유·환율)의 표시 — "PC 기준 · 12월 22일 오후 3:05 내보냄", 7일보다 오래되면 " (오래됨)".
+ * `exportedAt`은 PC가 시트 Meta에 쓴 내보낸 시각(ISO).
+ */
+export function pcBasisText(exportedAt: string, now: number = Date.now()): string {
+  const when = formatMonthDayTime(exportedAt);
+  if (when === null) return 'PC 기준 · 시각 모름';
+  const stale = now - new Date(exportedAt).getTime() > PC_BASIS_STALE_MS;
+  return `PC 기준 · ${when} 내보냄${stale ? ' (오래됨)' : ''}`;
+}
+
 /** 오늘(이 PC 날짜) YYYY-MM-DD — toISOString은 UTC라 한국 오전 9시 전엔 어제가 된다. */
 export function localToday(): string {
   return formatLocalDate(new Date());

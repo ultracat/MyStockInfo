@@ -1,8 +1,8 @@
 import { api } from '../../api';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
-import { holdingsFailureMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
+import { holdingsFailureMessage, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
 import { localToday } from '../../format';
-import type { AccountLabel, DividendRecord, SnapshotRecord, StoredTrade } from '../../types';
+import type { AccountLabel, BrokerId, DividendRecord, SnapshotRecord, StoredTrade } from '../../types';
 import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overview';
 
 /**
@@ -37,6 +37,12 @@ export interface OverviewState {
   loadingClosePrices: boolean;
   monthlyAvgFxRates: Record<string, { rate: number; sampleCount: number } | null>;
   indexCloses: IndexCloses;
+  /** 대체 보유(휴대폰 — 시트의 PC 행)로 채운 증권사 → PC 내보낸 시각. 데스크톱은 늘 빈 객체(allHoldings.ts). */
+  fallbackBrokers: Partial<Record<BrokerId, string>>;
+  /** 실시간 환율 대신 PC 기준 환율을 썼으면 그 내보낸 시각. */
+  fxFallbackAt: string | null;
+  /** PC 기준으로 채운 증권사 안내(holdingsFallbackMessage) — 없으면 null. */
+  fallbackNotice: string | null;
 }
 
 const INITIAL: OverviewState = {
@@ -58,6 +64,9 @@ const INITIAL: OverviewState = {
   loadingClosePrices: false,
   monthlyAvgFxRates: {},
   indexCloses: {},
+  fallbackBrokers: {},
+  fxFallbackAt: null,
+  fallbackNotice: null,
 };
 
 let state: OverviewState = INITIAL;
@@ -170,7 +179,12 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     accountLabels: labels,
     lastLoadedAt: new Date(),
     error: partialError,
+    fallbackBrokers: all.fallbackBrokers,
+    fxFallbackAt: all.fxFallbackAt,
+    fallbackNotice: holdingsFallbackMessage(all),
   });
+  // PC 기준 값(휴대폰 대체 보유·환율)이 섞인 합계는 오늘 순자산이 아니다
+  const usedPcBasis = Object.keys(all.fallbackBrokers).length > 0 || all.fxFallbackAt !== null;
 
   const heldSymbols = new Set(flat.filter((h) => h.quantity > 0).map((h) => h.symbol));
   void loadMonthlyClosePrices(heldSymbols, allTrades);
@@ -186,6 +200,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
       if (partialError) throw new Error('일부 증권사·계좌 실패 — 기록 건너뜀');
       // 환율이 없어 달러 보유가 합계에서 빠졌으면(unconverted) 그 값도 줄어든 합계다 — 순자산 기록을 남기지 않는다.
       if (unconverted) throw new Error('환율 없음 — 기록 건너뜀');
+      if (usedPcBasis) throw new Error('PC 기준 값 포함 — 기록 건너뜀');
       await api.capturePortfolioSnapshot({
         date: localToday(),
         totalMarketValueKrw: marketKrw,

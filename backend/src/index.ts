@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createApp } from './server';
 import { startAutoBackupSchedule } from './autoBackup';
 import { startAlertSchedule } from './alerts';
+import { startAutoExport } from './google/autoExport';
 
 /** apiToken은 `/api/*` 요청마다 요구하는 `Authorization: Bearer` 값이다
  *  (server.ts 참고). Electron은 실행할 때마다 새로 만들어 넘긴다. 안 주면
@@ -27,6 +28,8 @@ export function startServer(
     startAutoBackupSchedule();
     // OS 알림(목표가·배당 입금·매수 유의사항, alerts.ts) — 마찬가지로 실제 앱 실행에서만.
     startAlertSchedule();
+    // 데이터가 바뀌면 Google Sheets로 자동 내보내기(연결돼 있을 때만, google/autoExport.ts).
+    startAutoExport();
   });
 
   // http.Server emits 'error' instead of throwing — without this listener,

@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import type { SecureStorageStatus } from '../../types';
 import { errorText, type Notify } from './notify';
 import Hint from '../../components/Hint';
+import { usePageActive } from '../../pageActivity';
+import { formatLocalDateTime } from '../../format';
+
+// 자동 내보내기는 화면과 상관없이 뒤에서 돈다 — 설정 화면을 보는 동안 결과 줄을 따라 갱신한다.
+const STATUS_POLL_MS = 10_000;
 
 // Google Sheets 연동 — 사용자가 자기 Google Cloud 프로젝트에서 만든 OAuth 클라이언트(Client ID/Secret)를 먼저 넣고
 // (백엔드 google/clientCredentials.ts, 2026-11-16부터 — 개발자 클라이언트를 빌드에 넣지 않는다), 그다음 계정을
@@ -16,6 +21,9 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
   const [clientSecret, setClientSecret] = useState('');
   const [editing, setEditing] = useState(false);
   const [clientNote, setClientNote] = useState<{ kind: 'good' | 'error'; text: string } | null>(null);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
+  const idInput = useRef<HTMLInputElement>(null);
+  const active = usePageActive();
   const blocked = secureStorage?.available === false;
   const blockedTitle = blocked ? (secureStorage?.message ?? undefined) : undefined;
 
@@ -26,10 +34,19 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
   }
 
   useEffect(() => {
+    if (!active) return;
     refreshGoogleStatus().catch((e) => notify.fail(errorText(e)));
-    // 처음 열 때 한 번.
+    const timer = setInterval(() => void refreshGoogleStatus().catch(() => {}), STATUS_POLL_MS);
+    return () => clearInterval(timer);
+    // 화면이 보일 때마다 한 번 + 주기적으로.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [active]);
+
+  // navigator.clipboard는 앱이 브라우저 권한을 전부 거절해서(electron main의 denyAllPermissions) 쓸 수 없다.
+  function onCopyId() {
+    idInput.current?.select();
+    setCopyNote(document.execCommand('copy') ? '복사했습니다.' : '복사하지 못했습니다. 선택된 글자를 직접 복사해 주세요.');
+  }
 
   async function onSaveClient() {
     setClientNote(null);
@@ -100,7 +117,7 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
         Google 계정을 연결하면 Drive 루트에 "MyStock" 스프레드시트를 만들고(이미 있으면 그대로
         사용) Holdings/Trades/Dividends 세 탭에 보유종목/매매내역/배당금을 내보내거나
         가져올 수 있습니다 — 각 화면(보유 종목/매매내역/배당 기록)의 "Google Sheets" 버튼으로
-        실행합니다.
+        실행합니다. 자동 내보내기는 여기에 AccountLabels(계좌 별칭)/Snapshots(순자산 기록)/Meta(내보낸 시각) 탭까지 씁니다.
       </Hint>
 
       <Hint>
@@ -174,6 +191,38 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
                 </a>
               </p>
             )}
+            {googleStatus.spreadsheetId && (
+              <p style={{ fontSize: 13 }}>
+                스프레드시트 ID:{' '}
+                <input
+                  ref={idInput}
+                  readOnly
+                  aria-label="스프레드시트 ID"
+                  size={46}
+                  value={googleStatus.spreadsheetId}
+                  onFocus={(e) => e.target.select()}
+                />{' '}
+                <button className="ghost" onClick={onCopyId}>
+                  복사
+                </button>{' '}
+                {copyNote}
+              </p>
+            )}
+            <p style={{ fontSize: 13 }}>
+              자동 내보내기:{' '}
+              {googleStatus.autoExport.lastAt
+                ? formatLocalDateTime(googleStatus.autoExport.lastAt)
+                : '아직 없음 — 데이터가 바뀌면 약 30초 뒤에 내보냅니다'}
+            </p>
+            {googleStatus.autoExport.lastError && (
+              <p className="text-critical" style={{ fontSize: 13 }}>
+                자동 내보내기 오류: {googleStatus.autoExport.lastError}
+              </p>
+            )}
+            <Hint>
+              연결돼 있으면 데이터가 바뀔 때 시트 전체를 자동으로 덮어씁니다. 휴대폰 앱에서 이 데이터를 보려면 위 스프레드시트
+              ID를 휴대폰 앱에 붙여 넣으세요. 시트를 직접 고쳐 가져올 때는 자동 내보내기가 덮어쓰기 전에(고친 뒤 바로) 가져오세요.
+            </Hint>
             <button className="ghost" onClick={onDisconnect}>
               연결 해제
             </button>

@@ -9,6 +9,7 @@ import {
 import * as store from '../google/store';
 import * as oauth from '../google/oauth';
 import * as sheetsSync from '../google/sheetsSync';
+import { getAutoExportStatus } from '../google/autoExport';
 import { SHEET_DATA_TYPES, type SheetDataType } from '../google/sheetSchemas';
 import { redactText } from '@ultracat/korea-broker-api/util';
 
@@ -21,6 +22,7 @@ googleRouter.get('/status', async (_req, res, next) => {
     const state = await store.getState().catch(() => null);
     const client = await getGoogleClientCredentials();
     const connectStatus = oauth.getConnectStatus();
+    const { lastAt, lastError } = getAutoExportStatus();
     res.json({
       // 사용자가 설정에 OAuth 클라이언트를 넣었는지(google/clientCredentials.ts) — 없으면 프론트가 입력칸을 보여 주고
       // "Google 계정 연결"을 막는다. Client ID는 비밀이 아니라 알아보기용으로 준다(Secret은 절대 안 준다).
@@ -29,6 +31,9 @@ googleRouter.get('/status', async (_req, res, next) => {
       connected: Boolean(state?.refreshToken),
       email: state?.email ?? null,
       spreadsheetUrl: state?.spreadsheetUrl ?? null,
+      // 폰 앱에 붙여 넣는 값(설정 카드의 "복사").
+      spreadsheetId: state?.spreadsheetId ?? null,
+      autoExport: { lastAt, lastError },
       connectStatus: connectStatus.state,
       connectError: connectStatus.state === 'error' ? connectStatus.message : null,
     });

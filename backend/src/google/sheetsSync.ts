@@ -176,7 +176,20 @@ const ROW_BUILDERS: Record<SheetDataType, (tossMap: Map<string, string>) => stri
   dividends: dividendsToRows,
 };
 
-export async function exportDataType(dataType: SheetDataType): Promise<{ spreadsheetUrl: string; rowCount: number }> {
+// 내보내기·가져오기는 한 번에 하나만 — 겹치면 탭을 비운 순간이 "다 쓴" Meta와 함께 보이거나, 비운 탭을 가져온다.
+let sheetsQueue: Promise<unknown> = Promise.resolve();
+
+function withSheetsLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = sheetsQueue.then(fn);
+  sheetsQueue = next.catch(() => {});
+  return next;
+}
+
+export function exportDataType(dataType: SheetDataType): Promise<{ spreadsheetUrl: string; rowCount: number }> {
+  return withSheetsLock(() => exportDataTypeUnlocked(dataType));
+}
+
+async function exportDataTypeUnlocked(dataType: SheetDataType): Promise<{ spreadsheetUrl: string; rowCount: number }> {
   const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
   const values = tabValues(dataType, await buildTossAccountNumberMap());
   // 범위를 탭 이름만으로 주면 Sheets API가 "그 탭 전체"로 해석해 A1부터 쓴다.
@@ -241,9 +254,34 @@ export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>
   };
 }
 
-export async function exportAll(): Promise<{ spreadsheetId: string; spreadsheetUrl: string; exportedAt: string }> {
-  const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
-  const payload = await buildExportPayload();
+export interface ExportAllResult {
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  exportedAt: string;
+}
+
+export function exportAll(): Promise<ExportAllResult> {
+  return withSheetsLock(async () => {
+    const spreadsheet = await ensureSpreadsheet();
+    return writeAll(spreadsheet, await buildExportPayload());
+  });
+}
+
+/** 자동 내보내기용 — 내용을 먼저 만들어 `shouldExport`가 참일 때만 Sheets를 부른다. 안 썼으면 null. */
+export function exportAllIfChanged(
+  shouldExport: (payload: Record<SheetTab, string[][]>) => Promise<boolean>
+): Promise<ExportAllResult | null> {
+  return withSheetsLock(async () => {
+    const payload = await buildExportPayload();
+    if (!(await shouldExport(payload))) return null;
+    return writeAll(await ensureSpreadsheet(), payload);
+  });
+}
+
+async function writeAll(
+  { spreadsheetId, spreadsheetUrl }: { spreadsheetId: string; spreadsheetUrl: string },
+  payload: Record<SheetTab, string[][]>
+): Promise<ExportAllResult> {
   const [header, schemaVersion, ...rest] = payload.meta;
   const writeMeta = (exportedAt: string) =>
     sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES.meta, [header, schemaVersion, ['exportedAt', exportedAt], ...rest]);
@@ -381,7 +419,11 @@ const IMPORTERS: Record<
 // - export는 API·동기화 계좌까지 **전부** 쓰지만, import는 그 행을 건너뛰고 기존
 //   로컬 행을 그대로 둔다(src/rowOwnership.ts) — 실시간 조회·동기화가 주인이다.
 // - 한 행이라도 실패하면 전부 취소한다(`aborted`, routes/importResult.ts).
-export async function importDataType(dataType: SheetDataType): Promise<ImportResult> {
+export function importDataType(dataType: SheetDataType): Promise<ImportResult> {
+  return withSheetsLock(() => importDataTypeUnlocked(dataType));
+}
+
+async function importDataTypeUnlocked(dataType: SheetDataType): Promise<ImportResult> {
   const { spreadsheetId } = await ensureSpreadsheet();
   const [rawRows, tossReverseMap] = await Promise.all([
     sheetsApi.readValues(spreadsheetId, SHEET_TAB_TITLES[dataType]),

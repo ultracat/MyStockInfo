@@ -700,6 +700,17 @@ The app automatically keeps a copy of your data on this PC **once a day** and **
 3. Once connected, a "MyStock" spreadsheet is created in Google Drive, and an **Open MyStock spreadsheet** ("MyStock 스프레드시트 열기") link appears.
 4. Use the **Export to Google Sheets / Import from Google Sheets** ("Google Sheets로 내보내기 / Google Sheets에서 가져오기") buttons on the Holdings, Trade History and Dividends screens.
 
+**Automatic export** — while connected, the whole spreadsheet is exported about 30 seconds after your holdings, trades, dividends,
+account nicknames or net worth history change (skipped when the content is the same as last time). The Google Sheets card in Settings shows
+the last automatic export time ("자동 내보내기"), or the error if it failed. Automatic export never opens a sign-in window, so if your sign-in
+has expired, click **Disconnect** ("연결 해제") and connect again.
+
+**Pasting the sheet ID into the phone app** — click **Copy** ("복사") next to **Spreadsheet ID** ("스프레드시트 ID") in the same card and paste it when
+the phone app asks for the sheet (reading the sheet on the phone arrives in a later update).
+
+> ⚠ **If you edit the sheet by hand and import it, import right after editing.** While connected, automatic export overwrites the sheet with the
+> app's content as soon as the app's data (including prices) changes. You can find overwritten content in the **version history** of Google Sheets.
+
 > ⚠ **Importing from Google Sheets is different from importing CSV.** It **completely replaces** the data of accounts you manage yourself (CSV-only)
 > with the sheet's contents, and if even one row is invalid, the whole import is canceled.
 

@@ -135,3 +135,24 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.
 ⚠ 폰은 Meta의 `exportedAt`이 비어 있는 시트를 적용하면 안 된다(내보내는 중이거나 중간에 실패한 상태).
+
+## 자동 내보내기 (2026-12-22, `google/autoExport.ts`)
+
+- **트리거는 저장소 쓰기 한 곳** — `jsonStore.ts`의 `onJsonStoreWrite`. 보는 파일은 `holdings`·`trades`·`dividends`·`accountLabels`·
+  `portfolio-snapshots`.json. **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
+  백업 복원은 파일을 직접 쓰므로 알림이 없다 — 다음 쓰기 때 내보낸다.
+- 시작은 `startServer()`에서만(`startAutoExport`) — 테스트의 `createApp()`에는 걸리지 않는다.
+- **첫 쓰기 30초 뒤 한 번**(쓰기가 더 와도 미루지 않는다 — 1분 자동 새로고침이 계속 밀어내지 않게).
+- **같으면 건너뜀**: 데이터 탭 + `schemaVersion`의 해시. Meta의 `usdKrwRate`·`exportedAt`·`appVersion`은 뺀다. 행은 정렬해서 비교한다
+  (write-through가 계좌를 조회한 순서대로 다시 붙여 행 순서가 바뀐다). 해시는 내보내기를 **시작할 때 지우고 성공하면 저장** —
+  중간에 실패한 시트를 "같다"고 넘기지 않는다.
+- **데이터 탭이 전부 비었으면 쓰지 않는다**(새로 설치한 PC를 연결하자마자 시트를 비우지 않게). 일부만 빈 PC까지는 막지 못한다.
+- **브라우저를 띄우지 않는다** — `oauth.runNonInteractive()`(AsyncLocalStorage) 안에서는 `reconnectAndGetAccessToken()`이 오류를 던진다
+  (`invalid_grant`·스코프 부족 둘 다 이 함수를 거친다).
+- **잠금 하나**(`sheetsSync.ts`의 `withSheetsLock`) — `exportAll`·`exportDataType`·`importDataType`·자동 내보내기가 한 줄로 선다.
+  수동 탭 내보내기는 Meta를 건드리지 않으므로, 그 짧은 순간에 시트를 읽는 쪽(폰)은 빈 탭을 볼 수 있다 — 폰은 빈 탭으로 덮지 않는 규칙을 지킨다.
+- 상태는 `google-auto-export.json`(`hash`·`spreadsheetId`·`dirty`·`lastAt`·`lastError`, 백업에서 제외). 앱 종료는 막지 않고, `dirty`면
+  다음 실행에서 내보낸다.
+- ⚠ **시트를 손으로 고쳐 가져오는 흐름과 부딪친다** — 데이터(시세 포함)가 바뀌면 30초 뒤 시트를 덮는다. 매뉴얼에 "고친 뒤 바로 가져오기"·
+  버전 기록 안내를 적었다.
+- 설정 카드의 "복사"는 `document.execCommand('copy')` — Electron 메인이 브라우저 권한을 전부 거절해 `navigator.clipboard`는 실패한다.

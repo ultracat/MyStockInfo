@@ -33,6 +33,7 @@ import type {
   DailyCandle,
   SymbolDividends,
   OverseasStockDetail,
+  GoogleAutoExportStatus,
 } from './types';
 
 // 백엔드가 `/api/*` 요청마다 요구하는 실행별 토큰과, 백엔드가 실제로 뜬 포트 —
@@ -383,6 +384,8 @@ export const api = {
       connected: boolean;
       email: string | null;
       spreadsheetUrl: string | null;
+      spreadsheetId: string | null;
+      autoExport: GoogleAutoExportStatus;
       connectStatus: 'idle' | 'waiting' | 'connected' | 'error';
       connectError: string | null;
     }>('/google/status'),

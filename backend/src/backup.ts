@@ -7,6 +7,7 @@ import { APP_VERSION } from './generated/appInfo';
 import { BackupPasswordError, MIN_BACKUP_PASSWORD_LENGTH, openSecrets, sealSecrets, type SealedSecrets } from './backupCrypto';
 import { clearCredential, getCredentialFields, listConfiguredBrokers, setCredentialFields } from './credentials';
 import * as googleStore from './google/store';
+import { AUTO_EXPORT_STATE_FILE } from './google/store';
 import type { GoogleAccountState } from './google/store';
 import { getSecureStorageState } from './secureStorage';
 import { BROKER_IDS } from './knownBrokers';
@@ -114,7 +115,7 @@ export async function createBackupZip(password?: string): Promise<{ buffer: Buff
 
   for (const name of fs.readdirSync(dataDir)) {
     if (!SAFE_FILENAME_RE.test(name)) continue; // 혹시 모를 임시 파일(.tmp 등) 제외
-    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name)) continue;
+    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name) || name === AUTO_EXPORT_STATE_FILE) continue;
     zip.addLocalFile(path.join(dataDir, name));
   }
 

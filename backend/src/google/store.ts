@@ -28,6 +28,9 @@ const EMPTY_STATE: GoogleAccountState = {
   spreadsheetUrl: null,
 };
 
+/** 자동 내보내기(autoExport.ts) 상태 파일. 백업에서 뺀다(backup.ts) — 시트의 지금 상태에 대한 기록이라 복원하면 틀린 값이 된다. */
+export const AUTO_EXPORT_STATE_FILE = 'google-auto-export.json';
+
 type StoredBlob = StoredEnvelope;
 
 function blobStore() {

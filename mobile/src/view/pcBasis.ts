@@ -34,3 +34,19 @@ export function holdingsFallbackLines(
     ipHint: fb.reason === 'failed' && isIpNotAllowed(fb.error) ? ipNotAllowedHint(broker) : null,
   };
 }
+
+/**
+ * 배당 화면 — 그 해 달러 배당 중 지급월 평균 환율이 없어 오늘 환율로 바꾼 것이 있고, 그 오늘 환율이 PC 기준이면 한 줄.
+ * `monthHasRate(YYYY-MM)`이 false인 달만 오늘 환율을 쓴다(데스크톱 배당 화면 규칙).
+ */
+export function dividendsPcFxNote(
+  records: { currency: string | null; paidDate: string }[],
+  year: number,
+  monthHasRate: (month: string) => boolean,
+  fxFallbackAt: string | null,
+  now: number = Date.now(),
+): string | null {
+  if (fxFallbackAt === null) return null;
+  const used = records.some((r) => r.currency === 'USD' && r.paidDate.startsWith(`${year}-`) && !monthHasRate(r.paidDate.slice(0, 7)));
+  return used ? `달러 배당 일부 — 환율: ${pcBasisText(fxFallbackAt, now)}` : null;
+}

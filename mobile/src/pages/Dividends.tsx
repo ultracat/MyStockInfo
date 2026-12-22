@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
-import { loadUsdKrwRates } from '@frontend/fxLoader';
+import { fxFallbackAtOf, loadUsdKrwRates } from '@frontend/fxLoader';
 import { currentYear, localToday } from '@frontend/format';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
@@ -9,6 +9,7 @@ import type { BrokerId, DividendRecord } from '@frontend/types';
 import { monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { useSheetApplied } from '../useSheetApplied';
+import { dividendsPcFxNote } from '../view/pcBasis';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { emptyReason } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
@@ -51,12 +52,14 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   // 환율 — 데스크톱 배당 화면과 같은 규칙: 달러 배당은 지급월 평균 환율(한국수출입은행), 그 달을 못 구하면 오늘 환율(수동 > 실시간).
   const [manualFx, setManualFx] = useState<number | null>(null);
   const [liveFx, setLiveFx] = useState<number | null>(null);
+  const [fxFallbackAt, setFxFallbackAt] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void loadUsdKrwRates().then(({ manual, live }) => {
+    void loadUsdKrwRates().then((rates) => {
       if (cancelled) return;
-      setManualFx(manual);
-      if (live !== null) setLiveFx(live);
+      setManualFx(rates.manual);
+      if (rates.live !== null) setLiveFx(rates.live);
+      setFxFallbackAt(fxFallbackAtOf(rates)); // 실시간 대신 PC 기준 환율(휴대폰 시트 Meta)이면 그 내보낸 시각
     });
     return () => {
       cancelled = true;
@@ -97,6 +100,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   const months = useMemo(() => monthTotals(records ?? [], year, rateFor), [records, year, rateFor]);
   const total = useMemo(() => yearTotal(records ?? [], year, rateFor), [records, year, rateFor]);
   const rows = useMemo(() => recordRows(records ?? [], year), [records, year]);
+  const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackAt);
   const cards = useMemo(
     () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today)) : null),
     [upcoming.items, records, today],
@@ -155,6 +159,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
               <span className="m-tile-value">{total.text}</span>
             </div>
             {total.note && <div className="m-tile-sub text-muted">{total.note}</div>}
+            {pcFxNote && <div className="m-tile-sub text-muted">{pcFxNote}</div>}
           </div>
           {rows.length === 0 ? (
             <p className="text-muted">{year}년에 받은 배당이 없습니다.</p>

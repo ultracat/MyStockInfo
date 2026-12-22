@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { effectiveRate } from '../../fx';
 import { fxFallbackAtOf, loadUsdKrwRates } from '../../fxLoader';
-import { holdingsFallbackFor, type HoldingsFallbackReason } from '../../allHoldings';
+import { failedFallbackAfterProbe, holdingsFallbackFor, type HoldingsFallbackReason } from '../../allHoldings';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
@@ -411,6 +411,8 @@ export function useHoldings() {
       };
     }
 
+    // 이 선택에서 한 번이라도 받았는지 — 첫 조회가 실패했을 때만 대체 보유('failed')를 따져 본다(1분 새로고침 실패는 지금 화면 유지).
+    let gotOnce = false;
     async function fetchPortfolio(opts?: { forceRefresh?: boolean }) {
       try {
         setLoading(true);
@@ -420,10 +422,28 @@ export function useHoldings() {
             ? await loadLivePortfolioAll(selectedBroker!, opts)
             : await api.getPortfolio(selectedBroker!, accountId!, opts);
         if (cancelled) return;
+        gotOnce = true;
         setPortfolio(data);
         setLastFetchedAt(Date.now());
       } catch (e) {
-        if (!cancelled) setError((e as Error).message);
+        if (cancelled) return;
+        // 휴대폰: 이 증권사 계좌를 **모두** 못 받으면 PC 행으로(대시보드와 같은 판단 — isWholeBrokerFailure). 데스크톱은 공급자가 없어 조회 없이 null.
+        if (!gotOnce) {
+          const broker = selectedBroker!;
+          const fb = await failedFallbackAfterProbe(
+            broker,
+            accountsRef.current.filter((a) => !a.paper).map((a) => a.id),
+            (id) => api.getPortfolio(broker, id)
+          );
+          if (cancelled) return;
+          if (fb) {
+            const accs = enterFallback(broker, fb, 'failed', (e as Error).message);
+            setAccounts(accs);
+            setAccountId(accs[0]?.id ?? null);
+            return;
+          }
+        }
+        setError((e as Error).message);
       } finally {
         if (!cancelled) setLoading(false);
       }

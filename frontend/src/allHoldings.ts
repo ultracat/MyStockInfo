@@ -88,6 +88,30 @@ export function holdingsFallbackFor(broker: BrokerId, reason: HoldingsFallbackRe
 }
 
 /**
+ * 증권사 **전체** 실패인지 — 계좌 목록부터 실패했거나, 계좌가 있는데 하나도 못 받았다. 대체 보유('failed')는 이때만
+ * (계좌 일부만 실패하면 실시간 행과 PC 행이 섞인다). 대시보드(fetchAllHoldings)와 보유 화면(useHoldings)이 같이 쓴다.
+ */
+export function isWholeBrokerFailure(r: { listFailed: boolean; accounts: number; succeeded: number }): boolean {
+  return r.listFailed || (r.accounts > 0 && r.succeeded === 0);
+}
+
+/**
+ * 보유 화면용 — 고른 계좌 조회가 실패했을 때, 공급자(휴대폰)가 PC 행을 갖고 있으면 그 증권사의 계좌를 모두 조회해 보고
+ * **전부** 실패면 PC 행을 돌려준다. 공급자가 없으면(데스크톱) 조회하지 않고 null.
+ */
+export async function failedFallbackAfterProbe(
+  broker: BrokerId,
+  accountIds: string[],
+  fetchOne: (accountId: string) => Promise<unknown>
+): Promise<{ exportedAt: string; rows: StoredHolding[] } | null> {
+  const fb = holdingsFallbackFor(broker, 'failed');
+  if (!fb) return null;
+  const rs = await Promise.allSettled(accountIds.map((id) => fetchOne(id)));
+  const succeeded = rs.filter((r) => r.status === 'fulfilled').length;
+  return isWholeBrokerFailure({ listFailed: false, accounts: accountIds.length, succeeded }) ? fb : null;
+}
+
+/**
  * PC 기준으로 채운 증권사 안내 — "토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄", 그 증권사가 허용 IP 막힘으로 실패했으면 IP 안내를 덧붙인다.
  * 없으면 null(데스크톱은 늘 null).
  */
@@ -192,7 +216,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
       accounts = await api.listAccounts(b, opts);
     } catch (e) {
       noteReason(b, e);
-      return { rows: [], listFailed: true, wholeFailed: true, failed: [], partial: [] };
+      return { rows: [], listFailed: true, wholeFailed: isWholeBrokerFailure({ listFailed: true, accounts: 0, succeeded: 0 }), failed: [], partial: [] };
     }
     const failed: string[] = [];
     const ps = await Promise.all(
@@ -208,7 +232,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
     return {
       rows: got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId }))),
       listFailed: false,
-      wholeFailed: accounts.length > 0 && got.length === 0,
+      wholeFailed: isWholeBrokerFailure({ listFailed: false, accounts: accounts.length, succeeded: got.length }),
       failed,
       partial: got.filter((p) => p.failedMarkets?.length).map((p) => ({ broker: b, accountId: p.accountId, markets: p.failedMarkets! })),
     };

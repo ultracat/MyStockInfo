@@ -234,3 +234,32 @@ test('대시보드 저장소: PC 기준 행이 합계에 들어가고 안내가 
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(posted, ['/portfolio-snapshots']);
 });
+
+test('isWholeBrokerFailure — 계좌 목록 실패, 또는 계좌가 있는데 하나도 못 받음(대시보드·보유 화면이 같이 쓴다)', () => {
+  assert.equal(m.isWholeBrokerFailure({ listFailed: true, accounts: 0, succeeded: 0 }), true);
+  assert.equal(m.isWholeBrokerFailure({ listFailed: false, accounts: 2, succeeded: 0 }), true);
+  assert.equal(m.isWholeBrokerFailure({ listFailed: false, accounts: 2, succeeded: 1 }), false, '계좌 하나만 실패');
+  assert.equal(m.isWholeBrokerFailure({ listFailed: false, accounts: 0, succeeded: 0 }), false, '계좌가 없는 것은 실패가 아니다');
+});
+
+test('failedFallbackAfterProbe — 보유 화면: 공급자가 없으면(데스크톱) 조회도 안 하고 null', async () => {
+  let probed = 0;
+  const r = await m.failedFallbackAfterProbe('toss', ['1', '2'], async () => {
+    probed++;
+  });
+  assert.equal(r, null);
+  assert.equal(probed, 0);
+});
+
+test('failedFallbackAfterProbe — 계좌를 모두 못 받으면 PC 행, 하나라도 받으면 null', async () => {
+  provide();
+  const allFail = await m.failedFallbackAfterProbe('toss', ['1', '2'], async () => {
+    throw new Error('ip-not-allowed');
+  });
+  assert.equal(allFail?.exportedAt, EXPORTED_AT);
+  const oneOk = await m.failedFallbackAfterProbe('toss', ['1', '2'], async (id) => {
+    if (id === '2') throw new Error('네트워크 오류');
+  });
+  assert.equal(oneOk, null);
+  assert.equal(await m.failedFallbackAfterProbe('toss', [], async () => {}), null);
+});

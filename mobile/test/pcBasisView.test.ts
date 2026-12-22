@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { holdingsFallbackLines, pcBasisFxNote, pcBasisTotalNote } from '../src/view/pcBasis';
+import { dividendsPcFxNote, holdingsFallbackLines, pcBasisFxNote, pcBasisTotalNote } from '../src/view/pcBasis';
 
 // "PC 기준" 문구 — 값은 지어낸 것. 시각은 이 기기 시간대 기준으로 만든다.
 const AT = new Date(2026, 11, 22, 15, 5).toISOString();
@@ -27,4 +27,15 @@ test('holdingsFallbackLines: 이유를 붙이고, 허용 IP 막힘이면 IP 안�
   assert.match(ip.notice, /\(지금 실시간으로 받지 못함\)$/);
   assert.match(ip.ipHint ?? '', /허용 IP/);
   assert.equal(holdingsFallbackLines('toss', { exportedAt: AT, reason: 'failed', error: '네트워크 오류' }, NOW).ipHint, null);
+});
+
+test('dividendsPcFxNote: 그 해 달러 배당 중 월평균 환율이 없는 달이 있고 오늘 환율이 PC 기준일 때만', () => {
+  const recs = [
+    { currency: 'USD', paidDate: '2026-03-15' },
+    { currency: 'KRW', paidDate: '2026-04-15' },
+  ];
+  assert.equal(dividendsPcFxNote(recs, 2026, () => false, AT, NOW), '달러 배당 일부 — 환율: PC 기준 · 12월 22일 오후 3:05 내보냄');
+  assert.equal(dividendsPcFxNote(recs, 2026, () => true, AT, NOW), null, '월평균 환율이 다 있으면 PC 환율을 안 씀');
+  assert.equal(dividendsPcFxNote(recs, 2026, () => false, null, NOW), null, '실시간·수동 환율');
+  assert.equal(dividendsPcFxNote(recs, 2025, () => false, AT, NOW), null, '그 해 달러 배당 없음');
 });

@@ -117,6 +117,17 @@ export function sheetBrokerIds(
     .map((b) => b.id);
 }
 
+/** 보유 화면 증권사 선택지 — `/accounts` 순서 그대로, `keyed`(바깥 useKeyedBrokers 결과 — 시트 증권사 포함)에 든 것만. */
+export function brokerOptions(brokers: BrokerSummary[], keyed: BrokerId[]): BrokerSummary[] {
+  return brokers.filter((b) => keyed.includes(b.id));
+}
+
+/** 지금 선택이 `keyed` 밖이면(또는 아직 없으면) 옮겨 갈 증권사, 그대로 두면 null. */
+export function brokerToSelect(keyed: BrokerId[], selected: BrokerId | null): BrokerId | null {
+  if (keyed.length === 0) return null;
+  return selected === null || !keyed.includes(selected) ? keyed[0] : null;
+}
+
 export type EmptyReason = 'noKeys' | 'loading' | 'error' | 'noHoldings';
 
 /**

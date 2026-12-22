@@ -7,7 +7,7 @@ import type { SheetFallback } from '../src/sheets/sheetImport';
 // "PC 기준" 공급자 — sheetFallback.json·googleSheets.json 상태를 화면 공용 코드에 넘기는 규칙. 값은 지어낸 것.
 const AT = '2026-12-20T06:05:00.000Z';
 const row = (broker: string, accountId: string) => ({ broker, accountId, symbol: '000010', name: '가짜', quantity: 1 });
-const FILE = { exportedAt: AT, usdKrwRate: 1350, holdings: [row('toss', '123-45-678901'), row('kis', '12345678-01')] } as unknown as SheetFallback;
+const FILE = { spreadsheetId: 'fake-sheet-id-0123456789', exportedAt: AT, usdKrwRate: 1350, holdings: [row('toss', '123-45-678901'), row('kis', '12345678-01')] } as unknown as SheetFallback;
 
 function make(file: SheetFallback | null, state: { spreadsheetId: string | null; exportedAt: string | null; usdKrwRate: number | null }) {
   return createFallbackProviders({ readFallback: () => file, readState: () => state });
@@ -27,6 +27,12 @@ test('시트 연결이 없으면(ID 없음) 파일이 있어도 둘 다 쓰지 �
   const p = make(FILE, { ...CONNECTED, spreadsheetId: null });
   assert.equal(p.holdings('toss', 'no-key'), null);
   assert.equal(p.usdKrwRate(), null);
+});
+
+test('PC 행이 지금 연결된 시트에서 온 것이 아니면(다른 시트로 바꿈·ID가 없는 옛 파일) PC 행은 쓰지 않는다', () => {
+  assert.equal(make(FILE, { ...CONNECTED, spreadsheetId: 'other-sheet-id-0123456789' }).holdings('toss', 'no-key'), null);
+  const old = { ...FILE, spreadsheetId: undefined } as unknown as SheetFallback;
+  assert.equal(make(old, CONNECTED).holdings('toss', 'no-key'), null);
 });
 
 test('파일이 없거나 모양이 틀리거나 환율이 비면 null', () => {

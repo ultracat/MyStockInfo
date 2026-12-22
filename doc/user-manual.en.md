@@ -716,7 +716,7 @@ as last time). The setting is per PC; turn it on only on the one PC that has all
   has expired, click **Disconnect** ("연결 해제") and connect again. A run is skipped if the Toss Securities account list can't be fetched.
 
 **Pasting the sheet ID into the phone app** — after the first automatic export, the same card shows the **phone sheet** ("휴대폰용 시트") ID with **Copy** ("복사")
-and **Open** ("열기"). Click **Copy** and paste it when the phone app asks for the sheet (reading the sheet on the phone arrives in a later update). The
+and **Open** ("열기"). Click **Copy** and paste it into the phone app's **Settings → Google Sheets** (steps in ["Viewing your PC data on the phone"](#viewing-your-pc-data-on-the-phone) under Mobile app). The
 **Spreadsheet ID** ("스프레드시트 ID") further up belongs to the "MyStock" sheet you edit by hand — don't put it into the phone app.
 
 > ⚠ **Importing from Google Sheets is different from importing CSV.** It **completely replaces** the data of accounts you manage yourself (CSV-only)
@@ -858,7 +858,8 @@ cloud backup or device transfer.
 **What works now**
 
 - **Settings** ("설정") — add and remove brokerage API keys. The phone app doesn't share keys with the PC app, so you enter them on the phone separately.
-- **Settings → Google Sheets** — paste the ID (or the full address) of the "phone sheet" ("휴대폰용 시트") from PC Settings > Google and tap **Connect** ("연결").
+- **Settings → Google Sheets** — paste the ID (or the full address) of the "phone sheet" ("휴대폰용 시트") from PC Settings > Google and tap **Connect** ("연결")
+  (steps below in [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone)).
   The phone then reads the sheet the PC exported and matches the PC for CSV accounts' holdings and trades, dividends, account aliases and the monthly trend.
   It reads automatically when the app opens or comes back (at most once every 5 minutes), or when you tap **Import now** ("지금 가져오기").
   The card shows "last import · PC export time" and the PC exchange rate. The phone only **reads** the sheet. If the PC is still exporting or the sheet
@@ -875,6 +876,42 @@ cloud backup or device transfer.
 - **Dividends** ("배당") — dividends received by year (monthly totals and records), and upcoming dividends (with a Korea Investment & Securities key).
 - If you have no keys and no data from the sheet, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
 
+### Viewing your PC data on the phone
+
+The phone app reads the data the PC app exported to Google Sheets. [Google Sheets integration](#google-sheets-integration) must be set up on the PC first.
+
+1. **PC** — in **Settings → Google Sheets integration**, check that your Google account is connected and tick **Automatic export** ("자동 내보내기").
+   It exports once shortly afterwards and creates the **"MyStock (휴대폰용)"** sheet in your Google Drive.
+2. **PC** — click **Copy** ("복사") next to the **phone sheet** ("휴대폰용 시트") ID that appears on the same card (the **Spreadsheet ID** further up is the
+   "MyStock" sheet you edit by hand — don't use it). Move the copied ID to your phone (a messenger, a note, etc. The ID isn't a password, and unless you
+   shared the sheet it opens only with your Google account).
+3. **Phone** — in **Settings → Google Sheets**, paste the ID (or the sheet's full address) into the box and tap **Connect** ("연결").
+4. **Phone** — when the Google account picker and permission screen appear, pick **the same Google account you connected on the PC** and tap **Allow**
+   (the app asks only to **read** your spreadsheets).
+5. The phone reads the sheet right away and updates the dashboard, holdings and dividends screens. The card shows "last import · PC export time" and the PC exchange rate.
+
+**What comes over** — holdings and trades of the accounts you manage yourself (CSV), dividend records, account aliases and the monthly net worth records
+(net worth over time) become the same as on the PC. API brokerages' holdings are also kept and used as **PC basis** when the phone has no key for that
+brokerage or can't query it right now ("PC basis" above). Brokerages that have a key and can be queried use the live values the phone fetched itself.
+
+**How often** — the PC rewrites the phone sheet about **30 seconds** after its data changes. The phone reads it **when the app opens or comes back**
+(**at most once every 5 minutes**); tap **Import now** ("지금 가져오기") to read it right away. So a change on the PC reaches the sheet about 30 seconds later
+and shows on the phone at its next read. If the PC is off, the phone keeps showing what was last exported.
+
+**What "PC basis" means** — the number isn't what the phone just got from the brokerage but **what the PC last exported to the sheet**. The PC's export
+time is shown next to it, and "(stale)" ("(오래됨)") is added after 7 days.
+
+**Good to know**
+
+- **Don't edit the phone sheet by hand.** The PC overwrites it whole every time its data changes. Make changes in the PC app (or edit the "MyStock" sheet and import it on the PC).
+- **Dollar dividend totals can differ slightly from the PC.** The PC converts dollar dividends at **the average rate of the month they were paid**, using the
+  Korea Eximbank key; the phone doesn't have that key and uses the **current rate**. Won dividends and the dividend records themselves are the same. The phone's
+  dividends-this-year figure says "Dollars converted at the current rate (PC uses the pay month's average)" ("달러는 현재 환율로 환산(PC는 지급월 평균 환율)").
+- **Reconnect Google every 7 days** — the phone app's Google sign-in is still in **testing mode** (before Google's app verification), so only accounts registered
+  as test users can connect and the permission **expires every 7 days**. When it expires, automatic reads stop and the card shows **Reconnect Google**
+  ("Google 다시 연결") — tap it and allow again.
+- The phone only **reads** the sheet. If the PC is in the middle of exporting or the format doesn't match, nothing changes. **Disconnect** keeps the data already imported.
+
 **Using the same key as your PC** — Toss Securities connects in only one place per key. If you put the same Toss Securities key on both the phone and
 the PC, **only the device that connected last** can query, and the other shows the "In use on another device" banner ([explained above](#when-in-use-on-another-device-appears-toss-securities)).
 On the phone, tap **Reconnect** ("다시 연결") in the banner or open the app again (bring it to the front) to reconnect — this time the PC is cut off.
@@ -888,9 +925,6 @@ phone shows the Toss Securities holdings your PC last exported, marked **PC basi
 
 **What doesn't work yet**
 
-- **Getting your PC's data** — data from the PC app, such as dividend records and net worth history, doesn't come to the phone yet. A coming update
-  will let the phone fetch what the PC exported to Google Sheets. Until then, received dividends on the Dividends screen are empty and it says
-  "Dividends exported from your PC to Google Sheets will be visible in the next update." ("PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.").
 - **Automatic dividend sync** — the phone doesn't fetch dividend records from brokerages.
 - **Editing** — entering dividends or trades, CSV import, account aliases and other edits are done in the PC app. The other screens (trade history, analysis, watchlist, etc.) aren't there yet either.
 

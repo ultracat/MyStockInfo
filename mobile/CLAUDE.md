@@ -70,5 +70,7 @@ pitfalls that span tasks; write new details and measurements in the note.
   (Toss sheet rows use the display account number, live rows use accountSeq → double counting). Desktop never sets the providers; keep it that way.
 - **Sheets import never empties local data on a bad read** — no valid Meta = no change; a tab that is missing, header-less or has any bad row is skipped whole.
   Disconnect keeps imported data. The phone never writes to the sheet.
+- **The phone has no Korea Eximbank key** (`mobilePlatform` secrets = null), so monthly-average rates are always empty and USD dividends use the current rate —
+  same calc functions as desktop, slightly different totals. Screens say so (`view/overview.ts` `USD_CURRENT_RATE_TEXT`); see the note before "fixing" it.
 - Changes that only exist on a phone (header casing, form bodies, file rename semantics, Keystore) are on the **real-device checklist** in the note —
   nothing there has been run on a device yet.

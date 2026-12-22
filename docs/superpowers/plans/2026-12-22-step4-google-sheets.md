@@ -11,6 +11,11 @@
 
 **Tech Stack:** TypeScript(백엔드 Express·코어, React 프론트, Capacitor 9 모바일), Java(Android 플러그인), Google Sheets API v4, `com.google.android.gms:play-services-auth`.
 
+**진행 상태(2026-12-22):** 작업 1~5 구현·병합(#88 PC 탭, #89 폰 Google 권한 플러그인, #91 자동 내보내기, #92 휴대폰용 별도 시트, #93 폰 시트 읽기, #94 "PC 기준" 대체),
+작업 6 문서 완료·실기기 일부. **계획과 달라진 점:** ① 자동 내보내기는 **기본 꺼짐 — 설정에서 켠다**(opt-in, #91). ② 자동 내보내기는 직접 고쳐 불러오는 기존
+"MyStock" 시트가 아니라 **별도 "MyStock (휴대폰용)" 시트**에만 쓴다(#92 — KB처럼 시트를 고쳐 PC로 가져오는 흐름과 충돌하지 않게, 사용자 결정). 폰에 붙여 넣는 ID도 이 시트의 것.
+화면별 수동 내보내기·가져오기는 그대로 "MyStock" 시트.
+
 **Spec:** `docs/superpowers/specs/2026-12-22-mobile-app-design.md` — 5절, 5-1 표, "조사 결과" 2절, 결정 bullet "토스 허용 IP 제한"(③ 반드시 4단계에).
 
 ## Global Constraints
@@ -56,8 +61,8 @@
 - 새 탭은 **내보내기 전용**(PC 가져오기 대상 아님 — `SheetDataType`/가져오기 라우트는 그대로 3종).
 - 토스 계좌번호 바꿔치기는 AccountLabels 탭에도 적용하지 않는다: AccountLabels는 원래 `accountId`(accountSeq) + `accountNumber` 컬럼을 그대로 쓴다(폰이 시트 행의 표시 번호 → 별칭을 찾을 수 있게).
 
-- [ ] 실패하는 테스트: `exportAll`이 6개 탭을 각 헤더로 쓰고 Meta가 마지막이며 `schemaVersion`·`exportedAt`·`usdKrwRate` 행이 있다; `buildExportPayload` 두 번 호출 결과가 같다(시각 제외).
-- [ ] 구현, `npm test -w backend` 통과, 커밋.
+- [x] 실패하는 테스트: `exportAll`이 6개 탭을 각 헤더로 쓰고 Meta가 마지막이며 `schemaVersion`·`exportedAt`·`usdKrwRate` 행이 있다; `buildExportPayload` 두 번 호출 결과가 같다(시각 제외).
+- [x] 구현, `npm test -w backend` 통과, 커밋.
 
 ### Task 2: PC — 자동 내보내기와 설정 표시
 
@@ -75,9 +80,9 @@
   죽었으면 `lastError`만 남긴다(사용자가 모르는 사이 브라우저가 뜨면 안 됨).
 - 설정 화면: 시트 ID 한 줄 + [복사] 버튼, "자동 내보내기: <시각> / 오류: <문구>". 연결돼 있을 때만.
 
-- [ ] 실패하는 테스트: 쓰기 여러 번 → 30초 안에 한 번만 내보냄; 내용 같으면 건너뜀; 연결 안 됐으면 안 부름; 토큰 오류면 `lastError`만 남고 재로그인 함수 안 부름.
-- [ ] 구현, 데스크톱 매뉴얼(§Google Sheets)·README(한·영)에 자동 내보내기와 "시트 ID를 폰에 붙여 넣기" 한 단락, `backend/notes/Google-Sheets.md`에 기록.
-- [ ] `npm test`·`lint`·`typecheck:test`·`build` 통과, 커밋.
+- [x] 실패하는 테스트: 쓰기 여러 번 → 30초 안에 한 번만 내보냄; 내용 같으면 건너뜀; 연결 안 됐으면 안 부름; 토큰 오류면 `lastError`만 남고 재로그인 함수 안 부름.
+- [x] 구현, 데스크톱 매뉴얼(§Google Sheets)·README(한·영)에 자동 내보내기와 "시트 ID를 폰에 붙여 넣기" 한 단락, `backend/notes/Google-Sheets.md`에 기록.
+- [x] `npm test`·`lint`·`typecheck:test`·`build` 통과, 커밋.
 
 ### Task 3: 폰 — Google 권한 플러그인(Android)
 
@@ -95,8 +100,8 @@
   `interactive:false`일 때 권한 창이 필요하면 `GoogleAuthRequiredError`를 던진다(앱 시작·재개 자동 읽기에서 창을 띄우지 않게). 범위 상수 `SHEETS_READONLY_SCOPE`.
 - 이 기기엔 Java·Android SDK가 없다 — 컴파일 확인은 CI `mobile-android.yml`(assembleDebug)로만.
 
-- [ ] 실패하는 테스트(JS): 캐시 재사용, 무효화 뒤 다시 호출, 비대화형에서 창 필요 → `GoogleAuthRequiredError`, 취소 → 구분되는 오류.
-- [ ] 구현, `npm test`·`typecheck:test`·`build:mobile` 통과, 브랜치 푸시 후 CI assembleDebug 통과, 커밋.
+- [x] 실패하는 테스트(JS): 캐시 재사용, 무효화 뒤 다시 호출, 비대화형에서 창 필요 → `GoogleAuthRequiredError`, 취소 → 구분되는 오류.
+- [x] 구현, `npm test`·`typecheck:test`·`build:mobile` 통과, 브랜치 푸시 후 CI assembleDebug 통과, 커밋.
 
 ### Task 4: 폰 — 시트 읽기와 저장소 반영, 설정 화면
 
@@ -118,8 +123,8 @@
 - 설정 Google 카드: [Google 연결](대화형 권한) · 시트 주소 입력칸 + [저장] · [Sheets에서 새로고침] · "마지막으로 읽은 시각 · PC가 내보낸 시각" · "PC 기준 환율" · 오류 한 줄.
   시트 ID는 일반 파일 저장소(비밀 아님).
 
-- [ ] 실패하는 테스트: ID 파싱(주소·ID·잘못된 값); 헤더 순서가 달라도 읽음; 빈 시트/Meta 없음 → 아무것도 안 바꿈; 키 있는 증권사 행도 대체 저장소엔 들어감; 배당 통째 교체; 401 재시도 한 번.
-- [ ] 구현, 검사 통과, 커밋.
+- [x] 실패하는 테스트: ID 파싱(주소·ID·잘못된 값); 헤더 순서가 달라도 읽음; 빈 시트/Meta 없음 → 아무것도 안 바꿈; 키 있는 증권사 행도 대체 저장소엔 들어감; 배당 통째 교체; 401 재시도 한 번.
+- [x] 구현, 검사 통과, 커밋.
 
 ### Task 5: 화면 — "PC 기준" 대체 보유와 환율
 
@@ -136,10 +141,14 @@
 - 환율: 실시간이 없을 때 시트 Meta `usdKrwRate`. 화면 표시 "PC 기준 환율".
 - 문구: "<증권사> — PC 기준 · 12월 22일 오후 3:05 내보냄"(시각은 `format.ts` 공용 함수).
 
-- [ ] 실패하는 테스트: 키 없음 → 대체 행 합계 포함 + `fallbackBrokers`; IP 막힘 → 대체; 계좌 하나 실패 → 대체 안 함; 공급자 없음(데스크톱) → 기존 결과와 같음; 환율 대체.
-- [ ] 구현, 검사 통과, 커밋.
+- [x] 실패하는 테스트: 키 없음 → 대체 행 합계 포함 + `fallbackBrokers`; IP 막힘 → 대체; 계좌 하나 실패 → 대체 안 함; 공급자 없음(데스크톱) → 기존 결과와 같음; 환율 대체.
+- [x] 구현, 검사 통과, 커밋.
 
 ### Task 6: 문서·실기기
 
-- [ ] 매뉴얼 §16(모바일)·README(한·영): Google 연결, 시트 주소 붙여 넣기, PC 기준 표시, 테스트 모드라 7일마다 다시 로그인. `mobile/notes/모바일-골격.md`·설계 문서 갱신.
+- [x] 매뉴얼 §16(모바일)·README(한·영): Google 연결, 시트 주소 붙여 넣기, PC 기준 표시, 테스트 모드라 7일마다 다시 로그인. `mobile/notes/모바일-골격.md`·설계 문서 갱신.
+  (매뉴얼 §16에 "PC 데이터를 휴대폰에서 보기" 단계별 절, "아직 안 되는 것 — PC의 데이터 받기"와 "다음 업데이트" 빈 화면 문구 정리.)
 - [ ] 사용자가 Android OAuth 클라이언트를 만든 뒤 실기기: 연결 → 주소 붙여 넣기 → 읽기 → CSV 계좌·배당 표시 → LTE(토스 IP 막힘)에서 토스 "PC 기준" 표시 확인. 결과를 점검 목록에 기록.
+  - [x] 연결 → ID 붙여 넣기 → 읽기 → CSV 계좌·배당 표시, 합계 PC와 같음(2026-12-22 사용자).
+  - [ ] LTE에서 토스 "PC 기준" 표시 — 아직(점검 목록 `mobile/notes/모바일-골격.md`).
+  - 발견: 폰 "올해 배당"이 PC보다 조금 작음 → 원인은 달러 환율 입력(폰은 수출입은행 키가 없어 현재 환율, PC는 지급월 평균). 계산 함수는 같아 폰 표시에 기준 문구를 붙임.

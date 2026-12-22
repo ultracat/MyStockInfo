@@ -68,8 +68,23 @@ test('summaryTiles: 데스크톱 Overview 상단 타일과 같은 식(총자산�
   assert.deepEqual(summaryTiles(INPUT, 2026), [
     { label: '총자산', value: '310,000원', sub: '매입 대비 +13.97%', tone: 'flat' },
     { label: '평가손익', value: '+38,000원', sub: '수익률 +13.97% · 배당 포함 +53,099원', tone: 'good' },
-    { label: '올해 배당', value: '5,100원', sub: '투자금 대비 1.88%', tone: 'flat' },
+    { label: '올해 배당', value: '5,100원', sub: '투자금 대비 1.88% · 달러는 현재 환율로 환산(PC는 지급월 평균 환율)', tone: 'flat' },
   ]);
+});
+
+// 2026-12-22 실기기: 같은 배당 기록인데 폰 "올해 배당"이 PC "올해 받은 배당금"보다 조금 작았다. 계산 함수는 같다(yearDividendTotal) —
+// 다른 것은 달러 환율 입력이다. PC는 한국수출입은행 키로 지급월 평균 환율을 쓰지만, 폰은 그 키를 두지 않아(mobilePlatform secrets = null)
+// 월평균이 모두 null → useOverviewData의 dividendFxRateFor가 모든 달에 현재 환율을 쓴다. 그래서 폰 타일에 그 기준을 적는다.
+test('summaryTiles: PC(지급월 평균 환율)와 폰(현재 환율)의 올해 배당 차이는 달러 환율 입력 차이뿐 — 폰 타일에 기준을 적는다', () => {
+  const desktopMonthlyAvg = (month: string) => (month === '2026-06' ? 1_500 : null) ?? FX; // PC: 6월 평균 1,500원
+  const phoneCurrent = () => FX; // 폰: 월평균 없음 → 현재 환율 1,400원
+  const pc = summaryTiles({ ...INPUT, dividendFxRateFor: desktopMonthlyAvg }, 2026)[2];
+  const phone = summaryTiles({ ...INPUT, dividendFxRateFor: phoneCurrent }, 2026)[2];
+  assert.equal(pc.value, '5,250원'); // 3,000 + 1.5 × 1,500
+  assert.equal(phone.value, '5,100원'); // 3,000 + 1.5 × 1,400 — 원화 배당은 같고 달러분만 다르다
+  assert.match(phone.sub ?? '', /달러는 현재 환율로 환산\(PC는 지급월 평균 환율\)$/);
+  // 그 해 달러 배당이 없으면 붙이지 않는다
+  assert.equal(summaryTiles(INPUT, 2025)[2].sub, '투자금 대비 3.68%');
 });
 
 test('summaryTiles: 배당 기록이 없으면 "0원" 대신 "-"와 배당 화면과 같은 안내, 평가손익에 "배당 포함"을 붙이지 않는다', () => {
@@ -78,7 +93,7 @@ test('summaryTiles: 배당 기록이 없으면 "0원" 대신 "-"와 배당 화�
   assert.deepEqual(tiles[2], {
     label: '올해 배당',
     value: '-',
-    sub: 'PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.',
+    sub: '배당 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 배당 기록을 받아 옵니다.',
     tone: 'flat',
   });
 });

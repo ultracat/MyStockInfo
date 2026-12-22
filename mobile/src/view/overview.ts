@@ -39,7 +39,22 @@ export interface SummaryTile {
  * 배당 기록이 하나도 없을 때(모바일은 Sheets로 PC 기록을 받기 전엔 보통 비어 있다) — 배당 화면(`view/dividends.ts` `recordsEmptyText`)과 같은 문구.
  * "0원"으로 보이면 받은 배당이 없는 것처럼 읽히므로 값 대신 "-"와 이 문구를 보인다.
  */
-export const DIVIDENDS_EMPTY_TEXT = 'PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.';
+export const DIVIDENDS_EMPTY_TEXT = '배당 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 배당 기록을 받아 옵니다.';
+
+/** 순자산 흐름 카드가 빌 때 — 스냅숏은 폰에서 쓰지 않고 시트(Snapshots 탭)에서만 받는다. */
+export const NET_WORTH_EMPTY_TEXT = '순자산 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 월별 기록을 받아 옵니다.';
+
+/**
+ * 달러 배당의 환율 기준 — PC는 한국수출입은행 키로 **지급월 평균 환율**을 쓰지만, 폰은 그 키를 두지 않아(`mobilePlatform` secrets = null)
+ * 월평균 조회가 늘 비고 `dividendFxRateFor`가 모든 달에 **현재 환율**(실시간 또는 PC 기준 환율)을 쓴다. 계산 함수(`yearDividendTotal`)는
+ * 데스크톱과 같으므로, 같은 기록이어도 달러분만 PC "올해 받은 배당금"과 조금 다를 수 있다(2026-12-22 실기기) — 그 기준을 숫자 옆에 적는다.
+ */
+export const USD_CURRENT_RATE_TEXT = '달러는 현재 환율로 환산(PC는 지급월 평균 환율)';
+
+/** 그 해 원화로 환산해 더한 달러 배당이 있는지 — 있을 때만 `USD_CURRENT_RATE_TEXT`를 붙인다(환율이 없어 빠진 달은 따로 알린다). */
+export function hasConvertedUsd(rows: Array<{ month: string; totalUsd: number }>, rateFor: RateFor): boolean {
+  return rows.some((r) => r.totalUsd > 0 && !!rateFor(r.month));
+}
 
 /** 환율이 없어 합계에서 빠진 달러 배당이 있을 때 — 데스크톱 Overview.tsx "총 손익금액(배당 포함)" 타일 문구 그대로. */
 export const UNCONVERTED_DIVIDEND_TEXT = '일부 배당은 환율이 없어 빠짐';
@@ -49,6 +64,7 @@ export const UNCONVERTED_DIVIDEND_TEXT = '일부 배당은 환율이 없어 빠�
  * `heldDividendTotal`(지금 보유 중인 계좌·종목의 누적 배당), 올해 배당은 `year`년 지급분(달러는 지급월 평균 환율).
  * 색은 데스크톱 그대로 손익 0 이상이면 good. 배당 기록이 없으면 "배당 포함"을 빼고 올해 배당은 "-" + `DIVIDENDS_EMPTY_TEXT`.
  * 환율이 없어 빠진 달러 배당이 있으면 그 타일에 `UNCONVERTED_DIVIDEND_TEXT`를 붙인다(조용히 줄어든 합계를 보이지 않게).
+ * 올해 배당에 환산한 달러가 있으면 `USD_CURRENT_RATE_TEXT`(폰은 현재 환율 — PC와 다를 수 있는 이유)를 붙인다.
  */
 export function summaryTiles(state: OverviewTileInput, year: number): SummaryTile[] {
   const { totalPurchaseKrw, totalMarketKrw, dividendFxRateFor } = state;
@@ -69,7 +85,8 @@ export function summaryTiles(state: OverviewTileInput, year: number): SummaryTil
     ];
   }
   const held = heldDividendTotal(state.holdings, state.dividends, state.accountLabels, dividendFxRateFor);
-  const yearDividends = yearDividendTotal(dividendMonthlyRows(state.dividends, year), dividendFxRateFor);
+  const yearRows = dividendMonthlyRows(state.dividends, year);
+  const yearDividends = yearDividendTotal(yearRows, dividendFxRateFor);
   const withUnconverted = (parts: string[], unconverted: boolean) => [...parts, ...(unconverted ? [UNCONVERTED_DIVIDEND_TEXT] : [])].join(' · ');
   return [
     marketTile,
@@ -83,7 +100,10 @@ export function summaryTiles(state: OverviewTileInput, year: number): SummaryTil
       label: '올해 배당',
       value: formatKrwValue(yearDividends.totalKrw),
       sub: withUnconverted(
-        [`투자금 대비 ${formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false)}`],
+        [
+          `투자금 대비 ${formatRatePct(ratioOf(yearDividends.totalKrw, totalPurchaseKrw), false)}`,
+          ...(hasConvertedUsd(yearRows, dividendFxRateFor) ? [USD_CURRENT_RATE_TEXT] : []),
+        ],
         yearDividends.hasUnconvertedUsd,
       ),
       tone: 'flat',

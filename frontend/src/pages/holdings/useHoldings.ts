@@ -364,6 +364,7 @@ export function useHoldings() {
   const markRefreshed = useResumeRefresh(async ({ dataChanged }) => {
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api.listDividends().then(setDividends).catch(() => {});
+    reloadLiveRateIfMissing();
     try {
       if (dataChanged) {
         // 설정에서 키를 등록·해제했거나 CSV를 가져왔을 수 있다 — 증권사·계좌 목록만 맞춘다(지금 선택은 남아 있으면 유지).
@@ -419,6 +420,8 @@ export function useHoldings() {
   // 다음 1분 갱신까지 실패 문구가 남았다(brokerSession.ts useOnReconnected). 계좌 목록부터 실패했으면 목록을 받아 첫 계좌를 고른다
   // (그러면 위 조회 effect가 보유를 받는다).
   useOnReconnected((b) => {
+    // 환율은 어느 증권사를 보든 토스에서 받으므로 토스가 다시 연결되면 그것부터.
+    if (pageActiveRef.current && b === 'toss') reloadLiveRateIfMissing();
     if (!pageActiveRef.current || selectionRef.current.broker !== b) return;
     void (async () => {
       try {
@@ -448,9 +451,20 @@ export function useHoldings() {
     if (accs.length > 0) setAccountId(accs[0].id);
   }
 
+  // 실시간 환율이 없으면 다시 받는다 — 증권사를 고를 때만 받아서, 그때 토스가 밀려나 있었으면(다른 기기에서 사용 중) 다시 연결·
+  // 새로고침 뒤에도 "환율 미적용"이 남았다(2026-12-22 실기기와 PC 번갈아 쓰기). 받는 사이 증권사를 옮겼으면 버린다. 실패는 조용히.
+  function reloadLiveRateIfMissing() {
+    if (liveFxRate !== null) return;
+    const b = selectionRef.current.broker;
+    void loadUsdKrwRates().then(({ live }) => {
+      if (live !== null && selectionRef.current.broker === b) setLiveFxRate(live);
+    });
+  }
+
   async function handleRefresh() {
     const target = holdingsRefreshTarget(selectedBroker, accountId);
     if (target === 'none' || !selectedBroker) return;
+    reloadLiveRateIfMissing();
     setRefreshNotice(null);
     if (target === 'accounts') {
       const b = selectedBroker;

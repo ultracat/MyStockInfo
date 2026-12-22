@@ -2,6 +2,7 @@ package io.github.ultracat.mystock;
 
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.content.Intent;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
@@ -121,14 +122,19 @@ public class GoogleAuthPlugin extends Plugin {
         // 프로세스가 죽었다 살아난 경우 등 — 기다리는 호출이 없으면 버린다(JS는 다시 부르면 된다).
         if (call == null) return;
         getBridge().releaseCall(call);
-        if (activityResult.getResultCode() != Activity.RESULT_OK) {
-            call.reject("Google 권한 요청을 취소했습니다.", "CANCELED");
+        // 결과 코드만 보고 "취소"로 단정하지 않는다 — data가 있으면 먼저 결과를 꺼내 본다(OK가 아니어도 토큰이 있으면 성공,
+        // 오류면 Google 상태 코드로 취소와 실패를 가른다). data가 없을 때만 결과 코드로 판단한다.
+        Intent data = activityResult.getData();
+        if (data == null) {
+            if (activityResult.getResultCode() == Activity.RESULT_CANCELED) {
+                call.reject("Google 권한 요청을 취소했습니다.", "CANCELED");
+            } else {
+                call.reject("Google 권한 요청이 실패했습니다. (result " + activityResult.getResultCode() + ")", "FAILED");
+            }
             return;
         }
         try {
-            AuthorizationResult result = Identity.getAuthorizationClient(getContext()).getAuthorizationResultFromIntent(
-                activityResult.getData()
-            );
+            AuthorizationResult result = Identity.getAuthorizationClient(getContext()).getAuthorizationResultFromIntent(data);
             resolveToken(call, result);
         } catch (ApiException e) {
             if (e.getStatusCode() == CommonStatusCodes.CANCELED) {

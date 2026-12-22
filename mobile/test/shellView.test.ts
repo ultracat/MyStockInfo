@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TAB_LABELS, TAB_ORDER, backAction, configuredCount, initialTab } from '../src/view/shell';
+import { TAB_LABELS, TAB_ORDER, backAction, configuredCount, initialTab, keyboardOpen } from '../src/view/shell';
 
 // 모바일 앱 셸 계산 — 하단 탭·첫 탭·Android 뒤로 가기.
 
@@ -32,4 +32,11 @@ test('backAction: 설정 폼이 열려 있으면 닫고, 대시보드가 아니�
 test('backAction: 설정 폼이 숨은 탭에 열려 있어도(다른 탭을 보는 중) 폼은 건드리지 않는다', () => {
   assert.equal(backAction('holdings', true), 'toOverview');
   assert.equal(backAction('overview', true), 'minimize');
+});
+
+test('keyboardOpen: 화면 높이가 기준(가장 컸던 높이)의 3/4 아래로 줄면 키보드가 열린 것으로 본다', () => {
+  assert.equal(keyboardOpen(832, 832), false);
+  assert.equal(keyboardOpen(800, 832), false); // 주소창·작은 변화
+  assert.equal(keyboardOpen(473, 832), true); // 실기기에서 키보드가 열렸을 때 잰 값
+  assert.equal(keyboardOpen(473, 0), false); // 기준을 아직 모름
 });

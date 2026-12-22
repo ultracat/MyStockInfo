@@ -79,6 +79,15 @@ select {
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* 상단 안전 영역(상태 표시줄)은 스크롤되지 않는 셸에 둔다 — 화면 영역에 두면 스크롤할 때 여백도 같이 올라가
+     내용이 투명한 상태 표시줄 밑으로 비쳐 글자가 겹쳤다(2026-12-22 실기기). */
+  padding-top: env(safe-area-inset-top);
+  background: var(--surface-2);
+}
+
+/* 소프트 키보드가 열리면 하단 탭을 숨긴다 — 그대로 두면 키보드 바로 위로 올라와 입력 화면을 좁힌다(Shell.tsx useKeyboardOpen). */
+.m-shell.keyboard-open .m-tabbar {
+  display: none;
 }
 
 .m-content {
@@ -86,8 +95,8 @@ select {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  /* 상단 안전 영역(상태 표시줄·노치)과 좌우(가로 화면의 노치). */
-  padding: calc(env(safe-area-inset-top) + 0.75rem) calc(env(safe-area-inset-right) + 1rem) 1rem
+  /* 좌우 안전 영역(가로 화면의 노치). 상단 안전 영역은 .m-shell에. */
+  padding: 0.75rem calc(env(safe-area-inset-right) + 1rem) 1rem
     calc(env(safe-area-inset-left) + 1rem);
 }
 

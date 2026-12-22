@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ACCOUNT_LABELS_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
+  FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
   SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
@@ -18,7 +19,7 @@ import {
   setPlatform,
   type SheetTab,
 } from '@mystock/backend/core';
-import { applySheetSnapshot, normalizeSheetDate, readSheetFallback } from '../src/sheets/sheetImport';
+import { applySheetSnapshot, normalizeSheetDate, readSheetFallback, readSheetFxMonthly } from '../src/sheets/sheetImport';
 import type { SheetSnapshot } from '../src/sheets/sheetsClient';
 
 // 시트 → 폰 저장소 반영. 계좌·금액·종목은 가짜 값.
@@ -67,6 +68,7 @@ function fullSheet(over: Partial<Record<SheetTab, string[][]>> = {}): SheetSnaps
         { broker: 'kb', accountId: '123-45-678901', label: '연금 가짜' },
       ]),
       snapshots: tab(SNAPSHOTS_SHEET_HEADER, [{ date: '2026-12-01', totalMarketValueKrw: '1000', totalPurchaseAmountKrw: '800', totalProfitLossKrw: '200' }]),
+      fxMonthly: tab(FX_MONTHLY_SHEET_HEADER, [{ month: '2026-03', usdKrwRate: '1450.25' }]),
       ...over,
     },
   };
@@ -202,4 +204,36 @@ test('사람이 고친 날짜 칸(로캘 형식)도 받는다', () => {
   assert.ok(r.ok);
   assert.deepEqual(r.skipped, []);
   assert.equal(listDividends()[0].paidDate, '2026-01-05');
+});
+
+test('FxMonthly: PC 월평균 환율을 시트 ID와 함께 저장한다(숫자 칸·헤더 순서 무관)', () => {
+  const r = applySheetSnapshot(
+    fullSheet({ fxMonthly: tab(FX_MONTHLY_SHEET_HEADER, [{ usdKrwRate: '1400', month: '2026-01' }, { month: '2026-03', usdKrwRate: '1450.25' }], ['usdKrwRate', 'month']) }),
+    'fake-sheet',
+  );
+  assert.ok(r.ok);
+  assert.deepEqual(r.skipped, []);
+  assert.deepEqual(readSheetFxMonthly(), { spreadsheetId: 'fake-sheet', exportedAt: EXPORTED_AT, rates: { '2026-01': 1400, '2026-03': 1450.25 } });
+});
+
+test('FxMonthly: 없는 탭(옛 PC)·틀린 행이면 그 탭만 건너뛰고 지난번 값을 둔다, 헤더만 있으면 비운다', () => {
+  applySheetSnapshot(fullSheet(), 'fake-sheet');
+  const before = readSheetFxMonthly();
+  const old = fullSheet();
+  delete old.tabs.fxMonthly;
+  const r1 = applySheetSnapshot(old, 'fake-sheet');
+  assert.ok(r1.ok);
+  assert.deepEqual(r1.skipped, [{ tab: 'fxMonthly', reason: 'missing' }]);
+  assert.deepEqual(readSheetFxMonthly(), before);
+
+  const bad = applySheetSnapshot(
+    fullSheet({ fxMonthly: tab(FX_MONTHLY_SHEET_HEADER, [{ month: '2026-01', usdKrwRate: '1400' }, { month: '2026/02', usdKrwRate: '1' }, { month: '2026-04', usdKrwRate: '-3' }]) }),
+    'fake-sheet',
+  );
+  assert.ok(bad.ok);
+  assert.deepEqual(bad.skipped, [{ tab: 'fxMonthly', reason: 'rows', rows: [2, 3] }]);
+  assert.deepEqual(readSheetFxMonthly(), before);
+
+  applySheetSnapshot(fullSheet({ fxMonthly: [FX_MONTHLY_SHEET_HEADER] }), 'fake-sheet');
+  assert.deepEqual(readSheetFxMonthly()?.rates, {});
 });

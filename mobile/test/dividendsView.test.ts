@@ -10,7 +10,7 @@ import {
   yearOptions,
   yearTotal,
 } from '../src/view/dividends';
-import { DIVIDENDS_EMPTY_TEXT, UNCONVERTED_DIVIDEND_TEXT } from '../src/view/overview';
+import { DIVIDENDS_EMPTY_TEXT, UNCONVERTED_DIVIDEND_TEXT, USD_CURRENT_RATE_TEXT } from '../src/view/overview';
 
 // 모바일 배당 화면 계산 — 계좌·종목·금액은 가짜 값.
 
@@ -53,7 +53,7 @@ function upcoming(over: Partial<UpcomingDividend>): UpcomingDividend {
 
 test('recordsEmptyText는 대시보드의 배당 없음 문구와 같은 값', () => {
   assert.equal(recordsEmptyText, DIVIDENDS_EMPTY_TEXT);
-  assert.equal(recordsEmptyText, 'PC에서 Google Sheets로 내보낸 배당은 다음 업데이트에서 볼 수 있습니다.');
+  assert.equal(recordsEmptyText, '배당 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 배당 기록을 받아 옵니다.');
 });
 
 test('yearOptions — 기록이 없으면 올해만', () => {
@@ -111,9 +111,12 @@ test('yearTotal — 원화 환산 합계, 환율이 없어 빠진 달러가 있�
     dividend({ id: 'a', paidDate: '2026-04-15', amount: 3_000 }),
     dividend({ id: 'b', paidDate: '2026-05-20', amount: 2, currency: 'USD' }),
   ];
-  assert.deepEqual(yearTotal(records, 2026, () => 1_000), { text: '5,000원', note: null });
+  // 5월 월평균을 PC 시트에서 받았으면 표시 없음, 못 받았으면(현재 환율) 표시
+  assert.deepEqual(yearTotal(records, 2026, () => 1_000, (m) => m === '2026-05'), { text: '5,000원', note: null });
+  assert.deepEqual(yearTotal(records, 2026, () => 1_000, () => false), { text: '5,000원', note: USD_CURRENT_RATE_TEXT });
+  assert.deepEqual(yearTotal([records[0]], 2026, () => 1_000, () => false), { text: '3,000원', note: null }); // 달러가 없으면 기준 안내 없음
   assert.deepEqual(
-    yearTotal(records, 2026, (m) => (m === '2026-04' ? 1_000 : null)),
+    yearTotal(records, 2026, (m) => (m === '2026-04' ? 1_000 : null), () => false),
     { text: '3,000원', note: UNCONVERTED_DIVIDEND_TEXT },
   );
 });

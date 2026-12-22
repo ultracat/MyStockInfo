@@ -2,6 +2,7 @@ import {
   ACCOUNT_LABELS_SHEET_HEADER,
   BROKER_IDS,
   DIVIDENDS_SHEET_HEADER,
+  FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
   KNOWN_BROKERS,
   META_SHEET_HEADER,
@@ -44,6 +45,7 @@ import type { SheetSnapshot } from './sheetsClient';
 //  3. 배당·계좌 별칭·스냅숏은 통째 교체(폰은 배당 동기화·스냅숏 쓰기를 하지 않는다). CSV 전용 증권사(KB 포함)의 보유·매매도 통째 교체 —
 //     폰이 실시간 조회로 쓴 API 증권사 행은 남긴다. API 증권사 보유 행은 전부 대체 보유 저장소(sheetFallback.json)로 — 키가 있는 증권사도
 //     (조회 실패 때 쓰도록). 화면에 넣을지는 작업 5가 정한다. API 증권사 매매는 폰이 받지 않는다.
+//     FxMonthly(PC 배당 환산용 월평균 환율)는 sheetFxMonthly.json으로 통째 교체.
 //  4. 행 형식 검증은 데스크톱 CSV·Sheets 가져오기와 같은 함수(코어 importRows.ts·sheetRows.ts). 종목명은 네트워크로 찾지 않는다 —
 //     시트 Trades의 이름 → 종목명 캐시 → 이미 있는 로컬 기록 → 심볼 순(PC가 이미 조회해 둔 값이라 폰에서 다시 부르지 않는다).
 //     보유 금액은 PC가 계산한 값을 그대로 쓰고 손익만 평가금액-매입금액으로 다시 계산한다(데스크톱 가져오기와 같은 규칙).
@@ -63,6 +65,26 @@ export interface SheetFallback {
 export function readSheetFallback(): SheetFallback | null {
   return appStore<SheetFallback | null>(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' }).read();
 }
+
+export const SHEET_FX_MONTHLY_FILE = 'sheetFxMonthly.json';
+
+/**
+ * PC가 달러 배당 환산에 쓰는 월평균 USD/KRW(시트 FxMonthly 탭) — 폰에는 한국수출입은행 키가 없어 이 값으로 PC와 같은 금액을 낸다
+ * (`fxMonthlyRoute.ts`가 월평균 라우트 대신 돌려준다). 보유 대체 파일과 따로 둔다 — 두 탭은 따로 건너뛸 수 있다.
+ */
+export interface SheetFxMonthly {
+  /** 이 값을 받은 시트 ID — 지금 연결된 시트와 다르면 쓰지 않는다. */
+  spreadsheetId?: string;
+  exportedAt: string;
+  /** 'YYYY-MM' → 원/달러 */
+  rates: Record<string, number>;
+}
+
+export function readSheetFxMonthly(): SheetFxMonthly | null {
+  return appStore<SheetFxMonthly | null>(SHEET_FX_MONTHLY_FILE, null, { onCorrupt: 'reset' }).read();
+}
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export type TabSkipReason = 'missing' | 'header' | 'rows';
 
@@ -216,6 +238,22 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
     snapshots = validateAll<SnapshotRecord>('snapshots', items, skipped);
   }
 
+  // ---- 월평균 환율(PC 배당 환산용)
+  let fxRates: Record<string, number> | null = null;
+  const fxRecs = tabRecords(snap, 'fxMonthly', FX_MONTHLY_SHEET_HEADER, skipped);
+  if (fxRecs) {
+    const items = fxRecs.map((r, i) => {
+      const month = r.month.trim();
+      const rateText = r.usdKrwRate.trim();
+      const rate = Number(rateText);
+      const ok = MONTH_RE.test(month) && rateText !== '' && Number.isFinite(rate) && rate > 0;
+      const result: RowResult<[string, number]> = ok ? { input: [month, rate] } : { error: '달·환율 형식' };
+      return { row: i + 1, result };
+    });
+    const rows = validateAll<[string, number]>('fxMonthly', items, skipped);
+    fxRates = rows ? Object.fromEntries(rows) : null;
+  }
+
   // ---- 쓰기(검사가 다 끝난 뒤)
   if (labels) replaceAllAccountLabels(labels);
   if (trades) replaceAllTrades(trades, (t) => isApiBroker(t.broker));
@@ -231,6 +269,10 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
   }
   if (dividends) replaceAllDividends(dividends);
   if (snapshots) replaceAllSnapshots(snapshots);
+  if (fxRates) {
+    const fx: SheetFxMonthly = { spreadsheetId, exportedAt: meta.exportedAt, rates: fxRates };
+    appStore<SheetFxMonthly | null>(SHEET_FX_MONTHLY_FILE, null, { onCorrupt: 'reset' }).write(fx);
+  }
 
   return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped };
 }

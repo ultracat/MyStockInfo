@@ -10,6 +10,7 @@ import { listAccountLabels } from '../db/accountLabels';
 import { listSnapshots } from '../db/portfolioSnapshots';
 import { getSettings } from '../db/settings';
 import { resolveUsdKrwRate } from '../exchangeRateResolver';
+import { fetchEximbankMonthlyAvgUsdKrwRate } from '../fx/eximbankClient';
 import { APP_VERSION } from '../generated/appInfo';
 import * as store from './store';
 import * as sheetsApi from './sheetsApi';
@@ -17,6 +18,7 @@ import { runNonInteractive, setAfterConnect } from './oauth';
 import {
   ACCOUNT_LABELS_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
+  FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
   META_SHEET_HEADER,
   SHEET_DATA_TYPES,
@@ -325,6 +327,29 @@ async function exportUsdKrwRate(): Promise<string> {
   }
 }
 
+type MonthlyAvgRateSource = (month: string) => Promise<{ rate: number; sampleCount: number } | null>;
+let monthlyAvgRateSource: MonthlyAvgRateSource = fetchEximbankMonthlyAvgUsdKrwRate;
+
+/** 테스트 전용 — 월평균 환율 조회를 가짜로 바꾼다(null이면 원래대로). */
+export function _setMonthlyAvgRateSourceForTest(fn: MonthlyAvgRateSource | null): void {
+  monthlyAvgRateSource = fn ?? fetchEximbankMonthlyAvgUsdKrwRate;
+}
+
+/**
+ * FxMonthly 탭 행 — 달러 배당이 있는 달마다 PC 화면이 배당 환산에 쓰는 월평균 환율(대시보드 overviewStore가 묻는 달 목록과 같다).
+ * 폰에는 한국수출입은행 키가 없어 이 값으로 PC와 같은 금액을 낸다. 못 구한 달(키 없음·조회 실패)은 행을 만들지 않는다 —
+ * 폰은 그 달만 현재 환율로 바꾸고 그렇다고 표시한다. 지난 달 값은 캐시로 고정이라 자동 내보내기의 내용 비교를 흔들지 않는다
+ * (이번 달은 날마다 바뀌어 하루 한 번쯤 다시 내보낼 수 있다).
+ */
+async function fxMonthlyToRows(): Promise<string[][]> {
+  const months = [...new Set(listDividends().filter((d) => d.currency === 'USD').map((d) => d.paidDate.slice(0, 7)))].sort();
+  const rates = await Promise.all(months.map((m) => monthlyAvgRateSource(m).catch(() => null)));
+  return months.flatMap((m, i) => {
+    const rate = rates[i]?.rate;
+    return rate && Number.isFinite(rate) && rate > 0 ? [[m, numStr(rate)]] : [];
+  });
+}
+
 /** 전체 내보내기의 탭별 값(헤더 포함). Meta의 `exportedAt`은 넣지 않는다 — 쓸 때 붙이므로 내용끼리 비교할 수 있다. */
 export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>> {
   return (await buildPayload()).payload;
@@ -339,6 +364,7 @@ async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; 
     dividends: tabValues('dividends', tossMap),
     accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
     snapshots: [SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
+    fxMonthly: [FX_MONTHLY_SHEET_HEADER, ...(await fxMonthlyToRows())],
     meta: [
       META_SHEET_HEADER,
       ['schemaVersion', String(SHEET_SCHEMA_VERSION)],
@@ -355,7 +381,7 @@ export interface ExportAllResult {
   exportedAt: string;
 }
 
-/** 전체 내보내기 — 6개 탭을 통째로 덮어쓴다. 대상을 주지 않으면 휴대폰용 시트(없으면 찾거나 만든다).
+/** 전체 내보내기 — 7개 탭을 통째로 덮어쓴다. 대상을 주지 않으면 휴대폰용 시트(없으면 찾거나 만든다).
  *  사용자가 직접 고치는 기본 "MyStock" 시트에는 쓰지 않는다. */
 export function exportAll(target?: { spreadsheetId: string; spreadsheetUrl: string }): Promise<ExportAllResult> {
   return withSheetsLock(async () => {
@@ -385,7 +411,7 @@ async function writeAll(
   // Meta를 먼저 exportedAt 빈칸("내보내는 중")으로 덮고, 데이터 탭을 다 쓴 뒤에만 시각을 채운다 — 중간에 실패하거나
   // 쓰는 도중에 폰이 읽어도 옛 시각의 Meta와 새/빈 탭이 섞여 "다 쓴 내보내기"로 보이지 않는다.
   await writeMeta('');
-  for (const tab of [...SHEET_DATA_TYPES, 'accountLabels', 'snapshots'] as const) {
+  for (const tab of [...SHEET_DATA_TYPES, 'accountLabels', 'snapshots', 'fxMonthly'] as const) {
     await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[tab], payload[tab]);
   }
   const exportedAt = new Date().toISOString();

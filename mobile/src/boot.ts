@@ -17,7 +17,8 @@ import { createMobilePlatform } from './platform/mobilePlatform';
 import { createNativeFetch } from './platform/nativeFetch';
 import { createSecureCredentials, secureStorageFromPlugin, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
-import { readSheetFallback } from './sheets/sheetImport';
+import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
+import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
 import { sheetsSync } from './sheets/useSheetsSync';
 
 // 앱 시작 순서 — 이 순서를 바꾸지 않는다:
@@ -25,7 +26,7 @@ import { sheetsSync } from './sheets/useSheetsSync';
 //  2. setPlatform — 코어가 저장소·자격증명을 쓸 수 있게.
 //  3. configureBrokers — 자격증명 포트의 set/clear가 토큰을 무효화할 때 설정된 증권사 모듈이 필요하다(화면이 부르기 전에 끝나야 한다).
 //     자격증명·밀려남 정책은 데스크톱 backend/src/brokerSetup.ts와 같은 코어 상수, HTTP는 네이티브(nativeFetch.ts).
-//  4. setTransport — 이때부터 화면의 api.*가 코어 라우트로 간다.
+//  4. setTransport — 이때부터 화면의 api.*가 코어 라우트로 간다(월평균 환율만 시트 값 — sheets/fxMonthlyRoute.ts).
 //  5. "PC 기준" 공급자 주입(시트의 대체 보유·환율 — sheets/fallbackProvider.ts). 그다음 main.tsx가 렌더한다.
 // 노트: mobile/notes/ (6단계)
 
@@ -63,7 +64,9 @@ export async function boot(): Promise<void> {
     fetch: createNativeFetch((opts) => CapacitorHttp.request(opts)),
   });
 
-  setTransport(createInAppTransport(phase1Routes));
+  // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
+  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
+  setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes]));
 
   const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState() });
   setHoldingsFallback(fallback.holdings);

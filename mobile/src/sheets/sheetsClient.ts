@@ -9,7 +9,7 @@ import { SHEET_TAB_TITLES, type SheetTab } from '@mystock/backend/core';
 export const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
 /** 읽는 탭 — 순서대로 batchGet `ranges`. */
-export const READ_TABS: SheetTab[] = ['holdings', 'trades', 'dividends', 'accountLabels', 'snapshots', 'meta'];
+export const READ_TABS: SheetTab[] = ['holdings', 'trades', 'dividends', 'accountLabels', 'snapshots', 'fxMonthly', 'meta'];
 
 /** 탭별 셀(문자열). 키가 없으면 시트에 그 탭이 없다. */
 export interface SheetSnapshot {

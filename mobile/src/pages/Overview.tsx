@@ -9,7 +9,7 @@ import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
-import { brokerSlices, summaryTiles, unconvertedNotice, unconvertedUsdCount } from '../view/overview';
+import { brokerSlices, NET_WORTH_EMPTY_TEXT, summaryTiles, unconvertedNotice, unconvertedUsdCount } from '../view/overview';
 import { pcBasisFxNote, pcBasisTotalNote } from '../view/pcBasis';
 import type { MobileTab } from '../view/shell';
 
@@ -46,12 +46,12 @@ export function Overview({ goTo }: { goTo: (tab: MobileTab) => void }) {
 
 function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
   const data = useOverviewData();
-  const { holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, toKrw } = data;
+  const { holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, toKrw } = data;
   const year = currentYear();
 
   const tiles = useMemo(
-    () => summaryTiles({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor }, year),
-    [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, year],
+    () => summaryTiles({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates }, year),
+    [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, year],
   );
   const slices = useMemo(() => brokerSlices(holdings, toKrw), [holdings, toKrw]);
   const fxNotice = unconvertedNotice(unconvertedUsdCount(holdings, toKrw));
@@ -109,7 +109,7 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
           <h2 className="m-section-title">순자산 흐름</h2>
           <div className="m-card">
             {data.netWorthSnapshots.length === 0 ? (
-              <p className="m-note text-muted">PC에서 Google Sheets로 내보낸 기록은 다음 업데이트에서 볼 수 있습니다.</p>
+              <p className="m-note text-muted">{NET_WORTH_EMPTY_TEXT}</p>
             ) : (
               <NetWorthChart rows={data.netWorthSnapshots} />
             )}

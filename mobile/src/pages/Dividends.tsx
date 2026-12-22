@@ -98,7 +98,10 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   const today = localToday();
   const years = useMemo(() => yearOptions(records ?? [], today), [records, today]);
   const months = useMemo(() => monthTotals(records ?? [], year, rateFor), [records, year, rateFor]);
-  const total = useMemo(() => yearTotal(records ?? [], year, rateFor), [records, year, rateFor]);
+  const total = useMemo(
+    () => yearTotal(records ?? [], year, rateFor, (m) => monthlyFx[m]?.rate != null),
+    [records, year, rateFor, monthlyFx],
+  );
   const rows = useMemo(() => recordRows(records ?? [], year), [records, year]);
   const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackAt);
   const cards = useMemo(

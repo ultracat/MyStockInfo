@@ -45,6 +45,8 @@ export const DIVIDENDS_SHEET_HEADER = ['broker', 'accountId', 'symbol', 'currenc
 // ---- 내보내기 전용 탭(폰이 읽는다) — PC 가져오기 대상이 아니라 `SheetDataType`에 넣지 않는다.
 export const ACCOUNT_LABELS_SHEET_HEADER = ['broker', 'accountId', 'label', 'accountNumber'];
 export const SNAPSHOTS_SHEET_HEADER = ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw'];
+/** PC가 달러 배당 원화 환산에 쓰는 월평균 USD/KRW(한국수출입은행) — 폰에는 그 키가 없어 이 탭으로 받는다(달러 배당이 있는 달만). */
+export const FX_MONTHLY_SHEET_HEADER = ['month', 'usdKrwRate'];
 export const META_SHEET_HEADER = ['key', 'value'];
 export const SHEET_SCHEMA_VERSION = 1;
 
@@ -52,7 +54,7 @@ export type SheetDataType = 'holdings' | 'trades' | 'dividends';
 
 export const SHEET_DATA_TYPES: SheetDataType[] = ['holdings', 'trades', 'dividends'];
 
-export type SheetTab = SheetDataType | 'accountLabels' | 'snapshots' | 'meta';
+export type SheetTab = SheetDataType | 'accountLabels' | 'snapshots' | 'fxMonthly' | 'meta';
 
 export const SHEET_TAB_TITLES: Record<SheetTab, string> = {
   holdings: 'Holdings',
@@ -60,5 +62,7 @@ export const SHEET_TAB_TITLES: Record<SheetTab, string> = {
   dividends: 'Dividends',
   accountLabels: 'AccountLabels',
   snapshots: 'Snapshots',
+  // 휴대폰용 시트의 탭 순서(새로 만들 때) — Meta는 맨 끝.
+  fxMonthly: 'FxMonthly',
   meta: 'Meta',
 };

@@ -25,7 +25,7 @@ pitfalls that span tasks; write new details and measurements in the note.
 - `src/platform/googleAuth.ts` + `android/.../GoogleAuthPlugin.java` — in-app plugin `MyStockGoogleAuth` (Play services `AuthorizationClient`, `spreadsheets.readonly`, no client ID/secret in the build — package + SHA-1; registered in `MainActivity` before `super.onCreate`); access token cached in JS memory only (55 min), no refresh tokens.
 - `src/platform/mobilePlatform.ts` — the core `Platform` for mobile (no secrets, no OS notifications).
 - `src/sheets/` — read-only Sheets import: `sheetsClient.ts` (one `values:batchGet` over native HTTP; 401 → `invalidateSheetsToken` + one non-interactive retry; missing tab → 400 → re-read only existing tabs),
-  `sheetImport.ts` (apply only if Meta `schemaVersion`=1 and `exportedAt` set; bad/missing tab = skip that tab, keep local; API-broker holdings → `sheetFallback.json` for step-4 task 5),
+  `sheetImport.ts` (apply only if Meta `schemaVersion`=1 and `exportedAt` set; bad/missing tab = skip that tab, keep local; API-broker holdings → `sheetFallback.json` for step-4 task 5; `FxMonthly` → `sheetFxMonthly.json`),
   `sheetsSync.ts` (state in `googleSheets.json`, auto on start/resume at most every 5 min without a consent UI, manual = interactive), `useSheetsSync.ts` (singleton + hook). UI: `pages/GoogleSheetsCard.tsx` in Settings.
   `fallbackProvider.ts` injects "PC basis" rows/FX into `@frontend/allHoldings`·`fxLoader` at boot (ignored when no sheet is connected); `sheetEvents.ts` + `src/useSheetApplied.ts` make visible screens reload after an import.
   Labels: `view/pcBasis.ts`. Broker visibility includes sheet-only brokers (`view/holdings.ts` `sheetBrokerIds`).
@@ -70,5 +70,7 @@ pitfalls that span tasks; write new details and measurements in the note.
   (Toss sheet rows use the display account number, live rows use accountSeq → double counting). Desktop never sets the providers; keep it that way.
 - **Sheets import never empties local data on a bad read** — no valid Meta = no change; a tab that is missing, header-less or has any bad row is skipped whole.
   Disconnect keeps imported data. The phone never writes to the sheet.
+- **The phone has no Korea Eximbank key** (`mobilePlatform` secrets = null) — monthly-average USD rates come from the sheet's `FxMonthly` tab, served by
+  `sheets/fxMonthlyRoute.ts` ahead of the core route (same spreadsheet-ID check). Months not covered fall back to the current rate and are labelled (`USD_CURRENT_RATE_TEXT`).
 - Changes that only exist on a phone (header casing, form bodies, file rename semantics, Keystore) are on the **real-device checklist** in the note —
   nothing there has been run on a device yet.

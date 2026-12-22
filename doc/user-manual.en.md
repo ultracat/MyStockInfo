@@ -904,11 +904,14 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
   "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
   After you disconnect, PC-basis values are no longer used.
-- **Dashboard** ("대시보드") — total assets, unrealized P&L, dividends this year, weight by brokerage, net worth over time.
-- **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L. If a **refresh** fails while you're looking at live values (for example, Toss Securities is blocked
+- **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), P&L including dividends, and dividends this year
+  (against invested amount). Below it are the **top holdings by weight** (5, expand with "show top 10" ("상위 10개까지 보기") — tap a row to open Holdings), **weight by brokerage**
+  (one stacked bar plus a list), **monthly dividends** (this year's after-tax KRW bars for January–December with the monthly average — tap a bar for that month; the total equals dividends this year),
+  and **net worth over time** (1M, 3M, 1Y, All). Pull down from the top of the screen and release to reload, the same as the **Refresh** ("새로고침") button.
+- **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L (two lines per stock: name and value / code, quantity and P&L; USD stocks show the KRW estimate small underneath). If a **refresh** fails while you're looking at live values (for example, Toss Securities is blocked
   after the phone switches from Wi-Fi to mobile data), the last values you received stay on screen with a short notice, and the summary shows when they were fetched, like
   "Last live fetch · Dec 22, 3:05 PM" ("마지막 실시간 조회 · …"). The brokerage's original error is under **More** ("자세히").
-- **Dividends** ("배당") — dividends received by year (monthly totals and records), and upcoming dividends (with a Korea Investment & Securities key).
+- **Dividends** ("배당") — dividends received by year (monthly bars with the monthly average, and records grouped by month with that month's total in each group header), and upcoming dividends (with a Korea Investment & Securities key).
 - If you have no keys and no data from the sheet, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
 
 ### Viewing your PC data on the phone

@@ -17,7 +17,11 @@ export interface HoldingCard {
   symbol: string;
   name: string;
   quantityText: string;
+  /** 한 줄 표시 — 달러면 "$100.00 (≈140,000원)". */
   valueText: string;
+  /** 휴대폰 두 줄 카드용으로 나눈 값 — 통화 그대로 금액과(달러 + 환율이 있으면) 원화 환산. */
+  amountText: string;
+  approxKrwText: string | null;
   plText: string;
   plRateText: string;
   tone: Tone;
@@ -36,11 +40,14 @@ function money(v: number, currency: string | null, signed: boolean): string {
 
 export function holdingCard(row: HoldingCardInput, fxRate: number | null): HoldingCard {
   const value = money(row.marketValue, row.currency, false);
+  const approx = row.currency === 'USD' && fxRate ? `≈${formatKrwValue(row.marketValue * fxRate)}` : null;
   return {
     symbol: row.symbol,
     name: row.name,
     quantityText: `${qtyFmt.format(row.quantity)}주`,
-    valueText: row.currency === 'USD' && fxRate ? `${value} (≈${formatKrwValue(row.marketValue * fxRate)})` : value,
+    valueText: approx ? `${value} (${approx})` : value,
+    amountText: value,
+    approxKrwText: approx,
     plText: money(row.profitLossAmount, row.currency, true),
     plRateText: formatRatePct(row.profitLossRate),
     tone: toneOf(row.profitLossAmount),

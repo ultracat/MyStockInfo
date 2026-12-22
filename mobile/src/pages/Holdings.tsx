@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { findAccountLabel, formatAccountOption } from '@frontend/accountLabels';
 import { ALL_ACCOUNTS, failedMarketsNotice, holdingRows, sortHoldingRows, type HoldingSortKey } from '@frontend/calc/portfolio';
-import StockCell from '@frontend/components/StockCell';
 import { useHoldings } from '@frontend/pages/holdings/useHoldings';
 import type { BrokerId } from '@frontend/types';
 import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
@@ -14,7 +13,8 @@ import type { MobileTab } from '../view/shell';
 
 // 모바일 보유 화면 — 데이터는 데스크톱 useHoldings 그대로(1분 자동 새로고침·수동 새로고침 쿨다운·KB 동기화·다시 연결 후 갱신),
 // 배치만 좁은 화면용: 증권사·계좌 선택 → 요약 한 줄 → 정렬 → 종목 카드. 계산 문구는 view/holdings.ts.
-// 조회 전용이라 CSV·Sheets 가져오기 버튼은 없다(설계 5-1). 종목 링크는 열지 않는다(WebView에서 target="_blank" 불가 → url={null}).
+// 조회 전용이라 CSV·Sheets 가져오기 버튼은 없다(설계 5-1). 종목 링크는 열지 않는다(WebView에서 target="_blank" 불가).
+// 종목 줄은 휴대폰용 두 줄(이름이 먼저, 코드는 아래 줄 — 데스크톱 표의 StockCell 규칙과 다르다: 좁은 화면에선 이름이 더 잘 읽히고 긴 이름은 말줄임).
 
 const SORTS: { key: HoldingSortKey; label: string; asc: boolean }[] = [
   { key: 'market', label: '평가액', asc: false },
@@ -131,7 +131,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
 
   return (
     <section className="m-page">
-      <div className="m-page-head">
+      <div className="m-page-head m-sticky">
         <h1 className="m-page-title">보유</h1>
         {isCurrentBrokerApi && (
           <button type="button" className="ghost" onClick={() => void handleRefresh()} disabled={refreshing}>
@@ -216,9 +216,10 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
 
       {summary && (
         <div className="m-card m-summary">
+          <div className="m-hero-label text-muted">평가액</div>
           <div className="m-summary-value">{summary.valueText}</div>
-          <div className={toneClass(summary.tone)}>
-            {summary.plText} <span>{summary.rateText}</span>
+          <div className={`m-hero-pl ${toneClass(summary.tone)}`}>
+            <span className="text-muted">평가손익</span> {summary.plText} <span className="m-hero-rate">{summary.rateText}</span>
           </div>
           {fallbackLines && <p className="m-note text-muted">PC 기준 값</p>}
           {stale?.fetchedText && <p className="m-note text-muted">{stale.fetchedText}</p>}
@@ -256,21 +257,21 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
               const c = holdingCard(r, effectiveFxRate);
               return (
                 <li key={`${r.accountId ?? ''}|${r.symbol}|${i}`} className="m-holding">
+                  {/* 두 줄 — 위: 종목명 | 평가액, 아래: 코드 · 수량 · 계좌 | 손익. 달러는 원화 환산을 평가액 아래 작게. 긴 이름은 말줄임. */}
                   <div className="m-holding-line">
-                    <span className="m-holding-name">
-                      <StockCell symbol={c.symbol} name={c.name} url={null} />
-                    </span>
-                    <span className="m-holding-value">{c.valueText}</span>
+                    <span className="m-holding-title">{c.name}</span>
+                    <span className="m-holding-value">{c.amountText}</span>
                   </div>
                   <div className="m-holding-line m-holding-sub">
                     <span className="text-muted">
-                      {c.quantityText}
+                      {c.symbol} · {c.quantityText}
                       {r.account && ` · ${r.account.label ?? r.account.number}`}
                     </span>
                     <span className={toneClass(c.tone)}>
                       {c.plText} {c.plRateText}
                     </span>
                   </div>
+                  {c.approxKrwText && <div className="m-holding-approx text-muted">{c.approxKrwText}</div>}
                 </li>
               );
             })}

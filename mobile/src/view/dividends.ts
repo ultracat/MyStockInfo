@@ -77,6 +77,34 @@ export function recordRows(records: DividendRecord[], year: number): RecordRow[]
     }));
 }
 
+export interface RecordGroup {
+  /** 1~12 */
+  month: number;
+  /** 머리 줄 — "12월" */
+  title: string;
+  /** 그 달 합계(`monthTotals`의 글자 그대로 — 환율이 없으면 "원화 + $x (환율 미적용)"). */
+  totalText: string;
+  rows: RecordRow[];
+}
+
+/**
+ * 받은 배당 목록을 달로 묶는다(휴대폰용 재설계) — `rows`(`recordRows`: 최근 지급일 순) 순서를 그대로 두고 달이 바뀔 때마다 머리 줄.
+ * 머리의 합계는 월별 합계(`monthTotals`)와 같은 글자.
+ */
+export function groupRecordsByMonth(rows: RecordRow[], months: Array<{ month: number; text: string }>): RecordGroup[] {
+  const groups: RecordGroup[] = [];
+  for (const r of rows) {
+    const month = Number(r.dateText.slice(5, 7));
+    let g = groups[groups.length - 1];
+    if (!g || g.month !== month) {
+      g = { month, title: `${month}월`, totalText: months.find((m) => m.month === month)?.text ?? '', rows: [] };
+      groups.push(g);
+    }
+    g.rows.push(r);
+  }
+  return groups;
+}
+
 /**
  * 다가오는 배당 중 화면에 보일 것 — 데스크톱 배당 화면의 목록과 같은 규칙: 이미 받은 것(`excludeReceived`)은 빼고, 확정은 모두,
  * 예상·추정은 이번 달(`today`의 달) 지급분까지(지급일이 없으면 기준일로 본다).

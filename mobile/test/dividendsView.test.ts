@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DividendRecord, UpcomingDividend } from '@frontend/types';
 import {
+  groupRecordsByMonth,
   monthTotals,
   recordRows,
   recordsEmptyText,
@@ -167,4 +168,25 @@ test('upcomingCards — 지급일 순(미정은 맨 뒤), 금액은 세전·통�
 test('upcomingCards — 지급일이 미정이고 기준일만 있으면 기준일을 함께 보인다', () => {
   const [card] = upcomingCards([upcoming({ payDate: null, recordDate: '2026-12-28' })]);
   assert.equal(card.dateText, '미정 (기준 2026-12-28)');
+});
+
+test('groupRecordsByMonth — 최근 순 그대로 달마다 머리 줄, 합계 글자는 monthTotals와 같다', () => {
+  const recs = [
+    dividend({ id: 'a', paidDate: '2026-03-02', amount: 100 }),
+    dividend({ id: 'b', paidDate: '2026-01-15', amount: 200 }),
+    dividend({ id: 'c', paidDate: '2026-03-20', amount: 300 }),
+    dividend({ id: 'd', paidDate: '2026-03-21', amount: 2, currency: 'USD' }),
+  ];
+  const months = monthTotals(recs, 2026, () => null);
+  const groups = groupRecordsByMonth(recordRows(recs, 2026), months);
+  assert.deepEqual(
+    groups.map((g) => [g.title, g.rows.map((r) => r.key)]),
+    [
+      ['3월', ['d', 'c', 'a']],
+      ['1월', ['b']],
+    ],
+  );
+  assert.equal(groups[0].totalText, months.find((m) => m.month === 3)!.text);
+  assert.match(groups[0].totalText, /환율 미적용/);
+  assert.deepEqual(groupRecordsByMonth([], months), []);
 });

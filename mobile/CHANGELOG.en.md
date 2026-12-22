@@ -1,0 +1,23 @@
+# Mobile app changelog
+
+[한국어](CHANGELOG.md) | English
+
+Changes in each version of the MyStock Android app (`mobile/`). It is versioned separately from the desktop app, whose changes are in the [root CHANGELOG](../CHANGELOG.en.md).
+APKs are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
+[section 16 of the user manual](../doc/user-manual.en.md#16-mobile-app-android-preview).
+
+## Mobile 0.1.0 — release in preparation
+
+The first preview version (Android 8.0 or later). It only views data.
+
+- **Screens** — Dashboard (total assets, P&L, dividends this year, brokerage weights, net-worth trend), Holdings (pick brokerage and account, market value and P&L per stock),
+  Dividends (received by year, upcoming), Settings (enter or delete brokerage keys, connect a Google sheet). Move with the bottom tabs; Back returns to the Dashboard and then minimizes the app.
+- **Brokerages** — enter Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom, LS, DB and KB Securities keys on the phone separately and query them directly (keys aren't shared with the PC).
+  Toss Securities can be queried only on Wi-Fi whose IP you registered — when it's blocked, the reason is shown too.
+- **Seeing PC data** — connect the "MyStock (휴대폰용)" (phone) sheet that the PC exports automatically to Google Sheets (read-only permission) to match the PC for CSV accounts'
+  holdings and trades, dividends, account aliases, monthly net worth, and monthly average rates for dollar dividends. Brokerages that have no key on the phone or can't be queried
+  at all right now show the PC's values instead, marked "PC basis · <export time>".
+- **Holdings refresh failure** — if a refresh fails while you're viewing live values, the last values stay with a short notice and "Last live fetch · <time>" (the original error is under "More").
+- **Security** — keys are in secure storage encrypted with the Android Keystore and records only in the app's folder; both are excluded from device backup and transfer, plain HTTP
+  is blocked, and there are no analytics, ad or crash-reporting tools. The Google access token is kept only in memory. The only permission is Internet.
+- **License** — an AGPL-3.0 section 7 [additional permission](../LICENSE-EXCEPTION.en.md) covers the Google Play services library used for the Google consent screen.

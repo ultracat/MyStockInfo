@@ -32,11 +32,7 @@ spread across several brokerages on one screen. There is no server — all data 
 - **User manual**: [`doc/user-manual.en.md`](doc/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
 - **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.7.0). Your data and API keys stay when you install a new version over the old one
   (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).
-- **Mobile app (Android, preview)**: an app for entering brokerage keys on your phone and viewing the dashboard, holdings and dividends is in the works (how to install it is coming soon).
-  It reads (read-only) the Google sheet the PC exported to match the PC for CSV accounts, dividends, account aliases and the monthly trend — turn on automatic
-  export in PC Settings and paste the phone sheet's ID into the phone's Settings (["Viewing your PC data on the phone" in the manual](doc/user-manual.en.md#viewing-your-pc-data-on-the-phone)).
-  Toss Securities can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
-  For what works and what doesn't yet, see ["Mobile app" in the manual](doc/user-manual.en.md#16-mobile-app-android-preview).
+- **Mobile app (Android, preview)**: see [Mobile (Android)](#mobile-android) below.
 - ⚠ The installers are **not signed with OS code-signing certificates**, so macOS and Windows block them on first launch.
   For how to allow them on each OS (from macOS 15, right-click → Open no longer works), see
   ["Appendix. Running an unsigned app for the first time" in the manual](doc/user-manual.en.md#appendix-running-an-unsigned-app-for-the-first-time).
@@ -59,6 +55,23 @@ spread across several brokerages on one screen. There is no server — all data 
 - **Conveniences** — quick stock search (⌘K), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
 
 For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
+
+## Mobile (Android)
+
+A **read-only** Android app for your phone (preview, versioned separately from the desktop app — [mobile changelog](mobile/CHANGELOG.en.md)).
+
+- **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, dividends this year, brokerage weights), **Holdings**
+  (stocks and P&L per brokerage and account) and **Dividends** (received and upcoming). Editing, CSV import, dividend sync and the other screens stay in the PC app.
+- **Keys stay on the phone** — like the PC app, there is no server. Keys are in secure storage encrypted with the Android Keystore, records in the app's folder, and both are
+  excluded from device backup and device transfer. The app connects directly only to the brokerages' official APIs and (when connected) Google Sheets.
+- **PC data via the phone sheet** — turn on Google Sheets automatic export in the PC's Settings and paste the "MyStock (휴대폰용)" (phone) sheet ID into the phone's Settings.
+  The phone only **reads** that sheet to match the PC for CSV accounts, dividends, account aliases and the monthly trend, and shows "PC basis" values for brokerages
+  it can't query right now (["Viewing your PC data on the phone" in the manual](doc/user-manual.en.md#viewing-your-pc-data-on-the-phone)).
+- **Toss Securities** can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
+- **Install** — download `mystock-<version>.apk` from a **release whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`) on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases),
+  **allow installing apps from unknown sources** on the phone, and install it (Android 8.0 or later). **The Google Play Store release is in preparation.**
+  For the steps, first run and removal, see ["Mobile app" in the manual](doc/user-manual.en.md#16-mobile-app-android-preview).
+- [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
 
 ## Notes per brokerage
 

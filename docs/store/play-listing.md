@@ -1,0 +1,125 @@
+# Google Play 등록 정보 (MyStock Android)
+
+한국어 | [English](play-listing.en.md)
+
+Play 콘솔에 넣을 문구와 양식 답변, 출시 전에 소유자가 할 일을 모은 문서입니다. **아직 Play에 올리지 않았습니다** — 이 문서는 준비물입니다.
+앱 동작의 근거: [모바일 노트](../../mobile/notes/모바일-골격.md) · [개인정보 처리방침](../../PRIVACY.md) · [AGPL-3.0 추가 허가](../../LICENSE-EXCEPTION.md).
+정책·양식 문구는 바뀔 수 있으니 제출할 때 Play 콘솔 도움말로 다시 확인합니다(법률 자문 아님).
+
+## 앱 기본 정보
+
+| 항목 | 값 |
+|---|---|
+| 앱 이름 | MyStock |
+| 패키지 이름 | `io.github.ultracat.mystock` |
+| 버전 | `mobile/package.json` `version` = `android/app/build.gradle` `versionName`(0.1.0), `versionCode` 1 — 올릴 때마다 `versionCode`를 올린다 |
+| 앱/게임 | 앱 |
+| 카테고리 | 금융 |
+| 유료/무료 | 무료, 광고 없음, 인앱 구매 없음 |
+| 최소 Android | 8.0(API 26), target API 37 |
+| 개인정보 처리방침 URL | `https://github.com/ultracat/MyStockInfo/blob/main/PRIVACY.md` (영어: `PRIVACY.en.md`) |
+| 연락처 | 개발자 이메일(소유자 계정 정보), 웹사이트는 저장소 주소 |
+
+## 짧은 설명 (80자 이내)
+
+```
+여러 증권사의 보유 종목·손익·배당을 한 화면에서. 조회 전용, 키는 휴대폰 안에만.
+```
+
+## 자세한 설명 (4,000자 이내)
+
+```
+MyStock은 여러 증권사에 흩어진 내 계좌를 한 화면에서 보는 조회 전용 앱입니다.
+
+■ 되는 것
+• 대시보드 — 모든 증권사를 합친 총자산·평가손익·올해 받은 배당·증권사 비중·순자산 흐름
+• 보유 — 증권사·계좌별 보유 종목, 평가액과 손익(원화·달러)
+• 배당 — 연도별 받은 배당과 다가오는 배당
+• 지원 증권사 — 토스증권, 한국투자증권, NH투자증권, 키움증권, LS증권, DB증권, KB증권(각 증권사의 공식 Open API 키가 필요합니다)
+
+■ 내 키와 데이터는 휴대폰 안에만
+• 개발자가 운영하는 서버가 없습니다. 앱은 내 증권사의 공식 API에 직접 연결합니다.
+• API 키는 Android Keystore로 암호화한 저장소에 두고, 기기 백업·기기 이전에서도 뺍니다.
+• 분석·광고·오류 보고 도구가 없습니다. 주문·이체 기능이 없습니다.
+
+■ PC 앱과 함께 쓰기(선택)
+MyStock 데스크톱 앱(macOS·Windows·Linux)이 Google Sheets로 내보낸 시트를 연결하면, 휴대폰이 그 시트를 읽기만 해서
+CSV로 관리하는 계좌·배당·계좌 별칭을 PC와 맞춥니다. 휴대폰에서 조회가 안 되는 증권사는 "PC 기준" 값으로 보여 줍니다.
+
+■ 알아둘 것
+• 토스증권 Open API는 허용 IP를 등록한 네트워크에서만 조회됩니다. 모바일 데이터에서는 막히므로 등록한 와이파이에서 쓰세요.
+• 투자 조언을 하지 않습니다. 표시 값은 증권사 응답 기준이며 참고용입니다.
+• MyStock은 개인이 만든 오픈소스 앱(AGPL-3.0)이며 각 증권사와 관계가 없습니다.
+
+소스·사용자 매뉴얼: https://github.com/ultracat/MyStockInfo
+```
+
+## 데이터 보안 양식 답변
+
+근거: 앱에 개발자 서버가 없고(`mobile/CLAUDE.md` "Keys and data never leave the device"), 네트워크 연결은 사용자가 고른 곳으로 **기기에서 직접** 간다.
+
+| 연결하는 곳 | 보내는 것 | 언제 |
+|---|---|---|
+| 사용자가 키를 넣은 증권사의 공식 Open API | API 키·토큰, 조회할 계좌번호·종목 | 그 증권사 화면을 볼 때 |
+| Google(Play 서비스 권한 창, Sheets API) | 권한 요청, 시트 읽기 요청(`spreadsheets.readonly`) | 휴대폰 설정에서 시트를 연결·읽을 때 |
+| 한국수출입은행·GitHub | **휴대폰은 연결하지 않음**(데스크톱만 — 환율 인증키·새 버전 확인) | — |
+
+| 질문 | 답 |
+|---|---|
+| 필수 사용자 데이터 유형을 수집하거나 공유하나요? | **아니요**(아래 "확인할 점" 참고) |
+| 수집 | 없음 — 개발자가 받는 데이터가 없다 |
+| 공유 | 없음 — 제3자에게 넘기지 않는다(증권사·Google 연결은 사용자가 그 서비스에 직접 요청하는 것) |
+| 전송 중 암호화 | **예** — 모든 연결이 HTTPS(`usesCleartextTraffic="false"`) |
+| 데이터 삭제 요청 방법 | 앱 삭제로 기기 안의 키·기록이 모두 지워짐. 설정에서 증권사 키만 지울 수도 있음. 계정 개념이 없어 계정 삭제 URL 해당 없음 |
+| 기기 안 저장 | 키: Android Keystore로 암호화한 보안 저장소 / 기록: 앱 전용 폴더 / Google 접근 토큰: 메모리만 / 백업·기기 이전 제외 |
+| 독립 보안 검토(MASA) | 받지 않음 |
+
+**확인할 점** — Play의 "수집" 정의는 "앱에서 기기 밖으로 데이터를 전송"이라, 계좌번호·키가 증권사 서버로 가는 것을 수집으로 볼지는
+제출할 때 데이터 보안 도움말의 예외(사용자가 시작한 전송, 일시적 처리 등)를 다시 읽고 정한다. 수집으로 보기로 하면 보수적으로:
+"금융 정보 > 기타 금융 정보" — 수집함, 공유 안 함, 일시적으로 처리, 사용자가 선택(키를 넣을 때만), 목적 "앱 기능".
+
+## 콘텐츠 등급 (IARC 설문) 메모
+
+- 유형: 참조·뉴스·교육이 아닌 **유틸리티/기타 앱**(금융 조회).
+- 폭력·성적 내용·욕설·약물·도박(실제 돈 걸기 없음)·공포: 모두 **없음**.
+- 사용자 간 소통·사용자 생성 콘텐츠 공유·위치 공유: **없음**. 디지털 상품 구매: **없음**.
+- 예상 결과: 전체이용가 수준. 대상 연령은 **18세 이상**(증권 계좌·API 키가 필요한 앱) — 아동 대상 아님, 광고 없음 선언.
+- **금융 기능 선언**: 주식 포트폴리오 **조회**만(매매·송금·대출·암호화폐 없음). 개인 개발자 계정의 금융 앱 요건은 제출 때 확인.
+- **앱 접근 권한(심사용)**: 증권사 키가 있어야 화면에 데이터가 나온다. 키 없이 열면 설정 화면과 "설정에서 증권사 키를 넣어 주세요"가 보인다고 적고,
+  심사용 키를 줄지(실계좌 키를 주지 않는다 — NH 모의투자 키 같은 가짜 자산 키만 검토)는 소유자가 정한다.
+
+## 권한
+
+`mobile/android/app/src/main/AndroidManifest.xml`이 선언하는 권한은 **`android.permission.INTERNET` 하나**다(2026-12-22 확인).
+Capacitor 플러그인(`@capacitor/app`·`@capacitor/filesystem`·`capacitor-secure-storage-plugin`)의 매니페스트에는 권한 선언이 없다.
+AndroidX가 자동으로 넣는 앱 내부용 `io.github.ultracat.mystock.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`(서명 수준, 사용자에게 묻지 않음)이 합쳐진 매니페스트에
+보일 수 있다. 출시 APK에서 최종 목록을 `aapt dump permissions mystock-<버전>.apk`(또는 Play 콘솔 "앱 번들 탐색기")로 한 번 확인한다.
+
+## 소유자가 할 일 (체크리스트)
+
+- [ ] **Play 개발자 계정**(개인) 만들기·신원 확인. 개인 계정의 출시 전 비공개 테스트 요건(테스터 수·기간)은 콘솔 안내대로.
+- [ ] **업로드 키 만들기**(로컬, 저장소 밖에 보관·백업):
+      `keytool -genkeypair -v -keystore mystock-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias <별칭>`
+- [ ] **GitHub 비밀값 4개**(저장소 Settings → Secrets and variables → Actions) — 이름은 `.github/workflows/mobile-release.yml`과 정확히 같게:
+  - `MYSTOCK_RELEASE_KEYSTORE_BASE64` — keystore 파일의 base64(`base64 -i mystock-upload.jks | pbcopy`)
+  - `MYSTOCK_RELEASE_STORE_PASSWORD`
+  - `MYSTOCK_RELEASE_KEY_ALIAS`
+  - `MYSTOCK_RELEASE_KEY_PASSWORD`
+- [ ] **버전 맞추기**: 태그 `mobile-v<버전>` = `mobile/package.json` `version` = `build.gradle` `versionName`(워크플로가 다르면 실패시킨다). 두 번째 출시부터 `versionCode`도 올린다.
+- [ ] **태그 올리기** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → Actions "Mobile Release" 실행 결과물에서 `mystock-0.1.0.aab`·`mystock-0.1.0.apk` 받기(30일 보관).
+- [ ] **GitHub 릴리스(APK 배포)**: `mobile-v0.1.0` 태그로 릴리스를 만들고 APK를 붙인다. ⚠ **"Set as the latest release"를 끄거나 사전 릴리스로** 올린다 —
+      데스크톱 앱의 새 버전 알림은 `releases/latest`를 읽어서, 모바일 릴리스가 최신이 되면 데스크톱 새 버전 알림이 멈춘다
+      (`gh release create mobile-v0.1.0 mystock-0.1.0.apk --latest=false --notes-file <노트 파일>`, 노트는 `mobile/CHANGELOG.md`의 그 버전 절만).
+- [ ] **Play 콘솔에 AAB 업로드**(내부 테스트 트랙부터, 손으로). Play 앱 서명은 기본(Google 관리 앱 서명 키) 그대로.
+- [ ] **Google Cloud OAuth — Android 클라이언트 추가**(시트 연결용, 클라이언트 비밀 없음, 빌드에 넣는 값 없음). 패키지 `io.github.ultracat.mystock` +:
+  - Play 콘솔 → 앱 무결성 → 앱 서명의 **앱 서명 키 SHA-1** → Play에서 받은 앱용 클라이언트
+  - **업로드 키 SHA-1**(`keytool -list -v -keystore mystock-upload.jks`) → GitHub APK용 클라이언트(GitHub APK는 업로드 키로 서명돼 SHA-1이 다르다)
+  - 지금 쓰는 디버그 키 클라이언트는 개발용으로 그대로 둔다.
+- [ ] **OAuth 동의 화면** — `spreadsheets.readonly`는 **민감 범위**:
+  - 테스트 모드: 테스트 사용자(최대 100명)만, 동의 7일 만료(매뉴얼의 "7일마다 Google 다시 연결").
+  - 프로덕션 + 검증: 홈페이지 도메인 소유 확인, 같은 도메인의 개인정보 처리방침, 동의 흐름 시연 영상(비공개 YouTube), 범위 사유서. 검증 전 프로덕션은 "확인되지 않은 앱" 경고 + 평생 100명 상한.
+  - 검증이 늦어지면 설계 결정대로 **Sheets 없이 먼저 출시**하는 것도 가능(API 계좌만).
+- [ ] **스토어 등록정보**: 위 짧은·자세한 설명, 아이콘 512×512(`build/icon.svg`에서), 그래픽 이미지 1024×500, 휴대폰 스크린숏 2장 이상 —
+      **실제 금액·종목·계좌가 보이지 않게**(가짜 값으로 바꾸고 OCR로 확인, 루트 CLAUDE.md 스크린숏 규칙).
+- [ ] 데이터 보안 양식·콘텐츠 등급·대상 연령·광고 없음·금융 기능 선언·앱 접근 권한을 위 답변으로 제출.
+- [ ] 출시 판단(내부 테스트 → 비공개 테스트 → 프로덕션)은 소유자가 한다. Play 업로드는 자동화하지 않는다.

@@ -850,10 +850,38 @@ In **About** at the very bottom of the sidebar, you can see the app version, Ele
 ## 16. Mobile App (Android, Preview)
 
 We're building an app for viewing MyStock on Android phones. It is a **preview** for now: it has only some of the PC app's screens and hasn't yet
-been checked enough on real phones. **How to install it is coming soon** — this section will say how once the installer is out.
+been checked enough on real phones. To install it, see [Install and first run](#install-and-first-run) below (a Google Play Store release is in preparation).
 
 Like the PC app, the phone app works without a server. Your API keys and data are stored only on that phone, and they aren't copied elsewhere by
 cloud backup or device transfer.
+
+### Install and first run
+
+The phone app is versioned separately from the PC app and is published on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`).
+A Google Play Store release is **in preparation**. Android 8.0 or later is required.
+
+1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser and download
+   `mystock-<version>.apk` (e.g. `mystock-0.1.0.apk`) from a `mobile-v…` release. Don't confuse it with the `v…` releases that carry the PC installers (`.dmg`, `.exe`, `.deb`, `.AppImage`).
+2. **Allow installing from unknown sources** — when you open the APK, Android blocks it ("For your security, your phone is not allowed to install unknown apps from this source").
+   Tap **Settings** in that prompt, turn on **Allow from this source** for the app you opened the APK with (Chrome, My Files, …), go back and tap **Install**
+   (you can turn it off again afterwards). If Play Protect warns about an unknown app, choose **Install anyway** (or **More details → Install anyway**).
+3. **Updating** — download the new APK the same way and install it over the old one. Your keys and data stay.
+   (The Play Store app and the GitHub APK are signed differently and can't be installed over each other — to switch, uninstall and reinstall, then enter your keys again.)
+4. **First run** — with no keys yet, the **Settings** ("설정") tab opens first. For each brokerage you use, enter its API keys in **Settings** and save
+   (getting keys: [Appendix. Getting API keys](#brokerage-api-keys); you can use the same keys as on the PC, but you have to enter them on the phone separately).
+   Once saved, that brokerage shows up on the **Dashboard**, **Holdings** and **Dividends** tabs.
+5. **Toss Securities** — it can be queried only on Wi-Fi whose IP you registered (blocked on mobile data — see "Toss Securities works only on Wi-Fi whose IP you registered" below).
+6. **Seeing your PC data too (optional)** — to see CSV-managed accounts, dividends and account aliases, connect the PC's phone Google sheet — see
+   [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone) below.
+
+### Removing (uninstalling and your data)
+
+- **Delete just a brokerage's keys** — delete them in **Settings**. Revoking or reissuing the key on the brokerage's portal is a separate step.
+- **Disconnect the Google sheet** — **Disconnect** under **Settings → Google Sheets**. Data already imported stays. You can remove the app's access to your Google account
+  in your Google Account settings (Security → Third-party apps & services).
+- **Delete everything** — uninstalling the app (Android Settings → Apps → MyStock → Uninstall, or long-press the icon and uninstall) deletes every key, token and record stored on the phone.
+  The phone app is excluded from device backup and device transfer, so no copy is left elsewhere. Google sheets the PC created live in your Google Drive — delete them there.
+  See the [privacy policy](../PRIVACY.en.md) for details.
 
 **What works now**
 

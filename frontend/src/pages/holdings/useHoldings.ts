@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { effectiveRate } from '../../fx';
 import { fxFallbackAtOf, loadUsdKrwRates } from '../../fxLoader';
-import { failedFallbackAfterProbe, holdingsFallbackFor, type HoldingsFallbackReason } from '../../allHoldings';
+import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallbackReason } from '../../allHoldings';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
@@ -51,6 +51,8 @@ export function useHoldings() {
   fallbackRef.current = fallback;
   // 대체 중인 증권사를 실시간으로 다시 시도할 때 아래 증권사 effect를 다시 돌린다.
   const [liveRetry, setLiveRetry] = useState(0);
+  // PC 행을 보이는 중 마지막으로 실시간 복귀를 확인한 시각(retryLiveFromFallback — 쿨다운).
+  const lastLiveProbeRef = useRef<number | null>(null);
   const brokersRef = useRef<BrokerSummary[]>([]);
 
   // 지금 화면의 선택(증권사·계좌) — 늦게 온 비동기 응답(KB 동기화·로컬 저장소 읽기·다시 보일 때 갱신·수동 새로고침)이
@@ -221,13 +223,16 @@ export function useHoldings() {
     reason: HoldingsFallbackReason,
     error: string | null
   ): BrokerAccount[] {
+    // 방금 실시간이 실패했다 — 쿨다운이 지나야 다시 확인(키 없음은 확인에 호출이 없어 쿨다운이 필요 없다)
+    lastLiveProbeRef.current = reason === 'failed' ? Date.now() : null;
     setFallback({ broker, exportedAt: fb.exportedAt, rows: fb.rows, reason, error });
     return Array.from(new Set(fb.rows.map((r) => r.accountId))).map((id) => ({ id }));
   }
 
   /**
-   * 대체 중인 증권사를 실시간으로 다시 시도한다(새로고침·다시 보일 때·다시 연결). 키가 생겼거나 계좌 목록이 받아지면 증권사 effect를 다시 돌려
-   * 실시간으로 바꾸고 true. 아직 안 되면 PC 행만 새로 읽어(시트를 그 사이 다시 가져왔을 수 있다) 그대로 두고 false.
+   * 대체 중인 증권사를 실시간으로 다시 시도한다(새로고침·다시 보일 때·다시 연결). **보이는 PC 행과 계좌 선택은 건드리지 않고** 뒤에서
+   * 그 증권사 계좌를 조회해 보고(probeLiveRecovery — 계좌 목록만 받아진 것은 복귀가 아니다, 60초 쿨다운), 증권사 전체 실패가 아니면
+   * 증권사 effect를 다시 돌려 실시간으로 바꾸고 true. 아니면 PC 행만 새로 읽어(시트를 그 사이 다시 가져왔을 수 있다) 조용히 두고 false.
    */
   async function retryLiveFromFallback(): Promise<boolean> {
     const fb = fallbackRef.current;
@@ -235,10 +240,19 @@ export function useHoldings() {
     try {
       const list = await api.listBrokers();
       if (fallbackRef.current !== fb) return false;
-      setBrokers(list);
-      if (list.find((b) => b.id === fb.broker)?.configured) {
-        await api.listAccounts(fb.broker, { includePaper: true });
-        if (fallbackRef.current !== fb) return false;
+      const now = Date.now();
+      const configured = !!list.find((b) => b.id === fb.broker)?.configured;
+      const decision = await probeLiveRecovery({
+        configured,
+        lastProbeAt: lastLiveProbeRef.current,
+        now,
+        listAccounts: () => api.listAccounts(fb.broker, { includePaper: true }),
+        getPortfolio: (id) => api.getPortfolio(fb.broker, id),
+      });
+      if (configured && decision !== 'cooldown') lastLiveProbeRef.current = now; // 실제로 조회해 본 때만
+      if (fallbackRef.current !== fb) return false;
+      if (decision === 'live') {
+        setBrokers(list);
         setLiveRetry((n) => n + 1);
         return true;
       }

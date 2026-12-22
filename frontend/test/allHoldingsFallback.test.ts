@@ -263,3 +263,58 @@ test('failedFallbackAfterProbe — 계좌를 모두 못 받으면 PC 행, 하나
   assert.equal(oneOk, null);
   assert.equal(await m.failedFallbackAfterProbe('toss', [], async () => {}), null);
 });
+
+test('probeLiveRecovery — PC 행을 보이는 중 실시간 복귀 판단: 쿨다운·키 없음·목록 실패·계좌 전부 실패는 PC 행 유지, 하나라도 받으면 live', async () => {
+  const COOLDOWN = m.LIVE_PROBE_COOLDOWN_MS;
+  assert.ok(COOLDOWN >= 60_000);
+  let calls = 0;
+  const base = {
+    configured: true,
+    lastProbeAt: null as number | null,
+    now: 1_000_000,
+    listAccounts: async () => (calls++, [{ id: '1' }, { id: '2' }, { id: 'p', paper: true }]),
+    getPortfolio: async (_id: string) => {
+      calls++;
+    },
+  };
+  // 쿨다운 안: 아무것도 부르지 않는다
+  assert.equal(await m.probeLiveRecovery({ ...base, lastProbeAt: base.now - COOLDOWN + 1 }), 'cooldown');
+  assert.equal(calls, 0);
+  // 키 없음: 부르지 않고 PC 행 유지(쿨다운 안이어도 'fallback' — 키를 넣고 돌아오면 바로 확인)
+  assert.equal(await m.probeLiveRecovery({ ...base, configured: false, lastProbeAt: base.now - 1 }), 'fallback');
+  assert.equal(calls, 0);
+  // 계좌 목록이 받아져도(KIS·DB는 자격증명만 읽는다) 계좌 조회가 모두 실패하면 PC 행 유지
+  const probed: string[] = [];
+  assert.equal(
+    await m.probeLiveRecovery({
+      ...base,
+      lastProbeAt: base.now - COOLDOWN,
+      getPortfolio: async (id) => {
+        probed.push(id);
+        throw new Error('네트워크 오류');
+      },
+    }),
+    'fallback',
+  );
+  assert.deepEqual(probed, ['1', '2'], '모의투자 계좌는 조회하지 않는다');
+  // 목록 실패
+  assert.equal(
+    await m.probeLiveRecovery({
+      ...base,
+      listAccounts: async () => {
+        throw new Error('ip-not-allowed');
+      },
+    }),
+    'fallback',
+  );
+  // 하나라도 받으면 실시간으로
+  assert.equal(
+    await m.probeLiveRecovery({
+      ...base,
+      getPortfolio: async (id) => {
+        if (id === '2') throw new Error('네트워크 오류');
+      },
+    }),
+    'live',
+  );
+});

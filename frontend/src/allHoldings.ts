@@ -111,6 +111,34 @@ export async function failedFallbackAfterProbe(
   return isWholeBrokerFailure({ listFailed: false, accounts: accountIds.length, succeeded }) ? fb : null;
 }
 
+/** PC 행을 보이는 중 실시간 복귀를 확인하는 최소 간격 — 오프라인 동안 다시 보일 때·새로고침마다 계좌 수만큼 호출하지 않게. */
+export const LIVE_PROBE_COOLDOWN_MS = 60_000;
+
+/**
+ * 보유 화면이 PC 행(대체 보유)을 보이는 중 실시간으로 돌아갈지 — 화면 상태는 건드리지 않고 뒤에서 확인만 한다.
+ * 계좌 목록이 받아진 것만으로는 복귀로 보지 않는다(KIS·DB의 계좌 목록은 자격증명만 읽고, 토스는 짧게 캐시한다). 실제 계좌 조회가
+ * 증권사 전체 실패(isWholeBrokerFailure)가 아니어야 'live'. 'cooldown' = 지난 확인에서 LIVE_PROBE_COOLDOWN_MS가 안 지나 부르지 않음.
+ */
+export async function probeLiveRecovery(o: {
+  configured: boolean;
+  lastProbeAt: number | null;
+  now: number;
+  listAccounts: () => Promise<{ id: string; paper?: boolean }[]>;
+  getPortfolio: (accountId: string) => Promise<unknown>;
+}): Promise<'live' | 'fallback' | 'cooldown'> {
+  if (!o.configured) return 'fallback'; // 키가 없으면 부를 것도 없다(쿨다운과 무관 — 설정에서 키를 넣고 돌아오면 바로 확인하게)
+  if (o.lastProbeAt !== null && o.now - o.lastProbeAt < LIVE_PROBE_COOLDOWN_MS) return 'cooldown';
+  let ids: string[];
+  try {
+    ids = (await o.listAccounts()).filter((a) => !a.paper).map((a) => a.id);
+  } catch {
+    return 'fallback';
+  }
+  const rs = await Promise.allSettled(ids.map((id) => o.getPortfolio(id)));
+  const succeeded = rs.filter((r) => r.status === 'fulfilled').length;
+  return isWholeBrokerFailure({ listFailed: false, accounts: ids.length, succeeded }) || ids.length === 0 ? 'fallback' : 'live';
+}
+
 /**
  * PC 기준으로 채운 증권사 안내 — "토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄", 그 증권사가 허용 IP 막힘으로 실패했으면 IP 안내를 덧붙인다.
  * 없으면 null(데스크톱은 늘 null).

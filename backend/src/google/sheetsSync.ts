@@ -238,13 +238,17 @@ export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>
 export async function exportAll(): Promise<{ spreadsheetId: string; spreadsheetUrl: string; exportedAt: string }> {
   const { spreadsheetId, spreadsheetUrl } = await ensureSpreadsheet();
   const payload = await buildExportPayload();
+  const [header, schemaVersion, ...rest] = payload.meta;
+  const writeMeta = (exportedAt: string) =>
+    sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES.meta, [header, schemaVersion, ['exportedAt', exportedAt], ...rest]);
+  // Meta를 먼저 exportedAt 빈칸("내보내는 중")으로 덮고, 데이터 탭을 다 쓴 뒤에만 시각을 채운다 — 중간에 실패하거나
+  // 쓰는 도중에 폰이 읽어도 옛 시각의 Meta와 새/빈 탭이 섞여 "다 쓴 내보내기"로 보이지 않는다.
+  await writeMeta('');
   for (const tab of [...SHEET_DATA_TYPES, 'accountLabels', 'snapshots'] as const) {
     await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[tab], payload[tab]);
   }
-  // Meta는 맨 마지막 — 폰은 Meta의 exportedAt으로 "다 쓴 내보내기"를 판단한다.
   const exportedAt = new Date().toISOString();
-  const [header, schemaVersion, ...rest] = payload.meta;
-  await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES.meta, [header, schemaVersion, ['exportedAt', exportedAt], ...rest]);
+  await writeMeta(exportedAt);
   return { spreadsheetId, spreadsheetUrl, exportedAt };
 }
 

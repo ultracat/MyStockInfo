@@ -27,6 +27,7 @@ import {
   type SheetDataType,
   type SheetTab,
 } from './sheetSchemas';
+import { cellsToRecords, dividendsRowToInput, holdingsRowToInput, tradesRowToInput } from '../sheetRows';
 
 /** 토스증권만 내부 accountId(Toss Open API가 요구하는 accountSeq, 예: "1")와
  *  사람이 알아보는 실제 계좌번호(accountNo, 예: "12345678901")가 다르다 — KIS/KB/
@@ -285,14 +286,21 @@ function tabValues(dataType: SheetDataType, tossMap: Map<string, string>): strin
 
 /** 별칭은 저장된 accountId(토스는 accountSeq)를 그대로 쓰고 표시 번호를 accountNumber에 둔다 — 폰이 시트 행의
  *  표시 번호로 별칭을 찾을 수 있게 두 값이 다 있어야 한다. 토스에서 번호를 직접 넣지 않은 별칭은 데이터 탭에
- *  쓴 것과 같은 번호(API accountNo)로 채운다. 별칭이 없는 계좌의 행은 만들지 않는다. */
+ *  쓴 것과 같은 번호(API accountNo)로 채운다. 별칭이 없는 토스 계좌도 행을 만든다(label 빈칸) — 폰이 데이터 탭의
+ *  표시 번호를 accountSeq로 되돌리는 역맵이 이 탭뿐이라서(mobile/src/sheets/sheetImport.ts). 다른 증권사는 별칭 있는 계좌만. */
 function accountLabelsToRows(tossMap: Map<string, string>): string[][] {
-  return listAccountLabels().map((l) => [
+  const labels = listAccountLabels();
+  const rows = labels.map((l) => [
     l.broker,
     l.accountId,
     l.label ?? '',
     l.accountNumber || (l.broker === 'toss' ? (tossMap.get(l.accountId) ?? '') : ''),
   ]);
+  const labelledToss = new Set(labels.filter((l) => l.broker === 'toss').map((l) => l.accountId));
+  for (const [accountId, accountNumber] of tossMap) {
+    if (!labelledToss.has(accountId) && accountNumber) rows.push(['toss', accountId, '', accountNumber]);
+  }
+  return rows;
 }
 
 function snapshotsToRows(): string[][] {
@@ -383,103 +391,6 @@ async function writeAll(
   const exportedAt = new Date().toISOString();
   await writeMeta(exportedAt);
   return { spreadsheetId, spreadsheetUrl, exportedAt };
-}
-
-/** 시트의 헤더 행(맨 위)을 기준으로 컬럼을 찾아 객체 배열로 바꾼다 — CSV
- *  가져오기(frontend/src/csv.ts + 각 페이지의 onImportFile)가 헤더 이름으로
- *  컬럼을 찾는 것과 같은 방식이라, 사용자가 시트에서 컬럼 순서를 바꿔도 그대로
- *  동작한다. */
-function cellsToRecords(header: string[], rawRows: string[][]): Record<string, string>[] {
-  if (rawRows.length === 0) return [];
-  const [sheetHeader, ...dataRows] = rawRows;
-  const colIndex = (name: string) => sheetHeader.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
-  const indices = header.map((h) => colIndex(h));
-
-  return dataRows
-    .filter((r) => r.some((v) => (v ?? '').trim() !== ''))
-    .map((r) => {
-      const rec: Record<string, string> = {};
-      header.forEach((h, i) => {
-        const idx = indices[i];
-        rec[h] = idx === -1 ? '' : (r[idx] ?? '');
-      });
-      return rec;
-    });
-}
-
-const numOrUndefined = (v: string): number | undefined => {
-  const t = v.trim();
-  return t === '' ? undefined : Number(t);
-};
-const numOrNull = (v: string): number | null => {
-  const t = v.trim();
-  return t === '' ? null : Number(t);
-};
-
-/** 내보내기 때 토스 accountId를 실제 계좌번호로 바꿔치기(displayAccountId)한
- *  것의 역변환 — 시트에서 다시 가져올 때 실제 계좌번호를 Toss Open API가 요구하는
- *  accountSeq로 되돌려야 다음 라이브 동기화가 그대로 이어진다. 시트에 이미
- *  accountSeq("1")가 그대로 남아 있어도(과거 내보내기 결과, 수동 입력 등) 역맵에
- *  없으면 원래 값을 그대로 쓴다. */
-function internalAccountId(broker: string, accountId: string, tossReverseMap: Map<string, string>): string {
-  return broker === 'toss' ? (tossReverseMap.get(accountId) ?? accountId) : accountId;
-}
-
-function holdingsRowToInput(rec: Record<string, string>, tossReverseMap: Map<string, string>): Record<string, unknown> {
-  const broker = (rec.broker ?? '').trim().toLowerCase();
-  return {
-    broker,
-    accountId: internalAccountId(broker, (rec.accountId ?? '').trim(), tossReverseMap),
-    symbol: (rec.symbol ?? '').trim(),
-    quantity: Number((rec.quantity ?? '').trim()),
-    averagePurchasePrice: Number((rec.averagePurchasePrice ?? '').trim()),
-    lastPrice: numOrUndefined(rec.lastPrice ?? ''),
-    purchaseAmount: numOrUndefined(rec.purchaseAmount ?? ''),
-    marketValue: numOrUndefined(rec.marketValue ?? ''),
-    // profitLossAmount/profitLossRate는 안 보낸다 — routes/holdingsStore.ts가
-    // 이 두 필드를 항상 marketValue-purchaseAmount로 재계산하고 override를
-    // 안 받으므로(위 참고), 시트에 사용자가 뭘 적어놨든 여기서 굳이 옮길 필요가
-    // 없다.
-    commission: numOrNull(rec.commission ?? ''),
-    tax: numOrNull(rec.tax ?? ''),
-    currency: (rec.currency ?? '').trim(),
-    market: rec.market?.trim() || null,
-    memo: rec.memo?.trim() || null,
-  };
-}
-
-function tradesRowToInput(rec: Record<string, string>, tossReverseMap: Map<string, string>): Record<string, unknown> {
-  const broker = (rec.broker ?? '').trim().toLowerCase();
-  return {
-    broker,
-    accountId: internalAccountId(broker, (rec.accountId ?? '').trim(), tossReverseMap),
-    symbol: (rec.symbol ?? '').trim(),
-    name: rec.name?.trim() || undefined,
-    side: (rec.side ?? '').trim().toUpperCase(),
-    quantity: Number((rec.quantity ?? '').trim()),
-    price: Number((rec.price ?? '').trim()),
-    amount: Number((rec.amount ?? '').trim()),
-    currency: (rec.currency ?? '').trim(),
-    executedAt: (rec.executedAt ?? '').trim(),
-    commission: numOrNull(rec.commission ?? ''),
-    tax: numOrNull(rec.tax ?? ''),
-    id: rec.id?.trim() || undefined,
-  };
-}
-
-function dividendsRowToInput(rec: Record<string, string>, tossReverseMap: Map<string, string>): Record<string, unknown> {
-  const broker = (rec.broker ?? '').trim().toLowerCase();
-  const rawAccountId = rec.accountId?.trim() || undefined;
-  return {
-    broker,
-    accountId: rawAccountId ? internalAccountId(broker, rawAccountId, tossReverseMap) : undefined,
-    symbol: (rec.symbol ?? '').trim(),
-    currency: (rec.currency ?? '').trim(),
-    amount: Number((rec.amount ?? '').trim()),
-    paidDate: (rec.paidDate ?? '').trim(),
-    memo: rec.memo?.trim() || undefined,
-    tax: rec.tax?.trim() || undefined,
-  };
 }
 
 const ROW_MAPPERS: Record<

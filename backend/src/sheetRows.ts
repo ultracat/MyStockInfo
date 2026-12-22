@@ -1,5 +1,5 @@
-// 시트 행 ↔ 가져오기 입력 — 폰(mobile/src/sheets/sheetImport.ts)이 쓴다. google/sheetsSync.ts의 같은 이름 함수를 옮겨 온 것(같은 규칙).
-// 코어에서 닿는 파일이라 순수 함수만 둔다(node:*·express 금지, test/coreNeutral.test.ts). ⚠ sheetsSync.ts는 아직 자기 사본을 쓴다 — 그 파일을 고치는 작업에서 여기를 import하게 바꿀 것(2026-12-22).
+// 시트 행 ↔ 가져오기 입력 — PC 가져오기(google/sheetsSync.ts `importDataType`)와 폰(mobile/src/sheets/sheetImport.ts)이 같이 쓴다.
+// 코어에서 닿는 파일이라 순수 함수만 둔다(node:*·express 금지, test/coreNeutral.test.ts).
 
 /** 시트 헤더에 없는 컬럼 이름(대소문자·앞뒤 공백 무시) — 폰은 하나라도 없으면 그 탭을 건너뛴다. 빈 탭(헤더도 없음)이면 전부. */
 export function missingColumns(header: string[], rawRows: string[][]): string[] {

@@ -67,6 +67,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Google 시트 읽기 권한(AuthorizationClient, GoogleAuthPlugin.java) — Google SDK 라이선스(오픈소스 아님), 사용자 승인 2026-12-22.
+    // 버전: developers.google.com/android/guides/releases (22.0.0, 2026-08-26)
+    implementation "com.google.android.gms:play-services-auth:22.0.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

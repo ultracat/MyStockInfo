@@ -1,0 +1,87 @@
+import { resetDataDir } from './setup';
+import { beforeEach, afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { replaceAllHoldings } from '../src/db/holdingsStore';
+import { upsertAccountLabel } from '../src/db/accountLabels';
+import { upsertSnapshot } from '../src/db/portfolioSnapshots';
+import { setUsdKrwRate } from '../src/db/settings';
+import * as googleStore from '../src/google/store';
+import { buildExportPayload, exportAll } from '../src/google/sheetsSync';
+import { APP_VERSION } from '../src/generated/appInfo';
+
+const SHEET_ID = 'fake-sheet-id';
+const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'Meta'];
+
+const realFetch = globalThis.fetch;
+let writes: { tab: string; values: string[][] }[] = [];
+
+/** 가짜 Sheets API — 연결된 스프레드시트에 6개 탭이 다 있다고 답하고, 쓰기만 순서대로 기록한다. */
+const fakeSheets = (async (input: string | URL | Request, init?: RequestInit) => {
+  const url = new URL(String(input));
+  assert.equal(url.hostname, 'sheets.googleapis.com');
+  if (init?.method === 'PUT') {
+    const { range, values } = JSON.parse(String(init.body)) as { range: string; values: string[][] };
+    writes.push({ tab: range, values });
+  }
+  return Response.json({ sheets: TABS.map((title) => ({ properties: { title } })) });
+}) as typeof fetch;
+
+beforeEach(async () => {
+  resetDataDir();
+  writes = [];
+  globalThis.fetch = fakeSheets;
+  await googleStore.setTokens({ refreshToken: 'fake-refresh', accessToken: 'fake-access', expiresAt: Date.now() + 3_600_000 });
+  await googleStore.setSpreadsheetInfo(SHEET_ID, `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`);
+
+  replaceAllHoldings(
+    [{ broker: 'toss', accountId: '1', symbol: '000000', name: '가짜종목', quantity: 1, averagePurchasePrice: 100 }],
+    () => false
+  );
+  upsertAccountLabel('toss', '1', { label: '예시계좌', accountNumber: '123-45-678901' });
+  upsertSnapshot({ date: '2000-01-02', totalMarketValueKrw: 110, totalPurchaseAmountKrw: 100, totalProfitLossKrw: 10 });
+  setUsdKrwRate(1000);
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+test('exportAll — 6개 탭을 각 헤더로 쓰고 Meta를 맨 마지막에 쓴다', async () => {
+  const result = await exportAll();
+  assert.equal(result.spreadsheetId, SHEET_ID);
+  assert.match(result.spreadsheetUrl, /fake-sheet-id/);
+  assert.deepEqual(writes.map((w) => w.tab), TABS);
+
+  const rows = Object.fromEntries(writes.map((w) => [w.tab, w.values]));
+  assert.deepEqual(rows.AccountLabels, [
+    ['broker', 'accountId', 'label', 'accountNumber'],
+    ['toss', '1', '예시계좌', '123-45-678901'],
+  ]);
+  assert.deepEqual(rows.Snapshots, [
+    ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw'],
+    ['2000-01-02', '110', '100', '10'],
+  ]);
+  assert.deepEqual(rows.Meta, [
+    ['key', 'value'],
+    ['schemaVersion', '1'],
+    ['exportedAt', result.exportedAt],
+    ['usdKrwRate', '1000'],
+    ['appVersion', APP_VERSION],
+  ]);
+  assert.equal(new Date(result.exportedAt).toISOString(), result.exportedAt);
+  // 기존 탭의 토스 계좌번호 바꿔치기는 그대로.
+  assert.equal(rows.Holdings[1][1], '123-45-678901');
+});
+
+test('buildExportPayload — 두 번 만들어도 같고 exportedAt이 없으며 시트를 부르지 않는다', async () => {
+  const first = await buildExportPayload();
+  assert.deepEqual(await buildExportPayload(), first);
+  assert.deepEqual(first.meta.map((r) => r[0]), ['key', 'schemaVersion', 'usdKrwRate', 'appVersion']);
+  assert.equal(writes.length, 0);
+});
+
+test('환율을 알 수 없으면 usdKrwRate는 빈칸', async () => {
+  setUsdKrwRate(null);
+  const { meta } = await buildExportPayload();
+  assert.deepEqual(meta.find((r) => r[0] === 'usdKrwRate'), ['usdKrwRate', '']);
+});

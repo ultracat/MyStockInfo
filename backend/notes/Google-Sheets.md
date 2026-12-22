@@ -126,3 +126,11 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
 - **`routes/google.ts`** — `GET /status`(`hasClientCredentials`, `clientId`, 연결 상태), `POST /client`·`DELETE /client`(사용자 OAuth
   클라이언트, 위 `clientCredentials.ts`), `POST /connect`(클라이언트 없으면 400), `POST /disconnect`,
   `POST /sync/:dataType/export`, `POST /sync/:dataType/import` (`dataType`은 `holdings`|`trades`|`dividends`).
+
+### 내보내기 전용 탭과 전체 내보내기(2026-12-22, 폰 연동용)
+
+`exportAll()`은 기존 세 탭에 더해 `AccountLabels`(broker·accountId·label·accountNumber — 토스도 저장된 accountSeq 그대로, 표시 번호는
+accountNumber 컬럼), `Snapshots`(일별 원화 총액), `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 쓴다.
+Meta는 **맨 마지막**에 써서 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
+새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
+돌려줘 내용이 바뀌었는지 비교할 수 있다.

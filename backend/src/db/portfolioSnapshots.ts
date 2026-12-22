@@ -36,3 +36,11 @@ export function upsertSnapshot(record: SnapshotRecord): SnapshotRecord {
   });
   return record;
 }
+
+/** 폰의 Sheets 반영 전용(mobile/src/sheets/sheetImport.ts) — 스냅숏 전체를 시트 내용으로 바꾼다(설계 5-1: 폰은 스냅숏을 쓰지 않고 시트가 유일한 출처).
+ *  같은 날짜가 여러 번이면 마지막 것. 데스크톱은 부르지 않는다. */
+export function replaceAllSnapshots(records: SnapshotRecord[]): void {
+  const byDate = new Map<string, SnapshotRecord>();
+  for (const r of records) byDate.set(r.date, { ...r });
+  store().write([...byDate.values()]);
+}

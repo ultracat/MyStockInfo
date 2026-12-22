@@ -33,3 +33,24 @@ export { invalidatesTokensOnSave, invalidateTokensFor, isApiBrokerId, type Broke
 // 모바일 시작(mobile/src/boot.ts)이 증권사 모듈을 직접 설정하고(데스크톱 brokerSetup.ts와 같은 값), 로그에 남기는 오류 문구를 가린다.
 export { configureBrokers, isBrokersConfigured, type BrokerDeps } from '@ultracat/korea-broker-api';
 export { redactText } from '@ultracat/korea-broker-api/util';
+// 폰의 Sheets 반영(mobile/src/sheets/sheetImport.ts) — 시트 탭·헤더, 시트 행 → 가져오기 입력, 행 형식 검증, 저장소 통째 교체.
+// 데스크톱 Sheets 가져오기(google/sheetsSync.ts)·CSV 가져오기(routes/*)와 같은 함수다(두 플랫폼의 검증 규칙이 갈라지지 않게).
+export {
+  HOLDINGS_SHEET_HEADER,
+  TRADES_SHEET_HEADER,
+  DIVIDENDS_SHEET_HEADER,
+  ACCOUNT_LABELS_SHEET_HEADER,
+  SNAPSHOTS_SHEET_HEADER,
+  META_SHEET_HEADER,
+  SHEET_SCHEMA_VERSION,
+  SHEET_TAB_TITLES,
+  type SheetTab,
+} from '../google/sheetSchemas';
+export { cellsToRecords, missingColumns, holdingsRowToInput, tradesRowToInput, dividendsRowToInput } from '../sheetRows';
+export { parseHoldingImportRow, parseTradeImportRow, parseDividendImportRow, type HoldingImportRow } from '../importRows';
+export { KNOWN_BROKERS, BROKER_IDS } from '../knownBrokers';
+export { listHoldings, replaceAllHoldings, type StoredHolding, type UpsertHoldingInput } from '../db/holdingsStore';
+export { listTrades, replaceAllTrades, type StoredTrade, type ImportTradeInput } from '../db/tradesStore';
+export { listDividends, replaceAllDividends, type DividendRecord, type NewDividendInput } from '../db/dividends';
+export { listAccountLabels, replaceAllAccountLabels, type AccountLabel } from '../db/accountLabels';
+export { listSnapshots, replaceAllSnapshots, type SnapshotRecord } from '../db/portfolioSnapshots';

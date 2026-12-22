@@ -7,18 +7,26 @@ import { createNativeFetch } from '../platform/nativeFetch';
 import { emitSheetApplied } from './sheetEvents';
 import { applySheetSnapshot } from './sheetImport';
 import { readSheet } from './sheetsClient';
-import { createSheetsSync, type SheetsSync, type SheetsSyncState } from './sheetsSync';
+import { createSheetsSync, type SheetsSync, type SheetsSyncDeps, type SheetsSyncState } from './sheetsSync';
 
 // 앱 하나에 하나 — 셸(시작·재개 자동 읽기)과 설정 Google 카드가 같은 상태를 본다. 저장소를 쓰므로 boot() 뒤에만 부른다(처음 쓸 때 만든다).
 
 let instance: SheetsSync | null = null;
+let readOverride: SheetsSyncDeps['read'] | null = null;
+
+/** 개발용 데모(`src/demo/`, dev 서버 `?demo=1`)만 — 시트 읽기를 가짜 시트로 바꾼다(Google 권한·네트워크 없이). 처음 쓰기 전에 부른다. */
+export function setSheetReadForDemo(read: SheetsSyncDeps['read']): void {
+  readOverride = read;
+}
 
 export function sheetsSync(): SheetsSync {
   if (!instance) {
     const fetch = createNativeFetch((o) => CapacitorHttp.request(o));
     instance = createSheetsSync({
-      read: (id, { interactive }) =>
-        readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive }),
+      read:
+        readOverride ??
+        ((id, { interactive }) =>
+          readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive })),
       apply: applySheetSnapshot,
       invalidateToken: invalidateSheetsToken,
       // 숨은 화면은 markDataChanged로 다음에 보일 때, 보이는 화면은 emitSheetApplied로 바로(useSheetApplied.ts). PC 행이 바뀌었으니 보유 캐시도 비운다.

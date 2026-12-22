@@ -8,7 +8,14 @@ import './mobile.css';
 // 시작이 실패하면 짧은 문구만 보인다 — 오류 원문에는 파일 내용·키가 섞일 수 있어 화면·로그에 남기지 않는다(오류 종류만 로그).
 const root = createRoot(document.getElementById('root')!);
 
-boot().then(
+// 개발용 데모(`?demo=1`, dev 서버에서만 — 가짜 데이터·네트워크 없음, src/demo/). 배포 빌드에선 import.meta.env.DEV가 false라 이 분기와
+// 동적 import가 통째로 빠진다(데모 문자열이 dist에 없음을 빌드 뒤 grep으로 확인 — 노트 "개발용 데모").
+const start =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
+    ? import('./demo/demoBoot').then((m) => m.demoBoot())
+    : boot();
+
+start.then(
   () => {
     root.render(
       <StrictMode>

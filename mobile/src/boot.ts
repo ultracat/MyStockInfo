@@ -12,7 +12,7 @@ import { setTransport } from '@frontend/api';
 import { setHoldingsFallback } from '@frontend/allHoldings';
 import { setFallbackUsdKrwRate } from '@frontend/fxLoader';
 import { createInAppTransport } from './inAppTransport';
-import { capacitorFileBackend, loadStores } from './platform/fileStore';
+import { capacitorFileBackend, loadStores, type FileBackend } from './platform/fileStore';
 import { createMobilePlatform } from './platform/mobilePlatform';
 import { createNativeFetch } from './platform/nativeFetch';
 import { createSecureCredentials, secureStorageFromPlugin, type SecureStorage } from './platform/secureCredentials';
@@ -50,9 +50,27 @@ function secretFileStore<T extends object>(storage: SecureStorage, fileName: str
   };
 }
 
-export async function boot(): Promise<void> {
-  const stores = await loadStores(capacitorFileBackend());
-  const storage = secureStorageFromPlugin(SecureStoragePlugin);
+/**
+ * 시작 때 바꿔 끼울 수 있는 바깥 자원 — 기본은 Capacitor 플러그인. 개발용 데모(`src/demo/`, `?demo=1`, dev 서버에서만)가 메모리 파일·보안 저장소와
+ * 네트워크 없는 fetch를 넣는다. 순서는 그대로다.
+ */
+export interface BootDeps {
+  files: FileBackend;
+  secureStorage: SecureStorage;
+  brokerFetch: typeof fetch;
+}
+
+function defaultDeps(): BootDeps {
+  return {
+    files: capacitorFileBackend(),
+    secureStorage: secureStorageFromPlugin(SecureStoragePlugin),
+    brokerFetch: createNativeFetch((opts) => CapacitorHttp.request(opts)),
+  };
+}
+
+export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
+  const stores = await loadStores(deps.files);
+  const storage = deps.secureStorage;
   const credentials = await createSecureCredentials(storage);
   setPlatform(createMobilePlatform({ stores, credentials }));
 
@@ -61,7 +79,7 @@ export async function boot(): Promise<void> {
     secretStore: <T extends object>(fileName: string) => secretFileStore<T>(storage, fileName),
     cacheStore: <T,>(fileName: string, initial: T) => stores.store<T>(fileName, initial, { onCorrupt: 'reset' }),
     tokenRevocation: BROKER_TOKEN_REVOCATION,
-    fetch: createNativeFetch((opts) => CapacitorHttp.request(opts)),
+    fetch: deps.brokerFetch,
   });
 
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).

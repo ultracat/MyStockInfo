@@ -234,6 +234,23 @@ button.m-row {
   margin-bottom: 1rem;
 }
 
+.m-stale > p {
+  margin: 0;
+}
+
+/* 원문 오류를 접어 두는 "자세히"(보유 새로고침 실패) — 증권사 JSON이 길어 줄바꿈을 허용한다. */
+.m-detail summary {
+  cursor: pointer;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.m-detail p {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
 .revoked-banner {
   color: var(--text-primary);
 }

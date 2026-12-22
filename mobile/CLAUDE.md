@@ -62,7 +62,10 @@ pitfalls that span tasks; write new details and measurements in the note.
 - **`npx cap sync android` regenerates** `capacitor.settings.gradle`, `app/capacitor.build.gradle`, and the ignored assets/config JSON — don't hand-edit those.
   Adding a Capacitor plugin = `npm install` in this workspace + `npx cap sync android` + commit the regenerated Gradle files.
 - **Versions are separate from desktop**: `package.json` `version` and Android `versionCode`/`versionName` in `android/app/build.gradle`.
-  Never touch the root `version.json` for mobile.
+  Never touch the root `version.json` for mobile. Mobile changes go in `mobile/CHANGELOG.md` (+`.en.md`), never the root `CHANGELOG.md`
+  (desktop `release.yml` cuts notes from one `## v` heading to the next). A `mobile-v*` tag push creates a draft pre-release (`--latest=false`)
+  with the APK/AAB (`publish` job, the only job with `contents: write`); it must never become latest — desktop 1.7.0 and older read `releases/latest`
+  (newer desktop picks `vX.Y.Z` from the release list). Play listing and owner checklist: `docs/store/play-listing.md`.
 - **The desktop installer must not ship mobile deps.** Mobile deps are hoisted to the root `node_modules`, but electron-builder collects only the
   root app's production dependency graph — checked on an unpacked build (no `@capacitor/*`, `react`, or `mobile/` in `app.asar`). Re-check after
   changing root `build.files`.

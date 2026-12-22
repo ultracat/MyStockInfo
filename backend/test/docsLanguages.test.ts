@@ -8,7 +8,10 @@ import path from 'node:path';
 
 const ROOT = path.join(__dirname, '..', '..');
 const HANGUL = /[ㄱ-ㆎ가-힣]/;
-const KOREAN_DOCS = ['README.md', 'CHANGELOG.md', 'CLA.md', 'PRIVACY.md', 'LICENSE-EXCEPTION.md', 'doc/user-manual.md'];
+const KOREAN_DOCS = [
+  'README.md', 'CHANGELOG.md', 'CLA.md', 'PRIVACY.md', 'LICENSE-EXCEPTION.md', 'doc/user-manual.md',
+  'mobile/CHANGELOG.md', 'docs/store/play-listing.md',
+];
 const ENGLISH_ONLY = ['CONTRIBUTING.md', 'CLAUDE.md', 'backend/CLAUDE.md', 'frontend/CLAUDE.md', 'electron/CLAUDE.md', 'mobile/CLAUDE.md'];
 
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8');

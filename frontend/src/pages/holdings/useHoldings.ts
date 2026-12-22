@@ -295,6 +295,9 @@ export function useHoldings() {
   // fetchPortfolio 로직이 중복된다. lastFetchedAt은 실제로 라이브 호출이 성공한
   // 시각을 기록해서, 수동 새로고침 버튼의 쿨다운 판단 기준으로도 같이 쓴다.
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
+  // 지금 portfolio가 어느 선택(증권사·계좌)에서 받은 것인지 — 계좌만 바꾸면 portfolio를 비우지 않아(증권사 바꿀 때만 비움) 새 계좌를 받기 전·못 받았을 때
+  // 옛 계좌 행이 남는다. 휴대폰 보유 화면이 그 행을 새 계좌 것처럼 보이지 않게 쓴다(데스크톱 화면은 쓰지 않음).
+  const [fetchedFor, setFetchedFor] = useState<{ broker: BrokerId; accountId: string } | null>(null);
 
   // CSV 전용 브로커는 로컬 저장소를 그 자리에서 PortfolioOverview 모양으로 합성한다
   // (buildPortfolioFromStored) — CSV 가져오기 성공 직후에도 재선택 없이 화면을
@@ -306,6 +309,7 @@ export function useHoldings() {
       if (!isSelected(broker, accId)) return; // 읽는 사이 다른 증권사·계좌로 옮겼다
       setPortfolio(buildPortfolioFromStored(broker, accId, rows));
       setLastFetchedAt(Date.now());
+      setFetchedFor({ broker, accountId: accId });
     },
     [isSelected]
   );
@@ -327,6 +331,7 @@ export function useHoldings() {
       }));
       setPortfolio(mergePortfolios(broker, parts));
       setLastFetchedAt(Date.now());
+      setFetchedFor({ broker, accountId: ALL_ACCOUNTS });
     },
     [isSelected]
   );
@@ -397,6 +402,7 @@ export function useHoldings() {
     if (fallback && fallback.broker === selectedBroker) {
       setPortfolio(buildFallbackPortfolio(selectedBroker, accountId, fallback.rows));
       setLastFetchedAt(Date.now());
+      setFetchedFor({ broker: selectedBroker, accountId });
       setLoading(false);
       setError(null);
       return;
@@ -439,6 +445,7 @@ export function useHoldings() {
         gotOnce = true;
         setPortfolio(data);
         setLastFetchedAt(Date.now());
+        setFetchedFor({ broker: selectedBroker!, accountId: accountId! });
       } catch (e) {
         if (cancelled) return;
         // 휴대폰: 이 증권사 계좌를 **모두** 못 받으면 PC 행으로(대시보드와 같은 판단 — isWholeBrokerFailure). 데스크톱은 공급자가 없어 조회 없이 null.
@@ -528,6 +535,7 @@ export function useHoldings() {
         if (!isSelected(broker, accId)) return;
         setPortfolio(data);
         setLastFetchedAt(Date.now());
+        setFetchedFor({ broker, accountId: accId });
       }
     } catch {
       // 이전 화면 유지
@@ -561,6 +569,7 @@ export function useHoldings() {
         setError(null);
         setPortfolio(data);
         setLastFetchedAt(Date.now());
+        setFetchedFor({ broker: b, accountId: accId });
       } catch (e) {
         if (selectionRef.current.broker === b) setError((e as Error).message);
       }
@@ -644,6 +653,7 @@ export function useHoldings() {
       if (!isSelected(broker, accId)) return; // 받는 사이 다른 증권사·계좌로 옮겼다
       setPortfolio(data);
       setLastFetchedAt(Date.now());
+      setFetchedFor({ broker, accountId: accId });
     } catch (e) {
       if (isSelected(broker, accId)) setError((e as Error).message);
     } finally {
@@ -727,6 +737,10 @@ export function useHoldings() {
     fallback: fallback && fallback.broker === selectedBroker ? { exportedAt: fallback.exportedAt, reason: fallback.reason, error: fallback.error } : null,
     /** 환율이 PC 기준 환율이면 그 내보낸 시각. */
     fxFallbackAt,
+    /** 마지막으로 보유를 받은 시각(ms) — 휴대폰이 새로고침 실패 때 "마지막 실시간 조회"로 보인다. 데스크톱은 쓰지 않는다. */
+    lastFetchedAt,
+    /** `portfolio`(와 `lastFetchedAt`)를 받은 증권사·계좌 — 휴대폰이 지금 선택과 다르면 옛 행을 보이지 않는다. 데스크톱은 쓰지 않는다. */
+    fetchedFor,
     accountLabels,
     dividends,
     marketStatus,

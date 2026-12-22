@@ -35,6 +35,7 @@ The app connects to the servers below **directly**, never through a developer se
 | The official Open API servers of the brokerages whose keys I entered (Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom Securities, LS Securities, DB Securities, KB Securities) | When I view that brokerage's data | My API keys and tokens, the account numbers and stocks being looked up |
 | Export-Import Bank of Korea exchange-rate API (desktop) | When I entered an exchange-rate key | My key and the dates being looked up |
 | Google (sign-in, Sheets, Drive — desktop) | When I connect Google Sheets and export or import | The records I export. The app only touches spreadsheets it created (`drive.file`) |
+| Google (authorization, Sheets read — Android) | When I connect and read a Google sheet in the phone's Settings | The authorization request (Google Play services consent screen) and sheet read requests. The scope is **read-only** spreadsheets (`spreadsheets.readonly`), and the access token is kept only in memory while the app is running |
 | GitHub (desktop) | When checking for a new version | Only a request for public release information (none of my information) |
 
 Any server the app connects to can see my IP address. This is why some brokerages ask me to register allowed IP addresses.

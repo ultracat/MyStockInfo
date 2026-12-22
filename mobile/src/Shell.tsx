@@ -154,7 +154,11 @@ function useKeyboardOpen(): boolean {
       } else {
         baseline = Math.max(baseline, window.innerHeight);
       }
-      setOpen(keyboardOpen(window.innerHeight, baseline));
+      const next = keyboardOpen(window.innerHeight, baseline);
+      setOpen(next);
+      // 키보드가 열리면 지금 입력칸을 가운데로 — 브라우저는 입력칸만 겨우 보이게 두어 바로 아래 저장 버튼이 키보드에 가렸다(2026-12-22 실기기).
+      const el = document.activeElement;
+      if (next && el instanceof HTMLElement && el.matches('input, textarea, select')) el.scrollIntoView({ block: 'center' });
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);

@@ -1,7 +1,5 @@
-import { useMemo } from 'react';
-import DonutChart from '@frontend/components/DonutChart';
-import NetWorthChart from '@frontend/components/NetWorthChart';
-import { currentYear, formatKrwValue } from '@frontend/format';
+import { useMemo, useRef, useState } from 'react';
+import { currentYear, formatKrwValue, localToday } from '@frontend/format';
 import { useOverviewData } from '@frontend/pages/overview/useOverviewData';
 import { reloadOverview } from '@frontend/pages/overview/overviewStore';
 import type { BrokerId } from '@frontend/types';
@@ -9,12 +7,23 @@ import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
-import { brokerSlices, NET_WORTH_EMPTY_TEXT, summaryTiles, unconvertedNotice, unconvertedUsdCount } from '../view/overview';
+import { MonthBarsChart, NetWorthLineChart, StackedShareBar, TopHoldingsList } from '../components/DashboardCharts';
+import { usePullToRefresh } from '../usePullToRefresh';
+import { monthlyDividendBars, pullPhase, stackedShares, topHoldings } from '../view/dashboard';
+import {
+  brokerSlices,
+  heroSummary,
+  NET_WORTH_EMPTY_TEXT,
+  UNCONVERTED_DIVIDEND_TEXT,
+  unconvertedNotice,
+  unconvertedUsdCount,
+} from '../view/overview';
 import { pcBasisFxNote, pcBasisTotalNote } from '../view/pcBasis';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 대시보드 — 데이터는 데스크톱 useOverviewData 그대로(공용 저장소 overviewStore: 전 증권사·전 계좌 보유, 배당, 환율, 순자산 기록),
-// 배치만 좁은 화면용: 요약 타일 셋 → 증권사 비중 도넛 → 순자산 흐름. 계산은 view/overview.ts.
+// 배치는 휴대폰용(2026-12-22 재설계): 요약 카드(큰 총자산·평가손익·배당 포함·올해 배당) → 보유 비중 상위 종목 → 증권사 비중 누적 막대
+// → 월별 배당 → 순자산 흐름(기간 칩). 끌어서 새로고침 = [새로고침]. 계산은 view/overview.ts(요약)·view/dashboard.ts(차트).
 // "오늘 손익"은 보유에 당일 변동 필드가 없어 넣지 않는다. 지수 월말 종가는 앱 안 전송이 빈 결과로 넘긴다(inAppTransport.ts).
 
 /**
@@ -37,23 +46,28 @@ export function Overview({ goTo }: { goTo: (tab: MobileTab) => void }) {
             </div>
           </section>
         ) : (
-          <OverviewBody keyed={keyed} />
+          <OverviewBody keyed={keyed} goTo={goTo} />
         )
       }
     </KeyStatusGate>
   );
 }
 
-function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
+function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTab) => void }) {
   const data = useOverviewData();
   const { holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, toKrw } = data;
   const year = currentYear();
+  const today = localToday();
+  const thisMonth = Number(today.slice(5, 7));
+  const [expanded, setExpanded] = useState(false);
 
-  const tiles = useMemo(
-    () => summaryTiles({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates }, year),
+  const hero = useMemo(
+    () => heroSummary({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates }, year),
     [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, year],
   );
-  const slices = useMemo(() => brokerSlices(holdings, toKrw), [holdings, toKrw]);
+  const top = useMemo(() => topHoldings(holdings, toKrw, expanded ? TOP_EXPANDED : TOP_COLLAPSED), [holdings, toKrw, expanded]);
+  const shares = useMemo(() => stackedShares(brokerSlices(holdings, toKrw)), [holdings, toKrw]);
+  const bars = useMemo(() => monthlyDividendBars(dividends, year, dividendFxRateFor, thisMonth), [dividends, year, dividendFxRateFor, thisMonth]);
   const fxNotice = unconvertedNotice(unconvertedUsdCount(holdings, toKrw));
 
   const reason = emptyReason(keyed, data.loading, data.error, holdings.length);
@@ -64,13 +78,25 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
   // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 다시 읽는다(숨은 화면은 markDataChanged가 다음에 보일 때).
   useSheetApplied(() => void reloadOverview());
 
+  const busy = data.refreshing || data.loading;
+  const refresh = data.handleRefresh;
+  const pageRef = useRef<HTMLElement | null>(null);
+  // 끌어서 새로고침 = [새로고침] 버튼과 같은 동작(버튼도 그대로 둔다).
+  const pull = usePullToRefresh(pageRef, () => void refresh(), busy);
+  const phase = pullPhase(pull, data.refreshing);
+
   return (
-    <section className="m-page">
-      <div className="m-page-head">
+    <section className="m-page" ref={pageRef}>
+      <div className="m-page-head m-sticky">
         <h1 className="m-page-title">대시보드</h1>
-        <button type="button" className="ghost" onClick={() => void data.handleRefresh()} disabled={data.refreshing || data.loading}>
+        <button type="button" className="ghost" onClick={() => void refresh()} disabled={busy}>
           {data.refreshing ? '새로고침 중…' : '새로고침'}
         </button>
+      </div>
+      <div className={`m-pull m-pull-${phase}`} style={{ height: phase === 'refreshing' ? 40 : pull }} aria-live="polite">
+        {phase === 'pulling' && '당겨서 새로고침'}
+        {phase === 'ready' && '놓으면 새로고침'}
+        {phase === 'refreshing' && '새로고침 중…'}
       </div>
 
       {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
@@ -86,24 +112,77 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
       {reason === null && (
         <>
           {fxNotice && <p className="notice">{fxNotice}</p>}
-          <ul className="m-list">
-            {tiles.map((t) => (
-              <li key={t.label} className="m-tile">
-                <div className="m-tile-line">
-                  <span className="text-muted">{t.label}</span>
-                  <span className={`m-tile-value ${toneClass(t.tone)}`}>{t.value}</span>
+          <div className="m-card m-hero">
+            <div className="m-hero-label text-muted">총자산</div>
+            <div className="m-hero-value">{hero.totalText}</div>
+            <div className={`m-hero-pl ${toneClass(hero.tone)}`}>
+              <span className="text-muted">평가손익</span> {hero.plText} <span className="m-hero-rate">{hero.plRateText}</span>
+            </div>
+            <dl className="m-hero-stats">
+              {hero.withDividend && (
+                <div>
+                  <dt className="text-muted">배당 포함 수익</dt>
+                  <dd className={toneClass(hero.withDividend.tone)}>{hero.withDividend.text}</dd>
+                  {hero.withDividend.unconverted && <dd className="m-note text-muted">{UNCONVERTED_DIVIDEND_TEXT}</dd>}
                 </div>
-                {t.sub && <div className="m-tile-sub text-muted">{t.sub}</div>}
-              </li>
+              )}
+              <div>
+                <dt className="text-muted">올해 배당</dt>
+                <dd>{hero.yearDividend.text}</dd>
+                {hero.yearDividend.rateText && <dd className="m-note text-muted">투자금 대비 {hero.yearDividend.rateText}</dd>}
+              </div>
+            </dl>
+            {hero.yearDividend.notes.map((n) => (
+              <p key={n} className="m-note text-muted">
+                {n}
+              </p>
             ))}
-          </ul>
-          {data.lastLoadedAt && <p className="m-note text-muted">{data.lastLoadedAt.toLocaleTimeString('ko-KR')} 기준</p>}
-          {totalNote && <p className="m-note text-muted">{totalNote}</p>}
-          {fxNote && <p className="m-note text-muted">{fxNote}</p>}
+            <div className="m-hero-foot">
+              {data.lastLoadedAt && <p className="m-note text-muted">{data.lastLoadedAt.toLocaleTimeString('ko-KR')} 기준</p>}
+              {totalNote && <p className="m-note text-muted">{totalNote}</p>}
+              {fxNote && <p className="m-note text-muted">{fxNote}</p>}
+            </div>
+          </div>
 
-          <h2 className="m-section-title">증권사 비중</h2>
+          {top.rows.length > 0 && (
+            <>
+              <h2 className="m-section-title">보유 비중 상위 종목</h2>
+              <div className="m-card m-card-flush">
+                <TopHoldingsList data={top} onSelect={() => goTo('holdings')} />
+                {(top.more || expanded) && (
+                  <button type="button" className="m-more" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+                    {expanded ? `상위 ${TOP_COLLAPSED}개만 보기` : `상위 ${TOP_EXPANDED}개까지 보기`}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {shares.length > 0 && (
+            <>
+              <h2 className="m-section-title">증권사 비중</h2>
+              <div className="m-card">
+                <StackedShareBar shares={shares} />
+              </div>
+            </>
+          )}
+
+          <h2 className="m-section-title">월별 배당</h2>
           <div className="m-card">
-            <DonutChart slices={slices} centerLabel="총자산" centerValue={formatKrwValue(totalMarketKrw)} formatValue={formatKrwValue} />
+            {dividends.length === 0 ? (
+              <p className="m-note text-muted">배당 기록이 없습니다(위 올해 배당 안내).</p>
+            ) : (
+              <>
+                <div className="m-line-summary">
+                  <span className="m-line-value">{formatKrwValue(bars.totalKrw)}</span>
+                  <span className="text-muted">
+                    월평균 {formatKrwValue(bars.averageKrw)} ({bars.months}개월)
+                  </span>
+                </div>
+                <MonthBarsChart data={bars} year={year} currentMonth={thisMonth} />
+                <p className="m-note text-muted">{year}년 세후 실수령액(원화 환산) — 합계는 위 올해 배당과 같습니다.</p>
+              </>
+            )}
           </div>
 
           <h2 className="m-section-title">순자산 흐름</h2>
@@ -111,7 +190,7 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
             {data.netWorthSnapshots.length === 0 ? (
               <p className="m-note text-muted">{NET_WORTH_EMPTY_TEXT}</p>
             ) : (
-              <NetWorthChart rows={data.netWorthSnapshots} />
+              <NetWorthLineChart rows={data.netWorthSnapshots} today={today} />
             )}
           </div>
         </>
@@ -119,6 +198,10 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
     </section>
   );
 }
+
+/** 상위 종목 — 처음 5개, 펼치면 10개. */
+const TOP_COLLAPSED = 5;
+const TOP_EXPANDED = 10;
 
 function toneClass(tone: 'good' | 'critical' | 'flat'): string {
   return tone === 'good' ? 'text-good' : tone === 'critical' ? 'text-critical' : '';

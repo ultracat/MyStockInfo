@@ -61,6 +61,8 @@ body {
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 1rem;
   line-height: 1.45;
+  /* 숫자 폭을 고르게 — 금액·비율이 줄마다 같은 자리에 오게 */
+  font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
   /* 바깥 문서는 스크롤하지 않는다 — 화면 영역(.m-content)만 스크롤하고 하단 탭은 고정. */
   overflow: hidden;
@@ -96,8 +98,10 @@ select {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   /* 좌우 안전 영역(가로 화면의 노치). 상단 안전 영역은 .m-shell에. */
-  padding: 0.75rem calc(env(safe-area-inset-right) + 1rem) 1rem
+  /* 위 여백은 0 — 화면 머리(.m-sticky)가 스크롤 맨 위에 붙도록. 화면 위 여백은 .m-page가 맡는다. */
+  padding: 0 calc(env(safe-area-inset-right) + 1rem) 1.5rem
     calc(env(safe-area-inset-left) + 1rem);
+  overscroll-behavior-y: contain;
 }
 
 .m-loading {
@@ -136,6 +140,18 @@ select {
 .m-page {
   max-width: 40rem;
   margin: 0 auto;
+  padding-top: 0.75rem;
+}
+
+/* 화면 머리(제목 + 새로고침) — 스크롤해도 위에 붙어 있다. 배경을 화면색으로 칠해 아래 내용이 비치지 않게. */
+.m-page-head.m-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -0.75rem -1rem 0.75rem;
+  padding: 0.625rem 1rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid transparent;
 }
 
 .m-page-title {
@@ -143,9 +159,11 @@ select {
   margin: 0 0 0.75rem;
 }
 
+/* 글자 크기 단계: 화면 제목 1.375 · 요약 큰 값 2 · 소제목 0.9375 · 본문 1 · 보조 0.8125 · 축 0.75 (rem) */
 .m-section-title {
-  font-size: 1rem;
-  margin: 1.25rem 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
   color: var(--text-secondary);
 }
 
@@ -372,11 +390,6 @@ button:disabled {
   margin: 0;
 }
 
-.m-summary-value {
-  font-size: 1.375rem;
-  font-weight: 600;
-}
-
 .m-sort {
   display: flex;
   gap: 0.5rem;
@@ -384,7 +397,7 @@ button:disabled {
 }
 
 button.m-chip {
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   padding: 0.25rem 0.875rem;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -401,7 +414,7 @@ button.m-chip.active {
 }
 
 .m-holding {
-  padding: 0.625rem 1rem;
+  padding: 0.75rem 1rem;
 }
 
 .m-holding-line {
@@ -426,6 +439,47 @@ button.m-chip.active {
   flex-shrink: 0;
   text-align: right;
   font-weight: 600;
+}
+
+/* 줄 왼쪽(종목명·수량)은 줄이고 말줄임 — 오른쪽 금액은 줄이지 않는다 */
+.m-holding-line > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-holding-line > :last-child {
+  flex-shrink: 0;
+}
+
+.m-holding-line > :only-child {
+  flex-shrink: 1;
+}
+
+.m-holding-title {
+  font-weight: 600;
+}
+
+.m-holding-approx {
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.m-list-inner {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.m-list-inner > li {
+  border-top: 1px solid var(--border);
+}
+
+.m-summary-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* StockCell(데스크톱 부품)이 쓰는 이름 — 코드는 한 줄, 전체 종목명은 아래 작은 글씨 */
@@ -476,4 +530,360 @@ button.m-chip.active {
 
 .m-section-head .m-section-title {
   margin: 0;
+}
+
+/* 배당 기록 달 묶음 머리 — "12월" + 그 달 합계 */
+.m-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* ---- 대시보드 (휴대폰용 재설계 2026-12-22) ------------------------------------------------------------------------------- */
+
+/* 끌어서 새로고침 표시기 — 높이는 당긴 거리(usePullToRefresh) */
+.m-pull {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  transition: height 0.15s ease-out;
+}
+
+.m-pull-pulling,
+.m-pull-ready {
+  transition: none;
+}
+
+.m-pull-ready,
+.m-pull-refreshing {
+  color: var(--series-1);
+}
+
+.m-hero {
+  padding: 1.125rem 1.125rem 1rem;
+}
+
+.m-hero-label {
+  font-size: 0.875rem;
+}
+
+.m-hero-value {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.m-hero-pl {
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.m-hero-pl .text-muted {
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+.m-hero-rate {
+  margin-left: 0.25rem;
+}
+
+.m-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.875rem 0 0;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
+}
+
+.m-hero-stats dt {
+  font-size: 0.8125rem;
+}
+
+.m-hero-stats dd {
+  margin: 0.125rem 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.m-hero-stats dd.m-note {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.m-hero p.m-note {
+  margin: 0.5rem 0 0;
+}
+
+.m-hero-foot {
+  margin-top: 0.625rem;
+}
+
+.m-hero-foot p.m-note {
+  margin: 0.125rem 0 0;
+}
+
+.m-card-flush {
+  padding: 0.25rem 0;
+}
+
+/* 상위 종목 가로 막대 — 한 줄 전체가 버튼(보유 탭으로), 높이 44px 이상 */
+.m-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.m-bars > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.m-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-bar-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.m-bar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-bar-pct {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.m-bar-track {
+  display: block;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--gridline);
+  overflow: hidden;
+}
+
+.m-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--series-1);
+}
+
+.m-bar-sub {
+  font-size: 0.8125rem;
+}
+
+.m-bar-rest {
+  cursor: default;
+}
+
+button.m-more {
+  width: 100%;
+  min-height: 2.75rem;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--series-1);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* 증권사 비중 누적 막대 + 목록 */
+.m-stack {
+  display: flex;
+  height: 0.875rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--gridline);
+  gap: 2px;
+}
+
+.m-stack-seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.m-legend {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.m-legend li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'dot name pct' '. value value';
+  column-gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.375rem 0;
+}
+
+.m-legend li + li {
+  border-top: 1px solid var(--border);
+}
+
+.m-legend-dot {
+  grid-area: dot;
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  margin-right: 0.375rem;
+}
+
+.m-legend-name {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-legend-pct {
+  grid-area: pct;
+  font-weight: 600;
+}
+
+.m-legend-value {
+  grid-area: value;
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+/* 월별 배당 막대 — 12칸, 한 칸이 버튼(누르면 그 달 금액) */
+.m-mbars-head {
+  min-height: 1.5rem;
+  font-size: 0.875rem;
+  margin-bottom: 0.25rem;
+}
+
+.m-mbars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.25rem;
+  align-items: end;
+}
+
+.m-mbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.m-mbar-col {
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--baseline);
+}
+
+.m-mbar-fill {
+  display: block;
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--series-1);
+}
+
+.m-mbar.future .m-mbar-fill {
+  opacity: 0.45;
+}
+
+.m-mbar.active .m-mbar-fill {
+  background: var(--series-2);
+}
+
+.m-mbar-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.m-mbar.active .m-mbar-label {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* 순자산 흐름 */
+.m-chips {
+  display: flex;
+  gap: 0.375rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.m-line-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.m-line-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+svg.m-line {
+  display: block;
+  width: 100%;
+  height: 8rem;
+}
+
+.m-line-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.m-legend-inline {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.m-legend-dash {
+  display: inline-block;
+  width: 0.875rem;
+  margin-right: 0.375rem;
+  vertical-align: middle;
+  border-top: 2px dashed var(--series-1);
 }

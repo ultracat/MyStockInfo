@@ -157,6 +157,15 @@ export function filterNetWorth(rows: SnapshotRecord[], period: NetWorthPeriod, t
   return sorted.filter((r) => r.date >= from && r.date <= today);
 }
 
+/**
+ * 처음 고를 기간 — `preferred`(3개월)에 기록이 있으면 그것, 없으면 기록이 있는 가장 짧은 기간, 그것도 없으면 전체
+ * (PC가 한동안 내보내지 않아 최근 기록이 없을 때 "이 기간에는 기록이 없습니다"로 시작하지 않게).
+ */
+export function defaultNetWorthPeriod(rows: SnapshotRecord[], today: string, preferred: NetWorthPeriod = '3M'): NetWorthPeriod {
+  if (filterNetWorth(rows, preferred, today).length > 0) return preferred;
+  return NET_WORTH_PERIODS.find((p) => filterNetWorth(rows, p.key, today).length > 0)?.key ?? 'ALL';
+}
+
 /** 기간 처음 → 끝 평가금액 변화(원, 비율). 기록이 둘 미만이면 null. */
 export function netWorthChange(rows: SnapshotRecord[]): { amount: number; rate: number | null } | null {
   if (rows.length < 2) return null;

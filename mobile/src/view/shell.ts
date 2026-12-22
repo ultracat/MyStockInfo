@@ -14,9 +14,14 @@ export function configuredCount(status: CredentialStatus | null): number {
   return status ? Object.values(status).filter(Boolean).length : 0;
 }
 
-/** 첫 실행(키 하나도 없음)은 설정부터, 아니면 대시보드. */
-export function initialTab(configured: number): MobileTab {
-  return configured === 0 ? 'settings' : 'overview';
+/**
+ * 첫 탭 — 키를 넣은 증권사가 있거나, 키가 없어도 시트에서 받아 둔 데이터로 대시보드에 보일 증권사가 있으면(`shownBrokers` — 바깥
+ * `useKeyedBrokers`와 같은 `keyedBrokers` 결과: 키 없는 API 증권사의 PC 행, 로컬 행이 있는 CSV 전용) 대시보드. 보일 증권사는 없지만 받은 배당
+ * 기록이 있으면 배당(대시보드는 "키를 넣어 주세요"만 보인다). 정말 보일 것이 없을 때만 설정(2026-12-22 에뮬레이터: 키 없이 시트만 연결한 폰이 설정부터 열렸다).
+ */
+export function initialTab(configured: number, sheet: { shownBrokers: number; records: number } = { shownBrokers: 0, records: 0 }): MobileTab {
+  if (configured > 0 || sheet.shownBrokers > 0) return 'overview';
+  return sheet.records > 0 ? 'dividends' : 'settings';
 }
 
 export type BackAction = 'closeForm' | 'toOverview' | 'minimize';

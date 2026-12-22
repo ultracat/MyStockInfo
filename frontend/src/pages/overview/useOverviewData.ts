@@ -76,6 +76,7 @@ export function useOverviewData() {
     fallbackBrokers: s.fallbackBrokers,
     fxFallbackAt: s.fxFallbackAt,
     fallbackNotice: s.fallbackNotice,
+    fallbackNoticeLines: s.fallbackNoticeLines,
     toKrw,
     dividendFxRateFor,
     /** 받은 월평균 환율(달 → 값, 못 받은 달은 null) — 모바일이 "현재 환율로 바꾼 달" 표시에 쓴다(데스크톱 화면은 dividendFxRateFor만 쓴다). */

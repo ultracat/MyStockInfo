@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { formatKrwValue, formatRatePct, formatSignedKrw, krwCompact } from '@frontend/format';
 import type { SnapshotRecord } from '@frontend/types';
 import {
+  defaultNetWorthPeriod,
   filterNetWorth,
   NET_WORTH_PERIODS,
   netWorthChange,
@@ -93,7 +94,7 @@ export function MonthBarsChart({ data, year, currentMonth }: { data: MonthlyDivi
           <span className="text-muted">막대를 누르면 그 달 금액</span>
         )}
       </div>
-      <div className="m-mbars" role="img" aria-label={`${year}년 월별 배당(세후): ${label || '없음'}`}>
+      <div className="m-mbars" role="group" aria-label={`${year}년 월별 배당(세후): ${label || '없음'}`}>
         {data.bars.map((b) => (
           <button
             key={b.month}
@@ -118,7 +119,9 @@ const LINE_H = 120;
 
 /** 순자산 흐름 — 기간 칩(1개월·3개월·1년·전체) + 평가금액·투자금 선 두 개(색은 데스크톱 NetWorthChart와 같게). */
 export function NetWorthLineChart({ rows, today }: { rows: SnapshotRecord[]; today: string }) {
-  const [period, setPeriod] = useState<NetWorthPeriod>('3M');
+  // 고르기 전엔 기본(3개월, 그 기간에 기록이 없으면 기록이 있는 가장 짧은 기간 — defaultNetWorthPeriod). 칩도 그 기간을 선택으로 보인다.
+  const [picked, setPeriod] = useState<NetWorthPeriod | null>(null);
+  const period = picked ?? defaultNetWorthPeriod(rows, today);
   const visible = filterNetWorth(rows, period, today);
   const geo = netWorthLines(visible, LINE_W, LINE_H);
   const change = netWorthChange(visible);

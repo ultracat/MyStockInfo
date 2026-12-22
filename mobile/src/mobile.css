@@ -549,6 +549,7 @@ button.m-chip.active {
 
 /* 끌어서 새로고침 표시기 — 높이는 당긴 거리(usePullToRefresh) */
 .m-pull {
+  height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -561,6 +562,24 @@ button.m-chip.active {
 .m-pull-pulling,
 .m-pull-ready {
   transition: none;
+}
+
+.m-pull-refreshing {
+  height: 2.5rem;
+}
+
+/* 줄마다 한 문단(PC 기준 증권사 안내) */
+.m-lines > p {
+  margin: 0;
+}
+
+.m-lines > p + p {
+  margin-top: 0.25rem;
+}
+
+/* 화면 위 여백은 .m-page가 맡아(.m-content 위 여백 0) — 화면보다 앞에 오는 "다른 기기에서 사용 중" 배너는 따로 띄운다 */
+.m-content > .revoked-banner {
+  margin-top: 0.75rem;
 }
 
 .m-pull-ready,
@@ -788,7 +807,7 @@ button.m-more {
 .m-mbars {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 0.25rem;
+  gap: 0;
   align-items: end;
 }
 
@@ -810,9 +829,11 @@ button.m-more {
   border-bottom: 1px solid var(--baseline);
 }
 
+/* 막대 칸 전체(높이·폭)가 누르는 자리 — 막대 사이 틈은 칠한 막대의 좌우 여백으로 */
 .m-mbar-fill {
   display: block;
-  width: 100%;
+  width: calc(100% - 0.25rem);
+  margin: 0 0.125rem;
   border-radius: 3px 3px 0 0;
   background: var(--series-1);
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { yearDividendTotal, dividendMonthlyRows, type FlatHolding } from '@frontend/calc/overview';
 import type { DividendRecord, SnapshotRecord } from '@frontend/types';
 import {
+  defaultNetWorthPeriod,
   filterNetWorth,
   monthlyDividendBars,
   monthsBefore,
@@ -139,6 +140,15 @@ test('filterNetWorth: 기간 시작일 포함, 날짜순, 전체는 모두', () 
   assert.deepEqual(filterNetWorth(rows, '1Y', '2026-12-22').map((r) => r.date), ['2026-06-01', '2026-11-21', '2026-11-22', '2026-12-20']);
   assert.equal(filterNetWorth(rows, 'ALL', '2026-12-22').length, 5);
   assert.equal(filterNetWorth(rows, 'ALL', '2026-12-22')[0].date, '2025-01-01');
+});
+
+test('defaultNetWorthPeriod: 3개월에 기록이 없으면 기록이 있는 가장 짧은 기간, 없으면 전체', () => {
+  const recent = [snap('2026-12-01', 1), snap('2026-12-20', 2)];
+  assert.equal(defaultNetWorthPeriod(recent, '2026-12-22'), '3M');
+  const old = [snap('2026-03-01', 1), snap('2026-04-01', 2)];
+  assert.equal(defaultNetWorthPeriod(old, '2026-12-22'), '1Y');
+  assert.equal(defaultNetWorthPeriod([snap('2020-01-01', 1)], '2026-12-22'), 'ALL');
+  assert.equal(defaultNetWorthPeriod([], '2026-12-22'), 'ALL');
 });
 
 test('netWorthChange·netWorthLines: 처음→끝 변화, 선은 폭·높이 안에', () => {

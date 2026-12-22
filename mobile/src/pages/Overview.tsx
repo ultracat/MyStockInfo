@@ -9,7 +9,7 @@ import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
 import { MonthBarsChart, NetWorthLineChart, StackedShareBar, TopHoldingsList } from '../components/DashboardCharts';
 import { usePullToRefresh } from '../usePullToRefresh';
-import { monthlyDividendBars, pullPhase, stackedShares, topHoldings } from '../view/dashboard';
+import { monthlyDividendBars, stackedShares, topHoldings } from '../view/dashboard';
 import {
   brokerSlices,
   heroSummary,
@@ -80,24 +80,17 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
 
   const busy = data.refreshing || data.loading;
   const refresh = data.handleRefresh;
-  const pageRef = useRef<HTMLElement | null>(null);
-  // 끌어서 새로고침 = [새로고침] 버튼과 같은 동작(버튼도 그대로 둔다).
-  const pull = usePullToRefresh(pageRef, () => void refresh(), busy);
-  const phase = pullPhase(pull, data.refreshing);
 
   return (
-    <section className="m-page" ref={pageRef}>
+    <section className="m-page">
       <div className="m-page-head m-sticky">
         <h1 className="m-page-title">대시보드</h1>
         <button type="button" className="ghost" onClick={() => void refresh()} disabled={busy}>
           {data.refreshing ? '새로고침 중…' : '새로고침'}
         </button>
       </div>
-      <div className={`m-pull m-pull-${phase}`} style={{ height: phase === 'refreshing' ? 40 : pull }} aria-live="polite">
-        {phase === 'pulling' && '당겨서 새로고침'}
-        {phase === 'ready' && '놓으면 새로고침'}
-        {phase === 'refreshing' && '새로고침 중…'}
-      </div>
+      {/* 끌어서 새로고침 = [새로고침] 버튼과 같은 동작(버튼도 그대로 둔다) */}
+      <PullIndicator onRefresh={refresh} busy={busy} />
 
       {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
       {/* 일부 증권사·계좌만 실패하면(밀려남 409·502 등) 받은 것은 그대로 두고 오류 한 줄 — 데스크톱 holdingsFailureMessage 문구 */}
@@ -107,7 +100,14 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
         </p>
       )}
       {reason === 'noHoldings' && <p className="text-muted">표시할 데이터가 없습니다.</p>}
-      {data.fallbackNotice && <p className="notice">{data.fallbackNotice}</p>}
+      {/* PC 기준으로 채운 증권사 — 증권사마다 한 줄(한 문단으로 이으면 경계가 안 보였다, 2026-12-22 에뮬레이터) */}
+      {data.fallbackNoticeLines.length > 0 && (
+        <div className="notice m-lines">
+          {data.fallbackNoticeLines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
 
       {reason === null && (
         <>
@@ -196,6 +196,22 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * 끌어서 새로고침 표시기 — 당기는 상태는 이 작은 컴포넌트 안에만 둔다(손가락이 움직일 때마다 대시보드 전체를 다시 그리지 않게; 높이는
+ * usePullToRefresh가 요소에 직접 쓴다). [새로고침] 버튼으로 시작한 새로고침에는 펼치지 않는다.
+ */
+function PullIndicator({ onRefresh, busy }: { onRefresh: () => Promise<void>; busy: boolean }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const { phase } = usePullToRefresh(ref, () => void onRefresh(), busy);
+  return (
+    <div ref={ref} className={`m-pull m-pull-${phase}`} aria-live="polite">
+      {phase === 'pulling' && '당겨서 새로고침'}
+      {phase === 'ready' && '놓으면 새로고침'}
+      {phase === 'refreshing' && '새로고침 중…'}
+    </div>
   );
 }
 

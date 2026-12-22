@@ -16,6 +16,7 @@ let readOverride: SheetsSyncDeps['read'] | null = null;
 
 /** 개발용 데모(`src/demo/`, dev 서버 `?demo=1`)만 — 시트 읽기를 가짜 시트로 바꾼다(Google 권한·네트워크 없이). 처음 쓰기 전에 부른다. */
 export function setSheetReadForDemo(read: SheetsSyncDeps['read']): void {
+  if (!import.meta.env.DEV) return; // 배포 빌드에선 아무것도 하지 않는다
   readOverride = read;
 }
 

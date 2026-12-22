@@ -13,6 +13,7 @@ import { resolveUsdKrwRate } from '../exchangeRateResolver';
 import { APP_VERSION } from '../generated/appInfo';
 import * as store from './store';
 import * as sheetsApi from './sheetsApi';
+import { runNonInteractive, setAfterConnect } from './oauth';
 import {
   ACCOUNT_LABELS_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
@@ -108,6 +109,36 @@ async function ensureSpreadsheet(): Promise<{ spreadsheetId: string; spreadsheet
   await store.setSpreadsheetInfo(created.spreadsheetId, created.spreadsheetUrl);
   return created;
 }
+
+// 다시 연결한 뒤 저장해 둔 스프레드시트가 이 계정 것인지 확인 — 연결마다(앱을 다시 켜면 또) 한 번. 잠금은 잡지 않는다:
+// 내보내기 도중의 재로그인에서도 불리므로 잠그면 서로 기다린다. 대신 그사이 바뀐 것이 있으면 결과를 버린다.
+let confirmation: Promise<void> | null = null;
+let accountGeneration = 0;
+store.onAccountChanged(() => {
+  accountGeneration++;
+  confirmation = null;
+});
+
+export async function confirmStoredSpreadsheet(): Promise<void> {
+  const state = await store.getState().catch(() => null);
+  if (!state?.refreshToken || !state.spreadsheetId || !state.spreadsheetUnconfirmed) return;
+  confirmation ??= checkSpreadsheet(state.spreadsheetId);
+  return confirmation;
+}
+
+async function checkSpreadsheet(spreadsheetId: string): Promise<void> {
+  const generation = accountGeneration;
+  try {
+    const accessible = await runNonInteractive(() => sheetsApi.canAccessSpreadsheet(spreadsheetId));
+    const state = await store.getState();
+    if (generation !== accountGeneration || state.spreadsheetId !== spreadsheetId || !state.spreadsheetUnconfirmed) return;
+    if (accessible && state.spreadsheetUrl) await store.setSpreadsheetInfo(spreadsheetId, state.spreadsheetUrl);
+    else await store.clearSpreadsheetInfo(); // 다음 내보내기가 이 계정의 시트를 찾거나 만든다
+  } catch {
+    // 오프라인 등 — 미확인으로 두고 다음 실행에서 다시
+  }
+}
+setAfterConnect(confirmStoredSpreadsheet);
 
 const numStr = (n: number): string => String(n);
 const numOrEmpty = (n: number | null): string => (n === null ? '' : String(n));

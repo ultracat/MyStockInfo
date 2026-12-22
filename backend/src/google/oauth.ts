@@ -38,6 +38,13 @@ export function runNonInteractive<T>(fn: () => Promise<T>): Promise<T> {
   return nonInteractive.run(true, fn);
 }
 
+let afterConnect: (() => Promise<void>) | null = null;
+
+/** 로그인이 끝난 직후 할 일(sheetsSync.ts가 저장해 둔 스프레드시트 확인을 건다 — 이 파일이 그쪽을 import하면 순환). */
+export function setAfterConnect(fn: () => Promise<void>): void {
+  afterConnect = fn;
+}
+
 export type ConnectStatus =
   | { state: 'idle' }
   | { state: 'waiting' }
@@ -158,6 +165,7 @@ async function exchangeCode(code: string, codeVerifier: string, redirectUri: str
   });
   await store.setEmail(await fetchUserEmail(body.access_token));
   await store.markNewConnection();
+  await afterConnect?.();
 }
 
 const CALLBACK_SUCCESS_HTML =

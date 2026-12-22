@@ -698,7 +698,6 @@ The app automatically keeps a copy of your data on this PC **once a day** and **
 2. Click **Connect Google account** and a sign-in window opens in your browser. Because it's a client you created yourself, a "Google hasn't verified this app" screen
    may appear — click **Advanced → Go to (app name)** to continue.
 3. On the first export, a "MyStock" spreadsheet is created in Google Drive (or the existing one is used), and an **Open MyStock spreadsheet** ("MyStock 스프레드시트 열기") link appears.
-   After reconnecting, it appears again once you have exported or imported once.
 4. Use the **Export to Google Sheets / Import from Google Sheets** ("Google Sheets로 내보내기 / Google Sheets에서 가져오기") buttons on the Holdings, Trade History and Dividends screens.
 
 **Automatic export (turn it on on the PC to view data on your phone)** — it is **off** by default. Check **Automatic export** ("자동 내보내기")

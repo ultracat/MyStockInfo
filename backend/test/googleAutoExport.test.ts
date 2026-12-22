@@ -27,6 +27,8 @@ let calls: string[] = [];
 let failSheets: { status: number; message: string } | null = null;
 /** 이 ID의 스프레드시트는 다른 계정 것 — 403. */
 let foreignSheetId: string | null = null;
+/** 토큰 교환(로그인 콜백)이 성공하게. */
+let loginOk = false;
 
 const fakeGoogle = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
@@ -35,8 +37,10 @@ const fakeGoogle = (async (input: string | URL | Request, init?: RequestInit) =>
   await new Promise((resolve) => setImmediate(resolve));
   if (url.hostname === 'oauth2.googleapis.com') {
     calls.push('token');
+    if (loginOk) return Response.json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 });
     return Response.json({ error: 'invalid_grant' }, { status: 400 });
   }
+  if (url.pathname === '/oauth2/v2/userinfo') return Response.json({ email: 'fake@example.com' });
   if (url.hostname === 'www.googleapis.com') {
     calls.push('other');
     return Response.json({ files: [] });
@@ -92,6 +96,7 @@ beforeEach(async () => {
   calls = [];
   failSheets = null;
   foreignSheetId = null;
+  loginOk = false;
   globalThis.fetch = fakeGoogle;
   await connect();
   setUsdKrwRate(1000);
@@ -320,16 +325,66 @@ test('연결을 해제했다 다시 연결하면 내용이 같아도 다시 내�
   assert.equal(exportCount(), 1);
 });
 
-test('다시 연결한 뒤에는 확인하기 전까지 시트 ID를 보여 주지 않는다', async () => {
+/** 해제했다가 다시 로그인한 상태(로그인 콜백은 거치지 않는다). */
+async function reconnect(): Promise<void> {
   await googleStore.clearAccount();
   await googleStore.setTokens({ refreshToken: 'fake-refresh', accessToken: 'fake-access', expiresAt: Date.now() + 3_600_000 });
   await googleStore.markNewConnection();
-  mock.timers.reset();
-  assert.deepEqual([(await statusReply()).spreadsheetId, (await statusReply()).spreadsheetUrl], [null, null]);
+  calls = [];
+}
 
-  setHoldings(holding('000001'));
-  await exportAll();
-  assert.equal((await statusReply()).spreadsheetId, SHEET_ID);
+test('다시 연결한 뒤 상태 조회에서 시트가 확인되면 ID·링크를 그대로 보여 준다', async () => {
+  mock.timers.reset();
+  await reconnect();
+  const reply = await statusReply();
+  assert.equal(reply.spreadsheetId, SHEET_ID);
+  assert.match(reply.spreadsheetUrl ?? '', /fake-sheet-id/);
+  assert.equal((await googleStore.getState()).spreadsheetUnconfirmed, false);
+  assert.deepEqual(calls, ['other']); // 메타데이터 GET 한 번
+  await statusReply();
+  assert.equal(calls.length, 1);
+});
+
+for (const status of [403, 404]) {
+  test(`확인이 ${status}면 저장해 둔 시트 ID를 지운다`, async () => {
+    mock.timers.reset();
+    await reconnect();
+    failSheets = { status, message: 'The caller does not have permission' };
+    assert.equal((await statusReply()).spreadsheetId, null);
+    assert.equal((await googleStore.getState()).spreadsheetId, null);
+  });
+}
+
+test('확인이 그 밖의 오류면 미확인으로 두고 이번 실행에서는 다시 묻지 않는다', async () => {
+  mock.timers.reset();
+  await reconnect();
+  failSheets = { status: 500, message: 'fake failure' };
+  assert.equal((await statusReply()).spreadsheetId, null);
+  assert.equal((await statusReply()).spreadsheetId, null);
+  assert.equal(calls.length, 1);
+  const state = await googleStore.getState();
+  assert.deepEqual([state.spreadsheetId, state.spreadsheetUnconfirmed], [SHEET_ID, true]);
+});
+
+test('로그인에 성공하면 곧바로 저장해 둔 시트를 확인한다', async () => {
+  // 가짜 타이머를 켠 채로 둔다 — 로그인 대기 제한(5분) 타이머가 진짜면 테스트 프로세스가 그동안 안 끝난다.
+  await setGoogleClientCredentials({ clientId: '1-fake.apps.googleusercontent.com', clientSecret: 'fake-secret-value' });
+  await googleStore.clearAccount();
+  calls = [];
+  loginOk = true;
+  const logs: string[] = [];
+  mock.method(console, 'log', (line: string) => logs.push(String(line)));
+
+  await oauth.startConnectFlow();
+  while (!logs.some((l) => l.includes('accounts.google.com'))) await new Promise((resolve) => setImmediate(resolve));
+  const authUrl = new URL(logs.join('\n').match(/https:\/\/accounts\.google\.com\S+/)![0]);
+  const callback = `${authUrl.searchParams.get('redirect_uri')}?code=fake-code&state=${authUrl.searchParams.get('state')}`;
+  await (await realFetch(callback, { headers: { Connection: 'close' } })).text();
+
+  assert.equal(oauth.getConnectStatus().state, 'connected');
+  const state = await googleStore.getState();
+  assert.deepEqual([state.spreadsheetId, state.spreadsheetUnconfirmed], [SHEET_ID, false]);
+  oauth.resetStatus();
 });
 
 test('다른 계정으로 연결해 옛 시트에 권한이 없으면 그 계정의 새 시트를 만든다', async () => {

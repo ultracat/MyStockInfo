@@ -18,6 +18,8 @@ export const googleRouter = Router();
 // ⚠ 저장소 접근은 전부 비동기(safeStorage 비동기 API) — express 4는 async 핸들러 예외를 못 잡으니 next(err)로 넘긴다.
 googleRouter.get('/status', async (_req, res, next) => {
   try {
+    // 다시 연결·복원 뒤 아직 확인 안 한 시트가 있으면 여기서 확인한다(실행마다 한 번).
+    await sheetsSync.confirmStoredSpreadsheet();
     // 풀 수 없는 상태(다른 PC의 키체인 등)면 연결 안 됨으로 보여 준다 — 다시 연결하면 된다.
     const state = await store.getState().catch(() => null);
     const client = await getGoogleClientCredentials();
@@ -30,7 +32,7 @@ googleRouter.get('/status', async (_req, res, next) => {
       clientId: client?.clientId ?? null,
       connected: Boolean(state?.refreshToken),
       email: state?.email ?? null,
-      // 지금 계정 것으로 확인된 시트만(다시 연결한 뒤엔 한 번 내보내거나 가져와야 확인된다). ID는 폰 앱에 붙여 넣는 값.
+      // 지금 계정 것으로 확인된 시트만. ID는 폰 앱에 붙여 넣는 값.
       spreadsheetUrl: state && !state.spreadsheetUnconfirmed ? state.spreadsheetUrl : null,
       spreadsheetId: state && !state.spreadsheetUnconfirmed ? state.spreadsheetId : null,
       autoExport: { enabled, lastAt, lastError },

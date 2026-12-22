@@ -146,6 +146,10 @@ export async function setSpreadsheetInfo(spreadsheetId: string, spreadsheetUrl: 
   await writeState({ ...(await readState()), spreadsheetId, spreadsheetUrl, spreadsheetUnconfirmed: false });
 }
 
+export async function clearSpreadsheetInfo(): Promise<void> {
+  await writeState({ ...(await readState()), spreadsheetId: null, spreadsheetUrl: null, spreadsheetUnconfirmed: false });
+}
+
 /** 로그인(연결)이 끝났을 때 — 저장해 둔 스프레드시트는 다른 계정 것일 수 있다. */
 export async function markNewConnection(): Promise<void> {
   await writeState({ ...(await readState()), spreadsheetUnconfirmed: true });

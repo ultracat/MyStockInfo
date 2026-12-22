@@ -102,6 +102,17 @@ export async function spreadsheetExists(spreadsheetId: string, opts: { maybeOthe
   }
 }
 
+/** 다시 연결한 뒤의 확인용 — 지금 계정으로 열 수 없으면(403·404) false, 그 밖의 오류는 던진다. */
+export async function canAccessSpreadsheet(spreadsheetId: string): Promise<boolean> {
+  try {
+    await sheetsFetch(`/${spreadsheetId}?fields=spreadsheetId`);
+    return true;
+  } catch (err) {
+    if (err instanceof SheetsApiError && (err.status === 403 || err.status === 404)) return false;
+    throw err;
+  }
+}
+
 export async function ensureTab(spreadsheetId: string, title: string): Promise<void> {
   const meta = await sheetsFetch(`/${spreadsheetId}?fields=sheets.properties.title`);
   const existing = new Set<string>((meta.sheets ?? []).map((s: any) => s.properties?.title));

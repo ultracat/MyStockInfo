@@ -94,6 +94,7 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
     `gh api -X PUT repos/ultracat/MyStockInfo/rulesets/<id> --input <json>` (editing the file alone changes nothing).
   - External contributors' PRs need owner approval before Actions run; secret scanning + push protection; private vulnerability reporting; Actions default token read-only (only the release job has `contents: write`).
 - **License is AGPL-3.0 + commercial (dual)** — `LICENSE` (verbatim GNU text, never edit it), `package.json` `"AGPL-3.0-only"`, README "License".
+  `LICENSE-EXCEPTION.md` (ko/en) adds a section 7 permission for Google Play services libraries (the Android app's `play-services-auth`, user decision 2026-12-22).
   External PRs are merged only with `CLA.md` agreement (PR template checkbox) (right to relicense commercially). New dependencies must have AGPL-3.0-compatible licenses.
 - **Never put personal data — real account numbers·amounts·holdings·real data counts — in code·comments·docs·examples·tests** — use fakes like `123-45-678901`.
   ⚠ On 2026-11-26 an "e.g." value in a comment was a real Toss account number and **shipped in the installers** → the whole history was rewritten to remove it and comments

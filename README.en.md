@@ -154,6 +154,8 @@ MyStock is distributed under a **dual license**.
 Contributions are accepted via fork → Pull Request, and so that contributed code can also be distributed under both licenses,
 you must agree to the [Contributor License Agreement (CLA)](CLA.en.md) — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+An [additional permission](LICENSE-EXCEPTION.en.md) under section 7 of AGPL-3.0 allows distribution combined with the Google Play services libraries used by the Android app.
+
 However, `backend/brokers/` (the brokerage integration library [@ultracat/korea-broker-api](https://github.com/ultracat/korea-broker-api)) is under the **MIT License** ([backend/brokers/LICENSE](backend/brokers/LICENSE)). The copies of brokerages' official specs in that folder are not covered by the MIT License; their rights belong to each brokerage ([NOTICE](backend/brokers/NOTICE)). Please send contributions to that folder to the library repository.
 
 Copyright © 2026 ChangWoo Lee

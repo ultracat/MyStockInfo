@@ -1,0 +1,36 @@
+import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
+import { BROKER_LABELS } from '@frontend/brokers';
+import { pcBasisText } from '@frontend/format';
+import type { BrokerId } from '@frontend/types';
+
+// "PC 기준" 표시 문구(4단계 계획 작업 5) — 휴대폰이 시트에서 받은 PC 값(대체 보유·환율)을 대시보드·보유 화면에 증권사 단위로 알린다.
+// 어느 숫자가 지금 값이고 어느 숫자가 PC 기준인지 분명하게(계획 Review Focus 5). 시각 문구는 @frontend/format pcBasisText(7일 넘으면 "(오래됨)").
+
+/** 합계에 PC 기준 값이 들어 있다는 한 줄 — 대체한 증권사도 PC 환율도 없으면 null. */
+export function pcBasisTotalNote(fallbackBrokers: Partial<Record<BrokerId, string>>, fxFallbackAt: string | null): string | null {
+  const names = (Object.keys(fallbackBrokers) as BrokerId[]).map((b) => BROKER_LABELS[b]);
+  if (names.length > 0) return `합계에 PC 기준 값이 들어 있습니다(${names.join('·')}).`;
+  if (fxFallbackAt !== null) return '합계의 달러 환산은 PC 기준 환율입니다.';
+  return null;
+}
+
+/** PC 기준 환율 한 줄 — "환율: PC 기준 · 12월 22일 오후 3:05 내보냄". 실시간·수동 환율이면 null. */
+export function pcBasisFxNote(fxFallbackAt: string | null, now: number = Date.now()): string | null {
+  return fxFallbackAt === null ? null : `환율: ${pcBasisText(fxFallbackAt, now)}`;
+}
+
+/**
+ * 보유 화면 — 고른 증권사를 PC 행으로 보일 때의 안내. 이유(이 휴대폰에 키 없음 / 지금 실시간 조회 실패)를 붙이고,
+ * 허용 IP 밖이면 IP 안내 문구를 따로 돌려준다(기존 안내 유지).
+ */
+export function holdingsFallbackLines(
+  broker: BrokerId,
+  fb: { exportedAt: string; reason: 'no-key' | 'failed'; error: string | null },
+  now: number = Date.now(),
+): { notice: string; ipHint: string | null } {
+  const why = fb.reason === 'no-key' ? '이 휴대폰에는 키가 없음' : '지금 실시간으로 받지 못함';
+  return {
+    notice: `${BROKER_LABELS[broker]} — ${pcBasisText(fb.exportedAt, now)} (${why})`,
+    ipHint: fb.reason === 'failed' && isIpNotAllowed(fb.error) ? ipNotAllowedHint(broker) : null,
+  };
+}

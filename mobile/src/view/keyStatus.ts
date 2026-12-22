@@ -4,7 +4,7 @@ import type { BrokerId } from '@frontend/types';
 // 규칙: 첫 조회 실패는 "키 없음"이 아니라 failed(키가 있는 사용자에게 설정 안내가 뜨면 안 된다), 다시 볼 때 조회가 실패하면 이전 값을 둔다.
 
 export interface KeyInfo {
-  /** `keyedBrokers` 결과 — API 증권사(configured) + KB 키가 있으면 KB. */
+  /** `keyedBrokers` 결과 — API 증권사(configured) + KB 키가 있으면 KB + 시트에서 받은 증권사(`sheetBrokerIds`). */
   keyed: BrokerId[];
   /** KB 키 여부(`getKbLinkStatus().configured`) — `/accounts`는 KB를 늘 configured로 주므로 따로 본다. */
   kbKey: boolean;

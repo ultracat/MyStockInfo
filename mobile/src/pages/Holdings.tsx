@@ -7,6 +7,8 @@ import type { BrokerId } from '@frontend/types';
 import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
+import { useSheetApplied } from '../useSheetApplied';
+import { holdingsFallbackLines, pcBasisFxNote } from '../view/pcBasis';
 import { emptyReason, holdingCard, keyedBrokers, summaryLine } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
 
@@ -57,7 +59,12 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
     refreshing,
     refreshNotice,
     handleRefresh,
+    fallback,
+    fxFallbackAt,
+    refreshAfterSheetImport,
   } = useHoldings();
+  // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — PC 행·CSV 전용 증권사·별칭·배당(4단계 작업 5).
+  useSheetApplied(() => void refreshAfterSheetImport());
   const [sortKey, setSortKey] = useState<HoldingSortKey>('market');
 
   const keyed = useMemo(() => keyedBrokers(brokers, kbKey), [brokers, kbKey]);
@@ -89,6 +96,9 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
   const summary = portfolio && rows.length > 0 ? summaryLine(portfolio, effectiveFxRate) : null;
   const unconvertedUsd = !effectiveFxRate && rows.some((r) => r.currency === 'USD');
   const failedNotice = failedMarketsNotice(portfolio?.failedMarkets);
+  // 고른 증권사를 시트의 PC 행으로 보이는 중(키 없음·실시간 실패) — 증권사 단위로 "PC 기준 · 시각"(공급자는 boot.ts).
+  const fallbackLines = fallback && selectedBroker ? holdingsFallbackLines(selectedBroker, fallback) : null;
+  const fxNote = pcBasisFxNote(fxFallbackAt);
 
   if (reason === 'noKeys') {
     return (
@@ -168,6 +178,8 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
       {accounts.find((a) => a.id === accountId)?.paper && (
         <p className="notice">모의투자 계좌입니다 — 가상 자산이라 대시보드·배당 합계에는 넣지 않고 이 화면에서만 보여줍니다.</p>
       )}
+      {fallbackLines && <p className="notice">{fallbackLines.notice}</p>}
+      {fallbackLines?.ipHint && <p className="notice">{fallbackLines.ipHint}</p>}
       {refreshNotice && <p className="notice">{refreshNotice}</p>}
       {kbSyncing && <p className="notice">KB증권 최신 데이터를 백그라운드에서 가져오는 중…</p>}
       {kbSyncNotice && <p className="notice text-critical">{kbSyncNotice}</p>}
@@ -186,6 +198,8 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
           <div className={toneClass(summary.tone)}>
             {summary.plText} <span>{summary.rateText}</span>
           </div>
+          {fallbackLines && <p className="m-note text-muted">PC 기준 값</p>}
+          {fxNote && rows.some((r) => r.currency === 'USD') && <p className="m-note text-muted">{fxNote}</p>}
           {(summary.fxMissing || unconvertedUsd) && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}
         </div>
       )}

@@ -88,13 +88,33 @@ export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null)
 }
 
 /**
- * 키를 넣은 증권사 — `/accounts`는 CSV 전용(KB·삼성·미래에셋)을 늘 configured로 주는데, 모바일은 CSV 가져오기가 없어
- * 그 증권사들은 비어 있다. API 증권사는 configured 그대로, KB는 키가 있을 때만(KB 키는 API로 로컬 저장소를 채운다).
+ * 보여 줄 증권사 — `/accounts`는 CSV 전용(KB·삼성·미래에셋)을 늘 configured로 주는데, 모바일은 CSV 가져오기가 없어
+ * 그 증권사들은 시트를 가져오기 전엔 비어 있다. API 증권사는 configured 그대로, KB는 키가 있을 때, 그리고 `sheetBrokers`
+ * (시트에서 받은 증권사 — `sheetBrokerIds`)를 `brokers` 순서대로 더한다(중복 없음).
  */
-export function keyedBrokers(brokers: BrokerSummary[], kbKey: boolean): BrokerId[] {
-  const out = brokers.filter((b) => b.configured && API_BROKER_IDS.includes(b.id)).map((b) => b.id);
-  if (kbKey && brokers.some((b) => b.id === 'kb')) out.push('kb');
-  return out;
+export function keyedBrokers(brokers: BrokerSummary[], kbKey: boolean, sheetBrokers: BrokerId[] = []): BrokerId[] {
+  return brokers
+    .filter(
+      (b) =>
+        (b.configured && API_BROKER_IDS.includes(b.id)) || (b.id === 'kb' && kbKey) || sheetBrokers.includes(b.id),
+    )
+    .map((b) => b.id);
+}
+
+/**
+ * 시트에서 받아 이 휴대폰에서 볼 수 있는 증권사(4단계 작업 5) — 키 없는 API 증권사 중 PC 행(대체 보유)이 있는 것,
+ * 그리고 로컬 저장소에 행이 있는 CSV 전용 증권사(시트 가져오기가 채운다 — KB를 시트로 고쳐 쓰는 경우 포함).
+ */
+export function sheetBrokerIds(
+  brokers: BrokerSummary[],
+  storedBrokers: BrokerId[],
+  hasFallback: (broker: BrokerId) => boolean,
+): BrokerId[] {
+  return brokers
+    .filter((b) =>
+      API_BROKER_IDS.includes(b.id) ? !b.configured && hasFallback(b.id) : storedBrokers.includes(b.id),
+    )
+    .map((b) => b.id);
 }
 
 export type EmptyReason = 'noKeys' | 'loading' | 'error' | 'noHoldings';

@@ -8,6 +8,7 @@ import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDivid
 import type { BrokerId, DividendRecord } from '@frontend/types';
 import { monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
 import { KeyStatusGate } from '../KeyStatusGate';
+import { useSheetApplied } from '../useSheetApplied';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { emptyReason } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
@@ -87,6 +88,8 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
     loadRecords();
     if (!upcoming.refreshing) loadUpcoming();
   }, RESUME_REFRESH_MS);
+  // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — 배당은 시트가 원본이다.
+  useSheetApplied(loadRecords);
 
   const [year, setYear] = useState(currentYear);
   const today = localToday();

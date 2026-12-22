@@ -3,11 +3,14 @@ import DonutChart from '@frontend/components/DonutChart';
 import NetWorthChart from '@frontend/components/NetWorthChart';
 import { currentYear, formatKrwValue } from '@frontend/format';
 import { useOverviewData } from '@frontend/pages/overview/useOverviewData';
+import { reloadOverview } from '@frontend/pages/overview/overviewStore';
 import type { BrokerId } from '@frontend/types';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
+import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
 import { brokerSlices, summaryTiles, unconvertedNotice, unconvertedUsdCount } from '../view/overview';
+import { pcBasisFxNote, pcBasisTotalNote } from '../view/pcBasis';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 대시보드 — 데이터는 데스크톱 useOverviewData 그대로(공용 저장소 overviewStore: 전 증권사·전 계좌 보유, 배당, 환율, 순자산 기록),
@@ -54,6 +57,12 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
   const fxNotice = unconvertedNotice(unconvertedUsdCount(holdings, toKrw));
 
   const reason = emptyReason(keyed, data.loading, data.error, holdings.length);
+  // 휴대폰이 시트에서 받은 PC 값이 섞였으면 증권사 단위로 알린다(공급자는 boot.ts — 4단계 작업 5).
+  const totalNote = pcBasisTotalNote(data.fallbackBrokers, data.fxFallbackAt);
+  const fxNote = pcBasisFxNote(data.fxFallbackAt);
+
+  // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 다시 읽는다(숨은 화면은 markDataChanged가 다음에 보일 때).
+  useSheetApplied(() => void reloadOverview());
 
   return (
     <section className="m-page">
@@ -72,6 +81,7 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
         </p>
       )}
       {reason === 'noHoldings' && <p className="text-muted">표시할 데이터가 없습니다.</p>}
+      {data.fallbackNotice && <p className="notice">{data.fallbackNotice}</p>}
 
       {reason === null && (
         <>
@@ -88,6 +98,8 @@ function OverviewBody({ keyed }: { keyed: BrokerId[] }) {
             ))}
           </ul>
           {data.lastLoadedAt && <p className="m-note text-muted">{data.lastLoadedAt.toLocaleTimeString('ko-KR')} 기준</p>}
+          {totalNote && <p className="m-note text-muted">{totalNote}</p>}
+          {fxNote && <p className="m-note text-muted">{fxNote}</p>}
 
           <h2 className="m-section-title">증권사 비중</h2>
           <div className="m-card">

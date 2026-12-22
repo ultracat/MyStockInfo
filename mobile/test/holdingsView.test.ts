@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BrokerSummary, PortfolioOverview } from '@frontend/types';
-import { emptyReason, holdingCard, keyedBrokers, summaryLine, type HoldingCardInput } from '../src/view/holdings';
+import { emptyReason, holdingCard, keyedBrokers, sheetBrokerIds, summaryLine, type HoldingCardInput } from '../src/view/holdings';
 
 // 모바일 보유 화면 계산 — 종목·금액은 가짜 값.
 
@@ -104,6 +104,21 @@ test('keyedBrokers: KB 키가 있어도 목록에 KB가 없으면 넣지 않고,
   ];
   assert.deepEqual(keyedBrokers(noKb, true), ['toss']);
   assert.deepEqual(keyedBrokers([{ id: 'mirae', displayName: '미래에셋증권', configured: true }], true), []);
+});
+
+test('sheetBrokerIds + keyedBrokers: 키 없는 API 증권사는 PC 행이 있을 때만, CSV 전용은 로컬 행이 있을 때만 더한다', () => {
+  const list: BrokerSummary[] = [
+    { id: 'toss', displayName: '토스증권', configured: false },
+    { id: 'kis', displayName: '한국투자증권', configured: false },
+    { id: 'nh', displayName: 'NH투자증권', configured: true },
+    { id: 'kb', displayName: 'KB증권', configured: true },
+    { id: 'samsung', displayName: '삼성증권', configured: true },
+    { id: 'mirae', displayName: '미래에셋증권', configured: true },
+  ];
+  const sheet = sheetBrokerIds(list, ['kb', 'samsung', 'nh'], (b) => b === 'toss' || b === 'nh');
+  assert.deepEqual(sheet, ['toss', 'kb', 'samsung'], '키 있는 NH는 시트 몫이 아니고, 로컬 행 없는 미래에셋·PC 행 없는 KIS는 빠진다');
+  assert.deepEqual(keyedBrokers(list, false, sheet), ['toss', 'nh', 'kb', 'samsung']);
+  assert.deepEqual(keyedBrokers(list, true, []), ['nh', 'kb'], '시트가 없으면 예전과 같다');
 });
 
 test('emptyReason: 다섯 경우', () => {

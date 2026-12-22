@@ -864,10 +864,16 @@ cloud backup or device transfer.
   The card shows "last import · PC export time" and the PC exchange rate. The phone only **reads** the sheet. If the PC is still exporting or the sheet
   doesn't have the expected format, nothing changes; a missing or malformed tab is skipped and keeps its previous data. When Google access expires,
   **Reconnect Google** ("Google 다시 연결") appears. **Disconnect** ("연결 해제") only stops importing — data already imported stays.
+- **PC basis** ("PC 기준") — with Google Sheets connected, a brokerage that has no key on the phone, or that can't be queried at all right now (outside the
+  allowed IP, in use on another device, network error), is shown from the holdings the PC exported to the sheet and counted in the totals. That brokerage gets
+  the PC's export time, like "Toss Securities — PC basis · Dec 22, 3:05 PM exported" ("토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄"), and the dashboard says
+  "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
+  the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
+  After you disconnect, PC-basis values are no longer used.
 - **Dashboard** ("대시보드") — total assets, unrealized P&L, dividends this year, weight by brokerage, net worth over time.
 - **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L.
 - **Dividends** ("배당") — dividends received by year (monthly totals and records), and upcoming dividends (with a Korea Investment & Securities key).
-- If you have no keys at all, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
+- If you have no keys and no data from the sheet, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
 
 **Using the same key as your PC** — Toss Securities connects in only one place per key. If you put the same Toss Securities key on both the phone and
 the PC, **only the device that connected last** can query, and the other shows the "In use on another device" banner ([explained above](#when-in-use-on-another-device-appears-toss-securities)).
@@ -877,8 +883,8 @@ On the phone, tap **Reconnect** ("다시 연결") in the banner or open the app 
 **Settings > Open API > Allowed IP management** ("설정 > Open API > 허용 IP 관리"). Your phone's **mobile data (LTE/5G) keeps changing IP, so it can't be
 registered**, and Toss Securities can't be queried while you're out (even if it was already connected). Connect to Wi-Fi whose IP you registered, such as
 at home or work. When it's blocked, the dashboard and holdings screens show the reason. Other brokerages (KIS and so on) have no such limit and work on
-mobile data; Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way. Showing the Toss Securities data your PC last
-fetched while you're out is planned together with the next update (receiving PC data via Google Sheets).
+mobile data; Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way. With Google Sheets connected, while you're out the
+phone shows the Toss Securities holdings your PC last exported, marked **PC basis** (below).
 
 **What doesn't work yet**
 

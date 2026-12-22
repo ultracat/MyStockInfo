@@ -41,6 +41,8 @@ pitfalls that span tasks; write new details and measurements in the note.
   (first-read failure = error + retry, never "no keys"; failed resume read keeps the old value — transitions in `view/keyStatus.ts`).
 - `src/pages/Dividends.tsx` — read-only: received dividends (local records, empty until Sheets import) + desktop `useUpcomingDividends`; no sync/edit/import.
   The "add keys in Settings" empty state shows only when there are no keys **and** no records (records must stay visible without keys).
+- `src/view/dashboard.ts` + `src/components/DashboardCharts.tsx` + `src/usePullToRefresh.ts` — phone-first dashboard (top holdings, stacked broker bar, monthly dividend bars, net-worth periods, pull-to-refresh); hand-written div/SVG charts, no chart library.
+- `src/demo/` — **dev-only demo** (`npm run dev -w mobile` → `http://localhost:5173/?demo=1`): fake sheet + in-memory stores + offline broker fetch through the real `boot()` (`BootDeps`); tree-shaken from builds (grep `mobile/dist` after `build:mobile`). Fake data only.
 - `test/*.test.ts` — `tsx --test` with fakes for the plugins (run by root `npm test`; types by root `npm run typecheck:test`).
 
 ## Pitfalls

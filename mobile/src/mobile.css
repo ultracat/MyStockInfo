@@ -358,6 +358,23 @@ button:disabled {
   cursor: default;
 }
 
+/* 설정의 Google Sheets 칸 — 증권사 목록(.m-list)과 같은 카드. 문단 기본 여백은 없애고 간격은 gap이 맡는다. */
+.m-sheet p {
+  margin: 0;
+}
+
+.m-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.m-sheet-help {
+  margin: 0.5rem 0 0;
+}
+
 /* ---- 보유 화면 ----------------------------------------------------------------------------------------------------- */
 
 .m-page-head {

@@ -14,18 +14,25 @@ const TAB_LABELS: Record<SheetTab, string> = {
   meta: 'Meta',
 };
 
-/** "마지막 가져오기: … · PC 내보낸 시각: …" — 아직 없으면 안내. */
-export function sheetsStatusText(state: { lastImportAt: string | null; exportedAt: string | null }): string {
-  if (!state.lastImportAt) return '아직 가져오지 않았습니다.';
-  const pc = state.exportedAt ? formatLocalDateTime(state.exportedAt) : '알 수 없음';
-  return `마지막 가져오기: ${formatLocalDateTime(state.lastImportAt)} · PC 내보낸 시각: ${pc}`;
+export interface SheetsRow {
+  label: string;
+  value: string;
+}
+
+/** 마지막 가져오기·PC 내보낸 시각 — 한 줄씩. 아직 가져온 적이 없으면 빈 배열(화면이 안내 문구를 보인다). */
+export function sheetsTimeRows(state: { lastImportAt: string | null; exportedAt: string | null }): SheetsRow[] {
+  if (!state.lastImportAt) return [];
+  return [
+    { label: '마지막 가져오기', value: formatLocalDateTime(state.lastImportAt) },
+    { label: 'PC 내보낸 시각', value: state.exportedAt ? formatLocalDateTime(state.exportedAt) : '알 수 없음' },
+  ];
 }
 
 const krw = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 
-/** "PC 기준 환율: 1,350.5원" — 없으면 null. */
-export function sheetsFxText(rate: number | null): string | null {
-  return rate !== null && rate > 0 ? `PC 기준 환율: ${krw.format(rate)}원` : null;
+/** PC 기준 환율 줄 — 없으면 null. */
+export function sheetsFxRow(rate: number | null): SheetsRow | null {
+  return rate !== null && rate > 0 ? { label: 'PC 기준 환율', value: `${krw.format(rate)}원` } : null;
 }
 
 function skipReason(s: TabSkip): string {

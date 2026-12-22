@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { sheetsSync, useSheetsSync } from '../sheets/useSheetsSync';
-import { sheetsFxText, sheetsSkippedText, sheetsStatusText, shortSheetId } from '../view/sheets';
+import { sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../view/sheets';
 
 // 설정의 Google Sheets 카드 — PC가 내보낸 휴대폰용 시트의 ID를 붙여 넣고 읽기만 한다(쓰지 않음). 상태·시점은 sheets/sheetsSync.ts.
 // 연결 해제는 ID를 지우고 토큰을 버린다 — 이미 가져온 데이터는 남긴다(화면에서 그렇게 말한다).
@@ -29,7 +29,8 @@ export function GoogleSheetsCard() {
     setNote('연결을 해제했습니다. 이미 가져온 데이터는 그대로 남고, 더 이상 시트에서 가져오지 않습니다.');
   }
 
-  const fx = sheetsFxText(state.usdKrwRate);
+  const fx = sheetsFxRow(state.usdKrwRate);
+  const times = sheetsTimeRows(state);
   const skippedText = sheetsSkippedText(state.skipped);
 
   return (
@@ -41,7 +42,7 @@ export function GoogleSheetsCard() {
         </p>
       )}
       {state.spreadsheetId === null ? (
-        <form className="m-form" onSubmit={onConnect}>
+        <form className="m-card m-form m-sheet" onSubmit={onConnect}>
           <p className="text-muted m-note">
             PC 앱이 내보낸 시트를 읽어 CSV 계좌·배당·계좌 별칭·월별 흐름을 PC와 같게 보여 줍니다. PC 설정 &gt; Google의 &apos;휴대폰용 시트&apos; ID를 붙여
             넣으세요(주소 전체도 됩니다).
@@ -64,46 +65,65 @@ export function GoogleSheetsCard() {
           </div>
         </form>
       ) : (
-        <div className="m-form">
-          <p>
-            연결된 시트 <span className="text-muted">{shortSheetId(state.spreadsheetId)}</span>
-          </p>
-          <p className="text-muted">{state.busy ? '가져오는 중…' : sheetsStatusText(state)}</p>
-          {fx && <p className="text-muted">{fx}</p>}
-          {skippedText && <p className="text-muted">{skippedText}</p>}
-          {state.error && (
-            <p role="alert" className="text-critical">
-              {state.error}
-            </p>
-          )}
-          <div className="m-actions">
-            {state.needsReconnect ? (
-              <button type="button" className="primary" disabled={state.busy} onClick={() => void sheetsSync().syncNow({ interactive: true })}>
-                Google 다시 연결
-              </button>
+        <>
+          <ul className="m-list m-sheet">
+            <li className="m-row">
+              <span>연결된 시트</span>
+              <span className="text-muted">{shortSheetId(state.spreadsheetId)}</span>
+            </li>
+            {state.busy || times.length === 0 ? (
+              <li className="m-row text-muted">{state.busy ? '가져오는 중…' : '아직 가져오지 않았습니다.'}</li>
             ) : (
-              <button type="button" disabled={state.busy} onClick={() => void sheetsSync().syncNow({ interactive: true })}>
-                지금 가져오기
-              </button>
+              times.map((row) => (
+                <li className="m-row" key={row.label}>
+                  <span>{row.label}</span>
+                  <span className="text-muted">{row.value}</span>
+                </li>
+              ))
             )}
-          </div>
-          {confirming ? (
-            <div className="m-confirm" role="group">
-              <span>연결을 해제할까요? 가져온 데이터는 남습니다.</span>
-              <button type="button" className="danger" onClick={() => void onDisconnect()}>
-                해제
-              </button>
-              <button type="button" onClick={() => setConfirming(false)}>
-                취소
-              </button>
-            </div>
-          ) : (
-            <button type="button" className="ghost" onClick={() => setConfirming(true)} disabled={state.busy}>
-              연결 해제
-            </button>
-          )}
-          <p className="text-muted m-note">휴대폰은 시트를 읽기만 합니다. 앱을 열 때와 다시 볼 때 자동으로 가져옵니다(5분에 한 번까지).</p>
-        </div>
+            {fx && (
+              <li className="m-row">
+                <span>{fx.label}</span>
+                <span className="text-muted">{fx.value}</span>
+              </li>
+            )}
+            <li className="m-sheet-body">
+              {skippedText && <p className="text-muted m-note">{skippedText}</p>}
+              {state.error && (
+                <p role="alert" className="text-critical">
+                  {state.error}
+                </p>
+              )}
+              <div className="m-actions">
+                {state.needsReconnect ? (
+                  <button type="button" className="primary" disabled={state.busy} onClick={() => void sheetsSync().syncNow({ interactive: true })}>
+                    Google 다시 연결
+                  </button>
+                ) : (
+                  <button type="button" disabled={state.busy} onClick={() => void sheetsSync().syncNow({ interactive: true })}>
+                    지금 가져오기
+                  </button>
+                )}
+              </div>
+              {confirming ? (
+                <div className="m-confirm" role="group">
+                  <span>연결을 해제할까요? 가져온 데이터는 남습니다.</span>
+                  <button type="button" className="danger" onClick={() => void onDisconnect()}>
+                    해제
+                  </button>
+                  <button type="button" onClick={() => setConfirming(false)}>
+                    취소
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="ghost" onClick={() => setConfirming(true)} disabled={state.busy}>
+                  연결 해제
+                </button>
+              )}
+            </li>
+          </ul>
+          <p className="text-muted m-note m-sheet-help">휴대폰은 시트를 읽기만 합니다. 앱을 열 때와 다시 볼 때 자동으로 가져옵니다(5분에 한 번까지).</p>
+        </>
       )}
     </>
   );

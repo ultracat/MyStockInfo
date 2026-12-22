@@ -4,6 +4,7 @@ import { loadUsdKrwRates } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
 import type { BrokerId } from './types';
+import { ipNotAllowedHint, isIpNotAllowed, objectParticle } from './brokerErrors';
 
 /** 모든 증권사·계좌의 보유 한 줄(원래 통화 기준) — 리밸런싱·보고서가 쓴다. */
 export interface HoldingLine {
@@ -35,6 +36,8 @@ export interface AllHoldings {
   liveFxRate: number | null;
   /** 계좌 목록·보유 조회가 실패한 증권사 — 나머지는 그대로 보여 주고 화면이 알린다. */
   failedBrokers: BrokerId[];
+  /** 실패한 증권사·계좌의 첫 오류 문구(원인 안내용 — 예: 허용 IP 밖). 없을 수 있다. */
+  failedReasons?: Partial<Record<BrokerId, string>>;
   /**
    * 계좌 목록은 받았지만 그 계좌의 보유 조회만 실패한 것(2026-11-26) — 예전엔 조용히 빠져 대시보드 합계가 줄어든 채
    * 순자산 기록에 남았다. 증권사 전체가 실패하면 `failedBrokers`에만 들어간다.
@@ -46,7 +49,7 @@ export interface AllHoldings {
 
 /** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. */
 export function holdingsFailureMessage(
-  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts'>>
+  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons'>>
 ): string | null {
   const parts = all.failedBrokers.map((b) => BROKER_LABELS[b]);
   const accountCounts = new Map<BrokerId, number>();
@@ -62,7 +65,14 @@ export function holdingsFailureMessage(
     partialCounts.set(key, cur);
   }
   for (const { broker, markets, n } of partialCounts.values()) parts.push(`${BROKER_LABELS[broker]} 계좌 ${n}개의 ${markets} 잔고`);
-  return parts.length ? `${parts.join('·')}를 불러오지 못해 합계에서 빠졌습니다.` : null;
+  if (!parts.length) return null;
+  const subject = parts.join('·');
+  let msg = `${subject}${objectParticle(subject)} 불러오지 못해 합계에서 빠졌습니다.`;
+  // 원인을 알 수 있으면 덧붙인다 — 허용 IP 밖(토스: 휴대폰 모바일 데이터 등)은 문구만으로는 이유를 알 수 없었다(2026-12-22 실기기).
+  for (const [b, reason] of Object.entries(all.failedReasons ?? {}) as [BrokerId, string][]) {
+    if (isIpNotAllowed(reason)) msg += ` ${ipNotAllowedHint(b)}`;
+  }
+  return msg;
 }
 
 let cached: { at: number; value: AllHoldings } | null = null;
@@ -102,6 +112,10 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   const [{ manual, live }, brokers] = await Promise.all([loadUsdKrwRates(opts), api.listBrokers()]);
   const lines: HoldingLine[] = [];
   const failedBrokers: BrokerId[] = [];
+  const failedReasons: Partial<Record<BrokerId, string>> = {};
+  const noteReason = (b: BrokerId, e: unknown) => {
+    if (!failedReasons[b]) failedReasons[b] = (e as Error)?.message ?? String(e);
+  };
   const failedAccounts: { broker: BrokerId; accountId: string }[] = [];
   const partialAccounts: { broker: BrokerId; accountId: string; markets: string[] }[] = [];
   await Promise.all(
@@ -114,7 +128,8 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
               .then((accounts) =>
                 Promise.all(
                   accounts.map((a) =>
-                    api.getPortfolio(b.id, a.id, opts).catch(() => {
+                    api.getPortfolio(b.id, a.id, opts).catch((e: unknown) => {
+                      noteReason(b.id, e);
                       failedAccounts.push({ broker: b.id, accountId: a.id });
                       return null;
                     })
@@ -126,7 +141,8 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
                 for (const p of got) if (p.failedMarkets?.length) partialAccounts.push({ broker: b.id, accountId: p.accountId, markets: p.failedMarkets });
                 return got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId })));
               })
-              .catch(() => {
+              .catch((e: unknown) => {
+                noteReason(b.id, e);
                 failedBrokers.push(b.id);
                 return [];
               })
@@ -150,5 +166,5 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
         }
       })
   );
-  return { lines, fxRate: effectiveRate(manual, live), manualFxRate: manual, liveFxRate: live, failedBrokers, failedAccounts, partialAccounts };
+  return { lines, fxRate: effectiveRate(manual, live), manualFxRate: manual, liveFxRate: live, failedBrokers, failedReasons, failedAccounts, partialAccounts };
 }

@@ -33,6 +33,7 @@ spread across several brokerages on one screen. There is no server — all data 
 - **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.7.0). Your data and API keys stay when you install a new version over the old one
   (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).
 - **Mobile app (Android, preview)**: an app for entering brokerage keys on your phone and viewing the dashboard, holdings and dividends is in the works (how to install it is coming soon).
+  Toss Securities can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
   For what works and what doesn't yet, see ["Mobile app" in the manual](doc/user-manual.en.md#16-mobile-app-android-preview).
 - ⚠ The installers are **not signed with OS code-signing certificates**, so macOS and Windows block them on first launch.
   For how to allow them on each OS (from macOS 15, right-click → Open no longer works), see

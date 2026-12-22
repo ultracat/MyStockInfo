@@ -4,6 +4,7 @@ import { ALL_ACCOUNTS, failedMarketsNotice, holdingRows, sortHoldingRows, type H
 import StockCell from '@frontend/components/StockCell';
 import { useHoldings } from '@frontend/pages/holdings/useHoldings';
 import type { BrokerId } from '@frontend/types';
+import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { emptyReason, holdingCard, keyedBrokers, summaryLine } from '../view/holdings';
@@ -177,6 +178,7 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
           {error}
         </p>
       )}
+      {error && rows.length > 0 && selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
 
       {summary && (
         <div className="m-card m-summary">
@@ -194,6 +196,7 @@ function HoldingsBody({ kbKey, goTo }: { kbKey: boolean; goTo: (tab: MobileTab) 
           {error}
         </p>
       )}
+      {reason === 'error' && error && selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
       {reason === 'noHoldings' && <p className="text-muted">표시할 데이터가 없습니다.</p>}
 
       {rows.length > 0 && (

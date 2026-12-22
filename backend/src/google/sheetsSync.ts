@@ -85,8 +85,9 @@ async function ensureTabsExist(spreadsheetId: string): Promise<void> {
 async function ensureSpreadsheet(): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> {
   const state = await store.getState();
   if (state.spreadsheetId && state.spreadsheetUrl) {
-    const exists = await sheetsApi.spreadsheetExists(state.spreadsheetId);
+    const exists = await sheetsApi.spreadsheetExists(state.spreadsheetId, { maybeOtherAccount: state.spreadsheetUnconfirmed });
     if (exists) {
+      if (state.spreadsheetUnconfirmed) await store.setSpreadsheetInfo(state.spreadsheetId, state.spreadsheetUrl);
       await ensureTabsExist(state.spreadsheetId);
       return { spreadsheetId: state.spreadsheetId, spreadsheetUrl: state.spreadsheetUrl };
     }

@@ -145,6 +145,10 @@ Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마�
   덮지 않게. 상태 파일의 `enabled`, `POST /google/auto-export {enabled}`. 켜면 해시를 지우고 한 번 예약, 끄면 대기 중인 것을 취소.
   연결 해제해도 설정은 남는다.
 - **토스 계좌 목록(`listAccounts`)을 못 받은 회차는 자동 경로만 건너뛴다**(`lastError`) — accountSeq가 시트에 나가지 않게. 수동은 그대로.
+- **계정이 바뀌면**(연결·해제·클라이언트 변경·복원, `store.onAccountChanged`) 지난 해시와 예약한 재시도를 버린다. 저장해 둔 스프레드시트는
+  `spreadsheetUnconfirmed`가 되어 화면에 ID를 안 보이고, `ensureSpreadsheet`가 확인하면 풀린다. 다른 계정의 파일은 404가 아니라
+  403(`does not have permission`)이라 **확인 전 상태일 때만** "없다"로 보고 이름으로 찾거나 새로 만든다.
+- **실패하면 5분 뒤 한 번** 다시(Toss 건너뜀 포함). 재시도가 또 실패하면 다음 쓰기를 기다린다. 끄거나 해제하면 취소.
 - 시작은 `startServer()`에서만(`startAutoExport`) — 테스트의 `createApp()`에는 걸리지 않는다.
 - **첫 쓰기 30초 뒤 한 번**(쓰기가 더 와도 미루지 않는다 — 1분 자동 새로고침이 계속 밀어내지 않게).
 - **같으면 건너뜀**: 데이터 탭 + `schemaVersion`의 해시. Meta의 `usdKrwRate`·`exportedAt`·`appVersion`은 뺀다. 행은 정렬해서 비교한다

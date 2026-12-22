@@ -17,6 +17,19 @@ export interface GoogleAccountState {
   email: string | null;
   spreadsheetId: string | null;
   spreadsheetUrl: string | null;
+  /** 저장된 스프레드시트가 지금 연결한 계정 것인지 아직 확인 못 함(다시 연결·복원 뒤) — 그동안 화면에 ID를 보이지 않는다. */
+  spreadsheetUnconfirmed?: boolean;
+}
+
+const accountListeners = new Set<() => void>();
+
+/** 연결·해제·계정 교체 알림 — autoExport.ts가 "지난번과 같음" 기록과 예약한 재시도를 버린다. */
+export function onAccountChanged(listener: () => void): void {
+  accountListeners.add(listener);
+}
+
+function accountChanged(): void {
+  for (const listener of accountListeners) listener();
 }
 
 const EMPTY_STATE: GoogleAccountState = {
@@ -26,6 +39,7 @@ const EMPTY_STATE: GoogleAccountState = {
   email: null,
   spreadsheetId: null,
   spreadsheetUrl: null,
+  spreadsheetUnconfirmed: false,
 };
 
 /** 자동 내보내기(autoExport.ts) 상태 파일. 백업에서 뺀다(backup.ts) — 시트의 지금 상태에 대한 기록이라 복원하면 틀린 값이 된다. */
@@ -104,7 +118,8 @@ export async function getState(): Promise<GoogleAccountState> {
 /** 백업 복원 전용(backup.ts) — 비밀번호로 풀어낸 상태를 이 PC의 키체인으로 다시 잠가
  *  통째로 저장한다. 키링 없는 Linux에서 토큰이 있으면 sealJson이 거부한다. */
 export async function replaceState(state: GoogleAccountState): Promise<void> {
-  await writeState({ ...EMPTY_STATE, ...state });
+  await writeState({ ...EMPTY_STATE, ...state, spreadsheetUnconfirmed: true });
+  accountChanged();
 }
 
 export async function setTokens(tokens: { refreshToken?: string; accessToken: string; expiresAt: number }): Promise<void> {
@@ -128,7 +143,13 @@ export async function invalidateAccessToken(): Promise<void> {
 }
 
 export async function setSpreadsheetInfo(spreadsheetId: string, spreadsheetUrl: string): Promise<void> {
-  await writeState({ ...(await readState()), spreadsheetId, spreadsheetUrl });
+  await writeState({ ...(await readState()), spreadsheetId, spreadsheetUrl, spreadsheetUnconfirmed: false });
+}
+
+/** 로그인(연결)이 끝났을 때 — 저장해 둔 스프레드시트는 다른 계정 것일 수 있다. */
+export async function markNewConnection(): Promise<void> {
+  await writeState({ ...(await readState()), spreadsheetUnconfirmed: true });
+  accountChanged();
 }
 
 // spreadsheetId/spreadsheetUrl은 지우지 않는다 — 예전엔 이걸 포함해 전체를
@@ -144,5 +165,11 @@ export async function setSpreadsheetInfo(spreadsheetId: string, spreadsheetUrl: 
 export async function clearAccount(): Promise<void> {
   // 풀 수 없는 상태(다른 PC의 키체인 등)라도 연결 해제는 돼야 한다 — 그땐 스프레드시트 정보 없이 비운다.
   const current = await readState().catch(() => ({ ...EMPTY_STATE }));
-  await writeState({ ...EMPTY_STATE, spreadsheetId: current.spreadsheetId, spreadsheetUrl: current.spreadsheetUrl });
+  await writeState({
+    ...EMPTY_STATE,
+    spreadsheetId: current.spreadsheetId,
+    spreadsheetUrl: current.spreadsheetUrl,
+    spreadsheetUnconfirmed: true,
+  });
+  accountChanged();
 }

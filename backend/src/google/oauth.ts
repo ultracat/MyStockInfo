@@ -157,6 +157,7 @@ async function exchangeCode(code: string, codeVerifier: string, redirectUri: str
     expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
   });
   await store.setEmail(await fetchUserEmail(body.access_token));
+  await store.markNewConnection();
 }
 
 const CALLBACK_SUCCESS_HTML =

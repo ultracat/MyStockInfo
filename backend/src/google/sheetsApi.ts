@@ -88,12 +88,16 @@ export async function createSpreadsheet(title: string, tabTitles: string[]): Pro
 /** 저장된 spreadsheetId가 여전히 유효한지(사용자가 Drive에서 지우지 않았는지)
  *  확인한다 — 404가 아닌 다른 오류(인증 만료 등)는 "없다"로 잘못 판단해 새
  *  스프레드시트를 만들어버리면 안 되므로 그대로 던진다. */
-export async function spreadsheetExists(spreadsheetId: string): Promise<boolean> {
+export async function spreadsheetExists(spreadsheetId: string, opts: { maybeOtherAccount?: boolean } = {}): Promise<boolean> {
   try {
     await sheetsFetch(`/${spreadsheetId}?fields=spreadsheetId`);
     return true;
   } catch (err) {
     if (err instanceof SheetsApiError && err.status === 404) return false;
+    // 다른 계정의 파일은 404가 아니라 403이다 — 계정이 바뀌었을 수 있을 때만 "없다"로 본다.
+    if (opts.maybeOtherAccount && err instanceof SheetsApiError && err.status === 403 && /does not have permission/i.test(err.message)) {
+      return false;
+    }
     throw err;
   }
 }

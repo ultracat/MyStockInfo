@@ -201,6 +201,9 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
                 </a>
               </p>
             )}
+            {!googleStatus.spreadsheetId && (
+              <p style={{ fontSize: 13 }}>스프레드시트 링크와 ID는 한 번 내보낸 뒤에 보입니다.</p>
+            )}
             {googleStatus.spreadsheetId && (
               <p style={{ fontSize: 13 }}>
                 스프레드시트 ID:{' '}

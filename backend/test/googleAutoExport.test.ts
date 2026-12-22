@@ -25,6 +25,8 @@ const realFetch = globalThis.fetch;
 /** 가짜 Google이 받은 요청 순서 — 'put:<탭>', 'clear:<탭>', 'read:<탭>', 'token', 'other' */
 let calls: string[] = [];
 let failSheets: { status: number; message: string } | null = null;
+/** 이 ID의 스프레드시트는 다른 계정 것 — 403. */
+let foreignSheetId: string | null = null;
 
 const fakeGoogle = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = new URL(String(input));
@@ -35,7 +37,19 @@ const fakeGoogle = (async (input: string | URL | Request, init?: RequestInit) =>
     calls.push('token');
     return Response.json({ error: 'invalid_grant' }, { status: 400 });
   }
+  if (url.hostname === 'www.googleapis.com') {
+    calls.push('other');
+    return Response.json({ files: [] });
+  }
   assert.equal(url.hostname, 'sheets.googleapis.com');
+  if (foreignSheetId && url.pathname.includes(foreignSheetId)) {
+    calls.push('other');
+    return Response.json({ error: { message: 'The caller does not have permission' } }, { status: 403 });
+  }
+  if (url.pathname === '/v4/spreadsheets' && init?.method === 'POST') {
+    calls.push('create');
+    return Response.json({ spreadsheetId: 'new-sheet-id', spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/new-sheet-id/edit' });
+  }
   if (failSheets) {
     calls.push('other');
     return Response.json({ error: { message: failSheets.message } }, { status: failSheets.status });
@@ -77,6 +91,7 @@ beforeEach(async () => {
   resetDataDir();
   calls = [];
   failSheets = null;
+  foreignSheetId = null;
   globalThis.fetch = fakeGoogle;
   await connect();
   setUsdKrwRate(1000);
@@ -290,3 +305,94 @@ test('토스 계좌 목록을 못 받으면 자동 내보내기만 건너뛴다 
   await exportAll();
   assert.equal(exportCount(), 1);
 });
+
+const statusReply = async () =>
+  (await request('GET', '/api/google/status')).body as { spreadsheetId: string | null; spreadsheetUrl: string | null };
+
+test('연결을 해제했다 다시 연결하면 내용이 같아도 다시 내보낸다', async () => {
+  setHoldings(holding('000001'));
+  await elapse();
+  await googleStore.clearAccount();
+  await connect();
+  calls = [];
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.equal(exportCount(), 1);
+});
+
+test('다시 연결한 뒤에는 확인하기 전까지 시트 ID를 보여 주지 않는다', async () => {
+  await googleStore.clearAccount();
+  await googleStore.setTokens({ refreshToken: 'fake-refresh', accessToken: 'fake-access', expiresAt: Date.now() + 3_600_000 });
+  await googleStore.markNewConnection();
+  mock.timers.reset();
+  assert.deepEqual([(await statusReply()).spreadsheetId, (await statusReply()).spreadsheetUrl], [null, null]);
+
+  setHoldings(holding('000001'));
+  await exportAll();
+  assert.equal((await statusReply()).spreadsheetId, SHEET_ID);
+});
+
+test('다른 계정으로 연결해 옛 시트에 권한이 없으면 그 계정의 새 시트를 만든다', async () => {
+  await googleStore.markNewConnection();
+  foreignSheetId = SHEET_ID;
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.ok(calls.includes('create'));
+  assert.equal((await googleStore.getState()).spreadsheetId, 'new-sheet-id');
+  assert.equal(getAutoExportStatus().lastError, null);
+});
+
+test('같은 연결에서의 403은 새 시트를 만들지 않고 오류', async () => {
+  foreignSheetId = SHEET_ID;
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.ok(!calls.includes('create'));
+  assert.match(getAutoExportStatus().lastError ?? '', /permission/);
+});
+
+const RETRY_MS = 5 * 60_000;
+
+test('실패하면 5분 뒤 한 번만 다시 시도한다', async () => {
+  failSheets = { status: 500, message: 'fake failure' };
+  setHoldings(holding('000001'));
+  await elapse();
+  calls = [];
+  await elapse(RETRY_MS - 1);
+  assert.deepEqual(calls, []);
+  await elapse(1);
+  assert.ok(calls.length > 0);
+  calls = [];
+  await elapse(RETRY_MS);
+  await elapse(RETRY_MS);
+  assert.deepEqual(calls, []); // 다음 쓰기를 기다린다
+
+  failSheets = null;
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.equal(exportCount(), 1);
+});
+
+test('다시 시도가 성공하면 오류가 지워진다', async () => {
+  failSheets = { status: 500, message: 'fake failure' };
+  setHoldings(holding('000001'));
+  await elapse();
+  failSheets = null;
+  await elapse(RETRY_MS);
+  assert.equal(exportCount(), 1);
+  assert.equal(getAutoExportStatus().lastError, null);
+});
+
+for (const [name, stop] of [
+  ['끄면', async () => setAutoExportEnabled(false)],
+  ['연결을 해제하면', async () => googleStore.clearAccount()],
+] as const) {
+  test(`${name} 다시 시도하지 않는다`, async () => {
+    failSheets = { status: 500, message: 'fake failure' };
+    setHoldings(holding('000001'));
+    await elapse();
+    await stop();
+    calls = [];
+    await elapse(RETRY_MS);
+    assert.deepEqual(calls, []);
+  });
+}

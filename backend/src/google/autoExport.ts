@@ -24,6 +24,7 @@ const WATCHED_FILES = new Set([
 ]);
 
 const DEBOUNCE_MS = 30_000;
+const RETRY_MS = 5 * 60_000;
 
 interface AutoExportState {
   /** 이 PC에서 사용자가 켰는가 — 기본 꺼짐(일부 데이터만 있는 PC가 시트를 덮지 않게). */
@@ -48,6 +49,9 @@ function patchState(patch: Partial<AutoExportState>): void {
 }
 
 let timer: NodeJS.Timeout | null = null;
+let retryTimer: NodeJS.Timeout | null = null;
+/** 계정이 바뀔 때마다 늘어난다 — 도는 중이던 내보내기가 옛 계정의 결과를 저장하지 않게. */
+let accountGeneration = 0;
 let running: Promise<void> = Promise.resolve();
 let unsubscribe: (() => void) | null = null;
 
@@ -60,12 +64,39 @@ export function scheduleAutoExport(): void {
   if (timer) return;
   timer = setTimeout(() => {
     timer = null;
-    running = running.then(runOnce).catch((err) => {
-      console.warn('[auto-export] 실패:', redactText(err instanceof Error ? err.message : String(err)));
-    });
+    enqueue(false);
   }, DEBOUNCE_MS);
   timer.unref?.();
 }
+
+function enqueue(isRetry: boolean): void {
+  running = running
+    .then(() => runOnce(isRetry))
+    .catch((err) => {
+      console.warn('[auto-export] 실패:', redactText(err instanceof Error ? err.message : String(err)));
+    });
+}
+
+/** 실패 뒤 5분 뒤 한 번 — 다시 시도가 또 실패하면 다음 쓰기를 기다린다. */
+function scheduleRetry(): void {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    enqueue(true);
+  }, RETRY_MS);
+  retryTimer.unref?.();
+}
+
+function cancelRetry(): void {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+
+store.onAccountChanged(() => {
+  accountGeneration++;
+  cancelRetry();
+  if (stateStore().read().hash !== null) patchState({ hash: null });
+});
 
 /** 실제 앱 실행에서만 부른다(index.ts의 startServer — 테스트의 createApp에는 걸리지 않는다). */
 export function startAutoExport(): void {
@@ -81,6 +112,7 @@ export function stopAutoExport(): void {
   unsubscribe = null;
   if (timer) clearTimeout(timer);
   timer = null;
+  cancelRetry();
 }
 
 /** 켜면 곧바로 한 번 예약한다(지난번과 내용이 같아도 — 그 사이 시트가 바뀌었을 수 있다). 끄면 대기 중인 것을 취소한다. */
@@ -92,6 +124,7 @@ export function setAutoExportEnabled(enabled: boolean): void {
     patchState({ enabled: false, dirty: false, lastError: null });
     if (timer) clearTimeout(timer);
     timer = null;
+    cancelRetry();
   }
 }
 
@@ -120,7 +153,8 @@ function dataTabs(payload: Record<SheetTab, string[][]>): [string, string[][]][]
   return Object.entries(payload).filter(([tab]) => tab !== 'meta');
 }
 
-async function runOnce(): Promise<void> {
+async function runOnce(isRetry: boolean): Promise<void> {
+  const generation = accountGeneration;
   if (!stateStore().read().enabled) return;
   // 연결 안 됨(해제·클라이언트 변경 포함) — 조용히 건너뛴다. dirty는 남아 연결한 뒤 다음 실행·쓰기에서 내보낸다.
   if (!(await isConnected())) return;
@@ -144,13 +178,17 @@ async function runOnce(): Promise<void> {
     );
     // 도는 사이 쓰기가 있었으면 타이머가 새로 걸려 있다 — 그땐 dirty를 남긴다.
     const dirty = timer !== null;
+    cancelRetry();
     if (result) {
-      patchState({ hash, spreadsheetId: result.spreadsheetId, dirty, lastAt: result.exportedAt, lastError: null });
+      const sameAccount = generation === accountGeneration;
+      patchState({ hash: sameAccount ? hash : null, spreadsheetId: result.spreadsheetId, dirty, lastAt: result.exportedAt, lastError: null });
     } else {
       patchState({ dirty, lastError: null });
     }
   } catch (err) {
     if (!(await isConnected())) return; // 도는 중에 연결 해제 — 오류가 아니다
+    if (!stateStore().read().enabled) return;
     patchState({ lastError: redactText(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.') });
+    if (!isRetry && generation === accountGeneration) scheduleRetry();
   }
 }

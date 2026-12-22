@@ -30,9 +30,9 @@ googleRouter.get('/status', async (_req, res, next) => {
       clientId: client?.clientId ?? null,
       connected: Boolean(state?.refreshToken),
       email: state?.email ?? null,
-      spreadsheetUrl: state?.spreadsheetUrl ?? null,
-      // 폰 앱에 붙여 넣는 값(설정 카드의 "복사").
-      spreadsheetId: state?.spreadsheetId ?? null,
+      // 지금 계정 것으로 확인된 시트만(다시 연결한 뒤엔 한 번 내보내거나 가져와야 확인된다). ID는 폰 앱에 붙여 넣는 값.
+      spreadsheetUrl: state && !state.spreadsheetUnconfirmed ? state.spreadsheetUrl : null,
+      spreadsheetId: state && !state.spreadsheetUnconfirmed ? state.spreadsheetId : null,
       autoExport: { enabled, lastAt, lastError },
       connectStatus: connectStatus.state,
       connectError: connectStatus.state === 'error' ? connectStatus.message : null,

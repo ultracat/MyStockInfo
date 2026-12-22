@@ -193,6 +193,18 @@ button.m-row {
   font-size: 0.8125rem;
 }
 
+/* 줄 오른쪽 상태(연결됨·미설정 등)는 줄이지 않는다 — 왼쪽 설명이 길면(한국투자증권 계좌번호·상품코드) 상태가 한 글자씩 세로로
+   접혔다(2026-12-22 실기기). 왼쪽이 줄바꿈을 맡는다. */
+.m-row > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.m-row > :first-child {
+  min-width: 0;
+  text-align: left;
+}
+
 .m-note {
   font-size: 0.8125rem;
 }

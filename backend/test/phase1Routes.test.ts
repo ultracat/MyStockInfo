@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { invalidateBrokerTokens } from '@ultracat/korea-broker-api';
 import { setCredentialFields } from '../src/credentials';
+import { platform } from '../src/core/platform';
 import { request } from './helpers/appRequest';
 
 // 모바일 5단계(백엔드 코어 분리) 전에 1단계 화면이 부르는 라우트의 **지금 응답**(상태 코드·JSON 본문 전체)을 고정한다 —
@@ -423,4 +424,43 @@ test('KB 동기화 성공: { synced, accountId } 응답과 보유 저장소 교�
     expectedRow('000002', '가짜하이', 1, ACCOUNT),
     expectedRow('000009', '가짜나인', 5, '555-55-555555'),
   ]);
+});
+
+// ---- KB 동기화의 빈 종목명 (KB 키만 있어 이름 조회는 캐시 → KB 종목기본정보)
+
+const kbRecord = (code: string, name: string) => ({
+  is_cd: code, is_nm: name, crncy_cd: 'KRW', hld_q: '1', now_prc: '120', byng_avr_prc: '100', byng_amt: '100', val_amt: '120', val_pl: '20', val_yld: '20',
+});
+async function syncKb(...records: unknown[]): Promise<string[][]> {
+  await setCredentialFields('kb', { appKey: 'fake-key', appSecret: 'fake-secret', accountId: ACCOUNT });
+  tossExtra['/api/v1/ssqm2952'] = () => json({ dataHeader: {}, dataBody: { Record1: records } });
+  assert.deepEqual(await request('POST', '/api/kb/sync-holdings', {}), { status: 200, body: { synced: records.length, accountId: ACCOUNT } });
+  const rows = (await request('GET', '/api/holdings-store?broker=kb')).body as Array<{ symbol: string; name: string }>;
+  return rows.map((r) => [r.symbol, r.name]);
+}
+
+test('KB 동기화: 빈 종목명은 종목명 조회로 채운다', async () => {
+  tossExtra['/api/v1/siqm4900'] = () => json({ dataHeader: {}, dataBody: { hngl_is_nm: '삼성전자' } });
+  assert.deepEqual(await syncKb(kbRecord('005930', '  '), kbRecord('000002', '가짜하이')), [['005930', '삼성전자'], ['000002', '가짜하이']]);
+});
+
+test('KB 동기화: 조회로 못 찾으면 저장돼 있던 이름을 남기고, 그것도 없으면 빈 이름', async () => {
+  seed('holdings.json', [{ ...HOLDING, symbol: '000660', name: '이전이름' }, { ...HOLDING, accountId: '555-55-555555', symbol: '035420', name: '다른계좌이름' }]);
+  const rows = await syncKb(kbRecord('000660', ''), kbRecord('035420', ''));
+  // 첫 줄은 건드리지 않은 다른 계좌 행 — 그 계좌의 이름은 가져다 쓰지 않는다
+  assert.deepEqual(rows, [['035420', '다른계좌이름'], ['000660', '이전이름'], ['035420', '']]);
+});
+
+test('KB 동기화: 종목명 조회가 던져도 동기화는 성공한다', async () => {
+  seed('holdings.json', [{ ...HOLDING, symbol: '000270', name: '이전이름' }]);
+  const cache = platform().stockNames;
+  const get = cache.get;
+  cache.get = () => {
+    throw new Error('cache down');
+  };
+  try {
+    assert.deepEqual(await syncKb(kbRecord('000270', ''), kbRecord('005380', '')), [['000270', '이전이름'], ['005380', '']]);
+  } finally {
+    cache.get = get;
+  }
 });

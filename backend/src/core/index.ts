@@ -37,6 +37,7 @@ export { redactText } from '@ultracat/korea-broker-api/util';
 // 데스크톱 Sheets 가져오기(google/sheetsSync.ts)·CSV 가져오기(routes/*)와 같은 함수다(두 플랫폼의 검증 규칙이 갈라지지 않게).
 export {
   HOLDINGS_SHEET_HEADER,
+  PHONE_HOLDINGS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
   ACCOUNT_LABELS_SHEET_HEADER,

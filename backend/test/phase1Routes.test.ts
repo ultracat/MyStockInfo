@@ -440,26 +440,31 @@ async function syncKb(...records: unknown[]): Promise<string[][]> {
 }
 
 test('KB 동기화: 빈 종목명은 종목명 조회로 채운다', async () => {
-  tossExtra['/api/v1/siqm4900'] = () => json({ dataHeader: {}, dataBody: { hngl_is_nm: '삼성전자' } });
-  assert.deepEqual(await syncKb(kbRecord('005930', '  '), kbRecord('000002', '가짜하이')), [['005930', '삼성전자'], ['000002', '가짜하이']]);
+  tossExtra['/api/v1/siqm4900'] = () => json({ dataHeader: {}, dataBody: { hngl_is_nm: '가짜전자' } });
+  assert.deepEqual(await syncKb(kbRecord('000011', '  '), kbRecord('000002', '가짜하이')), [['000011', '가짜전자'], ['000002', '가짜하이']]);
 });
 
 test('KB 동기화: 조회로 못 찾으면 저장돼 있던 이름을 남기고, 그것도 없으면 빈 이름', async () => {
-  seed('holdings.json', [{ ...HOLDING, symbol: '000660', name: '이전이름' }, { ...HOLDING, accountId: '555-55-555555', symbol: '035420', name: '다른계좌이름' }]);
-  const rows = await syncKb(kbRecord('000660', ''), kbRecord('035420', ''));
+  seed('holdings.json', [{ ...HOLDING, symbol: '000012', name: '이전이름' }, { ...HOLDING, accountId: '555-55-555555', symbol: '000013', name: '다른계좌이름' }]);
+  const rows = await syncKb(kbRecord('000012', ''), kbRecord('000013', ''));
   // 첫 줄은 건드리지 않은 다른 계좌 행 — 그 계좌의 이름은 가져다 쓰지 않는다
-  assert.deepEqual(rows, [['035420', '다른계좌이름'], ['000660', '이전이름'], ['035420', '']]);
+  assert.deepEqual(rows, [['000013', '다른계좌이름'], ['000012', '이전이름'], ['000013', '']]);
+});
+
+test('KB 동기화: 저장돼 있던 이름은 심볼 대소문자를 가리지 않고 찾는다', async () => {
+  seed('holdings.json', [{ ...HOLDING, symbol: 'fake01', name: '이전이름' }]);
+  assert.deepEqual(await syncKb(kbRecord('FAKE01', '')), [['FAKE01', '이전이름']]);
 });
 
 test('KB 동기화: 종목명 조회가 던져도 동기화는 성공한다', async () => {
-  seed('holdings.json', [{ ...HOLDING, symbol: '000270', name: '이전이름' }]);
+  seed('holdings.json', [{ ...HOLDING, symbol: '000014', name: '이전이름' }]);
   const cache = platform().stockNames;
   const get = cache.get;
   cache.get = () => {
     throw new Error('cache down');
   };
   try {
-    assert.deepEqual(await syncKb(kbRecord('000270', ''), kbRecord('005380', '')), [['000270', '이전이름'], ['005380', '']]);
+    assert.deepEqual(await syncKb(kbRecord('000014', ''), kbRecord('000015', '')), [['000014', '이전이름'], ['000015', '']]);
   } finally {
     cache.get = get;
   }

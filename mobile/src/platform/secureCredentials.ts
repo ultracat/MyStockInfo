@@ -67,6 +67,24 @@ export function secureStorageFromPlugin(plugin: SecureStoragePluginPlugin): Secu
   };
 }
 
+/** iOS 키체인 `errSecInteractionNotAllowed` — 기기가 잠겨 있어 못 읽고 못 쓰는 경우. */
+const KEYCHAIN_LOCKED = '-25308';
+
+/** 키체인 플러그인이 거부에 싣는 OSStatus(숫자 문자열). 그 밖의 오류(Android 플러그인 등)는 null. */
+function keychainStatus(err: unknown): string | null {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^-?\d+$/.test(code) ? code : null;
+}
+
+/** 저장 실패 문구 — 잠금이 원인이 아닌 키체인 오류에는 잠금을 풀라고 하지 않고 상태 코드를 보인다(값은 넣지 않는다). */
+function saveFailureMessage(err: unknown): string {
+  const base = '기기 보안 저장소에 API 키를 저장하지 못했습니다.';
+  const status = keychainStatus(err);
+  return status === null || status === KEYCHAIN_LOCKED
+    ? `${base} 기기 잠금을 푼 상태에서 다시 시도해주세요.`
+    : `${base} 앱을 완전히 닫았다가 다시 열어 시도해주세요. (키체인 오류 ${status})`;
+}
+
 const PREFIX = 'cred:';
 
 /** 오류 종류만 남긴다 — 메시지에 키 값이 섞일 수 있다. */
@@ -138,10 +156,8 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
       try {
         await storage.set(PREFIX + broker, JSON.stringify(fields));
       } catch (err) {
-        console.error('[credentials] 보안 저장소에 쓰지 못했습니다:', errorKind(err));
-        throw new SecureStorageUnavailableError(
-          '기기 보안 저장소에 API 키를 저장하지 못했습니다. 기기 잠금을 푼 상태에서 다시 시도해주세요.',
-        );
+        console.error('[credentials] 보안 저장소에 쓰지 못했습니다:', errorKind(err), keychainStatus(err) ?? '');
+        throw new SecureStorageUnavailableError(saveFailureMessage(err));
       }
       bump(broker);
       brokers.add(broker);

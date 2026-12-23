@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SecureStoragePluginPlugin } from 'capacitor-secure-storage-plugin';
 import { deviceSecureStorage } from '../src/platform/deviceStorage';
+import { createSecureCredentials, type SecureStorage } from '../src/platform/secureCredentials';
 import type { KeychainPlugin } from '../src/platform/iosKeychain';
 
 // 플랫폼별 보안 저장소 선택과 iOS 키체인 어댑터 — 플러그인은 가짜, 값은 가짜.
@@ -61,4 +62,38 @@ test('Android는 기존 보안 저장 플러그인을 쓴다', async () => {
 test('iOS: 쓴 값이 다시 읽히지 않으면 던진다(값은 오류에 없다)', async () => {
   const storage = deviceSecureStorage('ios', fakes({ dropWrites: true }).plugins);
   await assert.rejects(storage.set('cred:kis', 'fake-value'), (err: Error) => !err.message.includes('fake-value'));
+});
+
+test('저장 실패 문구 — 잠금(-25308)일 때만 잠금을 풀라고 하고, 다른 키체인 오류는 상태 코드를 보인다', async () => {
+  async function messageFor(code?: string): Promise<string> {
+    const storage: SecureStorage = {
+      async get() {
+        return null;
+      },
+      async set() {
+        throw Object.assign(new Error('fake-value'), code === undefined ? {} : { code });
+      },
+      async remove() {},
+      async keys() {
+        return [];
+      },
+    };
+    const credentials = await createSecureCredentials(storage);
+    const original = console.error;
+    console.error = () => {};
+    try {
+      await credentials.set('toss', { clientId: 'fake-value' });
+    } catch (err) {
+      return (err as Error).message;
+    } finally {
+      console.error = original;
+    }
+    assert.fail('던지지 않았다');
+  }
+  assert.match(await messageFor('-25308'), /잠금을 푼/);
+  assert.match(await messageFor(), /잠금을 푼/);
+  const other = await messageFor('-34018');
+  assert.doesNotMatch(other, /잠금/);
+  assert.match(other, /키체인 오류 -34018/);
+  assert.doesNotMatch(other, /fake-value/);
 });

@@ -4,7 +4,7 @@ import type { ApplyResult, TabSkip } from './sheetImport';
 import { parseSpreadsheetId, SheetsReadError, type SheetSnapshot } from './sheetsClient';
 
 // 시트 가져오기 상태와 시점 — 앱 시작·재개 때 자동(5분에 한 번까지, 권한 창 없음), 설정의 [지금 가져오기]·[Google 다시 연결]은 사용자가 누를 때(권한 창 가능).
-// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다 — 가져온 데이터는 그대로 둔다.
+// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다(iOS는 키체인의 리프레시 토큰 삭제) — 가져온 데이터는 그대로 둔다.
 // 화면은 React 훅(useSheetsSync.ts)으로 구독한다. 노트: mobile/notes/모바일-골격.md "Sheets 가져오기"
 
 export const SHEETS_STATE_FILE = 'googleSheets.json';
@@ -40,7 +40,8 @@ export interface SheetsSyncDeps {
   read(id: string, opts: { interactive: boolean }): Promise<SheetSnapshot>;
   /** `spreadsheetId` = 지금 연결된 시트(대체 보유 파일에 적어 둔다 — 다른 시트로 바꾸면 화면이 그 PC 행을 쓰지 않게). */
   apply(snap: SheetSnapshot, spreadsheetId: string): ApplyResult;
-  invalidateToken(): Promise<void>;
+  /** 연결 해제 때 — Google 토큰을 버린다(`googleAuth.ts` `disconnectGoogle`). */
+  signOut(): Promise<void>;
   /** 반영한 뒤 — 화면이 다시 읽게(markDataChanged). */
   onApplied(): void;
   now?: () => number;
@@ -55,11 +56,13 @@ export interface SheetsSync {
   syncNow(opts: { interactive: boolean }): Promise<void>;
   /** 주소 또는 ID 저장. 알아볼 수 없으면 오류 문구를 돌려주고 아무것도 안 바꾼다. */
   setSpreadsheet(input: string): { ok: true } | { ok: false; error: string };
-  /** ID를 지우고 토큰을 버린다 — 가져온 데이터는 지우지 않는다. */
+  /** ID를 지우고 토큰을 버린다 — 가져온 데이터는 지우지 않는다. 기기의 Google 권한을 못 지우면 던진다(ID는 이미 지워짐). */
   disconnect(): Promise<void>;
 }
 
-function errorState(err: unknown): { error: string; needsReconnect: boolean } {
+function errorState(err: unknown): { error: string | null; needsReconnect: boolean } {
+  // 요청 도중 연결 해제(iOS `SIGNED_OUT`) — 사용자가 한 일이라 아무것도 알리지 않는다.
+  if (err instanceof GoogleAuthError && err.code === 'SIGNED_OUT') return { error: null, needsReconnect: false };
   if (err instanceof GoogleAuthRequiredError) return { error: REQUIRED_MESSAGE, needsReconnect: true };
   if (err instanceof SheetsReadError && err.kind === 'auth') return { error: err.message, needsReconnect: true };
   if (err instanceof GoogleAuthCanceledError) return { error: CANCELED_MESSAGE, needsReconnect: false };
@@ -165,7 +168,7 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
       file().update((p) => ({ ...EMPTY, ...p, spreadsheetId: null }));
       runtime = { ...runtime, error: null, needsReconnect: false };
       emit();
-      await deps.invalidateToken();
+      await deps.signOut();
     },
   };
 }

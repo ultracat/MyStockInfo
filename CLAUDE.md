@@ -85,7 +85,8 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
 - **For each brokerage API, check the actual official docs/repo and follow them** — don't guess field names·endpoints·error handling
   (Toss: developers.tossinvest.com/docs, KIS: github.com/koreainvestment/open-trading-api).
 - **Never commit API credentials. No secrets go into the build** — external service keys (Google OAuth client, Korea Eximbank exchange rates) are entered by the user
-  in Settings ([Exchange rates](backend/notes/환율.md)·[Google Sheets](backend/notes/Google-Sheets.md)).
+  in Settings. **The single exception is the public iOS OAuth client ID** (`mobile/ios/App/App/GoogleAuthPlugin.swift`; iOS clients have no secret — owner decision
+  2026-12-23). Android needs no ID; desktop stays user-entered ([Exchange rates](backend/notes/환율.md)·[Google Sheets](backend/notes/Google-Sheets.md)).
   The real storage location is Electron userData (`app.getPath('userData')`); `backend/data/` is a fallback for standalone runs outside Electron (dev/tests) — excluded in `.gitignore`.
 - **The commit author is the repo owner alone** (`ultracat <ultracat.lcw@gmail.com>`) — don't add Claude co-author trailers. External changes go
   fork → PR (`.github/CODEOWNERS` assigns reviewers). **The repo is public** (switched 2026-11-09). Settings applied:
@@ -112,7 +113,7 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
 ## Decided against
 
 - **No Samsung Securities·Mirae Asset Securities adapters** — managed via CSV only (final decision).
-- Don't embed developer keys in the build (see "credentials" above). Never edit the `LICENSE` text.
+- Don't embed developer keys in the build (see "credentials" above — the public iOS OAuth client ID is the only exception). Never edit the `LICENSE` text.
 
 ## Next steps (not implemented)
 

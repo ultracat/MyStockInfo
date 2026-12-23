@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
 import { fxFallbackAtOf, loadUsdKrwRates } from '@frontend/fxLoader';
@@ -15,7 +14,6 @@ import { useSheetApplied } from '../useSheetApplied';
 import { dividendsPcFxNote } from '../view/pcBasis';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { emptyReason } from '../view/holdings';
-import { emptyRecordsText } from '../view/platform';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 배당 화면 — 조회 전용. 받은 배당은 로컬 배당 기록(`api.listDividends` — 모바일은 배당 동기화를 하지 않아 Sheets로 PC 기록을 받기 전엔
@@ -151,7 +149,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
       )}
       {reason === 'noHoldings' && (
         <div className="m-card">
-          <p className="m-note text-muted">{emptyRecordsText(Capacitor.getPlatform(), recordsEmptyText)}</p>
+          <p className="m-note text-muted">{recordsEmptyText}</p>
         </div>
       )}
       {reason === null && (

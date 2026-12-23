@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { CapacitorHttp } from '@capacitor/core';
 import { resetAllHoldingsCache } from '@frontend/allHoldings';
 import { markDataChanged } from '@frontend/pageActivity';
-import { getSheetsAccessToken, invalidateSheetsToken } from '../platform/googleAuth';
+import { disconnectGoogle, getSheetsAccessToken, invalidateSheetsToken } from '../platform/googleAuth';
 import { createNativeFetch } from '../platform/nativeFetch';
 import { emitSheetApplied } from './sheetEvents';
 import { applySheetSnapshot } from './sheetImport';
@@ -29,7 +29,7 @@ export function sheetsSync(): SheetsSync {
         ((id, { interactive }) =>
           readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive })),
       apply: applySheetSnapshot,
-      invalidateToken: invalidateSheetsToken,
+      signOut: disconnectGoogle,
       // 숨은 화면은 markDataChanged로 다음에 보일 때, 보이는 화면은 emitSheetApplied로 바로(useSheetApplied.ts). PC 행이 바뀌었으니 보유 캐시도 비운다.
       onApplied: () => {
         resetAllHoldingsCache();

@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryPlatform, setPlatform } from '@mystock/backend/core';
-import { GoogleAuthRequiredError } from '../src/platform/googleAuth';
+import { GoogleAuthError, GoogleAuthRequiredError } from '../src/platform/googleAuth';
 import type { ApplyResult } from '../src/sheets/sheetImport';
 import { SheetsReadError, type SheetSnapshot } from '../src/sheets/sheetsClient';
 import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, STORE_WRITE_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
@@ -15,11 +15,11 @@ const OK: ApplyResult = { ok: true, exportedAt: '2026-12-22T06:00:00.000Z', usdK
 
 function setup(opts: { read?: SheetsSyncDeps['read']; apply?: SheetsSyncDeps['apply'] } = {}) {
   let t = 1_000_000_000_000;
-  const calls = { read: [] as boolean[], applied: 0, invalidated: 0 };
+  const calls = { read: [] as boolean[], applied: 0, signedOut: 0 };
   const sync = createSheetsSync({
     read: opts.read ?? ((_id, o) => (calls.read.push(o.interactive), Promise.resolve<SheetSnapshot>({ tabs: {} }))),
     apply: opts.apply ?? (() => OK),
-    invalidateToken: () => (calls.invalidated++, Promise.resolve()),
+    signOut: () => (calls.signedOut++, Promise.resolve()),
     onApplied: () => calls.applied++,
     now: () => t,
   });
@@ -94,7 +94,7 @@ test('연결 해제: ID를 지우고 토큰을 버린다 — 가져온 결과 �
   await sync.disconnect();
   const s = sync.getState();
   assert.equal(s.spreadsheetId, null);
-  assert.equal(calls.invalidated, 1);
+  assert.equal(calls.signedOut, 1);
   assert.equal(s.exportedAt, OK.exportedAt);
 });
 
@@ -151,4 +151,12 @@ test('반영할 때 지금 연결된 시트 ID를 함께 넘긴다(sheetFallback
   assert.deepEqual(sync.setSpreadsheet('fake-sheet-id-0123456789'), { ok: true });
   await sync.syncNow({ interactive: true });
   assert.deepEqual(ids, ['fake-sheet-id-0123456789']);
+});
+
+test('요청 도중 연결 해제(SIGNED_OUT)는 아무것도 알리지 않는다', async () => {
+  const { sync } = setup({ read: () => Promise.reject(new GoogleAuthError('x', 'SIGNED_OUT')) });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: true });
+  assert.equal(sync.getState().error, null);
+  assert.equal(sync.getState().needsReconnect, false);
 });

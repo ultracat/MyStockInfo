@@ -8,6 +8,18 @@ struct DeviceKeychain {
     static let service = "io.github.ultracat.mystock.keychain"
     /// capacitor-secure-storage-plugin이 iOS에서 쓰는 서비스 — iOS에서는 쓰지 않고, 첫 실행 때 지우기만 한다.
     static let pluginService = "cap_sec"
+    /// Google 리프레시 토큰(GoogleAuthPlugin.swift) — 증권사 키와 서비스를 나눈다: JS가 `MyStockKeychain`의 get·keys로 읽지 못해야 한다.
+    static let googleService = "io.github.ultracat.mystock.google"
+
+    /// 이 인스턴스가 읽고 쓰는 서비스.
+    let name: String
+    /// 첫 호출 전에 비울 서비스(자기 것 포함). 서비스마다 한 인스턴스만 비운다 — 서로 다른 스레드에서 같은 서비스를 건드리지 않게.
+    let staleServices: [String]
+
+    init(name: String = DeviceKeychain.service, staleServices: [String] = [DeviceKeychain.service, DeviceKeychain.pluginService]) {
+        self.name = name
+        self.staleServices = staleServices
+    }
 
     struct Failure: Error {
         let status: OSStatus
@@ -18,7 +30,7 @@ struct DeviceKeychain {
     // 앱을 지워도 키체인 항목은 남는다(UserDefaults는 지워진다). 그래서 서비스마다 "이번 설치에서 정리했음" 표시를 두고,
     // - 첫 플러그인 호출 바로 앞에서(앱이 화면을 띄운 뒤라 기기가 잠겨 있지 않다) 표시 없는 서비스를 비운다.
     // - 지우기에 성공했거나 지울 것이 없으면 그 서비스에만 표시를 남긴다 — 한 서비스가 계속 실패해도 다른 서비스를 다시 지우지 않는다.
-    // - 이번 설치에서 `set`이 한 번이라도 성공하면 우리 서비스에 표시를 남긴다 → 사용자가 넣은 키는 절대 지우지 않는다.
+    // - 이번 설치에서 `set`이 한 번이라도 성공하면 우리 서비스에 표시를 남긴다 → 사용자가 넣은 값은 절대 지우지 않는다.
     // - 우리 서비스에 표시가 없는 동안 읽히는 것은 모두 이전 설치의 것이므로 `get`·`keys`는 없는 것으로 답한다.
 
     private static func wipedFlag(_ service: String) -> String {
@@ -26,13 +38,13 @@ struct DeviceKeychain {
     }
 
     private var ownServiceIsClean: Bool {
-        UserDefaults.standard.bool(forKey: DeviceKeychain.wipedFlag(DeviceKeychain.service))
+        UserDefaults.standard.bool(forKey: DeviceKeychain.wipedFlag(name))
     }
 
-    /// 플러그인 호출마다 앞에서 부른다(Capacitor가 플러그인 호출을 한 줄로 세워 겹치지 않는다). 표시가 다 있으면 아무것도 안 한다.
+    /// 플러그인 호출마다 앞에서 부른다(증권사 키 플러그인은 Capacitor가 호출을 한 줄로 세우고, Google 플러그인은 메인 스레드에서만 부른다). 표시가 다 있으면 아무것도 안 한다.
     func wipeStaleItemsIfNeeded() {
         let defaults = UserDefaults.standard
-        for name in [DeviceKeychain.service, DeviceKeychain.pluginService] where !defaults.bool(forKey: DeviceKeychain.wipedFlag(name)) {
+        for name in staleServices where !defaults.bool(forKey: DeviceKeychain.wipedFlag(name)) {
             // 첫 잠금 해제 전에는 UserDefaults를 못 읽어 표시가 없는 것처럼 보일 수 있다 — 그때는 지우지 않는다.
             guard DeviceKeychain.protectedDataAvailable() else { return }
             let query: [String: Any] = [
@@ -66,7 +78,7 @@ struct DeviceKeychain {
             status = SecItemUpdate(itemQuery(key) as CFDictionary, attributes as CFDictionary)
         }
         guard status == errSecSuccess else { throw Failure(status: status) }
-        UserDefaults.standard.set(true, forKey: DeviceKeychain.wipedFlag(DeviceKeychain.service))
+        UserDefaults.standard.set(true, forKey: DeviceKeychain.wipedFlag(name))
     }
 
     /// 없으면 nil.
@@ -107,7 +119,7 @@ struct DeviceKeychain {
     private func serviceQuery() -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: DeviceKeychain.service,
+            kSecAttrService as String: name,
             kSecAttrSynchronizable as String: false
         ]
     }

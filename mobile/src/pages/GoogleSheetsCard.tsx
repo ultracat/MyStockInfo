@@ -1,25 +1,11 @@
 import { useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { sheetsSync, useSheetsSync } from '../sheets/useSheetsSync';
-import { SHEETS_UNSUPPORTED_TEXT, sheetsSupported } from '../view/platform';
 import { sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../view/sheets';
 
 // 설정의 Google Sheets 카드 — PC가 내보낸 휴대폰용 시트의 ID를 붙여 넣고 읽기만 한다(쓰지 않음). 상태·시점은 sheets/sheetsSync.ts.
 // 연결 해제는 ID를 지우고 토큰을 버린다 — 이미 가져온 데이터는 남긴다(화면에서 그렇게 말한다).
 
 export function GoogleSheetsCard() {
-  if (sheetsSupported(Capacitor.getPlatform())) return <SheetsConnectionCard />;
-  return (
-    <>
-      <h2 className="m-section-title">Google Sheets</h2>
-      <div className="m-card m-sheet">
-        <p className="text-muted m-note">{SHEETS_UNSUPPORTED_TEXT}</p>
-      </div>
-    </>
-  );
-}
-
-function SheetsConnectionCard() {
   const state = useSheetsSync();
   const [input, setInput] = useState('');
   const [note, setNote] = useState<string | null>(null);
@@ -39,7 +25,12 @@ function SheetsConnectionCard() {
 
   async function onDisconnect() {
     setConfirming(false);
-    await sheetsSync().disconnect();
+    try {
+      await sheetsSync().disconnect();
+    } catch {
+      setNote('시트 연결은 해제했지만 이 기기의 Google 권한을 지우지 못했습니다. 다시 연결한 뒤 해제해 보세요.');
+      return;
+    }
     setNote('연결을 해제했습니다. 이미 가져온 데이터는 그대로 남고, 더 이상 시트에서 가져오지 않습니다.');
   }
 

@@ -187,7 +187,10 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
   // ---- 보유 탭의 종목명(배당·매매에서도 쓰므로 먼저 읽는다). 필수 컬럼이 아니다 — 옛 시트에는 없고 그때는 빈칸으로 읽힌다.
   const holdingNames = new Map<string, string>();
   for (const r of cellsToRecords(['symbol', 'name'], snap.tabs.holdings ?? [])) {
-    if (r.name.trim() && r.symbol.trim()) holdingNames.set(r.symbol.trim().toUpperCase(), r.name.trim());
+    const symbol = r.symbol.trim().toUpperCase();
+    const name = r.name.trim();
+    // 코드와 같은 이름은 이름이 아니다(어댑터에 따라 name = symbol) — 매매 행·캐시의 진짜 이름을 가리지 않게 뺀다.
+    if (name && symbol && name.toUpperCase() !== symbol) holdingNames.set(symbol, name);
   }
 
   // ---- 매매(이름 출처로도 쓴다 — API 증권사 행까지)

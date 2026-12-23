@@ -133,6 +133,18 @@ test('휴대폰용 시트의 보유 종목명을 먼저 쓴다 — 매매가 없
   assert.equal(listDividends()[0].name, '가짜화학우');
 });
 
+test('보유 이름이 코드와 같으면(대소문자 무시) 매매 이름을 가리지 않는다', () => {
+  applySheetSnapshot(
+    fullSheet({
+      holdings: tab(PHONE_HOLDINGS_SHEET_HEADER, [holding('kb', '123-45-678901', 'FAKE01', { name: 'fake01' })]),
+      trades: tab(TRADES_SHEET_HEADER, [
+        { broker: 'kb', accountId: '123-45-678901', symbol: 'FAKE01', name: '가짜전자', side: 'BUY', quantity: '2', price: '100', amount: '200', currency: 'KRW', executedAt: '2026-01-02', id: 't1' },
+      ]),
+    }),
+  );
+  assert.equal(listHoldings()[0].name, '가짜전자');
+});
+
 test('name 컬럼이 없는 옛 시트도 그대로 가져온다 — 매매 이름 → 심볼 순', () => {
   const r = applySheetSnapshot(
     fullSheet({ holdings: tab(HOLDINGS_SHEET_HEADER, [holding('kb', '123-45-678901', '000001'), holding('kb', '123-45-678901', '000003')]) }),

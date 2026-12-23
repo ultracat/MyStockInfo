@@ -14,5 +14,38 @@ final class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MyStockKeychainPlugin())
         bridge?.registerPluginInstance(MyStockGoogleAuthPlugin())
+        bridge?.registerPluginInstance(MyStockTextScalePlugin())
+    }
+}
+
+/// iOS 글자 크기(Dynamic Type) 배율을 웹 화면에 알린다 — WKWebView는 Android WebView와 달리 시스템 글자 크기를 따르지 않는다.
+/// 배율은 본문 글꼴(17pt)이 지금 설정에서 몇 배가 되는지. 상·하한과 적용은 JS(src/view/textScale.ts)가 한다.
+final class MyStockTextScalePlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "MyStockTextScalePlugin"
+    let jsName = "MyStockTextScale"
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "getScale", returnType: CAPPluginReturnPromise)]
+
+    override func load() {
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(sizeCategoryChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc func getScale(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(["scale": MyStockTextScalePlugin.currentScale()]) }
+    }
+
+    @objc private func sizeCategoryChanged() {
+        DispatchQueue.main.async { [weak self] in
+            self?.notifyListeners("change", data: ["scale": MyStockTextScalePlugin.currentScale()])
+        }
+    }
+
+    private static func currentScale() -> Double {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIApplication.shared.preferredContentSizeCategory)
+        return Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traits) / 17)
     }
 }

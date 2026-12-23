@@ -43,3 +43,28 @@ export function backAction(tab: MobileTab, settingsFormOpen: boolean): BackActio
 export function keyboardOpen(height: number, baseline: number): boolean {
   return baseline > 0 && height < baseline * 0.75;
 }
+
+/** 눌러도 글자 입력(키보드)이 뜨지 않는 input 종류. `select`는 iOS에서 키보드 대신 메뉴가 뜬다. */
+const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
+
+/**
+ * 글자를 입력 중인 요소인지(iOS). iOS WKWebView는 키보드가 떠도 창 높이를 줄이지 않고, 하드웨어 키보드면 입력 보조 막대만 떠서
+ * 높이 변화로는 알 수 없다 — 그래서 포커스로 판단한다.
+ */
+export function isTextEntry(tagName: string, type = '', blocked = false): boolean {
+  if (blocked) return false;
+  const tag = tagName.toLowerCase();
+  return tag === 'textarea' || (tag === 'input' && !NON_TEXT_INPUTS.has(type.toLowerCase()));
+}
+
+/** 키보드·보조 막대가 화면 아래를 가린 높이(px) — 배치 높이와 보이는 높이(`visualViewport.height`)의 차. */
+export function keyboardInset(layoutHeight: number, visibleHeight: number): number {
+  return Math.max(0, Math.round(layoutHeight - visibleHeight));
+}
+
+type Span = { top: number; bottom: number };
+
+/** 입력칸을 보이는 영역 가운데로 옮기려면 더할 scrollTop. 가운데에 두어야 바로 아래 저장 버튼도 보인다. */
+export function centerScrollDelta(field: Span, visible: Span): number {
+  return Math.round((field.top + field.bottom) / 2 - (visible.top + visible.bottom) / 2);
+}

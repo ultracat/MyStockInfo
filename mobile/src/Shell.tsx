@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { type PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import RevokedBanner from '@frontend/components/RevokedBanner';
 import { reconnectRevoked } from '@frontend/brokerReconnect';
 import { revokedBrokers } from '@frontend/brokerSession';
@@ -10,7 +10,16 @@ import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
 import { sheetsSync } from './sheets/useSheetsSync';
-import { backAction, keyboardOpen, TAB_LABELS, TAB_ORDER, type MobileTab } from './view/shell';
+import {
+  backAction,
+  centerScrollDelta,
+  isTextEntry,
+  keyboardInset,
+  keyboardOpen,
+  TAB_LABELS,
+  TAB_ORDER,
+  type MobileTab,
+} from './view/shell';
 
 // 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개. 라우터 없이 상태로 전환한다.
 // 데스크톱 App.tsx처럼 한 번 연 화면은 지우지 않고 숨겨 두고(PageActivity로 보이는 화면만 활성 — 숨은 화면은 폴링을 멈추고
@@ -113,7 +122,9 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
   // 앱 시작 때 시트 한 번(권한 창 없이) — 재개는 위 resume 리스너.
   useEffect(autoSyncSheets, []);
 
-  const kbOpen = useKeyboardOpen();
+  const resized = useKeyboardOpen();
+  const editing = useIosTextEntry(contentRef);
+  const kbOpen = resized || editing;
 
   return (
     <div className={`m-shell${kbOpen ? ' keyboard-open' : ''}`}>
@@ -174,4 +185,61 @@ function useKeyboardOpen(): boolean {
     return () => window.removeEventListener('resize', onResize);
   }, []);
   return open;
+}
+
+/**
+ * iOS: 글자를 입력하는 동안 참(하단 탭을 숨긴다). WKWebView는 키보드가 떠도 창이 줄지 않으므로(위 훅은 반응하지 않는다)
+ * 가려진 만큼 화면 영역에 아래 여백을 주고 입력칸을 보이는 영역 가운데로 옮긴다. Android에서는 아무것도 하지 않는다.
+ */
+function useIosTextEntry(contentRef: { current: HTMLDivElement | null }): boolean {
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    const content = contentRef.current;
+    const viewport = window.visualViewport;
+    if (Capacitor.getPlatform() !== 'ios' || !content || !viewport) return;
+    let timer: number | undefined;
+    let active = false;
+    const field = (): HTMLElement | null => {
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement) return isTextEntry(el.tagName, el.type, el.disabled || el.readOnly) ? el : null;
+      if (el instanceof HTMLTextAreaElement) return isTextEntry(el.tagName, '', el.disabled || el.readOnly) ? el : null;
+      return null;
+    };
+    const update = () => {
+      const el = field();
+      active = el !== null;
+      setEditing(active);
+      const inset = el ? keyboardInset(document.documentElement.clientHeight, viewport.height) : 0;
+      content.style.paddingBottom = inset > 0 ? `calc(${inset}px + 1.5rem)` : '';
+      if (!el) return;
+      // 탭 숨김이 배치에 반영된 뒤에 옮긴다.
+      requestAnimationFrame(() => {
+        const box = content.getBoundingClientRect();
+        const bottom = Math.min(box.bottom, viewport.offsetTop + viewport.height);
+        content.scrollTop += centerScrollDelta(el.getBoundingClientRect(), { top: box.top, bottom });
+      });
+    };
+    // 칸에서 칸으로 옮길 때 깜박이지 않게, 그리고 버튼을 누르는 중에 배치가 바뀌지 않게 조금 뒤에 본다.
+    const later = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(update, 100);
+    };
+    // WebKit은 포커스된 입력칸이 지워질 때(폼 닫힘) focusout을 보내지 않는다.
+    const observer = new MutationObserver(() => {
+      if (active && !field()) later();
+    });
+    observer.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    document.addEventListener('focusin', later);
+    document.addEventListener('focusout', later);
+    viewport.addEventListener('resize', later);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      document.removeEventListener('focusin', later);
+      document.removeEventListener('focusout', later);
+      viewport.removeEventListener('resize', later);
+      content.style.paddingBottom = '';
+    };
+  }, [contentRef]);
+  return editing;
 }

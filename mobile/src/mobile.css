@@ -1,6 +1,7 @@
 /* 모바일 앱 스타일 — 데스크톱 frontend/src/styles.css를 통째로 가져오지 않고(넓은 화면 배치·사이드바·화면 줌), 색 변수만 이름·값을 그대로 옮겼다.
    데스크톱 색을 바꾸면 여기도 같은 값으로 바꾼다(밝은 모드 :root + 다크 모드 media 블록 둘 다).
-   글자 크기는 rem — OS 글자 크기 설정을 따른다(viewport는 핀치 줌만 막는다, index.html). */
+   글자 크기는 rem. OS 글자 크기 설정은 Android WebView가 스스로 따르고, iOS는 아래 text-size-adjust 규칙이 따른다
+   (viewport는 핀치 줌만 막는다, index.html). */
 
 :root {
   color-scheme: light;
@@ -46,6 +47,20 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* iOS 글자 크기(Dynamic Type) — 글자만 키운다(변수는 platform/iosTextScale.ts). 좁거나 원래 큰 곳은 상한이 낮다. */
+[data-platform='ios'] {
+  -webkit-text-size-adjust: var(--ios-text-size, 100%);
+}
+
+[data-platform='ios'] :is(.m-tabbar, .m-hero-value, .m-mbar-label) {
+  -webkit-text-size-adjust: var(--ios-compact-text-size, 100%);
+}
+
+/* 글자가 커지면 제목 줄의 버튼이 다음 줄로 */
+[data-platform='ios'] .m-page-head {
+  flex-wrap: wrap;
 }
 
 html,

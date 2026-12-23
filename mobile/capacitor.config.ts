@@ -18,6 +18,8 @@ const config: CapacitorConfig = {
   // scrollEnabled는 기본(true) — 문서는 원래 스크롤하지 않고, 끄면 키보드가 열릴 때 입력칸을 보이게 옮기는 동작까지 건드린다.
   ios: {
     contentInset: 'never',
+    // iPad의 기본(데스크톱 모드)에서는 글자 크기 조절(-webkit-text-size-adjust)이 먹지 않는다.
+    preferredContentMode: 'mobile',
   },
   plugins: {
     CapacitorHttp: {

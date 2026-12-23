@@ -8,6 +8,7 @@
  *   build/wordmark.png        1800x600 — README/문서용 워드마크
  *   electron/assets/icon.png  512   — 런타임 아이콘(Linux 창, mac dev Dock)
  *   frontend/public/icon.svg        — 브라우저 탭 파비콘(Vite dev 화면)
+ *   mobile/android · mobile/ios     — 앱 아이콘·시작 화면(scripts/lib/mobileIcons.cjs)
  *
  * 실행:  npm run generate:icons      (= electron scripts/generate-icons.cjs)
  *
@@ -20,6 +21,7 @@ const { app, BrowserWindow, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { generateMobileIcons } = require('./lib/mobileIcons.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
@@ -174,6 +176,9 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(BUILD, 'wordmark.png'), await renderSvg(wordmark, 1800, 600, tmpDir));
       console.log('✓ build/wordmark.png (1800x600)');
     }
+
+    // 8) 모바일(Android·iOS) 아이콘·시작 화면
+    await generateMobileIcons(getRenderWindow());
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
     app.exit(0);

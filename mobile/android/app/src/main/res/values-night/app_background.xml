@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 생성 파일(npm run generate:icons) — 손대지 않는다. 화면의 바탕색(frontend/src/styles.css의 surface-2 값). -->
+<resources>
+    <color name="app_background">#0d0d0d</color>
+</resources>

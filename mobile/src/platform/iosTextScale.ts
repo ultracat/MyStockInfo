@@ -1,5 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { iosTextSizes } from '../view/textScale';
+import { iosTextScales } from '../view/textScale';
 
 // iOS 전용 — 앱 안 플러그인 `MyStockTextScale`(ios/App/App/CapacitorView.swift)의 배율을 <html>의 CSS 변수로 둔다(mobile.css가 읽는다).
 
@@ -9,9 +9,9 @@ interface TextScalePlugin {
 }
 
 function apply({ scale }: { scale: number }): void {
-  const { text, compact } = iosTextSizes(scale);
-  document.documentElement.style.setProperty('--ios-text-size', text);
-  document.documentElement.style.setProperty('--ios-compact-text-size', compact);
+  const { text, compact } = iosTextScales(scale);
+  document.documentElement.style.setProperty('--text-scale', String(text));
+  document.documentElement.style.setProperty('--compact-text-scale', String(compact));
 }
 
 /** 앱이 켜질 때 한 번. 실패하면 기본 크기로 둔다(오류 종류만 로그). */

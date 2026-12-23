@@ -216,7 +216,7 @@ function useIosTextEntry(contentRef: { current: HTMLDivElement | null }): boolea
       requestAnimationFrame(() => {
         const box = content.getBoundingClientRect();
         const bottom = Math.min(box.bottom, viewport.offsetTop + viewport.height);
-        content.scrollTop += centerScrollDelta(el.getBoundingClientRect(), { top: box.top, bottom });
+        content.scrollTop += centerScrollDelta(el.getBoundingClientRect(), { top: Math.max(box.top, viewport.offsetTop), bottom });
       });
     };
     // 칸에서 칸으로 옮길 때 깜박이지 않게, 그리고 버튼을 누르는 중에 배치가 바뀌지 않게 조금 뒤에 본다.

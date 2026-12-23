@@ -1,11 +1,13 @@
 /**
  * build/icon.svg에서 모바일(Capacitor Android·iOS) 아이콘·시작 화면을 만든다 — scripts/generate-icons.cjs가 부른다.
  * 산출물은 커밋하되 손으로 고치지 않는다. 표와 결정 근거: electron/notes/앱-아이콘.md "모바일".
+ *
+ * 데스크톱처럼 화면을 캡처하지 않고 **sRGB 캔버스**에 원하는 픽셀 크기로 바로 그린다 — 캡처는 모니터 색 프로필을 따라가 실행마다·
+ * PC마다 다른 파일이 나온다(force-color-profile 스위치로도 고정되지 않았다).
  */
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { nativeImage } = require('electron');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SVG = path.join(ROOT, 'build', 'icon.svg');
@@ -28,23 +30,50 @@ const IOS_SPLASH_TILE = 330;
 
 const square = (cx, cy, size) => [cx - size / 2, cy - size / 2, size, size];
 
-/** 렌더 전에 화면의 SVG를 고치는 스크립트. box = viewBox. */
-function variantScript(box, { fill = false, drop = null, circle = null } = {}) {
-  return `(() => {
-    const svg = document.querySelector('svg');
-    const [x, y, width, height] = ${JSON.stringify(box)};
-    svg.setAttribute('viewBox', [x, y, width, height].join(' '));
-    const background = [...svg.querySelectorAll('rect[fill="url(#bg)"], rect[fill="url(#sheen)"]')];
-    if (background.length !== 2) throw new Error('icon.svg의 바탕 사각형을 찾지 못했다');
-    if (${fill}) {
-      for (const rect of [...background, svg.querySelector('clipPath rect')]) {
-        for (const [k, v] of Object.entries({ x, y, width, height, rx: 0, ry: 0 })) rect.setAttribute(k, v);
-      }
+/**
+ * 렌더러 안에서 도는 함수(문자열로 넘긴다): SVG를 고쳐 size×size 캔버스에 그린다.
+ * box = viewBox, fill = 바탕이 box를 모서리 없이 채움, drop = 'background' | 'mark', circle = 원(반지름/size)으로 자름.
+ * canvas = 그보다 큰 캔버스의 바탕색 가운데에 얹는다. raw면 PNG 대신 RGBA 바이트(base64).
+ */
+async function drawInPage(source, { box, size, fill, drop, circle, canvas: outer, color, raw }) {
+  const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+  const [x, y, width, height] = box;
+  svg.setAttribute('viewBox', box.join(' '));
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  const background = [...svg.querySelectorAll('rect[fill="url(#bg)"], rect[fill="url(#sheen)"]')];
+  if (background.length !== 2) throw new Error('icon.svg의 바탕 사각형을 찾지 못했다');
+  if (fill) {
+    for (const rect of [...background, svg.querySelector('clipPath rect')]) {
+      for (const [k, v] of Object.entries({ x, y, width, height, rx: 0, ry: 0 })) rect.setAttribute(k, v);
     }
-    if (${JSON.stringify(drop)} === 'background') background.forEach((el) => el.remove());
-    if (${JSON.stringify(drop)} === 'mark') svg.querySelectorAll('line, path, circle').forEach((el) => el.remove());
-    if (${JSON.stringify(circle)}) svg.style.clipPath = ${JSON.stringify(circle)};
-  })()`;
+  }
+  if (drop === 'background') background.forEach((el) => el.remove());
+  if (drop === 'mark') svg.querySelectorAll('line, path, circle').forEach((el) => el.remove());
+
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  await image.decode();
+  const total = outer ?? size;
+  const canvas = document.createElement('canvas');
+  canvas.width = total;
+  canvas.height = total;
+  const ctx = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true });
+  if (color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, total, total);
+  }
+  if (circle) {
+    ctx.arc(total / 2, total / 2, total * circle, 0, Math.PI * 2);
+    ctx.clip();
+  }
+  const offset = Math.floor((total - size) / 2);
+  ctx.drawImage(image, offset, offset, size, size);
+  if (!raw) return canvas.toDataURL('image/png').split(',')[1];
+  const { data } = ctx.getImageData(0, 0, total, total);
+  let binary = '';
+  for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+  return btoa(binary);
 }
 
 function pngChunk(type, data) {
@@ -72,75 +101,56 @@ function encodeRgbPng(width, height, rgb) {
   ]);
 }
 
-/** color 바탕(size×size) 가운데에 png를 얹어 알파 없는 PNG로 만든다. toBitmap은 알파가 곱해진 BGRA다. */
-function flatten(png, size, color) {
-  const image = nativeImage.createFromBuffer(png);
-  const { width, height } = image.getSize();
-  const bgra = image.toBitmap();
-  const bg = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  const rgb = Buffer.alloc(size * size * 3);
-  for (let i = 0; i < rgb.length; i += 3) rgb.set(bg, i);
-  const left = Math.floor((size - width) / 2);
-  const top = Math.floor((size - height) / 2);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const s = (y * width + x) * 4;
-      const d = ((y + top) * size + x + left) * 3;
-      const rest = 1 - bgra[s + 3] / 255;
-      for (let c = 0; c < 3; c += 1) rgb[d + c] = Math.min(255, Math.round(bgra[s + 2 - c] + bg[c] * rest));
-    }
-  }
-  return encodeRgbPng(size, size, rgb);
-}
-
-/** 앱 바탕색 = 화면의 --surface-2(밝음·어두움). 첫 값이 밝은 테마, 둘째가 다크 테마다. */
+/** 앱 바탕색 = 화면의 --surface-2. 밝음은 맨 바깥 `:root`, 어두움은 `prefers-color-scheme: dark` 안의 `:root`에서 읽는다. */
 function appBackgrounds() {
-  const css = fs.readFileSync(path.join(ROOT, 'frontend/src/styles.css'), 'utf8');
-  const [light, dark] = [...css.matchAll(/--surface-2:\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => m[1]);
-  if (!light || !dark) throw new Error('styles.css에서 --surface-2 두 값을 찾지 못했다');
-  return { light, dark };
+  const css = fs.readFileSync(path.join(ROOT, 'frontend/src/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const read = (name, block) => {
+    const color = block.exec(css)?.[1].match(/--surface-2:\s*(#[0-9a-fA-F]{6})\s*;/)?.[1];
+    if (!color) throw new Error(`styles.css에서 ${name} 테마의 --surface-2를 찾지 못했다`);
+    return color;
+  };
+  return {
+    light: read('밝은', /^:root\s*\{([^}]*)\}/m),
+    dark: read('어두운', /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}/),
+  };
 }
 
-/**
- * @param {object} tools generate-icons.cjs의 렌더·리샘플 도구
- * @param {(svg: string, w: number, h: number, tmpDir: string, script?: string) => Promise<Buffer>} tools.renderSvg
- * @param {(src: string, size: number, tmpDir: string) => Buffer} tools.resizePng
- * @param {string} tools.masterPath build/icon.png
- * @param {string} tools.tmpDir
- */
-async function generateMobileIcons({ renderSvg, resizePng, masterPath, tmpDir }) {
-  const render = async (name, script) => {
-    const file = path.join(tmpDir, `${name}.png`);
-    fs.writeFileSync(file, await renderSvg(SVG, 1024, 1024, tmpDir, script));
-    return file;
+/** @param {import('electron').BrowserWindow} win 그리기에 쓰는 창(generate-icons.cjs의 렌더 창) */
+async function generateMobileIcons(win) {
+  await win.loadURL('about:blank');
+  // icon.svg 주석의 `--`는 XML 규칙에 어긋나(HTML에 인라인할 땐 괜찮다) DOMParser가 실패하므로 주석을 뺀다.
+  const source = fs.readFileSync(SVG, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const draw = async (options) => {
+    const call = `(${drawInPage})(${JSON.stringify(source)}, ${JSON.stringify(options)})`;
+    return Buffer.from(await win.webContents.executeJavaScript(call), 'base64');
+  };
+  /** 알파 채널이 없는 PNG. color 바탕 위에 그려 불투명하다. */
+  const drawOpaque = async (options) => {
+    const rgba = await draw({ ...options, raw: true });
+    const total = options.canvas ?? options.size;
+    const rgb = Buffer.alloc(total * total * 3);
+    for (let i = 0; i < total * total; i += 1) rgba.copy(rgb, i * 3, i * 4, i * 4 + 3);
+    return encodeRgbPng(total, total, rgb);
   };
   const write = (file, data) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, data);
   };
 
-  const foreground = await render(
-    'foreground',
-    variantScript(square(CENTER.x, CENTER.y, ADAPTIVE_UNITS), { drop: 'background' }),
-  );
-  const background = await render(
-    'background',
-    variantScript(square(CENTER.x, CENTER.y, ADAPTIVE_UNITS), { fill: true, drop: 'mark' }),
-  );
-  // 예전(API 25 이하)용 둥근 아이콘 — adaptive의 보이는 영역을 원(48dp 중 44dp)으로 자른 모양.
-  const round = await render(
-    'round',
-    variantScript(square(CENTER.x, CENTER.y, VISIBLE_UNITS), { fill: true, circle: 'circle(45.83%)' }),
-  );
+  const tile = { box: [0, 0, 1024, 1024] }; // 데스크톱과 같은 타일(여백·둥근 모서리)
+  const adaptive = square(CENTER.x, CENTER.y, ADAPTIVE_UNITS);
   for (const [density, scale] of Object.entries(DENSITIES)) {
     const dir = path.join(ANDROID_RES, `mipmap-${density}`);
-    write(path.join(dir, 'ic_launcher.png'), resizePng(masterPath, 48 * scale, tmpDir));
-    write(path.join(dir, 'ic_launcher_round.png'), resizePng(round, 48 * scale, tmpDir));
-    write(path.join(dir, 'ic_launcher_foreground.png'), resizePng(foreground, 108 * scale, tmpDir));
-    write(path.join(dir, 'ic_launcher_background.png'), resizePng(background, 108 * scale, tmpDir));
+    write(path.join(dir, 'ic_launcher.png'), await draw({ ...tile, size: 48 * scale }));
+    // 예전(API 25 이하)용 둥근 아이콘 — adaptive의 보이는 영역을 원(48dp 중 44dp)으로 자른 모양.
+    write(
+      path.join(dir, 'ic_launcher_round.png'),
+      await draw({ box: square(CENTER.x, CENTER.y, VISIBLE_UNITS), size: 48 * scale, fill: true, circle: 22 / 48 }),
+    );
+    write(path.join(dir, 'ic_launcher_foreground.png'), await draw({ box: adaptive, size: 108 * scale, drop: 'background' }));
+    write(path.join(dir, 'ic_launcher_background.png'), await draw({ box: adaptive, size: 108 * scale, fill: true, drop: 'mark' }));
   }
-  const splashIcon = await render('splash-icon', variantScript(square(512, 512, SPLASH_UNITS)));
-  write(path.join(ANDROID_RES, 'drawable-xxhdpi/splash_icon.png'), resizePng(splashIcon, 288 * 3, tmpDir));
+  write(path.join(ANDROID_RES, 'drawable-xxhdpi/splash_icon.png'), await draw({ box: square(512, 512, SPLASH_UNITS), size: 288 * 3 }));
 
   const colors = appBackgrounds();
   for (const [dir, color] of [['values', colors.light], ['values-night', colors.dark]]) {
@@ -157,15 +167,34 @@ async function generateMobileIcons({ renderSvg, resizePng, masterPath, tmpDir })
   console.log('✓ mobile/android res (mipmap, splash_icon, app_background)');
 
   // iOS는 마스크를 시스템이 씌운다 — 여백·둥근 모서리 없이 타일이 캔버스를 채운다.
-  const ios = await render('ios', variantScript([100, 100, 824, 824], { fill: true }));
   write(
     path.join(IOS_ASSETS, 'AppIcon.appiconset/AppIcon-512@2x.png'),
-    flatten(fs.readFileSync(ios), 1024, '#2470cf'),
+    await drawOpaque({ box: [100, 100, 824, 824], size: 1024, fill: true, color: '#2470cf' }),
   );
-  const tile = resizePng(masterPath, Math.round((IOS_SPLASH_TILE * 1024) / 824), tmpDir);
-  write(path.join(IOS_ASSETS, 'Splash.imageset/splash.png'), flatten(tile, IOS_SPLASH, colors.light));
-  write(path.join(IOS_ASSETS, 'Splash.imageset/splash-dark.png'), flatten(tile, IOS_SPLASH, colors.dark));
-  console.log('✓ mobile/ios Assets.xcassets (AppIcon, Splash)');
+  const splashTile = Math.round((IOS_SPLASH_TILE * 1024) / 824);
+  for (const [name, color] of [['splash.png', colors.light], ['splash-dark.png', colors.dark]]) {
+    write(path.join(IOS_ASSETS, 'Splash.imageset', name), await drawOpaque({ ...tile, size: splashTile, canvas: IOS_SPLASH, color }));
+  }
+  // 시작 화면 뒤 WebView의 바탕(CapacitorView.swift·App.swift) — 밝음·어두움을 시스템이 고른다.
+  const entry = (hex, appearance) => ({
+    idiom: 'universal',
+    ...(appearance && { appearances: [{ appearance: 'luminosity', value: appearance }] }),
+    color: {
+      'color-space': 'srgb',
+      components: {
+        red: `0x${hex.slice(1, 3)}`,
+        green: `0x${hex.slice(3, 5)}`,
+        blue: `0x${hex.slice(5, 7)}`,
+        alpha: '1.000',
+      },
+    },
+  });
+  write(
+    path.join(IOS_ASSETS, 'AppBackground.colorset/Contents.json'),
+    `${JSON.stringify({ colors: [entry(colors.light), entry(colors.dark, 'dark')], info: { author: 'xcode', version: 1 } }, null, 2)}
+`,
+  );
+  console.log('✓ mobile/ios Assets.xcassets (AppIcon, Splash, AppBackground)');
 }
 
 module.exports = { generateMobileIcons };

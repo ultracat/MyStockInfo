@@ -84,7 +84,7 @@ pitfalls that span tasks; write new details and measurements in the note.
   Android `set` swallows errors — so `secureStorageFromPlugin.set` reads the value back and throws on mismatch. Don't remove that check.
 - **No Node built-ins in the bundle** — `vite.config.ts` fails the build if the core graph pulls one in. Fix the leak in the core, don't polyfill.
 - **The CSP goes into `dist/index.html` only at build time** (dev uses inline React Refresh). Changing it: update the note and check on a device.
-- **App icons and splash screens are generated** from `build/icon.svg` (root `npm run generate:icons`) — never edit the PNGs or `app_background.xml`
+- **App icons and splash screens are generated** from `build/icon.svg` (root `npm run generate:icons`) — never edit the PNGs, `app_background.xml` or `AppBackground.colorset`
   ([App icon note](../electron/notes/앱-아이콘.md), mobile section).
 - **`npx cap sync` regenerates** `capacitor.settings.gradle`, `app/capacitor.build.gradle`, iOS `CapApp-SPM/Package.swift`, and the ignored assets/config JSON — don't hand-edit those.
   Adding a Capacitor plugin = `npm install` in this workspace + `npx cap sync android` and `ios` + commit the regenerated Gradle/SPM files.

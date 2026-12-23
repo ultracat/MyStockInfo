@@ -52,7 +52,7 @@ function getRenderWindow() {
  * SVG 마크업을 HTML에 **인라인**한다 — `<img src="...svg">`로 참조하면 Chromium이
  * file:// 페이지의 file:// 하위 리소스를 막아서 깨진 이미지가 캡처됐다.
  */
-async function renderSvg(svgPath, width, height, tmpDir, script) {
+async function renderSvg(svgPath, width, height, tmpDir) {
   const stem = `${path.basename(svgPath, '.svg')}-${width}x${height}`;
   const htmlPath = path.join(tmpDir, `${stem}.html`);
   fs.writeFileSync(
@@ -66,7 +66,6 @@ async function renderSvg(svgPath, width, height, tmpDir, script) {
   const win = getRenderWindow();
   win.setContentSize(width, height);
   await win.loadFile(htmlPath);
-  if (script) await win.webContents.executeJavaScript(script);
   // 첫 페인트가 끝나기 전에 캡처하면 투명한 빈 이미지가 나온다.
   await new Promise((resolve) => setTimeout(resolve, 500));
   let image = await win.webContents.capturePage();
@@ -113,10 +112,6 @@ function resizePng(srcPath, size, tmpDir) {
   });
   return fs.readFileSync(out);
 }
-
-// 화면(모니터) 색 프로필로 렌더하면 픽셀 값이 PC마다 달라진다 — sRGB로 고정한다. 알파 없이 다시 쓰는 PNG(mobileIcons.cjs)는
-// 프로필을 싣지 않아서, 고정하지 않으면 색이 틀어진다.
-app.commandLine.appendSwitch('force-color-profile', 'srgb');
 
 app.whenReady().then(async () => {
   try {
@@ -183,7 +178,7 @@ app.whenReady().then(async () => {
     }
 
     // 8) 모바일(Android·iOS) 아이콘·시작 화면
-    await generateMobileIcons({ renderSvg, resizePng, masterPath, tmpDir });
+    await generateMobileIcons(getRenderWindow());
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
     app.exit(0);

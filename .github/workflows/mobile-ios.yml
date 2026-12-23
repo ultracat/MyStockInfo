@@ -1,0 +1,104 @@
+# 모바일 앱(mobile/) iOS 시뮬레이터용 디버그 빌드 — 빌드의 기준은 CI다(2026-12-23). 개발자 PC의 Xcode·시뮬레이터 런타임은 이 결과물을 설치해
+# 확인하는 용도이고, 로컬에서 빌드하지 않는다.
+# - 웹 번들(mobile/dist) → `npx cap sync ios`(웹 파일·플러그인 목록을 ios/로 복사) → xcodebuild(Swift Package Manager, CocoaPods 없음).
+# - ad-hoc 서명(`CODE_SIGN_IDENTITY=-`, 팀·인증서·비밀 값 없음) — 서명을 아예 끄면 entitlements가 빠져 시뮬레이터 키체인이 -34018로 실패한다.
+#   결과물은 시뮬레이터 전용이라 실기기에는 설치할 수 없다. 배포(TestFlight·App Store)는 아직 없다.
+# - 웹 쪽 빌드·테스트는 ci.yml이 이미 돈다 — 여기는 네이티브 빌드가 깨지지 않는지만 본다.
+# - 트리거·경로 필터·액션 해시 고정은 mobile-android.yml과 같게 — 고치면 두 곳을 같이 본다. 노트: mobile/notes/모바일-골격.md "iOS"
+name: Mobile iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'frontend/src/**'
+      - 'backend/src/**'
+      - 'backend/brokers/src/**'
+      - 'package.json'
+      - 'backend/package.json'
+      - 'backend/brokers/package.json'
+      - 'frontend/package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/mobile-ios.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'frontend/src/**'
+      - 'backend/src/**'
+      - 'backend/brokers/src/**'
+      - 'package.json'
+      - 'backend/package.json'
+      - 'backend/brokers/package.json'
+      - 'frontend/package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/mobile-ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-simulator:
+    # macos-15(arm64) + 그 이미지에 있는 최신 Xcode 26. macos-26은 러너를 못 받아 15분 뒤 실패("job was not acquired")하는 일이 이어졌고,
+    # macos-26-intel은 xcodebuild가 30분 제한을 넘겼다(2026-12-23).
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: 모바일 웹 번들
+        run: npm run build:mobile
+
+      - name: Capacitor sync(웹 파일·플러그인 → ios/)
+        working-directory: mobile
+        run: npx cap sync ios
+
+      # 커밋된 ios/ 가 sync 결과와 같은지(생성 파일은 ios/.gitignore가 빼므로 여기 안 잡힌다).
+      - name: ios/ 프로젝트가 커밋과 같은지
+        run: |
+          git diff --exit-code -- mobile/ios
+          test -z "$(git status --porcelain -- mobile/ios)"
+
+      - name: iOS 시뮬레이터 디버그 빌드
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+
+      # ad-hoc 시뮬레이터 빌드의 entitlements는 서명이 아니라 실행 파일의 __TEXT,__entitlements 섹션에 들어간다(`codesign -d --entitlements`는
+      # 빈 출력이 정상). 섹션에 application-identifier가 없으면(서명을 끈 빌드) 시뮬레이터 키체인이 -34018로 실패하므로 여기서 막는다.
+      - name: entitlements 확인
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          codesign --verify --verbose "$app"
+          lipo -thin arm64 "$app/App" -output "$RUNNER_TEMP/App-arm64"
+          segedit "$RUNNER_TEMP/App-arm64" -extract __TEXT __entitlements "$RUNNER_TEMP/sim.xcent"
+          cat "$RUNNER_TEMP/sim.xcent"
+          grep -q '<key>application-identifier</key>' "$RUNNER_TEMP/sim.xcent"
+
+      - name: App.app 압축
+        run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app mystock-ios-simulator-app.zip
+
+      - name: 시뮬레이터 앱 올리기
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mystock-ios-simulator-app
+          path: mystock-ios-simulator-app.zip
+          if-no-files-found: error
+          retention-days: 7

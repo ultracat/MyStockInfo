@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
 import { useOverviewData } from '@frontend/pages/overview/useOverviewData';
 import { reloadOverview } from '@frontend/pages/overview/overviewStore';
@@ -7,6 +8,7 @@ import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
+import { emptyRecordsText } from '../view/platform';
 import { MonthBarsChart, NetWorthLineChart, StackedShareBar, TopHoldingsList } from '../components/DashboardCharts';
 import { usePullToRefresh } from '../usePullToRefresh';
 import { monthlyDividendBars, stackedShares, topHoldings } from '../view/dashboard';
@@ -134,7 +136,7 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
             </dl>
             {hero.yearDividend.notes.map((n) => (
               <p key={n} className="m-note text-muted">
-                {n}
+                {emptyRecordsText(Capacitor.getPlatform(), n)}
               </p>
             ))}
             <div className="m-hero-foot">
@@ -188,7 +190,7 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
           <h2 className="m-section-title">순자산 흐름</h2>
           <div className="m-card">
             {data.netWorthSnapshots.length === 0 ? (
-              <p className="m-note text-muted">{NET_WORTH_EMPTY_TEXT}</p>
+              <p className="m-note text-muted">{emptyRecordsText(Capacitor.getPlatform(), NET_WORTH_EMPTY_TEXT)}</p>
             ) : (
               <NetWorthLineChart rows={data.netWorthSnapshots} today={today} />
             )}

@@ -127,6 +127,24 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
     if (m && !present.has(m[1])) blocked.set(m[1], name); // 정렬 순서라 마지막(가장 최근) 것이 남는다
   }
 
+  // 이름 바꾸기가 원자적이지 않은 플랫폼(iOS — 플러그인이 대상을 먼저 지우고 옮긴다)에서 그 사이 앱이 죽으면 `.tmp`만 남는다.
+  // 원래 파일이 없고 `.tmp`가 온전한 JSON이면 그 값을 되살린다(반쯤 쓴 것은 파싱에 실패하므로 버려 둔다).
+  for (const name of names) {
+    if (!name.endsWith('.json.tmp')) continue;
+    const base = name.slice(0, -'.tmp'.length);
+    // 'block' 격리본이 있는 저장소는 막힌 채 둔다. 'reset' 캐시의 남은 격리본(`.cache-corrupt-`)은 되살리기를 막지 않는다.
+    if (present.has(base) || blocked.has(base)) continue;
+    const raw = await backend.read(name);
+    if (raw === null) continue;
+    try {
+      values.set(base, JSON.parse(raw));
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+      continue;
+    }
+    queue(base).enqueue('복구', () => backend.rename(name, base));
+  }
+
   function queue(name: string): FileQueue {
     let q = queues.get(name);
     if (!q) {

@@ -23,6 +23,17 @@ export interface SecureStorage {
   keys(): Promise<string[]>;
 }
 
+/** 쓴 뒤 다시 읽어 같은지 확인한다 — 다르거나 못 읽으면 던진다(값은 오류에 넣지 않는다). */
+export async function assertStored(get: (key: string) => Promise<string | null>, key: string, value: string): Promise<void> {
+  let stored: string | null;
+  try {
+    stored = await get(key);
+  } catch {
+    stored = null;
+  }
+  if (stored !== value) throw new Error('보안 저장소에 쓴 값을 다시 읽지 못했습니다.');
+}
+
 /**
  * 플러그인을 SecureStorage 모양으로. ⚠ Android 플러그인의 set은 암호화·저장 오류를 삼키고 성공으로 답한다(PasswordStorageHelper_SDK18.setData)
  * → 쓴 뒤 다시 읽어 같은지 확인하고, 다르면 던진다(값은 오류에 넣지 않는다). 플러그인의 get·remove는 없는 키를 "Item with given key does not exist"로 **거부**한다 —
@@ -41,13 +52,7 @@ export function secureStorageFromPlugin(plugin: SecureStoragePluginPlugin): Secu
     },
     async set(key, value) {
       await plugin.set({ key, value });
-      let stored: string | null;
-      try {
-        stored = (await plugin.get({ key })).value;
-      } catch {
-        stored = null;
-      }
-      if (stored !== value) throw new Error('보안 저장소에 쓴 값을 다시 읽지 못했습니다.');
+      await assertStored(async () => (await plugin.get({ key })).value, key, value);
     },
     async remove(key) {
       try {
@@ -60,6 +65,24 @@ export function secureStorageFromPlugin(plugin: SecureStoragePluginPlugin): Secu
       return (await plugin.keys()).value;
     },
   };
+}
+
+/** iOS 키체인 `errSecInteractionNotAllowed` — 기기가 잠겨 있어 못 읽고 못 쓰는 경우. */
+const KEYCHAIN_LOCKED = '-25308';
+
+/** 키체인 플러그인이 거부에 싣는 OSStatus(숫자 문자열). 그 밖의 오류(Android 플러그인 등)는 null. */
+function keychainStatus(err: unknown): string | null {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^-?\d+$/.test(code) ? code : null;
+}
+
+/** 저장 실패 문구 — 잠금이 원인이 아닌 키체인 오류에는 잠금을 풀라고 하지 않고 상태 코드를 보인다(값은 넣지 않는다). */
+function saveFailureMessage(err: unknown): string {
+  const base = '기기 보안 저장소에 API 키를 저장하지 못했습니다.';
+  const status = keychainStatus(err);
+  return status === null || status === KEYCHAIN_LOCKED
+    ? `${base} 기기 잠금을 푼 상태에서 다시 시도해주세요.`
+    : `${base} 앱을 완전히 닫았다가 다시 열어 시도해주세요. (키체인 오류 ${status})`;
 }
 
 const PREFIX = 'cred:';
@@ -133,10 +156,8 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
       try {
         await storage.set(PREFIX + broker, JSON.stringify(fields));
       } catch (err) {
-        console.error('[credentials] 보안 저장소에 쓰지 못했습니다:', errorKind(err));
-        throw new SecureStorageUnavailableError(
-          '기기 보안 저장소에 API 키를 저장하지 못했습니다. 기기 잠금을 푼 상태에서 다시 시도해주세요.',
-        );
+        console.error('[credentials] 보안 저장소에 쓰지 못했습니다:', errorKind(err), keychainStatus(err) ?? '');
+        throw new SecureStorageUnavailableError(saveFailureMessage(err));
       }
       bump(broker);
       brokers.add(broker);

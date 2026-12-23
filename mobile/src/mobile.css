@@ -104,6 +104,12 @@ select {
   overscroll-behavior-y: contain;
 }
 
+/* iOS는 안쪽 스크롤 영역도 끝에서 고무줄처럼 튕긴다 — 끌어서 새로고침 표시기와 겹치고 머리 줄이 딸려 내려가므로 끈다.
+   (바깥 WKWebView의 튕김은 Capacitor가 이미 끈다.) Android의 끝 늘어남 효과는 `contain` 그대로. */
+[data-platform='ios'] .m-content {
+  overscroll-behavior-y: none;
+}
+
 .m-loading {
   padding: calc(env(safe-area-inset-top) + 1rem) 1rem;
 }

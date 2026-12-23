@@ -28,3 +28,4 @@ The first preview version (Android 8.0 or later). It only views data.
 - **Security** — keys are in secure storage encrypted with the Android Keystore and records only in the app's folder; both are excluded from device backup and transfer, plain HTTP
   is blocked, and there are no analytics, ad or crash-reporting tools. The Google access token is kept only in memory. The only permission is Internet.
 - **License** — an AGPL-3.0 section 7 [additional permission](../LICENSE-EXCEPTION.en.md) covers the Google Play services library used for the Google consent screen.
+- **iOS (in development, not released)** — added an iOS project with the same screens. It cannot be downloaded yet and does not support connecting Google Sheets. Data is excluded from iCloud and computer backups, broker keys stay in a this-device-only keychain (not moved by backup or device transfer), and keys left over after deleting the app are erased on reinstall.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import type { PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import RevokedBanner from '@frontend/components/RevokedBanner';
 import { reconnectRevoked } from '@frontend/brokerReconnect';
 import { revokedBrokers } from '@frontend/brokerSession';
@@ -10,6 +10,7 @@ import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
 import { sheetsSync } from './sheets/useSheetsSync';
+import { sheetsSupported } from './view/platform';
 import { backAction, keyboardOpen, TAB_LABELS, TAB_ORDER, type MobileTab } from './view/shell';
 
 // 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개. 라우터 없이 상태로 전환한다.
@@ -19,6 +20,11 @@ import { backAction, keyboardOpen, TAB_LABELS, TAB_ORDER, type MobileTab } from 
 // 앱이 다시 앞으로 오면(Capacitor `resume`) 데스크톱 창 focus와 같은 일을 한다: 밀려난 증권사가 있으면 reconnectRevoked() —
 // 성공하면 brokerSession의 reconnected 신호로 보이는 화면이 다시 받고, 숨은 화면은 markDataChanged로 다음에 보일 때 받는다.
 // 보이는 화면의 간격 갱신은 WebView의 visibilitychange → PageActivity → useResumeRefresh가 따로 한다(여기서 할 일 없음).
+
+/** 시작·재개 자동 읽기 — iOS는 Google 권한 플러그인이 없어 부르지 않는다(view/platform.ts). */
+function autoSyncSheets(): void {
+  if (sheetsSupported(Capacitor.getPlatform())) void sheetsSync().syncAuto(); // 시트 ID가 있고 5분이 지났을 때만, 권한 창 없이(sheets/sheetsSync.ts)
+}
 
 /** Capacitor 리스너 등록 — 등록은 비동기라 정리는 등록이 끝난 뒤 지운다. 실패하면 오류 종류만 남긴다(boot.ts와 같은 규칙). */
 function useCapacitorListener(register: () => Promise<PluginListenerHandle>, name: string): void {
@@ -100,15 +106,13 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
     () =>
       CapacitorApp.addListener('resume', () => {
         if (revokedBrokers().length > 0) void reconnectRevoked();
-        void sheetsSync().syncAuto(); // 시트 ID가 있고 5분이 지났을 때만, 권한 창 없이(sheets/sheetsSync.ts)
+        autoSyncSheets();
       }),
     'resume',
   );
 
   // 앱 시작 때 시트 한 번(권한 창 없이) — 재개는 위 resume 리스너.
-  useEffect(() => {
-    void sheetsSync().syncAuto();
-  }, []);
+  useEffect(autoSyncSheets, []);
 
   const kbOpen = useKeyboardOpen();
 

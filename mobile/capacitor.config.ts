@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// Capacitor 설정 — `npx cap sync android`가 읽어 mobile/android/app/src/main/assets/capacitor.config.json으로 복사한다.
+// Capacitor 설정 — `npx cap sync android|ios`가 읽어 각 네이티브 프로젝트의 capacitor.config.json(생성 파일)으로 복사한다.
 // - 앱 id·이름은 바꾸지 않는다(설치된 앱의 데이터·보안 저장소가 id에 묶인다). 데스크톱 appId(com.ultracat.mystock)와는 별개.
 // - CapacitorHttp 전역 패치는 끈다: 패치된 fetch는 POST에서 signal·timeout을 무시한다 — 증권사 요청은 라이브러리에 주입한
 //   네이티브 fetch(src/platform/nativeFetch.ts)로만 보낸다. 노트: mobile/notes/모바일-골격.md
@@ -13,6 +13,11 @@ const config: CapacitorConfig = {
   loggingBehavior: 'none',
   android: {
     allowMixedContent: false,
+  },
+  // iOS: 안전 영역은 mobile.css의 env(safe-area-inset-*)가 띄우므로 WKWebView가 따로 여백을 넣지 않는다(이중 여백 방지).
+  // scrollEnabled는 기본(true) — 문서는 원래 스크롤하지 않고, 끄면 키보드가 열릴 때 입력칸을 보이게 옮기는 동작까지 건드린다.
+  ios: {
+    contentInset: 'never',
   },
   plugins: {
     CapacitorHttp: {

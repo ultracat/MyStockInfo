@@ -21,6 +21,10 @@ export const HOLDINGS_SHEET_HEADER = [
   'memo',
 ];
 
+/** 휴대폰용 시트의 Holdings 탭만 — 맨 뒤에 종목명을 더한다. 폰이 종목명을 매매 행에서만 얻으면 매매가 없는 보유는 코드만 보인다.
+ *  PC의 "MyStock" 시트·CSV는 `HOLDINGS_SHEET_HEADER` 그대로다. 컬럼은 헤더 이름으로 찾으므로 예전 폰·예전 시트도 그대로 읽힌다(schemaVersion 1). */
+export const PHONE_HOLDINGS_SHEET_HEADER = [...HOLDINGS_SHEET_HEADER, 'name'];
+
 export const TRADES_SHEET_HEADER = [
   'broker',
   'accountId',

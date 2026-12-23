@@ -152,6 +152,7 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
 accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움. **별칭이 없는 토스 계좌도 label 빈칸으로 한 줄씩** — 폰이 데이터 탭의 표시 번호를
 accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `FxMonthly`(month·usdKrwRate — 아래),
 `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 이 순서로 쓴다(Meta는 맨 끝).
+휴대폰용 시트의 `Holdings` 탭만 맨 뒤에 `name` 컬럼이 있다(`PHONE_HOLDINGS_SHEET_HEADER`, 2026-12-23) — 매매 행이 없는 보유가 폰에서 코드만 보였다. 기본 시트·CSV 헤더는 그대로이고, 컬럼을 이름으로 찾으므로 `schemaVersion`은 1 그대로다.
 Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마지막**에 시각을 채워 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.

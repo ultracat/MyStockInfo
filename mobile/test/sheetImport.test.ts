@@ -5,6 +5,7 @@ import {
   DIVIDENDS_SHEET_HEADER,
   FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
+  PHONE_HOLDINGS_SHEET_HEADER,
   SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
   createMemoryPlatform,
@@ -115,6 +116,41 @@ test('API 증권사 보유 행은 (키 유무와 상관없이) 대체 저장소�
   assert.equal(fb.exportedAt, EXPORTED_AT);
   assert.equal(fb.usdKrwRate, 1400.5);
   assert.deepEqual(fb.holdings.map((h) => `${h.broker}:${h.accountId}:${h.symbol}`), ['toss:111-22-333333:000002']);
+});
+
+test('휴대폰용 시트의 보유 종목명을 먼저 쓴다 — 매매가 없는 보유도 코드만 보이지 않고, 이름 칸이 빈 행은 다음 출처로', () => {
+  applySheetSnapshot(
+    fullSheet({
+      holdings: tab(PHONE_HOLDINGS_SHEET_HEADER, [
+        holding('kb', '123-45-678901', '000001', { name: '' }),
+        holding('kb', '123-45-678901', '000003', { name: '가짜중공업' }),
+        holding('toss', '111-22-333333', '000002', { name: '가짜화학우' }),
+      ]),
+    }),
+  );
+  assert.deepEqual(listHoldings().map((h) => `${h.symbol}:${h.name}`).sort(), ['000001:가짜전자', '000003:가짜중공업']);
+  assert.equal(readSheetFallback()?.holdings[0].name, '가짜화학우', '시트 Trades의 이름보다 보유 이름이 먼저');
+  assert.equal(listDividends()[0].name, '가짜화학우');
+});
+
+test('보유 이름이 코드와 같으면(대소문자 무시) 매매 이름을 가리지 않는다', () => {
+  applySheetSnapshot(
+    fullSheet({
+      holdings: tab(PHONE_HOLDINGS_SHEET_HEADER, [holding('kb', '123-45-678901', 'FAKE01', { name: 'fake01' })]),
+      trades: tab(TRADES_SHEET_HEADER, [
+        { broker: 'kb', accountId: '123-45-678901', symbol: 'FAKE01', name: '가짜전자', side: 'BUY', quantity: '2', price: '100', amount: '200', currency: 'KRW', executedAt: '2026-01-02', id: 't1' },
+      ]),
+    }),
+  );
+  assert.equal(listHoldings()[0].name, '가짜전자');
+});
+
+test('name 컬럼이 없는 옛 시트도 그대로 가져온다 — 매매 이름 → 심볼 순', () => {
+  const r = applySheetSnapshot(
+    fullSheet({ holdings: tab(HOLDINGS_SHEET_HEADER, [holding('kb', '123-45-678901', '000001'), holding('kb', '123-45-678901', '000003')]) }),
+  );
+  assert.deepEqual(r.ok && r.skipped, []);
+  assert.deepEqual(listHoldings().map((h) => `${h.symbol}:${h.name}`).sort(), ['000001:가짜전자', '000003:000003']);
 });
 
 test('헤더 순서가 달라도 이름으로 읽는다', () => {

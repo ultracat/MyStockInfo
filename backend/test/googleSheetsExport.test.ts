@@ -1,4 +1,5 @@
 import { resetDataDir } from './setup';
+import { HOLDINGS_SHEET_HEADER } from '../src/google/sheetSchemas';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getAdapter } from '@ultracat/korea-broker-api';
@@ -267,4 +268,13 @@ test('휴대폰용 시트로 저장된 ID나 이름으로 찾은 시트가 기�
   assert.deepEqual(created, [{ title: MOBILE_SPREADSHEET_TITLE, tabs: TABS }]);
   assert.ok(writes.every((w) => w.sheet !== SHEET_ID));
   assert.deepEqual(addedTabs, []);
+});
+
+test('휴대폰용 시트의 Holdings만 끝에 name 컬럼이 있고, 기본 시트 내보내기에는 없다', async () => {
+  const row = (symbol: string, name: string) => ({ broker: 'kb' as const, accountId: '123-45-678901', symbol, name, quantity: 2, averagePurchasePrice: 100 });
+  replaceAllHoldings([row('000001', '가짜전자'), row('000002', '가짜하이')], () => false);
+  const { holdings } = await buildExportPayload();
+  assert.deepEqual(holdings[0], [...HOLDINGS_SHEET_HEADER, 'name']);
+  assert.ok(holdings.every((r) => r.length === holdings[0].length));
+  assert.deepEqual(holdings.slice(1).map((r) => [r[2], r.at(-1)]), [['000001', '가짜전자'], ['000002', '가짜하이']]);
 });

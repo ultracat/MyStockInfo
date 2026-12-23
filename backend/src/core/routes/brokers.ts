@@ -9,6 +9,7 @@ import {
   isKiwoomConfigured,
   isNhConfigured,
   isTossConfigured,
+  type HoldingPosition,
   summarizeKiwoomCashFlows,
   withCache,
 } from '@ultracat/korea-broker-api';
@@ -16,8 +17,9 @@ import { kstToday } from '@ultracat/korea-broker-api/util';
 import { KNOWN_BROKERS } from '../../knownBrokers';
 import { getBrokerAdapter, isApiBrokerId, type BrokerId } from '../../brokerIds';
 import { clearBrokerRevokedNotice } from '../../brokerRevokedNotice';
-import { replaceSnapshot } from '../../db/holdingsStore';
+import { listHoldings, replaceSnapshot } from '../../db/holdingsStore';
 import { listAccountLabels } from '../../db/accountLabels';
+import { resolveStockNames } from '../../stockNameResolver';
 import { getTossCashFlows } from '../../cashFlows/toss';
 import { getNhCashFlows } from '../../cashFlows/nh';
 import { fail, noContent, ok, type RouteDef } from '../http';
@@ -28,6 +30,30 @@ import { DOMESTIC_RE, num, resolveKbAccountId, settle } from '../brokerHelpers';
 // kisReports(etf-lookthrough)·kb(sync-holdings)의 핸들러를 그대로 옮겼다(응답 바이트 단위로 같게). 데스크톱은 server.ts가 storeRoutes 다음에 꽂는다.
 // 오류: 예전에 잡아서 handleBrokerApiError 하던 핸들러는 `catch (err) { return toErrorReply(err); }`(밀려남 409 / 증권사 502 / 그 밖 500),
 // try/catch 없이 던지던 핸들러(etf-lookthrough)는 그대로 던진다(데스크톱 = 전역 처리기 500).
+
+// KB 잔고는 종목명(`is_nm`)이 빈 채로 올 수 있다 — 저장하기 전에 캐시·토스·KIS·KB 조회로 채우고, 그래도 없으면 이 계좌에 저장돼 있던
+// 이름을 남긴다. 이름을 못 구해도 동기화는 실패시키지 않는다(빈 이름이면 화면이 코드를 보인다).
+async function fillKbNames(accountId: string, positions: HoldingPosition[]): Promise<HoldingPosition[]> {
+  const missing = [...new Set(positions.filter((p) => !p.name.trim() && p.symbol).map((p) => p.symbol))];
+  if (missing.length === 0) return positions;
+  let resolved: Record<string, string> = {};
+  try {
+    ({ namesBySymbol: resolved } = await resolveStockNames(missing));
+  } catch (err) {
+    console.error('[kb] 종목명 조회 실패:', (err as Error).message);
+  }
+  // 조회(await)가 끝난 뒤에 읽는다 — 그사이 저장소가 바뀌었을 수 있다.
+  const previous = new Map(
+    listHoldings({ broker: 'kb', accountId })
+      .filter((h) => h.name.trim())
+      .map((h) => [h.symbol.toUpperCase(), h.name])
+  );
+  return positions.map((p) => {
+    if (p.name.trim()) return p;
+    const key = p.symbol.toUpperCase();
+    return { ...p, name: resolved[key]?.trim() || previous.get(key) || '' };
+  });
+}
 
 export const brokerRoutes: RouteDef[] = [
   {
@@ -213,7 +239,7 @@ export const brokerRoutes: RouteDef[] = [
         const resolved = await resolveKbAccountId(req.body);
         if ('error' in resolved) return fail(400, resolved.error);
         const positions = await fetchKbPortfolio();
-        replaceSnapshot('kb', resolved.accountId, positions);
+        replaceSnapshot('kb', resolved.accountId, await fillKbNames(resolved.accountId, positions));
         return ok({ synced: positions.length, accountId: resolved.accountId });
       } catch (err) {
         return toErrorReply(err);

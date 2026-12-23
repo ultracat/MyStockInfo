@@ -18,6 +18,7 @@ The first preview version (Android 8.0 or later). It only views data.
   Screen titles stay at the top while you scroll.
 - **Pull to refresh** — switching tabs mid-drag no longer leaves the indicator half open when you come back.
 - **Google Sheets in Settings** — shown as a card like the brokerage list, with the connected sheet, import times and exchange rate on one row each.
+- **Stock names** — a KB Securities balance that comes back without a name is filled in by lookup, and holdings imported from the PC sheet use the PC's stock name (even with no trade records), so you no longer see only the code. For the sheet, the PC app needs to be the new version too.
 - **Brokerages** — enter Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom, LS, DB and KB Securities keys on the phone separately and query them directly (keys aren't shared with the PC).
   Toss Securities can be queried only on Wi-Fi whose IP you registered — when it's blocked, the reason is shown too.
 - **Seeing PC data** — connect the "MyStock (휴대폰용)" (phone) sheet that the PC exports automatically to Google Sheets (read-only permission) to match the PC for CSV accounts'

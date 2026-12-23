@@ -47,7 +47,7 @@ import type { SheetSnapshot } from './sheetsClient';
 //     (조회 실패 때 쓰도록). 화면에 넣을지는 작업 5가 정한다. API 증권사 매매는 폰이 받지 않는다.
 //     FxMonthly(PC 배당 환산용 월평균 환율)는 sheetFxMonthly.json으로 통째 교체.
 //  4. 행 형식 검증은 데스크톱 CSV·Sheets 가져오기와 같은 함수(코어 importRows.ts·sheetRows.ts). 종목명은 네트워크로 찾지 않는다 —
-//     시트 Trades의 이름 → 종목명 캐시 → 이미 있는 로컬 기록 → 심볼 순(PC가 이미 조회해 둔 값이라 폰에서 다시 부르지 않는다).
+//     시트 Holdings의 `name`(휴대폰용 시트만, 옛 시트엔 없음) → 시트 Trades의 이름 → 종목명 캐시 → 이미 있는 로컬 기록 → 심볼 순(PC가 이미 조회해 둔 값이라 폰에서 다시 부르지 않는다).
 //     보유 금액은 PC가 계산한 값을 그대로 쓰고 손익만 평가금액-매입금액으로 다시 계산한다(데스크톱 가져오기와 같은 규칙).
 // 노트: mobile/notes/모바일-골격.md "Sheets 가져오기"
 
@@ -184,6 +184,15 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
   // 별칭 탭을 건너뛴 회차는 지난번에 받은 별칭으로(PC는 별칭 없는 토스 계좌도 행을 쓴다 — 역맵의 유일한 출처).
   for (const l of labels ?? listAccountLabels()) if (l.broker === 'toss' && l.accountNumber) tossReverse.set(l.accountNumber, l.accountId);
 
+  // ---- 보유 탭의 종목명(배당·매매에서도 쓰므로 먼저 읽는다). 필수 컬럼이 아니다 — 옛 시트에는 없고 그때는 빈칸으로 읽힌다.
+  const holdingNames = new Map<string, string>();
+  for (const r of cellsToRecords(['symbol', 'name'], snap.tabs.holdings ?? [])) {
+    const symbol = r.symbol.trim().toUpperCase();
+    const name = r.name.trim();
+    // 코드와 같은 이름은 이름이 아니다(어댑터에 따라 name = symbol) — 매매 행·캐시의 진짜 이름을 가리지 않게 뺀다.
+    if (name && symbol && name.toUpperCase() !== symbol) holdingNames.set(symbol, name);
+  }
+
   // ---- 매매(이름 출처로도 쓴다 — API 증권사 행까지)
   const tradeRecs = tabRecords(snap, 'trades', TRADES_SHEET_HEADER, skipped);
   const sheetNames = new Map<string, string>();
@@ -191,7 +200,11 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
   const localNames = new Map<string, string>();
   for (const x of [...listHoldings(), ...listDividends()]) if (x.name) localNames.set(x.symbol.toUpperCase(), x.name);
   const nameOf = (symbol: string): string =>
-    sheetNames.get(symbol.toUpperCase()) ?? platform().stockNames.get(symbol)?.name ?? localNames.get(symbol.toUpperCase()) ?? symbol;
+    holdingNames.get(symbol.trim().toUpperCase()) ??
+    sheetNames.get(symbol.toUpperCase()) ??
+    platform().stockNames.get(symbol)?.name ??
+    localNames.get(symbol.toUpperCase()) ??
+    symbol;
 
   let trades: ImportTradeInput[] | null = null;
   if (tradeRecs) {

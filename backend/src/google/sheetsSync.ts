@@ -20,6 +20,7 @@ import {
   DIVIDENDS_SHEET_HEADER,
   FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
+  PHONE_HOLDINGS_SHEET_HEADER,
   META_SHEET_HEADER,
   SHEET_DATA_TYPES,
   SHEET_SCHEMA_VERSION,
@@ -350,6 +351,12 @@ async function fxMonthlyToRows(): Promise<string[][]> {
   });
 }
 
+/** 휴대폰용 Holdings 탭 — `holdingsToRows`와 같은 행에 종목명을 붙인다(같은 `listHoldings()` 순서). */
+function phoneHoldingsValues(tossMap: Map<string, string>): string[][] {
+  const holdings = listHoldings();
+  return [PHONE_HOLDINGS_SHEET_HEADER, ...holdingsToRows(tossMap).map((row, i) => [...row, holdings[i].name ?? ''])];
+}
+
 /** 전체 내보내기의 탭별 값(헤더 포함). Meta의 `exportedAt`은 넣지 않는다 — 쓸 때 붙이므로 내용끼리 비교할 수 있다. */
 export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>> {
   return (await buildPayload()).payload;
@@ -359,7 +366,7 @@ export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>
 async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; tossMapComplete: boolean }> {
   const { map: tossMap, complete: tossMapComplete } = await buildTossAccountNumbers();
   const payload: Record<SheetTab, string[][]> = {
-    holdings: tabValues('holdings', tossMap),
+    holdings: phoneHoldingsValues(tossMap),
     trades: tabValues('trades', tossMap),
     dividends: tabValues('dividends', tossMap),
     accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],

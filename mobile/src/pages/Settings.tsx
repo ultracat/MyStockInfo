@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { api } from '@frontend/api';
 import { BROKER_LABELS } from '@frontend/brokers';
 import { usePageActive } from '@frontend/pageActivity';
@@ -6,6 +7,7 @@ import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@fronte
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 import { brokerStatusRows, mobileHint } from '../view/settings';
 import { GoogleSheetsCard } from './GoogleSheetsCard';
+import { secureStoreName } from '../view/platform';
 
 // 모바일 설정 화면 — 증권사 목록(상태 줄) → 하나를 누르면 키 입력 폼. 입력 규칙·문구는 데스크톱 ApiKeyCard와 같은 함수(credentialForm.ts).
 // 데스크톱과 다른 점:
@@ -245,7 +247,7 @@ function CredentialForm({
             연결 끊기
           </button>
         ))}
-      <p className="text-muted m-note">입력한 키는 이 휴대폰 안에만 저장되며(보통 Android Keystore로 암호화), 증권사 API 호출에만 쓰고 다른 곳으로 보내지 않습니다.</p>
+      <p className="text-muted m-note">입력한 키는 이 휴대폰 안에만 저장되며({secureStoreName(Capacitor.getPlatform())}), 증권사 API 호출에만 쓰고 다른 곳으로 보내지 않습니다.</p>
       {hint && <p className="text-muted m-note">{hint}</p>}
     </form>
   );

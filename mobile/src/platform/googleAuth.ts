@@ -20,7 +20,7 @@ export interface GoogleAuthPlugin {
   authorize(opts: { scopes: string[]; interactive: boolean }): Promise<{ accessToken?: string; needsResolution?: boolean }>;
   /** 네이티브의 토큰 캐시에서 지운다(Play 서비스) — 401을 받은 토큰을 다음 authorize()가 다시 주지 않게. */
   clearToken(opts: { token: string }): Promise<void>;
-  /** **iOS에만 있다** — 키체인의 리프레시 토큰을 지우고 Google에 취소를 알린다. */
+  /** **iOS에만 있다** — 키체인의 리프레시 토큰만 지운다(Google 허가는 취소하지 않는다). */
   signOut(): Promise<void>;
 }
 

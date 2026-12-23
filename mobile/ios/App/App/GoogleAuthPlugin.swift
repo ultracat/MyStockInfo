@@ -17,7 +17,6 @@ enum GoogleOAuth {
     static var redirectURI: String { "\(redirectScheme):/oauth2redirect" }
     static let authorizeEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
     static let tokenEndpoint = URL(string: "https://oauth2.googleapis.com/token")!
-    static let revokeEndpoint = URL(string: "https://oauth2.googleapis.com/revoke")!
     /// 이 앱이 요청할 수 있는 범위는 이것뿐이다.
     static let allowedScope = "https://www.googleapis.com/auth/spreadsheets.readonly"
 }
@@ -113,18 +112,14 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         call.resolve()
     }
 
-    /// 연결 해제 — 키체인에서 지우고 Google에 취소를 알린다(오프라인 등으로 실패해도 기기에서는 지워진다).
+    /// 연결 해제 — 키체인의 리프레시 토큰만 지운다. Google에 취소(revoke)를 요청하지 않는다: 같은 Cloud 프로젝트의 PC·Android 연결까지
+    /// 끊기기 때문이다(계정에는 "MyStock" 허가 하나로 보인다).
     @objc func signOut(_ call: CAPPluginCall) {
         Task { @MainActor in
             self.generation += 1
-            self.authSession?.cancel()
             self.keychain.wipeStaleItemsIfNeeded()
             do {
-                let refresh = try self.keychain.get(MyStockGoogleAuthPlugin.refreshKey)
                 try self.keychain.remove(MyStockGoogleAuthPlugin.refreshKey)
-                if let refresh {
-                    _ = try? await self.post(GoogleOAuth.revokeEndpoint, ["token": refresh])
-                }
                 call.resolve()
             } catch let failure as DeviceKeychain.Failure {
                 call.reject("키체인 오류 (\(failure.status))", "FAILED")
@@ -225,13 +220,19 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         anchor = window
         defer { authSession = nil }
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
+            // continuation은 정확히 한 번만 — start()가 false일 때 완료 콜백도 오는 경우를 대비한다(둘 다 메인 스레드).
+            var pending: CheckedContinuation<URL, Error>? = continuation
+            func finish(_ result: Result<URL, Error>) {
+                pending?.resume(with: result)
+                pending = nil
+            }
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: GoogleOAuth.redirectScheme) { callback, error in
                 if let callback {
-                    continuation.resume(returning: callback)
+                    finish(.success(callback))
                 } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-                    continuation.resume(throwing: Failure.canceled)
+                    finish(.failure(Failure.canceled))
                 } else {
-                    continuation.resume(throwing: Failure("Google 권한 창이 닫혔습니다."))
+                    finish(.failure(Failure("Google 권한 창이 닫혔습니다.")))
                 }
             }
             session.presentationContextProvider = self
@@ -239,8 +240,7 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
             session.prefersEphemeralWebBrowserSession = false
             authSession = session
             if !session.start() {
-                // start()가 false면 완료 콜백은 불리지 않는다.
-                continuation.resume(throwing: Failure("Google 권한 창을 열 수 없습니다."))
+                finish(.failure(Failure("Google 권한 창을 열 수 없습니다.")))
             }
         }
     }

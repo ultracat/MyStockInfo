@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TAB_LABELS, TAB_ORDER, backAction, configuredCount, initialTab, keyboardOpen } from '../src/view/shell';
+import { TAB_LABELS, TAB_ORDER, backAction, centerScrollDelta, configuredCount, initialTab, isTextEntry, keyboardInset, keyboardOpen } from '../src/view/shell';
 
 // 모바일 앱 셸 계산 — 하단 탭·첫 탭·Android 뒤로 가기.
 
@@ -47,4 +47,27 @@ test('keyboardOpen: 화면 높이가 기준(가장 컸던 높이)의 3/4 아래�
   assert.equal(keyboardOpen(800, 832), false); // 주소창·작은 변화
   assert.equal(keyboardOpen(473, 832), true); // 실기기에서 키보드가 열렸을 때 잰 값
   assert.equal(keyboardOpen(473, 0), false); // 기준을 아직 모름
+});
+
+test('isTextEntry: 키보드가 뜨는 input·textarea만, 막힌 칸·버튼류·select는 아니다', () => {
+  assert.equal(isTextEntry('INPUT', 'text'), true);
+  assert.equal(isTextEntry('INPUT', 'password'), true);
+  assert.equal(isTextEntry('TEXTAREA'), true);
+  assert.equal(isTextEntry('INPUT', 'checkbox'), false);
+  assert.equal(isTextEntry('INPUT', 'submit'), false);
+  assert.equal(isTextEntry('SELECT'), false);
+  assert.equal(isTextEntry('BUTTON'), false);
+  assert.equal(isTextEntry('INPUT', 'text', true), false);
+});
+
+test('keyboardInset: 가려진 높이, 음수는 0', () => {
+  assert.equal(keyboardInset(852, 508), 344);
+  assert.equal(keyboardInset(852, 797), 55); // 하드웨어 키보드 — 보조 막대만
+  assert.equal(keyboardInset(852, 852), 0);
+  assert.equal(keyboardInset(800, 852), 0);
+});
+
+test('centerScrollDelta: 입력칸 가운데를 보이는 영역 가운데로', () => {
+  assert.equal(centerScrollDelta({ top: 600, bottom: 644 }, { top: 50, bottom: 450 }), 372);
+  assert.equal(centerScrollDelta({ top: 100, bottom: 144 }, { top: 50, bottom: 450 }), -128);
 });

@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Security
 import Capacitor
 
@@ -13,28 +13,47 @@ struct DeviceKeychain {
         let status: OSStatus
     }
 
-    /// 앱을 지워도 키체인 항목은 남는다 → 설치 뒤 첫 실행(UserDefaults 표시가 없음)이면 우리 항목을 모두 지운다.
-    /// 기기가 잠겨 있으면 UserDefaults를 못 읽어 "첫 실행"으로 보일 수 있으므로 아무것도 하지 않는다.
-    static func wipeOnFirstLaunch(protectedDataAvailable: Bool) {
-        let flag = "mystock.installed"
+    // MARK: - 이전 설치가 남긴 항목 지우기
+    //
+    // 앱을 지워도 키체인 항목은 남는다(UserDefaults는 지워진다). 그래서 서비스마다 "이번 설치에서 정리했음" 표시를 두고,
+    // - 첫 플러그인 호출 바로 앞에서(앱이 화면을 띄운 뒤라 기기가 잠겨 있지 않다) 표시 없는 서비스를 비운다.
+    // - 지우기에 성공했거나 지울 것이 없으면 그 서비스에만 표시를 남긴다 — 한 서비스가 계속 실패해도 다른 서비스를 다시 지우지 않는다.
+    // - 이번 설치에서 `set`이 한 번이라도 성공하면 우리 서비스에 표시를 남긴다 → 사용자가 넣은 키는 절대 지우지 않는다.
+    // - 우리 서비스에 표시가 없는 동안 읽히는 것은 모두 이전 설치의 것이므로 `get`·`keys`는 없는 것으로 답한다.
+
+    private static func wipedFlag(_ service: String) -> String {
+        "mystock.keychainWiped.\(service)"
+    }
+
+    private var ownServiceIsClean: Bool {
+        UserDefaults.standard.bool(forKey: DeviceKeychain.wipedFlag(DeviceKeychain.service))
+    }
+
+    /// 플러그인 호출마다 앞에서 부른다(Capacitor가 플러그인 호출을 한 줄로 세워 겹치지 않는다). 표시가 다 있으면 아무것도 안 한다.
+    func wipeStaleItemsIfNeeded() {
         let defaults = UserDefaults.standard
-        guard protectedDataAvailable, !defaults.bool(forKey: flag) else { return }
-        var cleared = true
-        for name in [service, pluginService] {
+        for name in [DeviceKeychain.service, DeviceKeychain.pluginService] where !defaults.bool(forKey: DeviceKeychain.wipedFlag(name)) {
+            // 첫 잠금 해제 전에는 UserDefaults를 못 읽어 표시가 없는 것처럼 보일 수 있다 — 그때는 지우지 않는다.
+            guard DeviceKeychain.protectedDataAvailable() else { return }
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: name,
                 kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
             ]
             let status = SecItemDelete(query as CFDictionary)
-            cleared = cleared && (status == errSecSuccess || status == errSecItemNotFound)
+            if status == errSecSuccess || status == errSecItemNotFound {
+                defaults.set(true, forKey: DeviceKeychain.wipedFlag(name))
+            } else {
+                NSLog("[mobile] 예전 키체인 항목을 지우지 못했습니다(%d)", status)
+            }
         }
-        // 지우지 못했으면 표시를 남기지 않는다 — 다음 실행에서 다시 시도.
-        if cleared {
-            defaults.set(true, forKey: flag)
-        } else {
-            NSLog("[mobile] 예전 키체인 항목을 지우지 못했습니다")
+    }
+
+    private static func protectedDataAvailable() -> Bool {
+        if Thread.isMainThread {
+            return UIApplication.shared.isProtectedDataAvailable
         }
+        return DispatchQueue.main.sync { UIApplication.shared.isProtectedDataAvailable }
     }
 
     func set(_ value: String, forKey key: String) throws {
@@ -47,10 +66,12 @@ struct DeviceKeychain {
             status = SecItemUpdate(itemQuery(key) as CFDictionary, attributes as CFDictionary)
         }
         guard status == errSecSuccess else { throw Failure(status: status) }
+        UserDefaults.standard.set(true, forKey: DeviceKeychain.wipedFlag(DeviceKeychain.service))
     }
 
     /// 없으면 nil.
     func get(_ key: String) throws -> String? {
+        guard ownServiceIsClean else { return nil }
         var query = itemQuery(key)
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         query[kSecReturnData as String] = true
@@ -71,6 +92,7 @@ struct DeviceKeychain {
     }
 
     func keys() throws -> [String] {
+        guard ownServiceIsClean else { return [] }
         var query = serviceQuery()
         query[kSecMatchLimit as String] = kSecMatchLimitAll
         query[kSecReturnAttributes as String] = true
@@ -144,6 +166,7 @@ public class MyStockKeychainPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("key가 없습니다")
             return
         }
+        keychain.wipeStaleItemsIfNeeded()
         do {
             call.resolve(try body(key))
         } catch let failure as DeviceKeychain.Failure {

@@ -132,7 +132,8 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
   for (const name of names) {
     if (!name.endsWith('.json.tmp')) continue;
     const base = name.slice(0, -'.tmp'.length);
-    if (present.has(base) || names.some((n) => n.startsWith(`${base}.corrupt-`) || n.startsWith(`${base}.cache-corrupt-`))) continue;
+    // 'block' 격리본이 있는 저장소는 막힌 채 둔다. 'reset' 캐시의 남은 격리본(`.cache-corrupt-`)은 되살리기를 막지 않는다.
+    if (present.has(base) || blocked.has(base)) continue;
     const raw = await backend.read(name);
     if (raw === null) continue;
     try {

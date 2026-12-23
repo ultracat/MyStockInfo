@@ -1,6 +1,8 @@
-# 모바일 앱(mobile/) iOS 시뮬레이터용 디버그 빌드 — 개발자 PC에는 Xcode를 두지 않아서 iOS 빌드 확인은 여기서만 한다(2026-12-23).
+# 모바일 앱(mobile/) iOS 시뮬레이터용 디버그 빌드 — 빌드의 기준은 CI다(2026-12-23). 개발자 PC의 Xcode·시뮬레이터 런타임은 이 결과물을 설치해
+# 확인하는 용도이고, 로컬에서 빌드하지 않는다.
 # - 웹 번들(mobile/dist) → `npx cap sync ios`(웹 파일·플러그인 목록을 ios/로 복사) → xcodebuild(Swift Package Manager, CocoaPods 없음).
-# - 서명하지 않는다(CODE_SIGNING_ALLOWED=NO, 비밀 값 없음) — 결과물은 시뮬레이터 전용이라 실기기에는 설치할 수 없다. 배포(TestFlight·App Store)는 아직 없다.
+# - ad-hoc 서명(`CODE_SIGN_IDENTITY=-`, 팀·인증서·비밀 값 없음) — 서명을 아예 끄면 entitlements가 빠져 시뮬레이터 키체인이 -34018로 실패한다.
+#   결과물은 시뮬레이터 전용이라 실기기에는 설치할 수 없다. 배포(TestFlight·App Store)는 아직 없다.
 # - 웹 쪽 빌드·테스트는 ci.yml이 이미 돈다 — 여기는 네이티브 빌드가 깨지지 않는지만 본다.
 # - 트리거·경로 필터·액션 해시 고정은 mobile-android.yml과 같게 — 고치면 두 곳을 같이 본다. 노트: mobile/notes/모바일-골격.md "iOS"
 name: Mobile iOS
@@ -63,11 +65,29 @@ jobs:
         working-directory: mobile
         run: npx cap sync ios
 
+      # 커밋된 ios/ 가 sync 결과와 같은지(생성 파일은 ios/.gitignore가 빼므로 여기 안 잡힌다).
+      - name: ios/ 프로젝트가 커밋과 같은지
+        run: |
+          git diff --exit-code -- mobile/ios
+          test -z "$(git status --porcelain -- mobile/ios)"
+
       - name: iOS 시뮬레이터 디버그 빌드
         run: |
           xcodebuild -version
           xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+
+      # 시뮬레이터 빌드의 entitlements는 서명과 실행 파일의 __TEXT,__entitlements 섹션 두 곳에 나뉜다 — 둘 다 찍는다.
+      - name: entitlements 확인
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          signed="$(codesign -d --entitlements - "$app" 2>/dev/null)"
+          echo "--- 서명의 entitlements"; echo "$signed"
+          lipo -thin arm64 "$app/App" -output "$RUNNER_TEMP/App-arm64"
+          echo "--- 실행 파일의 __entitlements 섹션"
+          segedit "$RUNNER_TEMP/App-arm64" -extract __TEXT __entitlements "$RUNNER_TEMP/sim.xcent" && cat "$RUNNER_TEMP/sim.xcent" || echo "(없음)"
+          test -n "$signed"
 
       - name: App.app 압축
         run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app mystock-ios-simulator-app.zip

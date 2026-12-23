@@ -160,14 +160,17 @@ test('불러올 때 *.tmp·격리 파일은 저장소로 읽지 않는다', asyn
   assert.equal(stores.store('b.json', 0).read(), 2);
 });
 
-test('이름 바꾸기 사이에 죽어 .tmp만 남으면 되살린다 — 반쯤 쓴 것과 격리된 저장소는 되살리지 않는다', async () => {
+test('이름 바꾸기 사이에 죽어 .tmp만 남으면 되살린다 — 반쯤 쓴 것과 막힌(block) 저장소는 되살리지 않는다, 지난 캐시 격리본은 상관없다', async () => {
   const { backend, files } = memoryBackend({
     'a.json.tmp': `{"account":"${ACCOUNT}"}`,
     'b.json.tmp': '{half',
     'c.json.tmp': '[1]',
     'c.json.corrupt-20261222T000000000Z': '{x',
+    'd.json.tmp': '[2]',
+    'd.json.cache-corrupt-20261222T000000000Z': '{x',
   });
   const stores = await loadStores(backend);
+  assert.deepEqual(stores.store('d.json', [], { onCorrupt: 'reset' }).read(), [2]);
   assert.deepEqual(stores.store('a.json', {}).read(), { account: ACCOUNT });
   assert.equal(stores.store('b.json', 0).read(), 0);
   assert.throws(() => stores.store('c.json', []).read(), MobileStoreCorruptError);

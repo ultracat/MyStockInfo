@@ -6,8 +6,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // 증권사 응답(보유·계좌)이 URLSession 캐시로 디스크에 남지 않게 — WebView가 뜨기 전, 첫 요청 전에.
         URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
         excludeDataFromBackup()
-        // 웹 앱이 키를 읽기 전에 — 다시 깐 앱이 지우기 전의 증권사 키를 이어 쓰지 않게(Android와 같게).
-        DeviceKeychain.wipeOnFirstLaunch(protectedDataAvailable: application.isProtectedDataAvailable)
+        // 증권사 서버의 쿠키를 저장하지 않는다(키·토큰 헤더로만 인증, 데스크톱도 쿠키를 두지 않는다). Capacitor 네이티브 HTTP는 끄는
+        // 옵션이 없어 공용 저장소의 정책으로 막는다.
+        HTTPCookieStorage.shared.cookieAcceptPolicy = .never
         return true
     }
 
@@ -23,7 +24,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         let directories = [
             documents,
             library.appendingPathComponent("Application Support", isDirectory: true),
-            library.appendingPathComponent("WebKit", isDirectory: true)
+            library.appendingPathComponent("WebKit", isDirectory: true),
+            library.appendingPathComponent("Cookies", isDirectory: true),
+            library.appendingPathComponent("HTTPStorages", isDirectory: true)
         ]
         for directory in directories {
             var url = directory

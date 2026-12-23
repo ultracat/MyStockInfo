@@ -12,7 +12,7 @@ export function GoogleSheetsCard() {
   return (
     <>
       <h2 className="m-section-title">Google Sheets</h2>
-      <div className="m-card">
+      <div className="m-card m-sheet">
         <p className="text-muted m-note">{SHEETS_UNSUPPORTED_TEXT}</p>
       </div>
     </>

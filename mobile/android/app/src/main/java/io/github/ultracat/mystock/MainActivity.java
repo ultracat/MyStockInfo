@@ -12,7 +12,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
         // WebView 기본 바탕은 흰색 — 페이지가 그려지기 전에 시작 화면 색(밝음·어두움)으로 둔다(설정의 backgroundColor는 색 하나뿐).
-        getBridge().getWebView().setBackgroundColor(getColor(R.color.app_background));
+        // WebView를 만들지 못한 기기에서는 Capacitor가 브리지 없이 안내 화면만 띄운다 — 그때는 건너뛴다.
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setBackgroundColor(getColor(R.color.app_background));
+        }
         EdgeToEdge.enable(this);
     }
 }

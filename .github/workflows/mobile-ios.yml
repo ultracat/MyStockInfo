@@ -46,7 +46,8 @@ concurrency:
 
 jobs:
   build-simulator:
-    runs-on: macos-26
+    # arm64 macOS 러너(macos-26)는 용량 부족으로 작업을 못 받고 15분 뒤 실패하는 일이 이어졌다(2026-12-23) — Intel 풀을 쓴다. 결과물은 universal이다.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

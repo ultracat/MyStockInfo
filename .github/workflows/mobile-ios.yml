@@ -46,8 +46,9 @@ concurrency:
 
 jobs:
   build-simulator:
-    # arm64 macOS 러너(macos-26)는 용량 부족으로 작업을 못 받고 15분 뒤 실패하는 일이 이어졌다(2026-12-23) — Intel 풀을 쓴다. 결과물은 universal이다.
-    runs-on: macos-26-intel
+    # macos-26(arm64). 러너 용량 부족으로 "job was not acquired"(15분) 실패가 날 수 있다 — 코드 문제가 아니니 다시 돌린다.
+    # Intel(macos-26-intel)은 xcodebuild가 30분 제한을 넘겨 쓰지 않는다(2026-12-23).
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryPlatform, setPlatform } from '@mystock/backend/core';
-import { GoogleAuthRequiredError } from '../src/platform/googleAuth';
+import { GoogleAuthError, GoogleAuthRequiredError } from '../src/platform/googleAuth';
 import type { ApplyResult } from '../src/sheets/sheetImport';
 import { SheetsReadError, type SheetSnapshot } from '../src/sheets/sheetsClient';
 import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, STORE_WRITE_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
@@ -151,4 +151,12 @@ test('반영할 때 지금 연결된 시트 ID를 함께 넘긴다(sheetFallback
   assert.deepEqual(sync.setSpreadsheet('fake-sheet-id-0123456789'), { ok: true });
   await sync.syncNow({ interactive: true });
   assert.deepEqual(ids, ['fake-sheet-id-0123456789']);
+});
+
+test('요청 도중 연결 해제(SIGNED_OUT)는 아무것도 알리지 않는다', async () => {
+  const { sync } = setup({ read: () => Promise.reject(new GoogleAuthError('x', 'SIGNED_OUT')) });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: true });
+  assert.equal(sync.getState().error, null);
+  assert.equal(sync.getState().needsReconnect, false);
 });

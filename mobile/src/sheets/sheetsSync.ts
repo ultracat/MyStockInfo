@@ -60,7 +60,9 @@ export interface SheetsSync {
   disconnect(): Promise<void>;
 }
 
-function errorState(err: unknown): { error: string; needsReconnect: boolean } {
+function errorState(err: unknown): { error: string | null; needsReconnect: boolean } {
+  // 요청 도중 연결 해제(iOS `SIGNED_OUT`) — 사용자가 한 일이라 아무것도 알리지 않는다.
+  if (err instanceof GoogleAuthError && err.code === 'SIGNED_OUT') return { error: null, needsReconnect: false };
   if (err instanceof GoogleAuthRequiredError) return { error: REQUIRED_MESSAGE, needsReconnect: true };
   if (err instanceof SheetsReadError && err.kind === 'auth') return { error: err.message, needsReconnect: true };
   if (err instanceof GoogleAuthCanceledError) return { error: CANCELED_MESSAGE, needsReconnect: false };

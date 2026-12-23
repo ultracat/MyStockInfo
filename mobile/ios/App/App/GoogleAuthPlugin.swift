@@ -66,6 +66,8 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         }
 
         static let canceled = Failure("Google 권한 요청을 취소했습니다.", code: "CANCELED")
+        /// 요청 도중 연결 해제(signOut) — 사용자의 취소가 아니라 JS가 아무것도 알리지 않는다.
+        static let signedOut = Failure("Google 연결을 해제했습니다.", code: "SIGNED_OUT")
     }
 
     private struct Tokens {
@@ -87,12 +89,15 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         }
         let interactive = call.getBool("interactive") ?? true
         Task { @MainActor in
+            let started = self.generation
             do {
                 if let token = try await self.accessToken(interactive: interactive) {
                     call.resolve(["accessToken": token])
                 } else {
                     call.resolve(["needsResolution": true])
                 }
+            } catch _ where started != self.generation {
+                call.reject(Failure.signedOut.message, Failure.signedOut.code)
             } catch let failure as Failure {
                 call.reject(failure.message, failure.code)
             } catch let failure as DeviceKeychain.Failure {
@@ -143,7 +148,7 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
                     "grant_type": "refresh_token",
                     "refresh_token": refresh
                 ])
-                guard started == generation else { throw Failure.canceled }
+                guard started == generation else { throw Failure.signedOut }
                 if let renewed = tokens.refresh {
                     try keychain.set(renewed, forKey: MyStockGoogleAuthPlugin.refreshKey)
                 }
@@ -155,7 +160,7 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
                 }
             }
         }
-        guard started == generation else { throw Failure.canceled }
+        guard started == generation else { throw Failure.signedOut }
         if !interactive { return nil }
         if signingIn { throw Failure("Google 권한 창이 이미 열려 있습니다.", code: "BUSY") }
         signingIn = true
@@ -163,14 +168,16 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         return try await signIn(started: started)
     }
 
+    /// `forceConsent` = `prompt=consent`를 붙인다. 이미 허락한 계정은 코드 교환이 리프레시 토큰 없이 올 수 있어(기기에서만 지운 뒤 다시 연결·재설치)
+    /// 그때 한 번만 다시 띄운다.
     @MainActor
-    private func signIn(started: Int) async throws -> String {
+    private func signIn(started: Int, forceConsent: Bool = false) async throws -> String {
         let verifier = try randomString()
         let state = try randomString()
         let challenge = base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
 
         var components = URLComponents(string: GoogleOAuth.authorizeEndpoint)!
-        components.queryItems = [
+        var query = [
             URLQueryItem(name: "client_id", value: GoogleOAuth.clientID),
             URLQueryItem(name: "redirect_uri", value: GoogleOAuth.redirectURI),
             URLQueryItem(name: "response_type", value: "code"),
@@ -180,6 +187,10 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "access_type", value: "offline")
         ]
+        if forceConsent {
+            query.append(URLQueryItem(name: "prompt", value: "consent"))
+        }
+        components.queryItems = query
 
         let callback = try await present(components.url!)
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -202,12 +213,14 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         } catch is InvalidGrant {
             throw Failure("Google 권한 요청이 실패했습니다.")
         }
-        guard started == generation else { throw Failure.canceled }
+        guard started == generation else { throw Failure.signedOut }
         if let scope = tokens.scope, !scope.split(separator: " ").contains(Substring(GoogleOAuth.allowedScope)) {
             throw Failure("시트 읽기 권한이 허용되지 않았습니다.")
         }
         if let refresh = tokens.refresh {
             try keychain.set(refresh, forKey: MyStockGoogleAuthPlugin.refreshKey)
+        } else if !forceConsent, try keychain.get(MyStockGoogleAuthPlugin.refreshKey) == nil {
+            return try await signIn(started: started, forceConsent: true)
         }
         return tokens.access
     }
@@ -220,19 +233,21 @@ public class MyStockGoogleAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenti
         anchor = window
         defer { authSession = nil }
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
-            // continuation은 정확히 한 번만 — start()가 false일 때 완료 콜백도 오는 경우를 대비한다(둘 다 메인 스레드).
+            // continuation은 정확히 한 번만 — start()가 false일 때 완료 콜백도 오는 경우를 대비한다. `pending`은 메인 액터에서만 건드린다.
             var pending: CheckedContinuation<URL, Error>? = continuation
             func finish(_ result: Result<URL, Error>) {
                 pending?.resume(with: result)
                 pending = nil
             }
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: GoogleOAuth.redirectScheme) { callback, error in
-                if let callback {
-                    finish(.success(callback))
-                } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-                    finish(.failure(Failure.canceled))
-                } else {
-                    finish(.failure(Failure("Google 권한 창이 닫혔습니다.")))
+                Task { @MainActor in
+                    if let callback {
+                        finish(.success(callback))
+                    } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
+                        finish(.failure(Failure.canceled))
+                    } else {
+                        finish(.failure(Failure("Google 권한 창이 닫혔습니다.")))
+                    }
                 }
             }
             session.presentationContextProvider = self

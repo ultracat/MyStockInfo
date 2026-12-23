@@ -15,7 +15,7 @@ export const SHEETS_TOKEN_CACHE_MS = 55 * 60 * 1000;
 export interface GoogleAuthPlugin {
   /**
    * `interactive: false`면 권한 창이 필요할 때 창을 띄우지 않고 `{ needsResolution: true }`로 답한다.
-   * 사용자가 창을 닫으면 code `CANCELED`로 거부, 그 밖의 실패는 `FAILED`·`BUSY`·`INVALID`.
+   * 사용자가 창을 닫으면 code `CANCELED`로 거부, 그 밖의 실패는 `FAILED`·`BUSY`·`INVALID`, 도중에 `signOut`이면 `SIGNED_OUT`(iOS).
    */
   authorize(opts: { scopes: string[]; interactive: boolean }): Promise<{ accessToken?: string; needsResolution?: boolean }>;
   /** 네이티브의 토큰 캐시에서 지운다(Play 서비스) — 401을 받은 토큰을 다음 authorize()가 다시 주지 않게. */
@@ -24,7 +24,7 @@ export interface GoogleAuthPlugin {
   signOut(): Promise<void>;
 }
 
-/** 오류 공통 — `code`는 네이티브 거부 코드(CANCELED·FAILED·BUSY·INVALID) 또는 REQUIRED·NO_TOKEN. */
+/** 오류 공통 — `code`는 네이티브 거부 코드(CANCELED·FAILED·BUSY·INVALID·SIGNED_OUT) 또는 REQUIRED·NO_TOKEN. */
 export class GoogleAuthError extends Error {
   constructor(
     message: string,

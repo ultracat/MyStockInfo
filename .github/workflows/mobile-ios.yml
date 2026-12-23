@@ -46,9 +46,9 @@ concurrency:
 
 jobs:
   build-simulator:
-    # macos-26(arm64). 러너 용량 부족으로 "job was not acquired"(15분) 실패가 날 수 있다 — 코드 문제가 아니니 다시 돌린다.
-    # Intel(macos-26-intel)은 xcodebuild가 30분 제한을 넘겨 쓰지 않는다(2026-12-23).
-    runs-on: macos-26
+    # macos-15(arm64) + 그 이미지에 있는 최신 Xcode 26. macos-26은 러너를 못 받아 15분 뒤 실패("job was not acquired")하는 일이 이어졌고,
+    # macos-26-intel은 xcodebuild가 30분 제한을 넘겼다(2026-12-23).
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,6 +75,7 @@ jobs:
 
       - name: iOS 시뮬레이터 디버그 빌드
         run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
           xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \

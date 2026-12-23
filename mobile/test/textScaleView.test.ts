@@ -25,3 +25,11 @@ test('mobile.css: 모든 font-size에 배율이 한 번 곱해진다(rem 기준,
   assert.doesNotMatch(css, /text-size-adjust/);
   assert.doesNotMatch(css, /(^|\n)(html|:root)[^{]*\{[^}]*font-size/); // 루트 글자를 키우면 rem에 두 번 곱해진다
 });
+
+// 높이 사슬이 끊기면 셸이 내용만큼 늘어나 하단 탭이 화면 밖으로 밀린다(2026-12-24 — 글자 크기 규칙을 고치다 지웠다).
+test('mobile.css: html·body·#root와 셸은 화면 높이, 스크롤은 .m-content만', () => {
+  const css = readFileSync(new URL('../src/mobile.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /html,\s*body,\s*#root\s*\{\s*height: 100%;\s*\}/);
+  assert.match(css, /\n\.m-shell \{[^}]*height: 100%;/);
+  assert.match(css, /\n\.m-content \{[^}]*min-height: 0;[^}]*overflow-y: auto;/);
+});

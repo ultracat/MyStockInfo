@@ -81,16 +81,16 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
 
-      # 시뮬레이터 빌드의 entitlements는 서명과 실행 파일의 __TEXT,__entitlements 섹션 두 곳에 나뉜다 — 둘 다 찍는다.
+      # ad-hoc 시뮬레이터 빌드의 entitlements는 서명이 아니라 실행 파일의 __TEXT,__entitlements 섹션에 들어간다(`codesign -d --entitlements`는
+      # 빈 출력이 정상). 섹션에 application-identifier가 없으면(서명을 끈 빌드) 시뮬레이터 키체인이 -34018로 실패하므로 여기서 막는다.
       - name: entitlements 확인
         run: |
           app=build/Build/Products/Debug-iphonesimulator/App.app
-          signed="$(codesign -d --entitlements - "$app" 2>/dev/null)"
-          echo "--- 서명의 entitlements"; echo "$signed"
+          codesign --verify --verbose "$app"
           lipo -thin arm64 "$app/App" -output "$RUNNER_TEMP/App-arm64"
-          echo "--- 실행 파일의 __entitlements 섹션"
-          segedit "$RUNNER_TEMP/App-arm64" -extract __TEXT __entitlements "$RUNNER_TEMP/sim.xcent" && cat "$RUNNER_TEMP/sim.xcent" || echo "(없음)"
-          test -n "$signed"
+          segedit "$RUNNER_TEMP/App-arm64" -extract __TEXT __entitlements "$RUNNER_TEMP/sim.xcent"
+          cat "$RUNNER_TEMP/sim.xcent"
+          grep -q '<key>application-identifier</key>' "$RUNNER_TEMP/sim.xcent"
 
       - name: App.app 압축
         run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app mystock-ios-simulator-app.zip

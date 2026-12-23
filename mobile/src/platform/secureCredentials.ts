@@ -23,6 +23,17 @@ export interface SecureStorage {
   keys(): Promise<string[]>;
 }
 
+/** 쓴 뒤 다시 읽어 같은지 확인한다 — 다르거나 못 읽으면 던진다(값은 오류에 넣지 않는다). */
+export async function assertStored(get: (key: string) => Promise<string | null>, key: string, value: string): Promise<void> {
+  let stored: string | null;
+  try {
+    stored = await get(key);
+  } catch {
+    stored = null;
+  }
+  if (stored !== value) throw new Error('보안 저장소에 쓴 값을 다시 읽지 못했습니다.');
+}
+
 /**
  * 플러그인을 SecureStorage 모양으로. ⚠ Android 플러그인의 set은 암호화·저장 오류를 삼키고 성공으로 답한다(PasswordStorageHelper_SDK18.setData)
  * → 쓴 뒤 다시 읽어 같은지 확인하고, 다르면 던진다(값은 오류에 넣지 않는다). 플러그인의 get·remove는 없는 키를 "Item with given key does not exist"로 **거부**한다 —
@@ -41,13 +52,7 @@ export function secureStorageFromPlugin(plugin: SecureStoragePluginPlugin): Secu
     },
     async set(key, value) {
       await plugin.set({ key, value });
-      let stored: string | null;
-      try {
-        stored = (await plugin.get({ key })).value;
-      } catch {
-        stored = null;
-      }
-      if (stored !== value) throw new Error('보안 저장소에 쓴 값을 다시 읽지 못했습니다.');
+      await assertStored(async () => (await plugin.get({ key })).value, key, value);
     },
     async remove(key) {
       try {

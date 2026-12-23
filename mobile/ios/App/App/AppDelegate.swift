@@ -6,6 +6,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // 증권사 응답(보유·계좌)이 URLSession 캐시로 디스크에 남지 않게 — WebView가 뜨기 전, 첫 요청 전에.
         URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
         excludeDataFromBackup()
+        // 웹 앱이 키를 읽기 전에 — 다시 깐 앱이 지우기 전의 증권사 키를 이어 쓰지 않게(Android와 같게).
+        DeviceKeychain.wipeOnFirstLaunch(protectedDataAvailable: application.isProtectedDataAvailable)
         return true
     }
 

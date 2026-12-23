@@ -26,4 +26,4 @@ APK는 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `m
 - **보안** — 키는 Android Keystore로 암호화한 보안 저장소에, 기록은 앱 폴더에만 둡니다. 기기 백업·기기 이전에서 빼고, 평문 HTTP를 막고,
   분석·광고·오류 보고 도구가 없습니다. Google 접근 토큰은 메모리에만 둡니다. 권한은 인터넷 하나뿐입니다.
 - **라이선스** — Google 권한 창에 쓰는 Google Play 서비스 라이브러리를 위해 AGPL-3.0 제7조 [추가 허가](../LICENSE-EXCEPTION.md)를 둡니다.
-- **iOS(개발 중, 출시 전)** — 같은 화면의 iOS 프로젝트를 더했습니다. 아직 내려받을 수 없고 Google Sheets 연결은 지원하지 않습니다. 데이터는 iCloud·컴퓨터 백업에서 뺍니다.
+- **iOS(개발 중, 출시 전)** — 같은 화면의 iOS 프로젝트를 더했습니다. 아직 내려받을 수 없고 Google Sheets 연결은 지원하지 않습니다. 데이터는 iCloud·컴퓨터 백업에서 빼고, 증권사 키는 이 기기 전용 키체인에 두며(백업·기기 이전으로 옮겨지지 않음), 앱을 지우고 다시 깔면 남은 키를 지웁니다.

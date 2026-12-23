@@ -1,5 +1,5 @@
 import { App as CapacitorApp } from '@capacitor/app';
-import { CapacitorHttp } from '@capacitor/core';
+import { CapacitorHttp, Capacitor, registerPlugin } from '@capacitor/core';
 import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 import {
   BROKER_TOKEN_REVOCATION,
@@ -15,7 +15,9 @@ import { createInAppTransport } from './inAppTransport';
 import { capacitorFileBackend, loadStores, type FileBackend } from './platform/fileStore';
 import { createMobilePlatform } from './platform/mobilePlatform';
 import { createNativeFetch } from './platform/nativeFetch';
-import { createSecureCredentials, secureStorageFromPlugin, type SecureStorage } from './platform/secureCredentials';
+import { deviceSecureStorage } from './platform/deviceStorage';
+import type { KeychainPlugin } from './platform/iosKeychain';
+import { createSecureCredentials, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
 import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
@@ -63,7 +65,10 @@ export interface BootDeps {
 function defaultDeps(): BootDeps {
   return {
     files: capacitorFileBackend(),
-    secureStorage: secureStorageFromPlugin(SecureStoragePlugin),
+    secureStorage: deviceSecureStorage(Capacitor.getPlatform(), {
+      secureStorage: () => SecureStoragePlugin,
+      keychain: () => registerPlugin<KeychainPlugin>('MyStockKeychain'),
+    }),
     brokerFetch: createNativeFetch((opts) => CapacitorHttp.request(opts)),
   };
 }

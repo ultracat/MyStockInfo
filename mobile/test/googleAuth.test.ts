@@ -16,6 +16,7 @@ type AuthorizeOpts = Parameters<GoogleAuthPlugin['authorize']>[0];
 function fakePlugin(reply: (opts: AuthorizeOpts, n: number) => Promise<{ accessToken?: string; needsResolution?: boolean }>) {
   const calls: AuthorizeOpts[] = [];
   const cleared: string[] = [];
+  const signOuts = { count: 0 };
   const plugin: GoogleAuthPlugin = {
     authorize: (opts) => {
       calls.push(opts);
@@ -25,8 +26,12 @@ function fakePlugin(reply: (opts: AuthorizeOpts, n: number) => Promise<{ accessT
       cleared.push(token);
       return Promise.resolve();
     },
+    signOut: () => {
+      signOuts.count++;
+      return Promise.resolve();
+    },
   };
-  return { plugin, calls, cleared };
+  return { plugin, calls, cleared, signOuts };
 }
 
 const token = (n: number) => Promise.resolve({ accessToken: `fake-token-${n}` });
@@ -163,4 +168,36 @@ test('받는 도중 무효화되면 그 결과는 돌려주되 캐시하지 않�
   assert.equal(await first, 'fake-token-1');
   assert.equal(await auth.getSheetsAccessToken(), 'fake-token-2');
   assert.equal(calls.length, 2);
+});
+
+test('연결 해제 — iOS(nativeSignOut)는 캐시를 버리고 네이티브 signOut까지 부른다', async () => {
+  const { plugin, cleared, signOuts, calls } = fakePlugin((_o, n) => token(n));
+  const auth = createGoogleAuth(() => plugin, { now: clock().now, nativeSignOut: true });
+  await auth.getSheetsAccessToken();
+  await auth.disconnect();
+  assert.deepEqual(cleared, ['fake-token-1']);
+  assert.equal(signOuts.count, 1);
+  assert.equal(await auth.getSheetsAccessToken(), 'fake-token-2');
+  assert.equal(calls.length, 2);
+});
+
+test('연결 해제 — 받아 둔 토큰이 없어도(앱을 새로 켠 뒤) iOS는 signOut을 부른다', async () => {
+  const { plugin, cleared, signOuts } = fakePlugin((_o, n) => token(n));
+  await createGoogleAuth(() => plugin, { nativeSignOut: true }).disconnect();
+  assert.deepEqual(cleared, []);
+  assert.equal(signOuts.count, 1);
+});
+
+test('연결 해제 — Android는 signOut을 부르지 않는다', async () => {
+  const { plugin, signOuts } = fakePlugin((_o, n) => token(n));
+  const auth = createGoogleAuth(() => plugin, { now: clock().now });
+  await auth.getSheetsAccessToken();
+  await auth.disconnect();
+  assert.equal(signOuts.count, 0);
+});
+
+test('연결 해제 — 네이티브 signOut이 실패하면 알린다', async () => {
+  const { plugin } = fakePlugin((_o, n) => token(n));
+  const auth = createGoogleAuth(() => ({ ...plugin, signOut: () => Promise.reject(new Error('x')) }), { nativeSignOut: true });
+  await assert.rejects(auth.disconnect());
 });

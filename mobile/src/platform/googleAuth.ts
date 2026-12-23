@@ -1,25 +1,27 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
-// Google 권한(시트 읽기) — 앱 안 Android 플러그인 `MyStockGoogleAuth`(GoogleAuthPlugin.java, Play 서비스 AuthorizationClient)를 감싼다.
-// 빌드에 Client ID·Secret을 넣지 않는다: AuthorizationClient는 패키지 이름 + 서명 SHA-1로 앱을 알아본다(Google Cloud의 Android 클라이언트).
-// 리프레시 토큰은 쓰지 않는다 — 액세스 토큰(수명 1시간)은 이 모듈의 메모리에만 55분 두고, 필요하면 authorize()를 다시 부른다
-// (한 번 승인한 뒤엔 창 없이 새 토큰이 나온다). 토큰·이메일은 로그·오류 메시지에 넣지 않는다.
-// 노트: mobile/notes/모바일-골격.md "Google 권한 플러그인"
+// Google 권한(시트 읽기) — 앱 안 플러그인 `MyStockGoogleAuth`를 감싼다(Android·iOS가 같은 이름·모양).
+// - Android(GoogleAuthPlugin.java, Play 서비스 AuthorizationClient): 빌드에 Client ID가 없다(패키지 이름 + 서명 SHA-1). 리프레시 토큰을 쓰지 않는다.
+// - iOS(GoogleAuthPlugin.swift, ASWebAuthenticationSession + PKCE): 공개 iOS 클라이언트 ID가 Swift에 들어 있고, 리프레시 토큰은 네이티브 키체인에만 있다.
+// 액세스 토큰(수명 1시간)은 이 모듈의 메모리에만 55분 두고, 필요하면 authorize()를 다시 부른다(한 번 승인한 뒤엔 창 없이 새 토큰이 나온다).
+// 토큰·이메일은 로그·오류 메시지에 넣지 않는다. 노트: mobile/notes/모바일-골격.md "Google 권한 플러그인"·"iOS Google 로그인"
 
 export const SHEETS_READONLY_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
 /** 메모리 캐시 수명 — 토큰 수명(1시간)보다 짧게 잡아, 쓰는 도중 만료될 여지를 줄인다. */
 export const SHEETS_TOKEN_CACHE_MS = 55 * 60 * 1000;
 
-/** 네이티브 플러그인 모양(`GoogleAuthPlugin.java`). */
+/** 네이티브 플러그인 모양(`GoogleAuthPlugin.java`·`GoogleAuthPlugin.swift`). */
 export interface GoogleAuthPlugin {
   /**
    * `interactive: false`면 권한 창이 필요할 때 창을 띄우지 않고 `{ needsResolution: true }`로 답한다.
    * 사용자가 창을 닫으면 code `CANCELED`로 거부, 그 밖의 실패는 `FAILED`·`BUSY`·`INVALID`.
    */
   authorize(opts: { scopes: string[]; interactive: boolean }): Promise<{ accessToken?: string; needsResolution?: boolean }>;
-  /** Play 서비스의 로컬 토큰 캐시에서 지운다 — 401을 받은 토큰을 다음 authorize()가 다시 주지 않게. */
+  /** 네이티브의 토큰 캐시에서 지운다(Play 서비스) — 401을 받은 토큰을 다음 authorize()가 다시 주지 않게. */
   clearToken(opts: { token: string }): Promise<void>;
+  /** **iOS에만 있다** — 키체인의 리프레시 토큰을 지우고 Google에 취소를 알린다. */
+  signOut(): Promise<void>;
 }
 
 /** 오류 공통 — `code`는 네이티브 거부 코드(CANCELED·FAILED·BUSY·INVALID) 또는 REQUIRED·NO_TOKEN. */
@@ -61,9 +63,11 @@ export interface GoogleAuth {
   getSheetsAccessToken(opts?: { interactive?: boolean }): Promise<string>;
   /** 캐시를 버리고 네이티브 캐시에서도 지운다(실패해도 던지지 않음). Sheets가 401이면 부르고 한 번 다시 받는다. */
   invalidateSheetsToken(): Promise<void>;
+  /** 연결 해제 — 토큰을 버리고, iOS면 네이티브 `signOut`까지(실패하면 던진다 — 기기에 권한이 남았을 수 있다). */
+  disconnect(): Promise<void>;
 }
 
-export function createGoogleAuth(getPlugin: () => GoogleAuthPlugin, opts: { now?: () => number } = {}): GoogleAuth {
+export function createGoogleAuth(getPlugin: () => GoogleAuthPlugin, opts: { now?: () => number; nativeSignOut?: boolean } = {}): GoogleAuth {
   const now = opts.now ?? Date.now;
   let cached: { token: string; at: number } | null = null;
   /** 무효화 세대 — 받는 도중 무효화되면 늦게 온 결과를 캐시하지 않는다. */
@@ -88,6 +92,18 @@ export function createGoogleAuth(getPlugin: () => GoogleAuthPlugin, opts: { now?
     return token;
   }
 
+  async function invalidate(): Promise<void> {
+    generation++;
+    const old = cached;
+    cached = null;
+    if (!old) return;
+    try {
+      await getPlugin().clearToken({ token: old.token });
+    } catch {
+      // 지우기 실패는 무시 — 다음 authorize()가 같은 토큰을 주면 호출부가 "다시 연결"을 안내한다.
+    }
+  }
+
   return {
     getSheetsAccessToken(o = {}) {
       const interactive = o.interactive ?? true;
@@ -101,16 +117,13 @@ export function createGoogleAuth(getPlugin: () => GoogleAuthPlugin, opts: { now?
       inflight[slot] = p;
       return p;
     },
-    async invalidateSheetsToken() {
-      generation++;
-      const old = cached;
-      cached = null;
-      if (!old) return;
-      try {
-        await getPlugin().clearToken({ token: old.token });
-      } catch {
-        // 지우기 실패는 무시 — 다음 authorize()가 같은 토큰을 주면 호출부가 "다시 연결"을 안내한다.
-      }
+    invalidateSheetsToken: invalidate,
+    async disconnect() {
+      // 해제 전에 시작한 호출에 다음 호출이 합쳐지지 않게.
+      delete inflight.interactive;
+      delete inflight.quiet;
+      await invalidate();
+      if (opts.nativeSignOut) await getPlugin().signOut();
     },
   };
 }
@@ -119,7 +132,7 @@ let defaultAuth: GoogleAuth | null = null;
 function auth(): GoogleAuth {
   if (!defaultAuth) {
     const plugin = registerPlugin<GoogleAuthPlugin>('MyStockGoogleAuth');
-    defaultAuth = createGoogleAuth(() => plugin);
+    defaultAuth = createGoogleAuth(() => plugin, { nativeSignOut: Capacitor.getPlatform() === 'ios' });
   }
   return defaultAuth;
 }
@@ -131,4 +144,8 @@ export function getSheetsAccessToken(opts?: { interactive?: boolean }): Promise<
 
 export function invalidateSheetsToken(): Promise<void> {
   return auth().invalidateSheetsToken();
+}
+
+export function disconnectGoogle(): Promise<void> {
+  return auth().disconnect();
 }

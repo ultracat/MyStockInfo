@@ -13,5 +13,6 @@ public struct CapacitorView: UIViewControllerRepresentable {
 final class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MyStockKeychainPlugin())
+        bridge?.registerPluginInstance(MyStockGoogleAuthPlugin())
     }
 }

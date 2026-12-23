@@ -15,11 +15,11 @@ const OK: ApplyResult = { ok: true, exportedAt: '2026-12-22T06:00:00.000Z', usdK
 
 function setup(opts: { read?: SheetsSyncDeps['read']; apply?: SheetsSyncDeps['apply'] } = {}) {
   let t = 1_000_000_000_000;
-  const calls = { read: [] as boolean[], applied: 0, invalidated: 0 };
+  const calls = { read: [] as boolean[], applied: 0, signedOut: 0 };
   const sync = createSheetsSync({
     read: opts.read ?? ((_id, o) => (calls.read.push(o.interactive), Promise.resolve<SheetSnapshot>({ tabs: {} }))),
     apply: opts.apply ?? (() => OK),
-    invalidateToken: () => (calls.invalidated++, Promise.resolve()),
+    signOut: () => (calls.signedOut++, Promise.resolve()),
     onApplied: () => calls.applied++,
     now: () => t,
   });
@@ -94,7 +94,7 @@ test('연결 해제: ID를 지우고 토큰을 버린다 — 가져온 결과 �
   await sync.disconnect();
   const s = sync.getState();
   assert.equal(s.spreadsheetId, null);
-  assert.equal(calls.invalidated, 1);
+  assert.equal(calls.signedOut, 1);
   assert.equal(s.exportedAt, OK.exportedAt);
 });
 

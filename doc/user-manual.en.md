@@ -943,6 +943,15 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
   After you disconnect, PC-basis values are no longer used.
   A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
+- **Last fetched** ("마지막 조회") — every time the phone gets holdings from a brokerage it keeps them on the phone (no Google Sheets needed). Later, when that
+  brokerage can't be queried at all (Toss Securities outside the allowed IP, no network, in use on another device — even after restarting the app), the kept values
+  are shown instead and counted in the totals. They carry the fetch time and age, like "Toss Securities — last fetched 14:05 (3 hours ago)"
+  ("토스증권 — 마지막 조회 14:05 (3시간 전)"; the date is added when it isn't today, and "stale" ("오래됨") after 7 days), and the dashboard says
+  "Totals include last-fetched values" ("합계에 마지막 조회 값이 들어 있습니다"). The order is **live values → last fetched → PC basis**: when the query works, live
+  values are always used; when it doesn't, only the **more recent** of the last-fetched values and the PC's export is used (never mixed or counted twice). A brokerage
+  with no key on the phone uses PC basis only. Kept values are used only when **every account** of that brokerage has been fetched (if any account was never fetched
+  they aren't used, so totals are never built from some of the accounts). Changing or deleting that brokerage's key erases its kept values, and so does **Reset this device's data (keep keys)**
+  ("이 기기 데이터 초기화(키 유지)"). Paper-trading accounts are not kept.
 - **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year
   (against invested amount). Today's P&L is the same calculation as the PC [Dashboard](#3-dashboard) — only holdings **queried live on the phone** from brokerages that provide a previous close
   (Toss Securities, Korea Investment & Securities domestic) are included; holdings shown as "PC 기준" (PC-based) and other brokerages show "—" and are left out of the total
@@ -978,7 +987,8 @@ brokerage or can't query it right now ("PC basis" above). Brokerages that have a
 and shows on the phone at its next read. If the PC is off, the phone keeps showing what was last exported.
 
 **What "PC basis" means** — the number isn't what the phone just got from the brokerage but **what the PC last exported to the sheet**. The PC's export
-time is shown next to it, and "(stale)" ("(오래됨)") is added after 7 days.
+time is shown next to it, and "(stale)" ("(오래됨)") is added after 7 days. **"Last fetched"** ("마지막 조회") is not from the PC: it is **what this phone itself
+last got from that brokerage** (shown with the fetch time and age).
 
 **Good to know**
 
@@ -1000,8 +1010,9 @@ On the phone, tap **Reconnect** ("다시 연결") in the banner or open the app 
 **Settings > Open API > Allowed IP management** ("설정 > Open API > 허용 IP 관리"). Your phone's **mobile data (LTE/5G) keeps changing IP, so it can't be
 registered**, and Toss Securities can't be queried while you're out (even if it was already connected). Connect to Wi-Fi whose IP you registered, such as
 at home or work. When it's blocked, the dashboard and holdings screens show the reason. Other brokerages (KIS and so on) have no such limit and work on
-mobile data; Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way. With Google Sheets connected, while you're out the
-phone shows the Toss Securities holdings your PC last exported, marked **PC basis** (below).
+mobile data; Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way. While you're out the phone shows the Toss Securities
+holdings it last fetched on Wi-Fi, marked like **last fetched 14:05 (3 hours ago)** ("마지막 조회 14:05 (3시간 전)"); with Google Sheets connected, if your PC
+exported later than that, it shows the PC's export marked **PC basis** instead ("Last fetched" and "PC basis" above).
 
 **What doesn't work yet**
 

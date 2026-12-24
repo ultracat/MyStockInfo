@@ -221,7 +221,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
           <div className={`m-hero-pl ${toneClass(summary.tone)}`}>
             <span className="text-muted">평가손익</span> {summary.plText} <span className="m-hero-rate">{summary.rateText}</span>
           </div>
-          {fallbackLines && <p className="m-note text-muted">PC 기준 값</p>}
+          {fallbackLines && <p className="m-note text-muted">{fallbackLines.basisNote}</p>}
           {stale?.fetchedText && <p className="m-note text-muted">{stale.fetchedText}</p>}
           {fxNote && rows.some((r) => r.currency === 'USD') && <p className="m-note text-muted">{fxNote}</p>}
           {(summary.fxMissing || unconvertedUsd) && <p className="m-note text-muted">환율 미적용 — 환율을 가져오지 못해 합계를 내지 않습니다(달러 종목은 달러로 보여줍니다).</p>}

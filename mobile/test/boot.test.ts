@@ -2,11 +2,13 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { isPlatformConfigured, platform, setPlatform } from '@mystock/backend/core';
 import { api } from '@frontend/api';
+import { loadAllHoldings, resetAllHoldingsCache } from '@frontend/allHoldings';
 import { boot, bootStores, resetDeviceData, type BootDeps, type BootWiring } from '../src/boot';
 import type { FileBackend } from '../src/platform/fileStore';
 import { KEYS_UNREAD_MESSAGE, type SecureStorage } from '../src/platform/secureCredentials';
 import { createStartup } from '../src/startup';
 import { SHEETS_STATE_FILE } from '../src/sheets/sheetsSync';
+import { LAST_LIVE_FILE } from '../src/lastLive/lastLiveCache';
 
 // 시작(boot)과 복구 출구를 실제 순서로 — 바깥 자원(파일·보안 저장소·증권사 HTTP)만 가짜. 키·계좌·시트 ID는 가짜 값.
 
@@ -141,6 +143,55 @@ test('이 기기 데이터 초기화 — 기록 파일은 지우고 증권사 �
   await boot(deps(backend, storage));
   assert.deepEqual(await api.listHoldingsStore(), []);
   assert.equal((await api.getCredentialStatus()).kis, true);
+});
+
+// 계좌 목록까지는 되는(자격증명만 읽는다) 온전한 가짜 KIS 키 — 보유 조회는 offlineFetch라 실패한다.
+const KIS_FULL = { appKey: 'FAKE-APP-KEY', appSecret: 'FAKE-SECRET', accountNumber: '12345678', accountProductCode: '01' };
+const LAST_LIVE = {
+  version: 1,
+  expected: { kis: ['12345678-01'] },
+  brokers: {
+    kis: {
+      '12345678-01': {
+        fetchedAt: '2026-12-23T05:00:00.000Z',
+        positions: [{ symbol: '005930', name: '삼성전자', market: null, currency: 'KRW', quantity: 3, lastPrice: 100, averagePurchasePrice: 90, purchaseAmount: 270, marketValue: 300, profitLossAmount: 30, profitLossRate: 0.1, commission: null, tax: null }],
+      },
+    },
+  },
+};
+
+test('마지막 조회 값: 증권사가 통째로 안 되면 남겨 둔 값으로 채우고, 이 기기 데이터 초기화가 함께 지운다', async () => {
+  const { backend, files } = memoryFiles({ [LAST_LIVE_FILE]: JSON.stringify(LAST_LIVE) });
+  const { storage } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS_FULL) });
+  await boot(deps(backend, storage));
+  resetAllHoldingsCache();
+  const all = await quiet(() => loadAllHoldings());
+  assert.deepEqual(all.lastLiveBrokers, { kis: '2026-12-23T05:00:00.000Z' });
+  assert.deepEqual(all.fallbackBrokers, {});
+  assert.deepEqual(all.failedBrokers, []);
+  assert.deepEqual(all.lines.map((l) => [l.broker, l.accountId, l.symbol, l.marketValue]), [['kis', '12345678-01', '005930', 300]]);
+  // 실패한 조회는 남겨 둔 값을 건드리지 않는다
+  await bootStores()!.flush();
+  assert.deepEqual(JSON.parse(files.get(LAST_LIVE_FILE)!), LAST_LIVE);
+
+  await resetDeviceData();
+  assert.equal(files.has(LAST_LIVE_FILE), false);
+  await boot(deps(backend, storage));
+  resetAllHoldingsCache();
+  const after = await quiet(() => loadAllHoldings());
+  assert.deepEqual(after.lastLiveBrokers, {});
+  assert.deepEqual(after.lines, []);
+});
+
+test('마지막 조회 값: 그 증권사 키를 지우거나 다시 넣으면 남겨 둔 값을 지운다', async () => {
+  for (const change of [() => api.clearCredential('kis'), () => api.setCredential('kis', KIS_FULL)]) {
+    const { backend, files } = memoryFiles({ [LAST_LIVE_FILE]: JSON.stringify(LAST_LIVE) });
+    const { storage } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS_FULL) });
+    await boot(deps(backend, storage));
+    await quiet(change);
+    await bootStores()!.flush();
+    assert.deepEqual(JSON.parse(files.get(LAST_LIVE_FILE)!), { version: 1, expected: {}, brokers: {} });
+  }
 });
 
 test('저장 폴더를 못 읽어 시작이 실패하면 복구 화면 상태가 되고, [기록만 초기화] 뒤에는 뜬다 — 키는 그대로', async () => {

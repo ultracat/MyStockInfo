@@ -17,8 +17,8 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
   Closing the window, `⌘Q` and the Dock behave as before on macOS.
   If another device (such as your phone) cuts off Toss Securities, you get one **Disconnected** ("연결 끊김") notification even without a window. The app doesn't reconnect by itself, and notifications that need Toss Securities pause until you reconnect — domestic target prices keep being checked with Korea Investment & Securities quotes if you have that key.
   App behavior settings belong to this computer and are not included in data backups.
-- **Holdings in the phone sheet and phone file**: old holdings records left by a brokerage whose API key you deleted are no longer included — they made the phone's totals larger than the PC's. The main "MyStock" sheet and CSV exports are unchanged.
-- **Weekly summary notification**: when there is no net-worth record in the last 7 days, the assets line is left out instead of showing "자산 +0원" (assets +₩0).
+- **Holdings in the phone sheet and phone file**: old holdings records left by a brokerage with no API key on this PC are no longer included — they made the phone's totals larger than the PC's. The main "MyStock" sheet and CSV exports are unchanged.
+- **Weekly summary notification**: when there is no net-worth record in the last 7 days, or none from 1–2 weeks ago to compare with, the assets line is left out instead of showing "자산 +0원" (assets +₩0).
 - **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
 - **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
 - **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).

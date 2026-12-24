@@ -46,15 +46,21 @@ export function syncAllDividends(): Promise<DividendSyncAllResult> {
     if (isKiwoomConfigured()) jobs.push({ broker: 'kiwoom', run: syncKiwoomDividends });
     if (isLsConfigured()) jobs.push({ broker: 'ls', run: syncLsDividends });
     if (isDbConfigured()) jobs.push({ broker: 'db', run: syncDbDividends });
-    const settled = await Promise.allSettled(jobs.map((j) => j.run()));
+    // "연결 끊김"은 그 증권사가 실패한 **순간** 알린다 — 전부 끝난 뒤 알리면 그사이 사용자가 다시 연결했을 때 뒤늦은 알림이 뜨고,
+    // "이미 알림" 기록까지 다시 남아 다음 진짜 끊김이 조용해진다. 아래에서 오류가 문자열로 바뀌므로 여기서 해야 한다.
+    const settled = await Promise.allSettled(
+      jobs.map((j) =>
+        j.run().catch((err: unknown) => {
+          notifyIfTokenRevoked(err);
+          throw err;
+        })
+      )
+    );
     const results: DividendSyncResult[] = [];
     const errors: Array<{ broker: BrokerId; error: string }> = [];
     settled.forEach((s, i) => {
       if (s.status === 'fulfilled') results.push(s.value);
-      else {
-        notifyIfTokenRevoked(s.reason); // 여기서 문자열로 바뀌므로 "연결 끊김" 알림은 지금 — 백그라운드 동기화엔 라우트가 없다
-        errors.push({ broker: jobs[i].broker, error: redactText(s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason)) });
-      }
+      else errors.push({ broker: jobs[i].broker, error: redactText(s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason)) });
       // ↑ 화면에 그대로 나간다 — 증권사 오류 본문의 계좌번호 같은 긴 숫자열을 가린다(handleBrokerApiError와 같은 기준).
     });
     const synced = new Set(jobs.map((j) => j.broker));

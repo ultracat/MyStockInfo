@@ -177,7 +177,7 @@ export async function checkNewWarnings(): Promise<number> {
   const symbols = [...new Set(listHoldings().filter((h) => h.quantity > 0).map((h) => h.symbol))];
   // 토스 키가 없으면 아무것도 적지 않는다 — 적으면 "첫 실행은 기록만" 표시가 먼저 서서, 나중에 키를 넣을 때 기존 경고를 전부 알린다.
   if (symbols.length === 0 || !isTossConfigured()) return 0;
-  const { active, failed } = await getActiveWarningsDetailed(symbols);
+  const { active, failed, checked } = await getActiveWarningsDetailed(symbols);
   const store = stateStore();
   const state = store.read();
   const names = new Map(listHoldings().map((h) => [h.symbol, h.name]));
@@ -198,7 +198,8 @@ export async function checkNewWarnings(): Promise<number> {
       notify(`매수 유의사항 — ${names.get(symbol) ?? symbol}`, body, body);
     }
   }
-  store.write({ ...state, warningsSeen: seen, warningsInitialized: true });
+  // 하나도 못 받았으면(토스가 밀려남 등) 첫 확인으로 치지 않는다 — 쳐 버리면 다음에 원래 붙어 있던 경고를 전부 새것으로 알린다.
+  store.write({ ...state, warningsSeen: seen, warningsInitialized: state.warningsInitialized || checked > 0 });
   return count;
 }
 
@@ -261,7 +262,8 @@ export function weeklySummaryText(i: WeeklySummaryInput): string {
   const snaps = [...i.snapshots].sort((a, b) => (a.date < b.date ? -1 : 1));
   const latest = snaps[snaps.length - 1];
   const weekAgoDate = addDays(i.today, -7);
-  const weekAgo = [...snaps].reverse().find((s) => s.date <= weekAgoDate);
+  // 비교 기록은 7~14일 전 것만 — 더 오래된 것과의 차이는 이번 주 변화가 아니다.
+  const weekAgo = [...snaps].reverse().find((s) => s.date <= weekAgoDate && s.date >= addDays(i.today, -14));
   // 최근 7일 안의 기록이 있어야 "이번 주 변화"다 — 기록은 창이 열려 있을 때만 쌓여, 트레이에만 있던 주에는 같은 옛 기록끼리 비교해 +0원이 됐다.
   if (latest && weekAgo && latest.date > weekAgoDate) {
     parts.push(`자산 ${signedWon(latest.totalMarketValueKrw - weekAgo.totalMarketValueKrw)}(${weekAgo.date.slice(5)}→${latest.date.slice(5)})`);

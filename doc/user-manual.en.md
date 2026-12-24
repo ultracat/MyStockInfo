@@ -722,9 +722,9 @@ as last time). The setting is per PC; turn it on only on the one PC that has all
   without an API in the "MyStock" sheet and bringing them in with **Import from Google Sheets** keeps working with automatic export on. The imported
   data is a change to the app's data, so it reaches the phone sheet 30 seconds later.
 - The PC keeps overwriting the phone sheet, so **don't edit it by hand.**
-- Old holdings records of a brokerage whose API key you deleted on this PC are not written to the phone sheet (so totals match the PC's screens). The "MyStock" sheet you edit by hand and CSV exports still contain them.
+- Old holdings records of a brokerage with no API key on this PC (including one whose key you deleted; CSV-managed brokerages and KB Securities excepted) are not written to the phone sheet (so totals match the PC's screens). The "MyStock" sheet you edit by hand and CSV exports still contain them.
 
-- On a new PC, fill in the data first (**Import from Google Sheets** or restore a backup) before turning it on.
+- On a new PC, before turning it on, first enter the keys of all your brokerages in **Settings → Register API key**, then fill in the data (**Import from Google Sheets** or restore a backup) — holdings of a brokerage without a key are left out of the phone sheet.
 - The card shows the last automatic export time, or the error if it failed. A failed run is retried once after 5 minutes. Automatic export never opens a sign-in window, so if your sign-in
   has expired, click **Disconnect** ("연결 해제") and connect again. A run is skipped if the Toss Securities account list can't be fetched.
 
@@ -738,7 +738,7 @@ and **Open** ("열기"). Click **Copy** and paste it into the phone app's **Sett
 ### Phone file (send to your phone without Google)
 
 A way to see this PC's data in the phone app without a Google account or an OAuth client. It exports **the same content** as the phone sheet (holdings with stock names, trades,
-dividends, account nicknames, monthly net-worth records, exchange rates — without old holdings of brokerages whose API key you deleted on this PC) as **one passphrase-encrypted file**, and the phone app opens that file. No Google connection is needed.
+dividends, account nicknames, monthly net-worth records, exchange rates — without old holdings of brokerages that have no API key on this PC; CSV-managed brokerages and KB Securities are included) as **one passphrase-encrypted file**, and the phone app opens that file. No Google connection is needed.
 
 1. On the **Phone file** ("휴대폰용 파일") card in Settings, enter a **file passphrase** ("파일 암호", 8 characters or more) and **confirm** it. A passphrase is required — there is no unencrypted export.
 2. Click **Export phone file** ("휴대폰용 파일로 내보내기") and choose where to save. The file name carries the date, like `mystock-phone-20261224.mystock`.
@@ -803,7 +803,7 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 - **Dividend deposits**: when dividend sync creates new dividend records (paid in the last 7 days). While the app is running, dividends are synced in the background every 4 hours between 9:00 and 21:00 Korea time
   (NH fetches a new token when it has expired, which may trigger a security notification — the same as when you open the Dividends screen).
 - **Watchlist target prices**: when a price set in the [Watchlist](#12-watchlist) detail is reached. Checked only at times when that market is likely to be open (domestic on weekday daytime, US on weekday night to early morning).
-- **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day; left out if there is no new record in the last 7 days), dividends received, dividends scheduled next week, and plans with contributions still left this month.
+- **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day; left out if there is no record in the last 7 days or none from 1–2 weeks ago to compare with), dividends received, dividends scheduled next week, and plans with contributions still left this month.
 - **Purchase cautions on holdings**: when a new caution such as an investment warning is attached to one of your holdings (Toss Securities key required, checked every 2 hours). Cautions already attached when you first turn it on aren't notified.
 - Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown). While **Hide amounts** is on, notifications leave out amounts, quantities and prices and show only the type and the stock even if this setting is off.
 - **When Toss Securities gets disconnected**: if another device such as your phone connects with the same key and this PC is cut off (["In use on another device"](#when-in-use-on-another-device-appears-toss-securities)), you get one **Disconnected** ("연결 끊김") notification at the next check, even with the window closed.

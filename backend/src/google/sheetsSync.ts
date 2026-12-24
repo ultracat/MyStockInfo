@@ -359,7 +359,8 @@ async function fxMonthlyToRows(): Promise<string[][]> {
 /**
  * 휴대폰용에 넣는 보유 — PC 대시보드·다가오는 배당과 같은 기준(`upcomingHoldings`): 키를 지운 API 증권사가 남긴 옛 행은 뺀다(넣으면 폰
  * 합계가 PC보다 커진다). CSV 전용·KB증권은 그대로. 기본 "MyStock" 시트와 CSV는 저장소 그대로 내보낸다.
- * ⚠ 키 저장 파일을 **못 읽었거나 손상돼 비워진** 것은 "키 없음"이 아니다 — 행이 폰에서 사라지지 않게 그때는 전부 둔다.
+ * ⚠ 키 저장 파일을 **못 읽었거나 손상돼 비워진** 것은 "키 없음"이 아니다 — 행이 폰에서 사라지지 않게 그때는 전부 둔다
+ * (손상된 경우는 키를 하나라도 다시 넣기 전까지 — 그 뒤로는 키가 없는 증권사의 행이 빠진다).
  */
 function phoneHoldings(): StoredHolding[] {
   const holdings = listHoldings();

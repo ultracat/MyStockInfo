@@ -114,9 +114,9 @@ export async function getActiveWarnings(symbols: string[]): Promise<Record<strin
   return (await getActiveWarningsDetailed(symbols)).active;
 }
 
-/** 위와 같되 조회에 실패한 종목도 돌려준다 — 알림(alerts.ts)이 "실패 = 경고 없음"으로 오해해 다음에 같은 경고를 또 알리지 않게. */
-export async function getActiveWarningsDetailed(symbols: string[]): Promise<{ active: Record<string, ActiveWarning[]>; failed: string[] }> {
-  if (!isTossConfigured()) return { active: {}, failed: [] };
+/** 위와 같되 조회에 성공한 종목 수(`checked`)와 실패한 종목도 돌려준다 — 알림(alerts.ts)이 "실패 = 경고 없음"으로 오해해 다음에 같은 경고를 또 알리지 않게. */
+export async function getActiveWarningsDetailed(symbols: string[]): Promise<{ active: Record<string, ActiveWarning[]>; failed: string[]; checked: number }> {
+  if (!isTossConfigured()) return { active: {}, failed: [], checked: 0 };
   const today = kstToday();
   const active: Record<string, ActiveWarning[]> = {};
   const failed: string[] = [];
@@ -132,7 +132,7 @@ export async function getActiveWarningsDetailed(symbols: string[]): Promise<{ ac
       if (act.length > 0) active[s] = act;
     })
   );
-  return { active, failed };
+  return { active, failed, checked: unique.length - failed.length };
 }
 
 // ---------------------------------------------------------------- 지수 월말 종가

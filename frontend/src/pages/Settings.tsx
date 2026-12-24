@@ -4,6 +4,7 @@ import { useResumeRefresh } from '../pageActivity';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../types';
 import { AccountLabelsCard } from './settings/AccountLabelsCard';
 import { AlertsCard } from './settings/AlertsCard';
+import { AppBehaviorCard } from './settings/AppBehaviorCard';
 import { ApiKeyCard } from './settings/ApiKeyCard';
 import { BackupCard } from './settings/BackupCard';
 import { BrokerStatusCard } from './settings/BrokerStatusCard';
@@ -96,6 +97,7 @@ export default function Settings() {
           { id: 'set-keys', label: 'API 키' },
           { id: 'set-fx', label: '환율' },
           { id: 'set-alerts', label: '알림' },
+          { id: 'set-app', label: '앱 동작' },
           { id: 'set-google', label: 'Google Sheets' },
           { id: 'set-accounts', label: '계좌 별칭·세금 유형' },
           { id: 'set-backup', label: '백업' },
@@ -116,6 +118,8 @@ export default function Settings() {
       <FxRateCard notify={notify} />
       <div id="set-alerts" className="section-anchor" />
       <AlertsCard />
+      <div id="set-app" className="section-anchor" />
+      <AppBehaviorCard />
       <div id="set-google" className="section-anchor" />
       <GoogleSheetsCard secureStorage={secureStorage} notify={notify} />
       <div id="set-accounts" className="section-anchor" />

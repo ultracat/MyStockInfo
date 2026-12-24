@@ -7,6 +7,7 @@
  *   build/icon.ico                  — Windows 실행 파일/NSIS 설치본 아이콘
  *   build/wordmark.png        1800x600 — README/문서용 워드마크
  *   electron/assets/icon.png  512   — 런타임 아이콘(Linux 창, mac dev Dock)
+ *   electron/assets/tray*.png       — 트레이·메뉴 막대 아이콘(scripts/lib/mobileIcons.cjs)
  *   frontend/public/icon.svg        — 브라우저 탭 파비콘(Vite dev 화면)
  *   mobile/android · mobile/ios     — 앱 아이콘·시작 화면(scripts/lib/mobileIcons.cjs)
  *
@@ -21,7 +22,7 @@ const { app, BrowserWindow, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { generateMobileIcons } = require('./lib/mobileIcons.cjs');
+const { generateMobileIcons, generateTrayIcons } = require('./lib/mobileIcons.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
@@ -179,6 +180,9 @@ app.whenReady().then(async () => {
 
     // 8) 모바일(Android·iOS) 아이콘·시작 화면
     await generateMobileIcons(getRenderWindow());
+
+    // 9) 데스크톱 트레이 아이콘(같은 캔버스 그리기 — 화면 캡처가 아니라 몇 번을 돌려도 같은 파일)
+    await generateTrayIcons(getRenderWindow());
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
     app.exit(0);

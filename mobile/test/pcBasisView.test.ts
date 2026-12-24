@@ -8,9 +8,9 @@ const NOW = new Date(2026, 11, 23, 9, 0).getTime();
 const DAY = 24 * 60 * 60_000;
 
 test('pcBasisTotalNote: 대체한 증권사가 있으면 이름을, 환율만 PC 기준이면 그 문구를, 둘 다 없으면 null', () => {
-  assert.equal(pcBasisTotalNote({ toss: AT, kis: AT }, null), '합계에 PC 기준 값이 들어 있습니다(토스증권·한국투자증권).');
-  assert.equal(pcBasisTotalNote({}, AT), '합계의 달러 환산은 PC 기준 환율입니다.');
-  assert.equal(pcBasisTotalNote({}, null), null);
+  assert.equal(pcBasisTotalNote({ toss: AT, kis: AT }, null, {}), '합계에 PC 기준 값이 들어 있습니다(토스증권·한국투자증권).');
+  assert.equal(pcBasisTotalNote({}, AT, {}), '합계의 달러 환산은 PC 기준 환율입니다.');
+  assert.equal(pcBasisTotalNote({}, null, {}), null);
 });
 
 test('pcBasisFxNote: PC 환율이면 내보낸 시각, 7일 넘으면 (오래됨)', () => {

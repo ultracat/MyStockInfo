@@ -14,7 +14,7 @@ import type { BrokerId } from '@frontend/types';
 export function pcBasisTotalNote(
   fallbackBrokers: Partial<Record<BrokerId, string>>,
   fxFallbackAt: string | null,
-  lastLiveBrokers: Partial<Record<BrokerId, string>> = {},
+  lastLiveBrokers: Partial<Record<BrokerId, string>>,
 ): string | null {
   const names = (m: Partial<Record<BrokerId, string>>) => (Object.keys(m) as BrokerId[]).map((b) => BROKER_LABELS[b]).join('·');
   const pc = names(fallbackBrokers);

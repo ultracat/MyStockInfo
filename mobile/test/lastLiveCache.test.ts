@@ -37,10 +37,12 @@ function memoryStore(initial: LastLiveFile | null = EMPTY_LAST_LIVE) {
   };
 }
 
-test('record → read: 증권사의 계좌 행을 모으고 시각은 가장 오래된 계좌의 것', () => {
+test('record → read: 계좌 목록의 계좌가 모두 남아 있을 때 행을 모으고, 시각은 가장 오래된 계좌의 것', () => {
   const { store } = memoryStore();
   const cache = createLastLiveCache(store);
   assert.equal(cache.read('toss'), null, '받은 적 없음');
+  cache.setAccounts('toss', ['1', '2']);
+  cache.setAccounts('kis', ['12345678-01']);
   cache.record('toss', '1', [pos('000010', 300)], T2);
   cache.record('toss', '2', [pos('000020', 400), pos('000030', 50)], T1);
   cache.record('kis', '12345678-01', [pos('000040', 10)], T2);
@@ -58,37 +60,69 @@ test('record → read: 증권사의 계좌 행을 모으고 시각은 가장 오
   assert.equal(cache.read('toss')?.fetchedAt, T2);
 });
 
+test('계좌 일부만 남아 있으면 증권사 값을 내주지 않는다 — 빠진 계좌가 합계에서 조용히 사라지지 않게', () => {
+  const cache = createLastLiveCache(memoryStore().store);
+  // 계좌 목록을 모른다(보유만 받음) → 무엇이 빠졌는지 알 수 없다
+  cache.record('kis', 'A', [pos('000010', 300)], T1);
+  assert.equal(cache.read('kis'), null);
+  // 목록은 A·B인데 A만 받았다(B 조회 실패)
+  cache.setAccounts('kis', ['A', 'B']);
+  assert.equal(cache.read('kis'), null);
+  cache.record('kis', 'B', [pos('000020', 400)], T2);
+  assert.deepEqual(cache.read('kis')?.rows.map((r) => r.accountId), ['A', 'B']);
+  // 계좌가 새로 생겼다(C는 아직 못 받음) → 다시 내주지 않는다
+  cache.setAccounts('kis', ['A', 'B', 'C']);
+  assert.equal(cache.read('kis'), null);
+  // 계좌가 하나도 없는 증권사
+  cache.setAccounts('nh', []);
+  assert.equal(cache.read('nh'), null);
+});
+
 test('보유가 없는 계좌만 있으면 빈 행(받은 적 없음과 다르다)', () => {
   const cache = createLastLiveCache(memoryStore().store);
+  cache.setAccounts('toss', ['1']);
   cache.record('toss', '1', [], T1);
   assert.deepEqual(cache.read('toss'), { fetchedAt: T1, rows: [] });
 });
 
-test('prune·clearBroker: 목록에 없는 계좌만, 그 증권사만 지운다', () => {
+test('setAccounts·clearBroker: 목록에 없는 계좌만, 그 증권사만 지운다', () => {
   const { store, state } = memoryStore();
   const cache = createLastLiveCache(store);
+  cache.setAccounts('toss', ['1', '2', '3']);
+  cache.setAccounts('kis', ['a']);
   cache.record('toss', '1', [pos('000010', 300)], T1);
   cache.record('toss', '2', [pos('000020', 400)], T1);
   cache.record('kis', 'a', [pos('000040', 10)], T1);
   const before = state.writes;
-  cache.prune('toss', ['1', '2', '3']);
+  cache.setAccounts('toss', ['1', '2', '3']);
   assert.equal(state.writes, before, '바뀐 게 없으면 쓰지 않는다');
-  cache.prune('toss', ['2']);
+  cache.setAccounts('toss', ['2']);
   assert.deepEqual(cache.read('toss')?.rows.map((r) => r.accountId), ['2']);
   cache.clearBroker('toss');
   assert.equal(cache.read('toss'), null);
   assert.equal(cache.read('kis')?.rows.length, 1);
-  assert.deepEqual(state.value, { version: 1, brokers: { kis: { a: { fetchedAt: T1, positions: [pos('000040', 10)] } } } });
+  assert.deepEqual(state.value, { version: 1, expected: { kis: ['a'] }, brokers: { kis: { a: { fetchedAt: T1, positions: [pos('000040', 10)] } } } });
+  // 지운 뒤에는 계좌 목록도 없다 — 보유만 다시 받아서는 내주지 않는다
+  cache.record('toss', '2', [pos('000020', 400)], T2);
+  assert.equal(cache.read('toss'), null);
 });
 
 test('파일 모양이 틀리면 없는 것으로 — 계좌 하나만 틀려도 그 증권사 전체를 쓰지 않는다', () => {
   const read = (file: unknown) => createLastLiveCache(memoryStore(file as LastLiveFile).store).read('toss');
+  const one = { toss: { '1': { fetchedAt: T1, positions: [] } } };
+  assert.deepEqual(read({ version: 1, expected: { toss: ['1'] }, brokers: one }), { fetchedAt: T1, rows: [] });
   assert.equal(read(null), null);
-  assert.equal(read({ version: 2, brokers: { toss: { '1': { fetchedAt: T1, positions: [] } } } }), null);
-  assert.equal(read({ version: 1, brokers: [] }), null);
-  assert.equal(read({ version: 1, brokers: { toss: { '1': { fetchedAt: 'x', positions: [] } } } }), null);
+  assert.equal(read({ version: 2, expected: { toss: ['1'] }, brokers: one }), null);
+  assert.equal(read({ version: 1, brokers: one }), null, '계좌 목록이 없는 옛 모양');
+  assert.equal(read({ version: 1, expected: { toss: '1' }, brokers: one }), null);
+  assert.equal(read({ version: 1, expected: { toss: ['1'] }, brokers: [] }), null);
+  assert.equal(read({ version: 1, expected: { toss: ['1'] }, brokers: { toss: { '1': { fetchedAt: 'x', positions: [] } } } }), null);
   assert.equal(
-    read({ version: 1, brokers: { toss: { '1': { fetchedAt: T1, positions: [pos('000010', 1)] }, '2': { fetchedAt: T1, positions: [{ symbol: '000020' }] } } } }),
+    read({
+      version: 1,
+      expected: { toss: ['1', '2'] },
+      brokers: { toss: { '1': { fetchedAt: T1, positions: [pos('000010', 1)] }, '2': { fetchedAt: T1, positions: [{ symbol: '000020' }] } } },
+    }),
     null,
   );
 });
@@ -106,12 +140,26 @@ function fakeTransport(replies: Record<string, TransportResponse | (() => Promis
 }
 const ok = (json: unknown): TransportResponse => ({ status: 200, json });
 
+async function quietWarn<T>(fn: () => Promise<T>): Promise<T> {
+  const original = console.warn;
+  console.warn = () => {};
+  try {
+    return await fn();
+  } finally {
+    console.warn = original;
+  }
+}
+
 function setup(replies: Parameters<typeof fakeTransport>[0]) {
   const mem = memoryStore();
   const cache = createLastLiveCache(mem.store);
   const t = fakeTransport(replies);
   let clock = new Date(T1).getTime();
   const transport = withLastLiveCache(t.inner, cache, () => clock);
+  // 계좌 목록을 받아 둔 상태에서 시작한다(목록을 모르면 read가 값을 내주지 않는다)
+  cache.setAccounts('toss', ['1']);
+  cache.setAccounts('kis', ['a']);
+  mem.state.writes = 0;
   return { ...mem, cache, transport, replies: t.replies, setClock: (iso: string) => (clock = new Date(iso).getTime()) };
 }
 
@@ -145,7 +193,7 @@ test('일부 시장만 받은 응답·모양이 틀린 응답·CSV 전용 증권
     'GET /holdings/toss/1/extra': ok({ positions: [] }),
   });
   for (const path of ['/holdings/toss/1', '/holdings/toss/2', '/holdings/kb/1', '/holdings-store', '/holdings/toss/1/extra']) {
-    await s.transport('GET', path, undefined);
+    await quietWarn(() => s.transport('GET', path, undefined));
   }
   assert.equal(s.state.writes, 0);
   // 빈 failedMarkets는 온전한 응답
@@ -160,9 +208,10 @@ test('계좌 목록을 받으면 없어진 계좌의 값을 지우고, 모의투
     'GET /holdings/nh/2': ok({ accountId: '2', positions: [pos('000020', 400)] }),
     'GET /holdings/nh/P': ok({ accountId: 'P', positions: [pos('000030', 999)] }),
   });
+  s.cache.setAccounts('nh', ['1', '2', 'P']); // 아직 P가 모의투자인지 모른다
   await s.transport('GET', '/holdings/nh/1', undefined);
   await s.transport('GET', '/holdings/nh/2', undefined);
-  await s.transport('GET', '/holdings/nh/P', undefined); // 아직 모의투자인지 모른다
+  await s.transport('GET', '/holdings/nh/P', undefined);
   assert.equal(s.cache.read('nh')?.rows.length, 3);
 
   s.replies['GET /accounts/nh?paper=true'] = ok([{ id: '1' }, { id: 'P', paper: true }]);
@@ -214,10 +263,48 @@ test('키를 바꾸기 전에 시작한 조회가 늦게 끝나도 옛 키의 �
   release(ok({ accountId: '1', positions: [pos('000010', 300)] }));
   assert.equal((await inFlight).status, 200);
   assert.equal(s.cache.read('toss'), null);
-  // 그 뒤 새 키로 받은 값은 남긴다
+  // 그 뒤 새 키로 받은 값은 남긴다(계좌 목록도 새로 받아야 내준다)
   s.replies['GET /holdings/toss/1'] = ok({ accountId: '1', positions: [pos('000010', 500)] });
   await s.transport('GET', '/holdings/toss/1', undefined);
+  assert.equal(s.cache.read('toss'), null, '키를 바꾼 뒤 계좌 목록을 아직 모른다');
+  s.replies['GET /accounts/toss'] = ok([{ id: '1' }]);
+  await s.transport('GET', '/accounts/toss', undefined);
   assert.equal(s.cache.read('toss')?.rows[0].marketValue, 500);
+});
+
+test('키 저장이 진행되는 동안 옛 키로 시작한 조회가 저장 뒤에 끝나도 다시 남기지 않는다', async () => {
+  let finishSave!: (r: TransportResponse) => void;
+  let finishFetch!: (r: TransportResponse) => void;
+  const saving = new Promise<TransportResponse>((resolve) => (finishSave = resolve));
+  const fetching = new Promise<TransportResponse>((resolve) => (finishFetch = resolve));
+  const s = setup({
+    'GET /holdings/kis/a': () => fetching,
+    'POST /settings/credentials/kis': () => saving,
+  });
+  const save = s.transport('POST', '/settings/credentials/kis', { fields: {} });
+  const inFlight = s.transport('GET', '/holdings/kis/a', undefined); // 저장이 끝나기 전 — 아직 옛 키
+  finishSave({ status: 204, json: undefined });
+  await save;
+  s.cache.setAccounts('kis', ['a']); // 새 키의 계좌 목록이 같은 id여도
+  finishFetch(ok({ accountId: 'a', positions: [pos('000040', 10)] }));
+  await inFlight;
+  assert.equal(s.cache.read('kis'), null);
+  assert.deepEqual(s.state.value?.brokers, {});
+});
+
+test('계좌 하나만 받은 증권사는 통째로 실패해도 값을 내주지 않는다(계좌 A 성공·B 실패 뒤 오프라인)', async () => {
+  const s = setup({
+    'GET /accounts/kis': ok([{ id: 'A' }, { id: 'B' }]),
+    'GET /holdings/kis/A': ok({ accountId: 'A', positions: [pos('000010', 300)] }),
+    'GET /holdings/kis/B': { status: 502, json: { error: 'x' } },
+  });
+  await s.transport('GET', '/accounts/kis', undefined);
+  await s.transport('GET', '/holdings/kis/A', undefined);
+  await s.transport('GET', '/holdings/kis/B', undefined);
+  assert.equal(s.cache.read('kis'), null);
+  s.replies['GET /holdings/kis/B'] = ok({ accountId: 'B', positions: [pos('000020', 400)] });
+  await s.transport('GET', '/holdings/kis/B', undefined);
+  assert.deepEqual(s.cache.read('kis')?.rows.map((r) => r.accountId), ['A', 'B']);
 });
 
 test('보관이 실패해도(저장소 오류) 조회 응답은 그대로 돌려준다', async () => {

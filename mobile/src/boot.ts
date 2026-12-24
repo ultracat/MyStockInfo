@@ -76,6 +76,28 @@ function defaultDeps(): BootDeps {
   };
 }
 
+/**
+ * 시작이 순서대로 부르는 코어·화면 쪽 연결 지점 — 기본은 실제 함수. 테스트(test/boot.test.ts)가 기록용으로 바꿔 끼워 위 순서와
+ * 실패 경로(저장 파일·보안 저장소를 못 읽으면 아무것도 연결하지 않는다)를 고정한다. 앱 코드는 두 번째 인자를 넘기지 않는다.
+ */
+export interface BootWiring {
+  setPlatform: typeof setPlatform;
+  configureBrokers: typeof configureBrokers;
+  setTransport: typeof setTransport;
+  setHoldingsFallback: typeof setHoldingsFallback;
+  setFallbackUsdKrwRate: typeof setFallbackUsdKrwRate;
+  onPause: (flush: () => void) => Promise<unknown>;
+}
+
+const realWiring: BootWiring = {
+  setPlatform,
+  configureBrokers,
+  setTransport,
+  setHoldingsFallback,
+  setFallbackUsdKrwRate,
+  onPause: (flush) => CapacitorApp.addListener('pause', flush),
+};
+
 /** 키가 있는지를 답하는 요청 — 키 목록을 못 읽은 동안에는 "없음" 대신 오류로 답한다(화면은 오류 + 다시 시도를 보인다). */
 const KEY_STATUS_PATHS = new Set(['/settings/credentials', '/settings/credential-info', '/accounts']);
 
@@ -107,15 +129,15 @@ export async function resetDeviceData(): Promise<void> {
   await wipeDeviceData(files);
 }
 
-export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
+export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = realWiring): Promise<void> {
   session = { files: deps.files, stores: null };
   const stores = await loadStores(deps.files);
   session.stores = stores;
   const storage = deps.secureStorage;
   const credentials = await createSecureCredentials(storage);
-  setPlatform(createMobilePlatform({ stores, credentials }));
+  wiring.setPlatform(createMobilePlatform({ stores, credentials }));
 
-  configureBrokers({
+  wiring.configureBrokers({
     credentials: platformBrokerCredentials,
     secretStore: <T extends object>(fileName: string) => secretFileStore<T>(storage, fileName),
     cacheStore: <T,>(fileName: string, initial: T) => stores.store<T>(fileName, initial, { onCorrupt: 'reset' }),
@@ -128,19 +150,19 @@ export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
   // 마지막 조회 값 보관 — 지나가는 보유 응답을 데이터 폴더에 남기고, 키를 바꾸거나 지우면 그 증권사 값을 지운다(lastLive/lastLiveCache.ts).
   // 다시 받으면 되는 값이라 파일이 깨지면 비우고 계속한다('reset' — 안내 배너에도 넣지 않는다).
   const lastLive = createLastLiveCache(stores.store<LastLiveFile>(LAST_LIVE_FILE, EMPTY_LAST_LIVE, { onCorrupt: 'reset' }));
-  setTransport(withLastLiveCache(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)), lastLive));
+  wiring.setTransport(withLastLiveCache(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)), lastLive));
 
   const fallback = createFallbackProviders({
     readFallback: readSheetFallback,
     readState: () => sheetsSync().getState(),
     readLastLive: lastLive.read,
   });
-  setHoldingsFallback(fallback.holdings);
-  setFallbackUsdKrwRate(fallback.usdKrwRate);
+  wiring.setHoldingsFallback(fallback.holdings);
+  wiring.setFallbackUsdKrwRate(fallback.usdKrwRate);
 
   // 백그라운드로 가면 대기 중인 파일 쓰기를 끝낸다 — 그 뒤 시스템이 앱을 끝내도 마지막 값이 남게. 실패는 fileStore가 기록한다.
   // 등록 실패는 오류 종류만 남긴다(앱은 그대로 — 쓰기는 다음 쓰기 때 flush된다).
-  CapacitorApp.addListener('pause', () => {
+  wiring.onPause(() => {
     void stores.flush();
   }).catch((err: unknown) => {
     console.error('[mobile] pause 리스너 등록 실패:', err instanceof Error ? err.name : typeof err);

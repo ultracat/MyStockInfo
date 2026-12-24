@@ -948,6 +948,21 @@ button.ghost:disabled {
   transform: translateY(-50%);
 }
 
+/* 첫 실행 안내(components/WelcomeGuide.tsx)의 단계 목록. */
+.welcome-steps {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+.welcome-steps li {
+  margin-bottom: 16px;
+}
+.welcome-steps li p {
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /* 설명 문단(components/Hint.tsx) — 처음엔 한 줄, "자세히"로 펼침(2026-11-18 UX 점검). */
 .hint {
   display: flex;

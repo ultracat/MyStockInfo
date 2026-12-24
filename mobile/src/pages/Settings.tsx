@@ -219,6 +219,7 @@ function CredentialForm({
             value={values[f.key] ?? ''}
             placeholder={f.placeholder}
             autoComplete="off"
+            autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
             onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}

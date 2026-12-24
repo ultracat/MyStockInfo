@@ -20,6 +20,7 @@ whenever a file in this folder is read, so it holds only a summary and pitfalls 
 - `src/index.cjs` — **dev-only** entry point (registers `tsx/cjs` → requires `main.ts`). Separate from `package.json` `"main"` (`dist/main.js`, see "Dev/build" below).
 - `src/main.ts` — the real logic. At the top `app.setName` → `setupFileLogging()` → launch-blocking check (`blockedLaunchReason()`, `UNSAFE_NODE_ENV`)
   → single-instance lock → `startApp()` in `whenReady()` (`findFreeBackendPort()` → `startServer()` → `createWindow()`). Details: [Main process](notes/메인-프로세스.md).
+- `src/trayPolicy.ts` (test `test/trayPolicy.test.ts`) — pure decisions for tray residency / start at login; the Tray and login-item calls are in `main.ts` ([Main process](notes/메인-프로세스.md), section `트레이 상주`).
 - `src/logging.ts`·`src/redact.ts` (test `test/redact.test.ts`) — log file and redaction. [Logging, notifications, zoom](notes/로그-알림-줌.md).
 - `assets/icon.png` — runtime icon (generated). Packaging config is `"build"` in the root `package.json`, the hook is root `scripts/afterPack.cjs`,
   Mac entitlements are `build/entitlements.mac.plist`, dev entry is `scripts/dev.cjs`·`scripts/dev-electron.cjs`.
@@ -35,6 +36,8 @@ Full text: [Main process](notes/메인-프로세스.md).
 
 - **`app.setName('@mystock/electron')` runs first, at the very top of the file** — without it, depending on how the app is launched, `userData` becomes `"Electron"`
   and a real regression happened where all holdings and dividend records disappeared. It keeps the existing folder name, so no migration is needed. The log folder follows this name too.
+- **Tray residency closes the window, it doesn't hide it** (2026-12-24) — a hidden renderer keeps its 1-minute broker refresh running (more Toss single-token push-outs). `window-all-closed` only decides whether to quit;
+  on Windows/Linux the app stays only if the setting is on **and** the tray icon was actually created. Settings reach the main process through the backend (`DesktopShell` passed to `startServer`) — no preload/IPC.
 - **One app at a time** — a second instance that fails `requestSingleInstanceLock()` exits without a backend or window. If the window was destroyed, check `isDestroyed()` and open a new one.
 - **Always handle `'error'` (EADDRINUSE etc.) on the server returned by `startServer()`** — otherwise the API fails for no visible reason or the main process shows an error popup.
 - **The window uses `show: false` + `show()` on `ready-to-show`** — prevents a white flash. If the load itself fails the window may never appear (no timeout).
@@ -61,7 +64,7 @@ Full text: [Main process](notes/메인-프로세스.md).
 - **Don't enable the `EnableCookieEncryption` fuse** (in the ad-hoc app, renderer fetches stall until a keychain permission dialog is answered — measured). **Keep `GrantFileProtocolExtraPrivileges` on** (the UI is `file://`).
 - The **intentional duplicate declaration** of `express`/`cors` in the root `package.json` — removing it drops `node_modules` entirely from the packaged app.
 - Don't add `build/` to `.gitignore` — the icons silently drop out of commits.
-- Don't hand-edit generated icons (`build/icon.*`, `build/icons/`, `assets/icon.png`, `frontend/public/icon.svg`) — the source is `build/icon.svg`.
+- Don't hand-edit generated icons (`build/icon.*`, `build/icons/`, `assets/icon.png`, `assets/tray*.png`, `frontend/public/icon.svg`) — the source is `build/icon.svg`.
 - If ads or external widgets are ever added, don't widen this window's CSP; put them in a separate `WebContentsView`.
 - Don't hand-edit `app.asar` after packaging — the asar integrity check stops the app from launching (Mac and Windows, intended).
 

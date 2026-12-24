@@ -159,3 +159,22 @@ test('환율: 마지막 조회 환율과 PC 환율 중 더 새로운 것 — 같
   assert.deepEqual(rate({ rate: 1390, fetchedAt: OLDER }, noSheet), { rate: 1390, exportedAt: OLDER, source: 'last-live' });
   assert.equal(rate(null, noSheet), null);
 });
+
+// ---- PC 값의 시각은 내보낸 시각이 아니라 PC가 증권사에서 받은 시각(2026-12-25)
+const PC_FETCHED = '2026-12-18T01:00:00.000Z';
+const STALE_FILE = { ...FILE, fetchedAt: { toss: PC_FETCHED } } as SheetFallback;
+
+test('회귀: PC가 며칠 전 행을 방금 다시 내보냈어도, 폰이 그 뒤 직접 받은 값을 밀어내지 않는다', () => {
+  const last = { fetchedAt: OLDER, rows: [lastRow] }; // PC 조회 < 폰 조회 < PC 내보냄
+  assert.equal(makeWithLast(STALE_FILE, CONNECTED, last).holdings('toss', 'failed')?.source, 'last-live');
+  const older = makeWithLast(STALE_FILE, CONNECTED, { fetchedAt: '2026-12-17T01:00:00.000Z', rows: [lastRow] }).holdings('toss', 'failed');
+  assert.deepEqual([older?.source, older?.exportedAt], ['pc-fetched', PC_FETCHED], 'PC 조회가 더 새로우면 PC 행, 시각은 PC의 조회 시각');
+});
+
+test('PC 조회 시각: 키 없는 증권사 표시와 다가오는 배당의 기준 시각도, 시각이 없는 증권사는 내보낸 시각', () => {
+  const p = make(STALE_FILE, CONNECTED);
+  assert.deepEqual([p.holdings('toss', 'no-key')?.exportedAt, p.holdings('toss', 'no-key')?.source], [PC_FETCHED, 'pc-fetched']);
+  assert.equal(p.upcoming('toss')?.asOf, PC_FETCHED);
+  assert.deepEqual([p.holdings('kis', 'no-key')?.exportedAt, p.holdings('kis', 'no-key')?.source], [AT, undefined]);
+  assert.equal(p.upcoming('kis')?.asOf, AT);
+});

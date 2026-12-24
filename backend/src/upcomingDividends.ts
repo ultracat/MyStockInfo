@@ -1,7 +1,7 @@
 import { isTaxDeferredAccount } from './db/accountTaxTypes';
 import { fetchKisBusinessDays, fetchKisDividendSchedule, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights, getKisAccountId, isKisConfigured, type KisOverseasIceRight, type KisOverseasPeriodRight, withCache } from '@ultracat/korea-broker-api';
 import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
-import { listHoldings, type StoredHolding } from './db/holdingsStore';
+import { holdingFetchTimes, listHoldings, type StoredHolding } from './db/holdingsStore';
 import { KNOWN_BROKERS } from './knownBrokers';
 import { getBrokerAdapter } from './brokerIds';
 import { knownAccountIds } from './knownAccounts';
@@ -297,7 +297,7 @@ const snapshotStore = () => appStore<UpcomingSnapshot | null>('upcoming-dividend
 type HoldingRow = ReturnType<typeof listHoldings>[number];
 
 /**
- * 증권사 하나의 "PC 기준" 보유(휴대폰 — 시트에서 받은 PC 행). 실시간 조회가 저장소에 남긴 행 대신 쓸 수 있는 값과 그 기준 시각(ISO).
+ * 증권사 하나의 "PC 기준" 보유(휴대폰 — 시트에서 받은 PC 행). 실시간 조회가 저장소에 남긴 행 대신 쓸 수 있는 값과 그 기준 시각(ISO — PC가 증권사에서 받은 시각, 모르면 내보낸 시각).
  * 없으면 null. 계좌 id는 저장소와 같은 내부 id여야 한다(토스는 accountSeq — 세금 유형·별칭이 그 id로 붙는다).
  */
 export type UpcomingHoldingsFallback = (broker: BrokerId) => { asOf: string; rows: StoredHolding[] } | null;
@@ -323,7 +323,9 @@ export function upcomingHoldings(
   stored: StoredHolding[],
   isConfigured: (broker: BrokerId) => boolean,
   fallback: UpcomingHoldingsFallback | null,
-  knownAccounts: (broker: BrokerId) => ReadonlySet<string> | null = () => null
+  knownAccounts: (broker: BrokerId) => ReadonlySet<string> | null = () => null,
+  /** 저장소 행을 마지막으로 받은 시각(ms, 모르면 null) — `updatedAt`은 내용이 바뀔 때만 새로워진다. */
+  fetchedAt: (h: StoredHolding) => number | null = (h) => Date.parse(h.updatedAt)
 ): StoredHolding[] {
   const out: StoredHolding[] = [];
   for (const b of KNOWN_BROKERS) {
@@ -344,7 +346,7 @@ export function upcomingHoldings(
     }
     const ids = knownAccounts(b.id);
     if (ids) rows = rows.filter((h) => ids.has(h.accountId));
-    const newest = rows.reduce((max, h) => Math.max(max, Date.parse(h.updatedAt) || 0), 0);
+    const newest = rows.reduce((max, h) => Math.max(max, fetchedAt(h) || 0), 0);
     out.push(...(fb && fb.rows.length > 0 && (rows.length === 0 || Date.parse(fb.asOf) > newest) ? fb.rows : rows));
   }
   return out;
@@ -360,7 +362,13 @@ function brokerConfigured(broker: BrokerId): boolean {
 
 /** 한국투자증권은 키에 계좌번호가 들어 있어 목록을 받지 않아도 지금 계좌를 안다. */
 function currentHoldings(kisAccountId: string): StoredHolding[] {
-  return upcomingHoldings(listHoldings(), brokerConfigured, holdingsFallback, (b) => (b === 'kis' ? new Set([kisAccountId]) : knownAccountIds(b)));
+  return upcomingHoldings(
+    listHoldings(),
+    brokerConfigured,
+    holdingsFallback,
+    (b) => (b === 'kis' ? new Set([kisAccountId]) : knownAccountIds(b)),
+    holdingFetchTimes()
+  );
 }
 
 function heldSymbols(holdings: HoldingRow[]): { kr: string[]; us: string[] } {

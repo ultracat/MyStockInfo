@@ -380,3 +380,11 @@ test('sameAccountNumber: 하이픈·공백만 다른 계좌번호는 같은 계�
   assert.equal(sameAccountNumber('1', '1'), true);
   assert.equal(sameAccountNumber('1', '01'), false); // 짧은 내부 id(토스 accountSeq 등)
 });
+
+test('upcomingHoldings: 저장소 행의 나이는 마지막으로 받은 시각으로 — 값이 그대로라 updatedAt이 옛날이어도 PC 행으로 바꾸지 않는다', () => {
+  const rows = [stored('toss', '1', '000050', 1, '2026-12-01T00:00:00.000Z')];
+  const fallback = (b: BrokerId) => (b === 'toss' ? { asOf: '2026-12-21T06:00:00.000Z', rows: [stored('toss', '1', '000050', 4, '2026-12-21T00:00:00.000Z')] } : null);
+  const at = (iso: string | null) => () => (iso === null ? null : Date.parse(iso));
+  assert.deepEqual(keyOf(upcomingHoldings(rows, () => true, fallback, undefined, at('2026-12-22T00:00:00.000Z'))), ['toss:1:000050:1']);
+  assert.deepEqual(keyOf(upcomingHoldings(rows, () => true, fallback, undefined, at(null))), ['toss:1:000050:4'], '모르면 PC 행');
+});

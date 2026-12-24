@@ -33,4 +33,5 @@ test('pcBasisText — "PC 기준 · 12월 22일 오후 3:05 내보냄", 7일보�
   assert.equal(pcBasisText(at, new Date(at).getTime() + 7 * day), 'PC 기준 · 12월 22일 오후 3:05 내보냄', '딱 7일은 아직');
   assert.equal(pcBasisText(at, new Date(at).getTime() + 7 * day + 1), 'PC 기준 · 12월 22일 오후 3:05 내보냄 (오래됨)');
   assert.equal(pcBasisText('잘못된 값', now), 'PC 기준 · 시각 모름');
+  assert.equal(pcBasisText(at, now, 'fetched'), 'PC 기준 · 12월 22일 오후 3:05 조회', 'PC가 증권사에서 받은 시각');
 });

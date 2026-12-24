@@ -3,7 +3,7 @@ import { request } from './helpers/appRequest';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearCredential, setCredentialFields } from '../src/credentials';
-import { replaceAllHoldings } from '../src/db/holdingsStore';
+import { replaceAllHoldings, replaceSnapshot } from '../src/db/holdingsStore';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
 import { setUsdKrwRate } from '../src/db/settings';
 import * as googleStore from '../src/google/store';
@@ -595,4 +595,20 @@ test('증권사 키를 지우면 데이터 쓰기가 없어도 다시 내보낸�
   clearCredential('nh');
   await elapse();
   assert.equal(exportCount(), 2);
+});
+
+test('값이 그대로인 증권사 조회는 시각만 적고 다시 내보내지 않는다 — 다른 데이터로 돌아도 시각만 다른 것은 같은 내용', async () => {
+  await setCredentialFields('nh', { appKey: 'k', appSecret: 's' });
+  const p = { symbol: '000002', name: '가짜', market: 'KR', currency: 'KRW', quantity: 1, lastPrice: 1, averagePurchasePrice: 1, purchaseAmount: 1, marketValue: 1, profitLossAmount: 0, profitLossRate: 0, commission: null, tax: null } as Parameters<typeof replaceSnapshot>[2][number];
+  replaceSnapshot('nh', 'A1', [p]);
+  await elapse();
+  assert.equal(exportCount(), 1);
+  replaceSnapshot('nh', 'A1', [p]);
+  assert.ok(readJson('holdings-fetched.json'), '받은 시각은 적혔다');
+  assert.equal(getAutoExportStatus().pending, false, '예약도 하지 않는다');
+  calls = [];
+  replaceAllHoldings([], () => true); // 같은 내용으로 다시 쓰기
+  await elapse();
+  assert.deepEqual(calls, [], '시각은 내용 비교에 들어가지 않는다');
+  clearCredential('nh');
 });

@@ -8,7 +8,7 @@ import type { BrokerId, StoredHolding } from '../types';
 /** 지금 대체 보유로 보이는 증권사와 그 행. */
 export interface ActiveFallback {
   broker: BrokerId;
-  /** PC가 내보낸 시각, `source`가 'last-live'면 이 기기가 마지막으로 조회한 시각. */
+  /** 값의 시각 — `source`마다 뜻이 다르다(lastLive.ts `FallbackSource`). */
   exportedAt: string;
   rows: StoredHolding[];
   source: FallbackSource;
@@ -27,6 +27,11 @@ export function fallbackView(fb: ActiveFallback | null, selected: BrokerId | nul
 /** 공급자에게 다시 물은 값으로 — 시각·행·출처를 함께 바꾼다(이유·오류는 그대로). */
 export function refreshedFallback(fb: ActiveFallback, fresh: HoldingsFallback): ActiveFallback {
   return { ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows, source: fresh.source };
+}
+
+/** 다시 물은 값이 지금 보이는 것과 다른가 — 시각만 보면 안 된다: PC 행의 시각은 가장 오래된 계좌의 것이라 다른 계좌의 행만 새로워져도 그대로다. */
+export function fallbackChanged(fb: ActiveFallback, fresh: HoldingsFallback): boolean {
+  return fresh.exportedAt !== fb.exportedAt || fresh.source !== fb.source || JSON.stringify(fresh.rows) !== JSON.stringify(fb.rows);
 }
 
 /** 새로고침했지만 아직 실시간이 아닐 때의 안내. */

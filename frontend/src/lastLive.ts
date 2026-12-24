@@ -2,10 +2,11 @@
 // 지금 값·"PC 기준" 값과 구분해 알린다. 순수 함수(api를 읽지 않는다) — 데스크톱은 이 값을 만들지 않는다.
 
 /**
- * 대체 값(보유·환율)의 출처 — 'last-live'는 이 기기가 마지막으로 직접 받은 값, undefined는 PC가 내보낸 값("PC 기준").
+ * 대체 값(보유·환율)의 출처 — 'last-live'는 이 기기가 마지막으로 직접 받은 값, 그 밖은 PC가 내보낸 값("PC 기준"): 'pc-fetched'면 함께 넘기는 시각이
+ * PC가 증권사에서 받은 시각(보유만), undefined면 PC가 내보낸 시각.
  * 화면으로 넘기는 칸은 선택(`?`)이 아니라 이 타입으로 **꼭 적게** 둔다 — 빠뜨리면 마지막 조회 값이 "PC 기준"으로 보인다.
  */
-export type FallbackSource = 'last-live' | undefined;
+export type FallbackSource = 'last-live' | 'pc-fetched' | undefined;
 
 /** "오래됨"을 붙이는 나이 — PC 기준 표시(format.ts PC_BASIS_STALE_MS)와 같은 7일. */
 export const LAST_LIVE_STALE_MS = 7 * 24 * 60 * 60_000;

@@ -52,6 +52,12 @@ export const SNAPSHOTS_SHEET_HEADER = ['date', 'totalMarketValueKrw', 'totalPurc
 /** PC가 달러 배당 원화 환산에 쓰는 월평균 USD/KRW(한국수출입은행) — 폰에는 그 키가 없어 이 탭으로 받는다(달러 배당이 있는 달만). */
 export const FX_MONTHLY_SHEET_HEADER = ['month', 'usdKrwRate'];
 export const META_SHEET_HEADER = ['key', 'value'];
+/**
+ * Meta 키 앞부분 — `holdingsFetchedAt.<증권사>` = 그 API 증권사의 내보낸 보유 행을 PC가 증권사에서 마지막으로 받은 시각(ISO, 가장 오래된 행).
+ * `exportedAt`은 다른 데이터만 바뀌어도 새로워지므로 보유 값의 나이가 아니다. 있을 수도 없을 수도 있는 줄이다 — 모르는 키는 옛 폰이 무시하고,
+ * 줄이 없는 옛 시트·파일은 새 폰이 `exportedAt`으로 본다(schemaVersion 1 그대로).
+ */
+export const META_HOLDINGS_FETCHED_PREFIX = 'holdingsFetchedAt.';
 export const SHEET_SCHEMA_VERSION = 1;
 
 export type SheetDataType = 'holdings' | 'trades' | 'dividends';

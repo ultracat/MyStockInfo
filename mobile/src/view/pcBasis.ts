@@ -50,7 +50,7 @@ export function holdingsFallbackLines(
   return {
     notice: lastLive
       ? `${BROKER_LABELS[broker]} — ${lastLiveText(fb.exportedAt, now)} · ${why}`
-      : `${BROKER_LABELS[broker]} — ${pcBasisText(fb.exportedAt, now)} (${why})`,
+      : `${BROKER_LABELS[broker]} — ${pcBasisText(fb.exportedAt, now, fb.source === 'pc-fetched' ? 'fetched' : 'exported')} (${why})`,
     basisNote: lastLive ? '마지막 조회 값' : 'PC 기준 값',
     ipHint: fb.reason === 'failed' && isIpNotAllowed(fb.error) ? ipNotAllowedHint(broker) : null,
   };

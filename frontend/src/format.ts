@@ -166,14 +166,14 @@ export function formatMonthDayTime(iso: string): string | null {
 export const PC_BASIS_STALE_MS = 7 * 24 * 60 * 60_000;
 
 /**
- * 휴대폰이 시트에서 받은 PC 값(대체 보유·환율)의 표시 — "PC 기준 · 12월 22일 오후 3:05 내보냄", 7일보다 오래되면 " (오래됨)".
- * `exportedAt`은 PC가 시트 Meta에 쓴 내보낸 시각(ISO).
+ * 휴대폰이 시트에서 받은 PC 값(대체 보유·환율)의 표시 — "PC 기준 · 12월 22일 오후 3:05 조회", 7일보다 오래되면 " (오래됨)".
+ * `at`(ISO)은 `kind`가 'fetched'면 PC가 그 보유를 증권사에서 받은 시각("조회"), 'exported'면 PC가 내보낸 시각("내보냄" — 환율, 조회 시각이 없는 옛 시트·파일).
  */
-export function pcBasisText(exportedAt: string, now: number = Date.now()): string {
-  const when = formatMonthDayTime(exportedAt);
+export function pcBasisText(at: string, now: number = Date.now(), kind: 'exported' | 'fetched' = 'exported'): string {
+  const when = formatMonthDayTime(at);
   if (when === null) return 'PC 기준 · 시각 모름';
-  const stale = now - new Date(exportedAt).getTime() > PC_BASIS_STALE_MS;
-  return `PC 기준 · ${when} 내보냄${stale ? ' (오래됨)' : ''}`;
+  const stale = now - new Date(at).getTime() > PC_BASIS_STALE_MS;
+  return `PC 기준 · ${when} ${kind === 'fetched' ? '조회' : '내보냄'}${stale ? ' (오래됨)' : ''}`;
 }
 
 /** 오늘(이 PC 날짜) YYYY-MM-DD — toISOString은 UTC라 한국 오전 9시 전엔 어제가 된다. */

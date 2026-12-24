@@ -21,6 +21,13 @@ test('pcBasisFxNote: PC 환율이면 내보낸 시각, 7일 넘으면 (오래됨
   assert.equal(pcBasisFxNote(PC, new Date(AT).getTime() + 8 * DAY), '환율: PC 기준 · 12월 22일 오후 3:05 내보냄 (오래됨)');
 });
 
+test('holdingsFallbackLines: PC가 증권사에서 받은 시각이면 "내보냄"이 아니라 "조회"', () => {
+  const at = (source: 'pc-fetched' | undefined) => holdingsFallbackLines('toss', { exportedAt: AT, reason: 'no-key', error: null, source }, NOW);
+  assert.match(at('pc-fetched').notice, /PC 기준 · .+ 조회 \(이 휴대폰에는 키가 없음\)$/);
+  assert.match(at(undefined).notice, / 내보냄 \(/);
+  assert.equal(at('pc-fetched').basisNote, 'PC 기준 값');
+});
+
 test('holdingsFallbackLines: 이유를 붙이고, 허용 IP 막힘이면 IP 안내를 따로', () => {
   const noKey = holdingsFallbackLines('toss', { exportedAt: AT, reason: 'no-key', error: null, source: undefined }, NOW);
   assert.equal(noKey.notice, '토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄 (이 휴대폰에는 키가 없음)');

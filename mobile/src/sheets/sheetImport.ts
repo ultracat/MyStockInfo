@@ -5,6 +5,7 @@ import {
   FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
   KNOWN_BROKERS,
+  META_HOLDINGS_FETCHED_PREFIX,
   META_SHEET_HEADER,
   SHEET_SCHEMA_VERSION,
   SNAPSHOTS_SHEET_HEADER,
@@ -60,6 +61,8 @@ export interface SheetFallback {
   /** 이 행을 받은 시트 ID — 지금 연결된 시트와 다르면(또는 없으면) 화면이 쓰지 않는다(fallbackProvider.ts). */
   spreadsheetId?: string;
   exportedAt: string;
+  /** 증권사 → PC가 그 행들을 증권사에서 마지막으로 받은 시각(Meta `holdingsFetchedAt.*`). 없으면(옛 PC·틀린 값) `exportedAt`으로 본다. */
+  fetchedAt?: Partial<Record<string, string>>;
   usdKrwRate: number | null;
   holdings: StoredHolding[];
 }
@@ -142,14 +145,27 @@ export function isApiBroker(broker: string): boolean {
   return KNOWN_BROKERS.some((b) => b.id === broker && b.hasApiIntegration);
 }
 
-function readMeta(rows: string[][] | undefined): { exportedAt: string; usdKrwRate: number | null } | null {
+const isIsoTime = (v: string): boolean => ISO_RE.test(v) && !Number.isNaN(Date.parse(v));
+
+/** Meta의 PC 조회 시각 — 틀린 값과 내보낸 시각보다 늦은 값은 버린다(그 증권사는 내보낸 시각으로). */
+function readFetchedAt(meta: Map<string, string>, exportedAt: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, at] of meta) {
+    if (!key.startsWith(META_HOLDINGS_FETCHED_PREFIX)) continue;
+    const broker = key.slice(META_HOLDINGS_FETCHED_PREFIX.length);
+    if (isApiBroker(broker) && isIsoTime(at) && Date.parse(at) <= Date.parse(exportedAt)) out[broker] = at;
+  }
+  return out;
+}
+
+function readMeta(rows: string[][] | undefined): { exportedAt: string; usdKrwRate: number | null; fetchedAt: Record<string, string> } | null {
   if (!rows || missingColumns(META_SHEET_HEADER, rows).length > 0) return null;
   const meta = new Map(cellsToRecords(META_SHEET_HEADER, rows).map((r) => [r.key.trim(), r.value.trim()]));
   if (meta.get('schemaVersion') !== String(SHEET_SCHEMA_VERSION)) return null;
   const exportedAt = meta.get('exportedAt') ?? '';
-  if (!ISO_RE.test(exportedAt) || Number.isNaN(Date.parse(exportedAt))) return null;
+  if (!isIsoTime(exportedAt)) return null;
   const rate = Number(meta.get('usdKrwRate') ?? '');
-  return { exportedAt, usdKrwRate: (meta.get('usdKrwRate') ?? '') !== '' && Number.isFinite(rate) && rate > 0 ? rate : null };
+  return { exportedAt, fetchedAt: readFetchedAt(meta, exportedAt), usdKrwRate: (meta.get('usdKrwRate') ?? '') !== '' && Number.isFinite(rate) && rate > 0 ? rate : null };
 }
 
 /** 탭 하나 검사 — 쓸 수 있으면 레코드, 아니면 건너뛸 이유. */
@@ -333,7 +349,7 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
       full.filter((h) => !isApiBroker(h.broker)),
       (h) => isApiBroker(h.broker),
     );
-    const fallback: SheetFallback = { spreadsheetId, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, holdings: full.filter((h) => isApiBroker(h.broker)) };
+    const fallback: SheetFallback = { spreadsheetId, exportedAt: meta.exportedAt, fetchedAt: meta.fetchedAt, usdKrwRate: meta.usdKrwRate, holdings: full.filter((h) => isApiBroker(h.broker)) };
     appStore<SheetFallback | null>(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' }).write(fallback);
   }
   if (dividends) replaceAllDividends(dividends);

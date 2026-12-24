@@ -5,6 +5,9 @@ import RevokedBanner from '@frontend/components/RevokedBanner';
 import { reconnectRevoked } from '@frontend/brokerReconnect';
 import { revokedBrokers } from '@frontend/brokerSession';
 import { PageActivity } from '@frontend/pageActivity';
+import { DemoBanner } from './demo/DemoBanner';
+import { DemoSettings } from './demo/DemoSettings';
+import { demoSession } from './demo/demoSession';
 import { Dividends } from './pages/Dividends';
 import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
@@ -129,12 +132,15 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
 
   return (
     <div className={`m-shell${kbOpen ? ' keyboard-open' : ''}`}>
+      <DemoBanner />
       <div className="m-content" ref={contentRef}>
         <RevokedBanner />
         <StoreRecoveryNotice />
         {visited.map((id) => (
           <TabSlot key={id} active={id === tab}>
-            {id === 'settings' ? (
+            {id === 'settings' && demoSession.isDemo() ? (
+              <DemoSettings />
+            ) : id === 'settings' ? (
               <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />
             ) : (
               <TabPage id={id} goTo={goTo} />

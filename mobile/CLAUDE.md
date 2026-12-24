@@ -52,10 +52,14 @@ pitfalls that span tasks; write new details and measurements in the note.
 - `src/pages/Dividends.tsx` — read-only: received dividends (local records, empty until Sheets import) + desktop `useUpcomingDividends`; no sync/edit/import.
   The "add keys in Settings" empty state shows only when there are no keys **and** no records (records must stay visible without keys).
 - `src/view/dashboard.ts` + `src/components/DashboardCharts.tsx` + `src/usePullToRefresh.ts` — phone-first dashboard (top holdings, stacked broker bar, monthly dividend bars, net-worth periods, pull-to-refresh); hand-written div/SVG charts, no chart library.
-- `src/demo/` — **dev-only demo** (`npm run dev -w mobile` → `http://localhost:5173/?demo=1`, no-key variant `?demo=nokey`): fake sheet + in-memory stores + offline broker fetch through the real `boot()` (`BootDeps`); tree-shaken from builds (grep `mobile/dist` after `build:mobile`). Fake data only.
+- `src/demo/` — **sample-data mode (the `예시 데이터로 둘러보기` button; ships in the build)** + first-run guide (`pages/Onboarding.tsx`, conditions/texts in `view/onboarding.ts`, picked in `App.tsx`).
+  `demoSession.ts` (flags: demo = `sessionStorage`, "guide seen" = `localStorage`; entering/leaving **reloads the page**), `demoBoot.ts` (`bootOrDemo` from `main.tsx` → real `boot()` with
+  all-in-memory `BootDeps` from `memoryDeps.ts` + throwing broker fetch, seeded via `applySheetSnapshot(demoSnapshot())`), `demoTransport.ts` (wraps the transport: non-GET → 403, broker reads answered with fake values),
+  `demoData.ts` (fake data only), `DemoBanner.tsx`·`DemoSettings.tsx` (in `Shell.tsx`)·`DemoEntryCard.tsx` (in Settings). **`devDemo.ts` is the one dev-only file** (`npm run dev -w mobile` →
+  `http://localhost:5173/?demo=1`, no-key variant `?demo=nokey` — fake key + fake sheet to see the "PC basis" paths; tree-shaken from builds).
 - `test/*.test.ts` — `tsx --test` with fakes for the plugins (run by root `npm test`; types by root `npm run typecheck:test`).
-  `hardening.test.ts` pins the security settings by reading the files (Capacitor config, manifest, backup rules, CSP, demo strings absent from `dist`, Info.plist,
-  privacy manifest, the Swift keychain wipe-flag lines, scope allowlists, input attributes); `boot.test.ts` pins the boot order through `BootWiring`.
+  `hardening.test.ts` pins the security settings by reading the files (Capacitor config, manifest, backup rules, CSP, dev-only demo strings absent from `dist`, Info.plist,
+  privacy manifest, the Swift keychain wipe-flag lines, scope allowlists, input attributes); `boot.test.ts` pins the boot order through `BootWiring`; `demoMode.test.ts` pins sample-data mode (no network, no device storage, no residue).
   Swift/Java are not executed by any test — a failing static check means read the pitfall below before touching the test.
 
 ## Pitfalls
@@ -88,6 +92,10 @@ pitfalls that span tasks; write new details and measurements in the note.
   **the phone never blocks on that** (unlike desktop `JsonStore` `'block'`; the phone has no backup restore and all its data can be fetched again): a corrupt or unreadable
   file is quarantined alone, the store starts empty, and `FileStores.recovered()` feeds a visible notice (`StoreRecoveryNotice.tsx`). Don't reintroduce blocking, and
   don't point phone users at "backup/restore".
+- **Sample-data mode must never touch the device or the network.** It runs on memory-only `BootDeps` (no Filesystem/secure-storage plugin calls — the user's real keys and records are neither read nor written),
+  its transport refuses every non-GET, and Settings is replaced by `DemoSettings` (no key entry, Sheets or reset). Don't switch real ↔ sample inside one run — module-level caches
+  (`setPlatform`, `allHoldings`, `sheetsSync`) would leak; always go through `demoSession.enter()/exit()` (reload). A new broker-backed read used by a screen needs a fake answer in `demoTransport.ts`.
+  `demoData.ts` ships in the build: fake values only (public stocks, invented quantities, `123-45-678901`-style accounts). Only `devDemo.ts` is dev-only (`hardening.test.ts` checks `dist` for its markers).
 - **Recovery exits** — `startup.ts` + `StartupGate.tsx` (boot failure → retry / reset records), Settings `DeviceDataCard.tsx`; both call `boot.ts` `resetDeviceData`
   (`platform/deviceReset.ts`: freeze stores → clear the data folder → write back only the sheet ID). It must never touch secure storage (keys, tokens) or Google sign-in.
   After a reset the page reloads (memory no longer matches the files). Never show or log raw error text on these screens.

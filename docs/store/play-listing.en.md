@@ -89,8 +89,9 @@ not to count as "collection", you can answer "no collection, no sharing". If uns
 - Communication between users, sharing user-generated content, sharing location: **none**. Purchases of digital goods: **none**.
 - Expected result: an all-ages level. Target age **18+** (needs brokerage accounts and API keys) — not directed at children, declare no ads.
 - **Financial features declaration**: stock portfolio **viewing** only (no trading, transfers, loans or crypto). Check requirements for finance apps on personal developer accounts when submitting.
-- **App access (for review)**: data appears only with brokerage keys. State that without keys the app opens on Settings and shows "설정에서 증권사 키를 넣어 주세요" (add brokerage keys in Settings),
-  and the owner decides whether to give reviewers a key (never a real-account key — only consider a fake-asset key such as NH paper trading).
+- **App access (for review)**: real data needs brokerage keys, but **every screen is reachable without keys or a login** — tapping **예시 데이터로 둘러보기** (look around with sample data)
+  in the first-run guide (or Settings → 둘러보기) fills the Dashboard, Holdings and Dividends with a made-up portfolio (no network, nothing saved, a "sample data" bar at the top). Write these steps in the review notes.
+  The owner decides whether to also give reviewers a key (never a real-account key — only consider a fake-asset key such as NH paper trading).
 
 ## Permissions
 
@@ -126,6 +127,7 @@ Check the final list once on the release APK with `aapt dump permissions mystock
   - Production + verification: verified homepage domain, a privacy policy on the same domain, a demo video of the consent flow (unlisted YouTube), a justification per scope. Before verification, production shows an "unverified app" warning and has a lifetime cap of 100 users.
   - If verification takes long, releasing **without Sheets first** (API accounts only) is the design's fallback.
 - [ ] **Store listing**: the short and full descriptions above, a 512×512 icon (from `build/icon.svg`), a 1024×500 feature graphic, at least 2 phone screenshots —
-      **no real amounts, stocks or accounts visible** (replace with fake values and check with OCR, root CLAUDE.md screenshot rules).
+      **no real amounts, stocks or accounts visible** (replace with fake values and check with OCR, root CLAUDE.md screenshot rules). Shooting in the app's **예시 데이터로 둘러보기** (sample data) mode gives all-fake values
+      (the "sample data" bar at the top is in the shot — for shots without it, use the dev demo `?demo=nokey`).
 - [ ] Submit the data safety form, content rating, target age, no-ads, financial features declaration and app access with the answers above.
 - [ ] The owner decides on release (internal → closed → production testing). Play uploads are not automated.

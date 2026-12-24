@@ -58,8 +58,8 @@ function secretFileStore<T extends object>(storage: SecureStorage, fileName: str
 }
 
 /**
- * 시작 때 바꿔 끼울 수 있는 바깥 자원 — 기본은 Capacitor 플러그인. 개발용 데모(`src/demo/`, `?demo=1`, dev 서버에서만)가 메모리 파일·보안 저장소와
- * 네트워크 없는 fetch를 넣는다. 순서는 그대로다.
+ * 시작 때 바꿔 끼울 수 있는 바깥 자원 — 기본은 Capacitor 플러그인. "예시 데이터로 둘러보기"(`src/demo/demoBoot.ts`)와 개발용 데모(`devDemo.ts`)가
+ * 메모리 파일·보안 저장소와 네트워크 없는 fetch를 넣는다. 순서는 그대로다.
  */
 export interface BootDeps {
   files: FileBackend;
@@ -92,7 +92,7 @@ export interface BootWiring {
   onPause: (flush: () => void) => Promise<unknown>;
 }
 
-const realWiring: BootWiring = {
+export const realWiring: BootWiring = {
   setPlatform,
   configureBrokers,
   setTransport,

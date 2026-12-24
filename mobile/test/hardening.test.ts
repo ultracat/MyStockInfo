@@ -211,27 +211,36 @@ test('Info.plist: ATS 예외·파일 공유·URL 스킴이 없고 수출 규정 
   assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
 });
 
-test('PrivacyInfo.xcprivacy: 추적 없음·수집 없음, 이유 필요한 API는 UserDefaults(CA92.1)뿐이고 앱 타깃 리소스에 들어 있다', () => {
+test('PrivacyInfo.xcprivacy: 추적 없음·수집 없음, 이유 필요한 API는 파일 시각(C617.1)·UserDefaults(CA92.1) 둘이고 앱 타깃 리소스에 들어 있다', () => {
   const privacy = stripXmlComments(read(`${IOS_APP}/PrivacyInfo.xcprivacy`));
   assert.match(privacy, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
   assert.match(privacy, /<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/);
   assert.match(privacy, /<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
-  const categories = [...privacy.matchAll(/<key>NSPrivacyAccessedAPIType<\/key>\s*<string>([^<]+)<\/string>/g)].map((m) => m[1]);
-  assert.deepEqual(categories, ['NSPrivacyAccessedAPICategoryUserDefaults']);
-  assert.match(privacy, /<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>\s*<string>CA92\.1<\/string>\s*<\/array>/);
+  // 분류 → 이유 목록. 파일 시각은 앱 코드가 아니라 @capacitor/filesystem이 끌어오는 소스 SPM 라이브러리가 쓴다(readdir가 ctime·mtime을 돌려준다) —
+  // 그 패키지들에 자기 매니페스트가 없어 앱 매니페스트가 선언한다. UserDefaults는 KeychainPlugin.swift의 정리 표시.
+  const declared = [
+    ...privacy.matchAll(
+      /<dict>\s*<key>NSPrivacyAccessedAPIType<\/key>\s*<string>([^<]+)<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>([\s\S]*?)<\/array>\s*<\/dict>/g,
+    ),
+  ].map((m) => [m[1], [...m[2].matchAll(/<string>([^<]+)<\/string>/g)].map((r) => r[1])]);
+  assert.deepEqual(declared, [
+    ['NSPrivacyAccessedAPICategoryFileTimestamp', ['C617.1']],
+    ['NSPrivacyAccessedAPICategoryUserDefaults', ['CA92.1']],
+  ]);
+  assert.equal([...privacy.matchAll(/<key>NSPrivacyAccessedAPIType<\/key>/g)].length, declared.length);
 
   const project = read('ios/App/App.xcodeproj/project.pbxproj');
   const resources = /\/\* Begin PBXResourcesBuildPhase section \*\/([\s\S]*?)\/\* End PBXResourcesBuildPhase section \*\//.exec(project)?.[1] ?? '';
   assert.match(resources, /PrivacyInfo\.xcprivacy in Resources/);
 });
 
-test('iOS 앱 코드가 쓰는 "이유 필요한 API"가 개인정보 매니페스트와 맞는다(새 분류를 쓰면 매니페스트에 추가)', () => {
+test('iOS 앱 Swift 코드가 직접 쓰는 "이유 필요한 API"는 UserDefaults뿐이다(새 분류를 쓰면 매니페스트에 추가 — 플러그인 쪽은 이 검사가 못 본다)', () => {
   const swift = readdirSync(join(MOBILE, IOS_APP))
     .filter((name) => name.endsWith('.swift'))
     .map((name) => stripLineComments(read(`${IOS_APP}/${name}`)))
     .join('\n');
   assert.match(swift, /UserDefaults\.standard/);
-  // 파일 시각·부팅 시각·디스크 용량·활성 키보드 — 매니페스트에 없는 분류의 대표 API.
+  // 파일 시각·부팅 시각·디스크 용량·활성 키보드의 대표 API — 앱 코드는 쓰지 않는다(파일 시각은 Filesystem 플러그인 몫으로만 선언).
   for (const api of ['creationDate', 'modificationDate', 'contentModificationDateKey', 'systemUptime', 'mach_absolute_time', 'volumeAvailableCapacity', 'systemFreeSize', 'activeInputModes']) {
     assert.ok(!swift.includes(api), api);
   }
@@ -283,8 +292,15 @@ test('키체인 정리 표시: set 성공 뒤에만 우리 서비스에 표시�
   assert.ok(guardAt >= 0 && flagAt > guardAt, 'set: 성공 확인 뒤에 표시');
   assert.match(body('get').trimStart(), /^guard ownServiceIsClean else \{ return nil \}/);
   assert.match(body('keys').trimStart(), /^guard ownServiceIsClean else \{ return \[\] \}/);
-  // 지우는 쪽(remove)은 표시를 건드리지 않는다.
+  // 지우는 쪽(remove)은 표시를 건드리지 않는다(본문을 못 찾으면 헛도는 검사가 되므로 먼저 확인).
+  assert.match(body('remove'), /SecItemDelete\(/);
   assert.doesNotMatch(body('remove'), /UserDefaults/);
+  // "표시 있음"의 뜻 자체 — 이 인스턴스 서비스의 UserDefaults 표시(늘 true 같은 값으로 바뀌면 이전 설치의 키가 읽힌다).
+  assert.match(
+    swift,
+    /private var ownServiceIsClean: Bool \{\s*UserDefaults\.standard\.bool\(forKey: DeviceKeychain\.wipedFlag\(name\)\)\s*\}/,
+  );
+  assert.match(swift, /private static func wipedFlag\(_ service: String\) -> String \{\s*"mystock\.keychainWiped\.\\\(service\)"\s*\}/);
 });
 
 test('키체인 플러그인: 모든 호출이 본문보다 먼저 정리를 부르고, 오류에는 상태 코드만 싣는다', () => {

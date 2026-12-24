@@ -50,13 +50,20 @@ jobs:
       # 태그 = package.json = versionName, 그리고 직전 mobile-v* 태그보다 versionCode·버전이 올라갔는지(Play는 versionCode가 커야 받는다 —
       # 잊으면 빌드가 다 끝난 뒤 업로드에서야 알게 된다). 판단은 scripts/mobile-version-check.cjs(테스트: mobile/test/releaseVersion.test.ts).
       # checkout은 얕게 받으므로 비교할 태그만 따로 가져온다(직전 태그의 build.gradle을 `git show`로 읽는다).
+      # 원격에 mobile-v* 태그가 하나도 없으면 가져오지 않는다 — 맞는 ref가 없는 `fetch --depth=1`은 메시지 없이 exit 1로 끝난다(첫 태그 전의 손 실행).
+      # ls-remote는 따로 대입한다 — 조회 자체가 실패하면(네트워크 등) 이 단계가 실패해야지 "태그 없음"으로 넘어가면 안 된다.
       - name: 버전 확인(태그 = package.json = versionName, versionCode 증가)
         id: version
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          git fetch --no-tags --depth=1 origin '+refs/tags/mobile-v*:refs/tags/mobile-v*'
+          remote_tags=$(git ls-remote --tags origin 'refs/tags/mobile-v*')
+          if [ -n "$remote_tags" ]; then
+            git fetch --no-tags --depth=1 origin '+refs/tags/mobile-v*:refs/tags/mobile-v*'
+          else
+            echo "원격에 mobile-v* 태그가 없습니다 — 태그 가져오기를 건너뜁니다"
+          fi
           node scripts/mobile-version-check.cjs
 
       - run: npm ci

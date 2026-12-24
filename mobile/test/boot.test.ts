@@ -7,7 +7,7 @@ import type { SecureStorage } from '../src/platform/secureCredentials';
 // 시작 순서(boot.ts 머리 주석 "이 순서를 바꾸지 않는다")와 실패 경로 — 바깥 자원(파일·보안 저장소)은 메모리 가짜,
 // 코어·화면 연결 지점(BootWiring)은 부른 순서만 적는 가짜. 실제 boot() 본문을 그대로 탄다. 값은 모두 가짜.
 
-function memoryFiles(log: string[], opts: { failList?: boolean } = {}): FileBackend {
+function memoryFiles(log: string[], opts: { failList?: boolean; failWritesOf?: { name: string; times: number } } = {}): FileBackend {
   const files = new Map<string, string>();
   return {
     list: async () => {
@@ -17,6 +17,12 @@ function memoryFiles(log: string[], opts: { failList?: boolean } = {}): FileBack
     },
     read: async (name) => files.get(name) ?? null,
     write: async (name, data) => {
+      const failing = opts.failWritesOf;
+      if (failing && name.startsWith(failing.name) && failing.times > 0) {
+        failing.times -= 1;
+        log.push(`files.write-failed ${name}`);
+        throw new Error('disk full');
+      }
       log.push(`files.write ${name}`);
       files.set(name, data);
     },
@@ -141,13 +147,27 @@ test('pause 리스너 등록이 실패해도 시작은 성공한다(오류 종�
   assert.ok(!lines[0].includes('no plugin'));
 });
 
-test('pause 때 대기 중인 저장 파일 쓰기를 끝낸다', async () => {
+test('pause 때 넘긴 함수가 저장소 flush다 — 실패한 채 남은 쓰기를 다시 쓴다', async () => {
+  // 쓰기는 큐에 바로 들어가므로 "쓰였다"만 보면 flush 없이도 통과한다. 첫 쓰기를 실패시켜, flush(= 실패한 쓰기 재시도)가 불려야만 파일이 생기게 한다.
   const log: string[] = [];
   const { wiring, captured } = recordingWiring(log);
-  await boot(deps(log), wiring);
-  const cache = captured.brokers!.cacheStore<{ n: number }>('boot-test-cache.json', { n: 0 });
-  cache.write({ n: 1 });
-  captured.flush!();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.ok(log.some((line) => line.startsWith('files.write boot-test-cache.json')));
+  const name = 'boot-test-cache.json';
+  const lines: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => lines.push(args.map(String).join(' '));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  try {
+    await boot(deps(log, { files: memoryFiles(log, { failWritesOf: { name, times: 1 } }) }), wiring);
+    const cache = captured.brokers!.cacheStore<{ n: number }>(name, { n: 0 });
+    cache.write({ n: 1 });
+    await settle();
+    assert.ok(log.some((line) => line.startsWith(`files.write-failed ${name}`)));
+    assert.ok(!log.some((line) => line.startsWith(`files.write ${name}`)), 'flush 전에는 다시 쓰지 않는다');
+    captured.flush!();
+    await settle();
+  } finally {
+    console.error = original;
+  }
+  assert.ok(log.some((line) => line.startsWith(`files.write ${name}`)), 'pause 때 실패한 쓰기를 다시 썼어야 한다');
+  assert.equal(lines.length, 1);
 });

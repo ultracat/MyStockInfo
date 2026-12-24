@@ -105,11 +105,17 @@ test('build.gradle 읽기: 지금 저장소 파일에서 versionName·versionCod
   assert.deepEqual(readGradleVersion('android {\n}\n'), { versionName: null, versionCode: null });
 });
 
-test('mobile-release.yml이 빌드 전에 이 검사를 부르고, 비교할 태그를 가져온다', () => {
+test('mobile-release.yml이 빌드 전에 이 검사를 부르고, 비교할 태그를 가져온다(태그가 없으면 가져오기를 건너뛴다)', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url));
   const workflow = readFileSync(`${root}.github/workflows/mobile-release.yml`, 'utf8');
   const checkAt = workflow.indexOf('node scripts/mobile-version-check.cjs');
   const fetchAt = workflow.indexOf("git fetch --no-tags --depth=1 origin '+refs/tags/mobile-v*:refs/tags/mobile-v*'");
   const buildAt = workflow.indexOf('./gradlew bundleRelease');
   assert.ok(fetchAt >= 0 && checkAt > fetchAt && buildAt > checkAt);
+  // 맞는 태그가 없는 `fetch --depth=1`은 exit 1 — 원격에 태그가 있을 때만 가져온다(없으면 스크립트가 "첫 출시"로 건너뛴다).
+  // 조회는 따로 대입한다(조회 실패가 "태그 없음"으로 넘어가지 않게 — 단계가 실패한다).
+  const guard = `remote_tags=$(git ls-remote --tags origin 'refs/tags/mobile-v*')\n          if [ -n "$remote_tags" ]; then`;
+  const guardAt = workflow.indexOf(guard);
+  assert.ok(guardAt >= 0 && guardAt < fetchAt, 'fetch가 ls-remote 확인 안에 있어야 한다');
+  assert.match(workflow.slice(guardAt, checkAt), /then\n\s+git fetch [^\n]+\n\s+else\n[^\n]+\n\s+fi\n\s+$/);
 });

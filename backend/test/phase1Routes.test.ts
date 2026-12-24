@@ -380,9 +380,10 @@ test('토스 보유 조회 성공 → 같은 계좌 행이 로컬 저장소에 �
   const first = await request('GET', '/api/holdings/toss/1?refresh=true');
   assert.equal(first.status, 200);
   assert.deepEqual((first.body as { positions: unknown[] }).positions, [
-    { symbol: '000001', name: '가짜전자', market: 'KR', currency: 'KRW', quantity: 3, lastPrice: 120, averagePurchasePrice: 100, purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null },
-    { symbol: '000002', name: '가짜하이', market: 'KR', currency: 'KRW', quantity: 1, lastPrice: 120, averagePurchasePrice: 100, purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null },
+    { symbol: '000001', name: '가짜전자', market: 'KR', currency: 'KRW', quantity: 3, lastPrice: 120, averagePurchasePrice: 100, purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null, dailyProfitLossAmount: 5 },
+    { symbol: '000002', name: '가짜하이', market: 'KR', currency: 'KRW', quantity: 1, lastPrice: 120, averagePurchasePrice: 100, purchaseAmount: 300, marketValue: 359, profitLossAmount: 59, profitLossRate: 0.19, commission: 1, tax: null, dailyProfitLossAmount: 5 },
   ]);
+  // 일간 손익(dailyProfitLossAmount)은 응답에만 있고 저장하지 않는다 — 저장하면 다음 날 틀린 값이 된다
   assert.deepEqual(await storedHoldings('?broker=toss'), [storedRow('000001', '가짜전자', 3), storedRow('000002', '가짜하이', 1)]);
 
   // 다른 계좌 행은 건드리지 않고, 같은 계좌는 새 결과로 바뀐다(쌓이지 않는다)

@@ -11,7 +11,9 @@ import {
   monthlyAmountRows as monthlyAmountRowsOf,
   yearDividendTotal,
 } from '../calc/overview';
+import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote } from '../calc/todayPnl';
 import { DividendCards } from './overview/DividendCards';
+import { TodayPnlCard } from './overview/TodayPnlCard';
 import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
 import { useOverviewData } from './overview/useOverviewData';
@@ -38,6 +40,8 @@ export default function Overview() {
     () => new Map(holdingDetailRows(holdings, toKrw).map((r) => [r.symbol, r.quantity])),
     [holdings, toKrw]
   );
+  // 오늘 손익(전일 대비) — 전일 종가를 주는 증권사의 보유만(calc/todayPnl.ts). 타일과 종목별 카드가 같은 값을 쓴다.
+  const todayPnl = useMemo(() => todayPnlOf(holdings, toKrw), [holdings, toKrw]);
   const dividendMonthlyRows = useMemo(() => dividendMonthlyRowsOf(dividends, year), [dividends, year]);
   const yearDividends = useMemo(() => yearDividendTotal(dividendMonthlyRows, dividendFxRateFor), [dividendMonthlyRows, dividendFxRateFor]);
   const heldDividends = useMemo(
@@ -99,6 +103,7 @@ export default function Overview() {
       {/* 카드가 많아 화면이 길다 — 분석·실현손익처럼 맨 위에 바로가기(2026-12-01 사용자 요청). 섹터·순자산 앵커는 카드 컴포넌트 안에 있다 */}
       <SectionNav
         items={[
+          ...(holdings.length > 0 ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
           { id: 'ov-holdings', label: '보유종목 비중' },
           { id: 'ov-sector', label: '섹터 비중' },
           { id: 'ov-dividends', label: '배당금' },
@@ -131,6 +136,24 @@ export default function Overview() {
           <div style={tileNote}>수익률 {formatRatePct(plRate)}</div>
         </div>
         <div className="stat-tile">
+          <TileLabel badge="오늘">{TODAY_PNL_LABEL}</TileLabel>
+          {todayPnl.totalKrw === null ? (
+            <>
+              <div className="value" style={{ color: 'var(--text-muted)' }}>—</div>
+              <div style={tileNote}>{todayPnlEmptyText(todayPnl)}</div>
+            </>
+          ) : (
+            <>
+              <div className="value" style={{ color: todayPnl.totalKrw > 0 ? 'var(--good)' : todayPnl.totalKrw < 0 ? 'var(--critical)' : undefined }}>
+                {formatSignedKrw(todayPnl.totalKrw)}
+              </div>
+              <div style={tileNote}>전일 평가금액 대비 {formatRatePct(todayPnl.rate)}</div>
+              {/* 합계에서 빠진 보유가 있으면 반드시 보인다 — 줄어든 합계를 전체처럼 읽지 않게 */}
+              {todayPnlExcludedNote(todayPnl) && <div style={tileNote}>{todayPnlExcludedNote(todayPnl)}</div>}
+            </>
+          )}
+        </div>
+        <div className="stat-tile">
           <TileLabel badge="누적">총 손익금액 (배당 포함)</TileLabel>
           <div className="value" style={{ color: totalPlWithDividends >= 0 ? 'var(--good)' : 'var(--critical)' }}>
             {totalPlWithDividends >= 0 ? '+' : ''}
@@ -155,6 +178,8 @@ export default function Overview() {
         </div>
       </div>
 
+      <div id="ov-today" className="section-anchor" />
+      <TodayPnlCard pnl={todayPnl} />
       <div id="ov-holdings" className="section-anchor" />
       <HoldingsCards
         holdings={holdings}

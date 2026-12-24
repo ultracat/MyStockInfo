@@ -25,6 +25,7 @@ function memoryFiles(seed: Record<string, unknown>): FileBackend {
       files.set(to, v);
       files.delete(from);
     },
+    clear: async () => files.clear(),
   };
 }
 

@@ -13,20 +13,21 @@ import {
 import { setTransport } from '@frontend/api';
 import { setHoldingsFallback } from '@frontend/allHoldings';
 import { setFallbackUsdKrwRate } from '@frontend/fxLoader';
-import { createInAppTransport } from './inAppTransport';
-import { capacitorFileBackend, loadStores, type FileBackend } from './platform/fileStore';
+import { createInAppTransport, type TransportGuard } from './inAppTransport';
+import { wipeDeviceData } from './platform/deviceReset';
+import { capacitorFileBackend, loadStores, type FileBackend, type FileStores } from './platform/fileStore';
 import { createMobilePlatform } from './platform/mobilePlatform';
 import { createNativeFetch } from './platform/nativeFetch';
 import { deviceSecureStorage } from './platform/deviceStorage';
 import type { KeychainPlugin } from './platform/iosKeychain';
-import { createSecureCredentials, type SecureStorage } from './platform/secureCredentials';
+import { createSecureCredentials, KEYS_UNREAD_MESSAGE, type SecureCredentials, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
 import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
 import { sheetsSync } from './sheets/useSheetsSync';
 
 // 앱 시작 순서 — 이 순서를 바꾸지 않는다:
-//  1. 저장 파일을 모두 메모리로 읽는다(코어 저장소는 동기).
+//  1. 저장 파일을 모두 메모리로 읽는다(코어 저장소는 동기). 읽지 못한 파일은 그 파일만 비우고 계속한다(fileStore.ts).
 //  2. setPlatform — 코어가 저장소·자격증명을 쓸 수 있게.
 //  3. configureBrokers — 자격증명 포트의 set/clear가 토큰을 무효화할 때 설정된 증권사 모듈이 필요하다(화면이 부르기 전에 끝나야 한다).
 //     자격증명·밀려남 정책은 데스크톱 backend/src/brokerSetup.ts와 같은 코어 상수, HTTP는 네이티브(nativeFetch.ts).
@@ -75,8 +76,41 @@ function defaultDeps(): BootDeps {
   };
 }
 
+/** 키가 있는지를 답하는 요청 — 키 목록을 못 읽은 동안에는 "없음" 대신 오류로 답한다(화면은 오류 + 다시 시도를 보인다). */
+const KEY_STATUS_PATHS = new Set(['/settings/credentials', '/settings/credential-info', '/accounts']);
+
+/**
+ * 시작 때 보안 저장소 키 목록을 못 읽었으면(기기 잠금 등) 요청마다 한 번 다시 읽는다. 그래도 못 읽으면 키 상태 요청만 503으로 답한다 —
+ * 나머지(로컬 기록 읽기 등)는 그대로 간다. 한 번 읽히면 그 뒤로는 아무 일도 하지 않는다.
+ */
+export function keyListGuard(credentials: Pick<SecureCredentials, 'ensureListed'>): TransportGuard {
+  return async (method, path) => {
+    if (await credentials.ensureListed()) return null;
+    return method === 'GET' && KEY_STATUS_PATHS.has(path) ? { status: 503, json: { error: KEYS_UNREAD_MESSAGE } } : null;
+  };
+}
+
+/** 지금 실행의 파일 저장소 — 설정의 "이 기기 데이터 초기화"와 안내 배너가 쓴다. 시작이 저장소 읽기 전에 실패했으면 `stores`는 null. */
+let session: { files: FileBackend; stores: FileStores | null } | null = null;
+
+export function bootStores(): FileStores | null {
+  return session?.stores ?? null;
+}
+
+/**
+ * 이 기기의 데이터 파일을 지운다(키·Google 로그인·시트 연결은 그대로 — platform/deviceReset.ts). 지우지 못하면 던진다.
+ * 그 뒤 메모리의 값은 지운 파일과 어긋나므로, 부른 쪽이 앱을 다시 시작한다(설정: 화면 다시 불러오기, 시작 실패 화면: boot() 다시).
+ */
+export async function resetDeviceData(): Promise<void> {
+  const files = session?.files ?? capacitorFileBackend();
+  await session?.stores?.freeze();
+  await wipeDeviceData(files);
+}
+
 export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
+  session = { files: deps.files, stores: null };
   const stores = await loadStores(deps.files);
+  session.stores = stores;
   const storage = deps.secureStorage;
   const credentials = await createSecureCredentials(storage);
   setPlatform(createMobilePlatform({ stores, credentials }));
@@ -91,7 +125,7 @@ export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
 
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
   const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
-  setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes]));
+  setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)));
 
   const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState(), readLabels: listAccountLabels });
   setHoldingsFallback(fallback.holdings);

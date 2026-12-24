@@ -4,9 +4,11 @@ import type { ApplyOptions, ApplyResult, TabSkip } from './sheetImport';
 import { parseSpreadsheetId, SheetsReadError, type SheetSnapshot } from './sheetsClient';
 
 // 시트 가져오기 상태와 시점 — 앱 시작·재개 때 자동(5분에 한 번까지, 권한 창 없음), 설정의 [지금 가져오기]·[Google 다시 연결]은 사용자가 누를 때(권한 창 가능).
-// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다(iOS는 키체인의 리프레시 토큰 삭제) — 가져온 데이터는 그대로 둔다.
+// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다(iOS는 키체인의 리프레시 토큰 삭제) — 가져온 데이터는 그대로 둔다
+// (지우려면 설정의 "이 기기 데이터 초기화" — platform/deviceReset.ts).
 // 자동 가져오기는 지난번에 **다 반영한** 내보내기(같은 시트·같은 Meta 시각·같은 KB 계좌 표기, 건너뛴 탭 없음)를 다시 받으면 저장소를 쓰지 않는다
 // (`appliedKey` — 예전엔 5분마다 파일 6개를 다시 쓰고 배당 id를 새로 만들고 화면이 증권사를 다시 조회했다). 사용자가 누른 가져오기는 늘 반영한다.
+// 단, 읽지 못해 비운 저장소가 있으면(fileStore `recovered()` — `recoveredCount`) 같은 내보내기여도 다시 반영해 시트에서 채운다.
 // 화면은 React 훅(useSheetsSync.ts)으로 구독한다. 노트: mobile/notes/모바일-골격.md "Sheets 가져오기"
 
 export const SHEETS_STATE_FILE = 'googleSheets.json';
@@ -22,7 +24,7 @@ export const INVALID_ID_MESSAGE = 'Google 시트 주소나 ID를 알아볼 수 �
 const REQUIRED_MESSAGE = 'Google 권한이 필요합니다. [Google 다시 연결]을 눌러 주세요.';
 const CANCELED_MESSAGE = 'Google 권한 요청을 취소했습니다.';
 const UNKNOWN_MESSAGE = '시트를 읽지 못했습니다.';
-export const STORE_WRITE_MESSAGE = '기기 저장소에 쓰지 못했습니다. 앱을 다시 켜 보세요.';
+export const STORE_WRITE_MESSAGE = '기기 저장소에 쓰지 못했습니다. 앱을 다시 켜 보세요. 계속되면 설정의 [이 기기 데이터 초기화(키 유지)]를 눌러 주세요.';
 
 export interface SheetsPersisted {
   spreadsheetId: string | null;
@@ -51,6 +53,11 @@ export interface SheetsSyncDeps {
   apply(snap: SheetSnapshot, spreadsheetId: string, opts?: ApplyOptions): ApplyResult;
   /** 이 기기 KB 키에 적어 둔 계좌번호(없으면 null) — 시트의 KB 계좌번호 표기를 여기에 맞춘다(sheetImport.ts). 못 읽으면 없는 것으로. */
   kbAccountId?(): Promise<string | null>;
+  /**
+   * 이번 실행에서 읽지 못해 비운 저장소 파일 수(fileStore `recovered().length`). 지난번 다 반영한 뒤로 늘었으면 같은 내보내기여도 다시 반영한다 —
+   * 비워진 저장소(배당·보유 등)를 시트에서 다시 채우게. 없으면 0.
+   */
+  recoveredCount?(): number;
   /** 연결 해제 때 — Google 토큰을 버린다(`googleAuth.ts` `disconnectGoogle`). */
   signOut(): Promise<void>;
   /** 반영한 뒤 — 화면이 다시 읽게(markDataChanged). */
@@ -89,6 +96,8 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
   let runtime = { busy: false, error: null as string | null, needsReconnect: false };
   let snapshot: SheetsSyncState | null = null;
   let lastAttempt = Number.NEGATIVE_INFINITY;
+  // 비워진 저장소를 시트에서 다시 채운 데까지의 `recoveredCount` — 이보다 늘었으면 `appliedKey`를 무시한다.
+  let refilledUpTo = 0;
   let inflight: { promise: Promise<void>; id: string; interactive: boolean; job: { auto: boolean } } | null = null;
 
   function persisted(): SheetsPersisted {
@@ -127,7 +136,9 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
         const before = persisted();
         if (before.spreadsheetId !== id) return; // 읽는 사이 해제·변경 — 버린다
         const appliedKey = `${IMPORT_RULES_VERSION}|${id}|${kbAccountId ?? ''}`;
-        const unchangedIf = job.auto && before.appliedKey === appliedKey && before.skipped.length === 0 ? before.exportedAt : null;
+        const recoveredNow = deps.recoveredCount?.() ?? 0;
+        const needsRefill = recoveredNow > refilledUpTo;
+        const unchangedIf = job.auto && !needsRefill && before.appliedKey === appliedKey && before.skipped.length === 0 ? before.exportedAt : null;
         let result: ApplyResult;
         try {
           result = deps.apply(snap, id, { kbAccountId, unchangedIf });
@@ -148,6 +159,7 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
           skipped: result.skipped,
           appliedKey: result.skipped.length === 0 ? appliedKey : null,
         }));
+        if (!result.unchanged && result.skipped.length === 0) refilledUpTo = recoveredNow;
         setRuntime({ error: null, needsReconnect: false });
         if (!result.unchanged) deps.onApplied(); // 같은 내보내기면 저장소가 그대로다 — 화면을 다시 읽히지 않는다
       } catch (err) {

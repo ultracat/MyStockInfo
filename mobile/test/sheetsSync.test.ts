@@ -240,3 +240,40 @@ test('요청 도중 연결 해제(SIGNED_OUT)는 아무것도 알리지 않는�
   assert.equal(sync.getState().error, null);
   assert.equal(sync.getState().needsReconnect, false);
 });
+
+test('자동 가져오기: 읽지 못해 비운 저장소가 생기면 같은 내보내기여도 다시 반영해 채운다 — 채운 뒤엔 다시 건너뛴다', async () => {
+  let recovered = 0;
+  let applied = 0;
+  let t = 1_000_000_000_000;
+  const seen: Array<string | null | undefined> = [];
+  const sync = createSheetsSync({
+    read: () => Promise.resolve<SheetSnapshot>({ tabs: {} }),
+    apply: (_snap, _id, opts) => {
+      seen.push(opts?.unchangedIf);
+      return opts?.unchangedIf === OK.exportedAt ? { ...OK, unchanged: true } : OK;
+    },
+    recoveredCount: () => recovered,
+    signOut: () => Promise.resolve(),
+    onApplied: () => applied++,
+    now: () => t,
+  });
+  const auto = async () => {
+    t += AUTO_SYNC_MIN_INTERVAL_MS;
+    await sync.syncAuto();
+  };
+  sync.setSpreadsheet(ID);
+  await auto();
+  await auto();
+  assert.equal(applied, 1); // 두 번째는 같은 내보내기 — 건너뜀
+
+  recovered = 1; // 예: dividends.json을 읽지 못해 격리하고 비웠다
+  await auto();
+  assert.equal(applied, 2);
+  assert.equal(seen.at(-1), null);
+  await auto(); // 채웠으니 다시 건너뛴다(같은 실행에서 recovered()는 줄지 않는다)
+  assert.equal(applied, 2);
+
+  recovered = 2; // 다른 파일이 또 비워졌다
+  await auto();
+  assert.equal(applied, 3);
+});

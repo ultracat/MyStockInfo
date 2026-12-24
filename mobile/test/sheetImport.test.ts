@@ -20,7 +20,7 @@ import {
   setPlatform,
   type SheetTab,
 } from '@mystock/backend/core';
-import { applySheetSnapshot, normalizeSheetDate, readSheetFallback, readSheetFxMonthly } from '../src/sheets/sheetImport';
+import { applySheetSnapshot, normalizeSheetDate, readSheetFallback, readSheetFxMonthly, SHEET_FALLBACK_FILE } from '../src/sheets/sheetImport';
 import type { SheetSnapshot } from '../src/sheets/sheetsClient';
 
 // 시트 → 폰 저장소 반영. 계좌·금액·종목은 가짜 값.
@@ -313,6 +313,15 @@ test('unchangedIf: 같은 내보내기(Meta 시각)면 저장소를 쓰지 않�
   assert.deepEqual(r, { ok: true, exportedAt: EXPORTED_AT, usdKrwRate: 1400.5, skipped: [], unchanged: true });
   assert.equal(writes, 0);
   assert.deepEqual(listDividends().map((d) => d.id), ids);
+
+  // 대체 보유 파일이 비워졌으면(손상 → 'reset') 같은 내보내기여도 다시 반영해 채운다
+  realStore(SHEET_FALLBACK_FILE, null).write(null);
+  const refill = applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789', { unchangedIf: EXPORTED_AT });
+  assert.equal(refill.ok && refill.unchanged, undefined);
+  assert.equal(readSheetFallback()?.exportedAt, EXPORTED_AT);
+  writes = 0;
+  assert.equal(applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789', { unchangedIf: EXPORTED_AT }).ok, true);
+  assert.equal(writes, 0);
 
   const again = applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789', { unchangedIf: '2026-12-21T00:00:00.000Z' });
   assert.equal(again.ok && again.unchanged, undefined);

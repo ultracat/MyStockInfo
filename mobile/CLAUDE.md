@@ -14,7 +14,7 @@ pitfalls that span tasks; write new details and measurements in the note.
 
 ## Map
 
-- `src/main.tsx` — renders only after `boot()` resolves; on failure shows a short message (no raw error text — it can contain file contents or keys).
+- `src/main.tsx` — renders the app only after `boot()` resolves (`StartupGate`); on failure shows the recovery screen (no raw error text — it can contain file contents or keys).
 - `src/boot.ts` — **boot order, do not reorder**: load all store files into memory → `setPlatform` → `configureBrokers` (native `fetch`)
   → `setTransport(inAppTransport)` → "PC basis" providers → render. Flushes pending writes on the Capacitor `pause` event.
 - `src/inAppTransport.ts` — routes `frontend/src/api.ts` requests to core `phase1Routes` without HTTP. Same rules as the desktop Express adapter;
@@ -77,8 +77,15 @@ pitfalls that span tasks; write new details and measurements in the note.
   decision): a local simulator build is allowed, with `-derivedDataPath` outside the repo; don't commit what it generates (`swiftpm/Package.resolved`). The CI app is ad-hoc signed; an unsigned build loses keychain entitlements.
 - **iOS never persists cookies** (`HTTPCookieStorage` accept policy `.never` in `AppDelegate`) — don't add a feature that relies on server cookies.
 - **iOS rename is delete-then-move** (not atomic) — `loadStores` recovers a lone `<name>.json.tmp`; keep that.
-- **Core store reads are synchronous**, so every store file is read into memory at boot. A file that can't be read blocks startup; a corrupt JSON
-  file is quarantined like desktop `JsonStore`. Store files are not fsynced.
+- **Core store reads are synchronous**, so every store file is read into memory at boot. Store files are not fsynced, so a file can end up empty or corrupt —
+  **the phone never blocks on that** (unlike desktop `JsonStore` `'block'`; the phone has no backup restore and all its data can be fetched again): a corrupt or unreadable
+  file is quarantined alone, the store starts empty, and `FileStores.recovered()` feeds a visible notice (`StoreRecoveryNotice.tsx`). Don't reintroduce blocking, and
+  don't point phone users at "backup/restore".
+- **Recovery exits** — `startup.ts` + `StartupGate.tsx` (boot failure → retry / reset records), Settings `DeviceDataCard.tsx`; both call `boot.ts` `resetDeviceData`
+  (`platform/deviceReset.ts`: freeze stores → clear the data folder → write back only the sheet ID). It must never touch secure storage (keys, tokens) or Google sign-in.
+  After a reset the page reloads (memory no longer matches the files). Never show or log raw error text on these screens.
+- **A failed secure-storage `keys()` at boot means "unknown", not "no keys"** — `ensureListed()` re-reads on every transport request (`keyListGuard` in `boot.ts`);
+  while still unreadable, key-status routes answer 503 (screens show error + retry) instead of an empty list.
 - **Keep `loggingBehavior: 'none'`.** Capacitor's debug default logs plugin call options and results to logcat — secure-storage values (API keys),
   HTTP headers (tokens) and file contents. Never commit it switched back on.
 - **Secure storage is not guaranteed encrypted.** If Keystore init fails, the plugin silently falls back to Base64 (plaintext) SharedPreferences, and its
@@ -102,7 +109,8 @@ pitfalls that span tasks; write new details and measurements in the note.
 - **"PC basis" rows are stored with the sheet's display account number but handed out with the internal account id** (`fallbackProvider.ts`
   `toInternalAccountIds`, via the account-label `accountNumber`) — dividends, aliases and tax types match on the internal id, so raw rows silently drop
   a broker's dividends from "P&L incl. dividends". Any new consumer of PC rows (like core upcoming dividends, `setUpcomingHoldingsFallback`) must take them from the provider, not from `sheetFallback.json`.
-- **Auto import skips an export it already applied in full** (`googleSheets.json` `appliedKey` + Meta `exportedAt`); a manual import always applies.
+- **Auto import skips an export it already applied in full** (`googleSheets.json` `appliedKey` + Meta `exportedAt`); a manual import always applies. It applies again
+  when a store was emptied after a failed read (`recoveredCount` ← fileStore `recovered()`), so the sheet refills it.
   A new input that changes what an import writes (like the phone's KB account number) must go into `appliedKey`; when the import rules themselves change, bump `IMPORT_RULES_VERSION` (`sheetsSync.ts`).
 - **Sheets import never empties local data on a bad read** — no valid Meta = no change; a tab that is missing, header-less or has any bad row is skipped whole.
   Disconnect keeps imported data. The phone never writes to the sheet.

@@ -3,6 +3,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { getKbLinkedAccountId, isKbConfigured } from '@mystock/backend/core';
 import { resetAllHoldingsCache } from '@frontend/allHoldings';
 import { markDataChanged } from '@frontend/pageActivity';
+import { bootStores } from '../boot';
 import { disconnectGoogle, getSheetsAccessToken, invalidateSheetsToken } from '../platform/googleAuth';
 import { createNativeFetch } from '../platform/nativeFetch';
 import { emitSheetApplied } from './sheetEvents';
@@ -31,6 +32,7 @@ export function sheetsSync(): SheetsSync {
           readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive })),
       apply: applySheetSnapshot,
       kbAccountId: async () => (isKbConfigured() ? await getKbLinkedAccountId() : null),
+      recoveredCount: () => bootStores()?.recovered().length ?? 0,
       signOut: disconnectGoogle,
       // 숨은 화면은 markDataChanged로 다음에 보일 때, 보이는 화면은 emitSheetApplied로 바로(useSheetApplied.ts). PC 행이 바뀌었으니 보유 캐시도 비운다.
       onApplied: () => {

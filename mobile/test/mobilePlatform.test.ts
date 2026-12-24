@@ -79,15 +79,56 @@ test('set → has·list·get, 저장소에는 cred:<broker>에 JSON, 다시 시�
   assert.equal(await again.get('toss'), null);
 });
 
-test('시작 때 보안 저장소가 던지면(기기 잠금 등) 자격증명 없음으로 시작한다 — 로그엔 오류 종류만', async () => {
+test('시작 때 보안 저장소 목록을 못 읽으면(기기 잠금 등) 앱은 뜨지만 "키 없음"이 아니라 "모름"이다 — 다시 읽히면 키가 보인다', async () => {
   const { storage, state } = memoryStorage({ 'cred:kis': JSON.stringify(KIS) });
   state.fail = true;
   const { result: creds, lines } = await quietErrors(() => createSecureCredentials(storage));
   assert.deepEqual(creds.list(), []);
-  assert.equal(creds.has('kis'), false);
-  assert.equal(await creds.get('kis'), null);
   assert.equal(lines.length, 1);
   assert.doesNotMatch(lines[0], /keystore locked|FAKE/);
+  // 아직 못 읽는 동안: 다시 읽기는 false, get은 "없음"(null)으로 답하지 않고 던진다
+  const still = await quietErrors(async () => {
+    assert.equal(await creds.ensureListed(), false);
+    await assert.rejects(creds.get('kis'));
+  });
+  assert.doesNotMatch(still.lines.join('\n'), /keystore locked|FAKE/);
+  assert.equal(creds.has('kis'), false);
+
+  // 잠금이 풀리면 실행 도중에도 다시 읽는다 — 키를 새로 넣지 않아도 된다
+  state.fail = false;
+  assert.equal(await creds.ensureListed(), true);
+  assert.equal(creds.has('kis'), true);
+  assert.deepEqual(creds.list(), ['kis']);
+  assert.deepEqual(await creds.get('kis'), KIS);
+  assert.equal(await creds.get('toss'), null);
+});
+
+test('목록은 못 읽어도 값은 읽히면 get이 찾아 준다 — 목록을 다시 읽을 때 그 사이 지운 키를 되살리지 않는다', async () => {
+  const { storage } = memoryStorage({ 'cred:kis': JSON.stringify(KIS), 'cred:toss': JSON.stringify({ clientId: 'FAKE-ID', clientSecret: 'FAKE-SECRET' }) });
+  const keys = storage.keys.bind(storage);
+  let failKeys = true;
+  storage.keys = () => (failKeys ? Promise.reject(new Error('keystore locked')) : keys());
+  const { result: creds } = await quietErrors(() => createSecureCredentials(storage));
+  await quietErrors(async () => {
+    assert.deepEqual(await creds.get('kis'), KIS);
+    assert.equal(creds.has('kis'), true);
+  });
+
+  // 목록을 읽는 사이에 지운 키는 목록 결과로 되살리지 않는다
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  failKeys = false;
+  storage.keys = async () => {
+    const listed = await keys();
+    await gate;
+    return listed;
+  };
+  const listing = creds.ensureListed();
+  await creds.clear('toss');
+  release();
+  assert.equal(await listing, true);
+  assert.equal(creds.has('toss'), false);
+  assert.equal(creds.has('kis'), true);
 });
 
 test('목록의 다른 키(토큰·모르는 증권사)는 자격증명으로 보지 않는다', async () => {
@@ -246,6 +287,7 @@ function memoryFiles(): FileBackend {
       files.set(to, files.get(from)!);
       files.delete(from);
     },
+    clear: async () => files.clear(),
   };
 }
 

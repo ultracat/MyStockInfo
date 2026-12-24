@@ -28,6 +28,10 @@ The first preview version (Android 8.0 or later). It only views data.
   Upcoming (expected) dividends now include holdings of PC-basis brokerages and leave out old holdings of a brokerage whose key you deleted. A KB Securities account number entered on the phone that differs from the PC's only in notation (with or without hyphens)
   is matched to the same account when the sheet is imported, so it is no longer counted twice. Automatic import no longer rewrites stored records when the PC hasn't exported anything new.
 - **Holdings refresh failure** — if a refresh fails while you're viewing live values, the last values stay with a short notice and "Last live fetch · <time>" (the original error is under "More").
+- **Recovery exits** — a damaged stored file (for example, power lost while saving) no longer locks that data for good: only that file is cleared, the app starts, and a notice at the
+  top says what was cleared (before, the only way out was uninstalling the app). If the app cannot start, a screen offers **Retry** and **Reset records only (keep keys)**.
+  Settings gains **Reset this device's data (keep keys)**, which deletes only imported records and fetched values (brokerage keys and the Google connection stay — also the way to
+  delete data left after disconnecting the sheet). If the device's secure storage cannot be read briefly at startup, keys no longer look missing; they show again once it can be read.
 - **Security** — keys are in secure storage encrypted with the Android Keystore and records only in the app's folder; both are excluded from device backup and transfer, plain HTTP
   is blocked, and there are no analytics, ad or crash-reporting tools. The Google access token is kept only in memory. The only permission is Internet.
 - **App icon and splash screen** — the MyStock icon replaces the default artwork (Android and iOS). The splash screen shows a small icon on the app's background color (light or dark mode). Android 13+ themed icons (single-color icons that follow the wallpaper) are supported.

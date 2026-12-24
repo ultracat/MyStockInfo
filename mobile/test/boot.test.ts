@@ -1,0 +1,176 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { isPlatformConfigured, platform, setPlatform } from '@mystock/backend/core';
+import { api } from '@frontend/api';
+import { boot, bootStores, resetDeviceData, type BootDeps } from '../src/boot';
+import type { FileBackend } from '../src/platform/fileStore';
+import { KEYS_UNREAD_MESSAGE, type SecureStorage } from '../src/platform/secureCredentials';
+import { createStartup } from '../src/startup';
+import { SHEETS_STATE_FILE } from '../src/sheets/sheetsSync';
+
+// 시작(boot)과 복구 출구를 실제 순서로 — 바깥 자원(파일·보안 저장소·증권사 HTTP)만 가짜. 키·계좌·시트 ID는 가짜 값.
+
+const KIS = { appKey: 'FAKE-APP-KEY', appSecret: 'FAKE-SECRET', accountNumber: '12345678', productCode: '01' };
+const SHEET_ID = 'FAKE-sheet-id_0123456789abcdefghijklmnopqrstuv';
+const HOLDING = { broker: 'samsung', accountId: '123-45-678901', symbol: '005930', quantity: 3 };
+
+const previous = isPlatformConfigured() ? platform() : null;
+after(() => {
+  if (previous) setPlatform(previous);
+});
+
+function memoryFiles(seed: Record<string, string>) {
+  const files = new Map(Object.entries(seed));
+  const state = { failList: false, failClear: false };
+  const backend: FileBackend = {
+    async list() {
+      if (state.failList) throw new Error('readdir failed');
+      return [...files.keys()];
+    },
+    read: async (name) => files.get(name) ?? null,
+    write: async (name, data) => void files.set(name, data),
+    async rename(from, to) {
+      files.set(to, files.get(from)!);
+      files.delete(from);
+    },
+    async clear() {
+      if (state.failClear) throw new Error('rmdir failed');
+      files.clear();
+      // 실제 clear()는 폴더째 지우고 다시 만든다 — 목록이 계속 실패하는 상태에서도 그게 되는지는 fileStore.test.ts의 capacitorFileBackend 테스트가 본다.
+      state.failList = false;
+    },
+  };
+  return { backend, files, state };
+}
+
+function memorySecureStorage(seed: Record<string, string>) {
+  const items = new Map(Object.entries(seed));
+  const state = { locked: false };
+  const guard = () => {
+    if (state.locked) throw new Error('keystore locked');
+  };
+  const storage: SecureStorage = {
+    async get(key) {
+      guard();
+      return items.get(key) ?? null;
+    },
+    async set(key, value) {
+      guard();
+      items.set(key, value);
+    },
+    async remove(key) {
+      guard();
+      items.delete(key);
+    },
+    async keys() {
+      guard();
+      return [...items.keys()];
+    },
+  };
+  return { storage, items, state };
+}
+
+const offlineFetch: typeof fetch = async () => {
+  throw new TypeError('offline');
+};
+
+function deps(files: FileBackend, storage: SecureStorage): BootDeps {
+  return { files, secureStorage: storage, brokerFetch: offlineFetch };
+}
+
+async function quiet<T>(fn: () => Promise<T>): Promise<T> {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    return await fn();
+  } finally {
+    console.error = original;
+  }
+}
+
+test('손상된 저장 파일이 있어도 앱이 뜬다 — 그 파일만 비우고 알리며, 다른 파일과 키는 그대로', async () => {
+  const { backend, files } = memoryFiles({ 'dividends.json': '', 'holdings.json': JSON.stringify([HOLDING]) });
+  const { storage } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS) });
+  await quiet(async () => {
+    await boot(deps(backend, storage));
+    assert.deepEqual(await api.listDividends(), []);
+    await bootStores()!.flush();
+  });
+  assert.deepEqual(bootStores()!.recovered(), ['dividends.json']);
+  assert.deepEqual(await api.listHoldingsStore(), [HOLDING]);
+  assert.equal((await api.getCredentialStatus()).kis, true);
+  assert.equal(files.has('dividends.json'), false);
+});
+
+test('시작 때 보안 저장소 목록을 못 읽으면 키 상태는 "없음"이 아니라 오류 — 잠금이 풀리면 다음 요청에서 키가 보인다', async () => {
+  const { backend } = memoryFiles({ 'holdings.json': JSON.stringify([HOLDING]) });
+  const { storage, state } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS) });
+  state.locked = true;
+  await quiet(async () => {
+    await boot(deps(backend, storage));
+    await assert.rejects(api.getCredentialStatus(), (err: Error) => err.message === KEYS_UNREAD_MESSAGE);
+    await assert.rejects(api.listBrokers(), (err: Error) => err.message === KEYS_UNREAD_MESSAGE);
+    // 키와 상관없는 로컬 기록은 그대로 읽힌다
+    assert.deepEqual(await api.listHoldingsStore(), [HOLDING]);
+  });
+  state.locked = false;
+  assert.equal((await api.getCredentialStatus()).kis, true);
+  assert.equal((await api.listBrokers()).find((b) => b.id === 'kis')?.configured, true);
+});
+
+test('이 기기 데이터 초기화 — 기록 파일은 지우고 증권사 키·시트 연결은 남긴다', async () => {
+  const { backend, files } = memoryFiles({
+    'holdings.json': JSON.stringify([HOLDING]),
+    'trades.json.corrupt-20261222T000000000Z': '{x',
+    [SHEETS_STATE_FILE]: JSON.stringify({ spreadsheetId: SHEET_ID, lastImportAt: '2026-12-22T00:00:00.000Z', exportedAt: '2026-12-21T00:00:00.000Z', usdKrwRate: 1400, skipped: [] }),
+  });
+  const { storage, items } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS), 'secret-file:kis-token.json': '{}' });
+  await boot(deps(backend, storage));
+  assert.deepEqual(await api.listHoldingsStore(), [HOLDING]);
+
+  await resetDeviceData();
+  assert.deepEqual([...files.keys()], [SHEETS_STATE_FILE]);
+  assert.deepEqual(JSON.parse(files.get(SHEETS_STATE_FILE)!), { spreadsheetId: SHEET_ID });
+  assert.deepEqual([...items.keys()].sort(), ['cred:kis', 'secret-file:kis-token.json']);
+  // 초기화 뒤에 늦게 온 쓰기가 지운 파일을 되살리지 않는다(화면을 다시 불러오기 전)
+  platform().store<unknown[]>('holdings.json', []).write([HOLDING]);
+  await bootStores()!.flush();
+  assert.equal(files.has('holdings.json'), false);
+
+  // 다시 시작하면 기록은 비어 있고 키는 그대로
+  await boot(deps(backend, storage));
+  assert.deepEqual(await api.listHoldingsStore(), []);
+  assert.equal((await api.getCredentialStatus()).kis, true);
+});
+
+test('저장 폴더를 못 읽어 시작이 실패하면 복구 화면 상태가 되고, [기록만 초기화] 뒤에는 뜬다 — 키는 그대로', async () => {
+  const { backend, files, state } = memoryFiles({ 'holdings.json': JSON.stringify([HOLDING]) });
+  const { storage, items } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS) });
+  state.failList = true;
+  const startup = createStartup({ boot: () => boot(deps(backend, storage)), reset: resetDeviceData });
+  await quiet(async () => {
+    await startup.start();
+    assert.equal(startup.getState().phase, 'failed');
+    await startup.retry();
+    assert.equal(startup.getState().phase, 'failed');
+    await startup.resetAndRetry();
+  });
+  assert.equal(startup.getState().phase, 'ready');
+  assert.equal(files.size, 0);
+  assert.equal(items.has('cred:kis'), true);
+  assert.equal((await api.getCredentialStatus()).kis, true);
+});
+
+test('초기화가 실패하면 아무것도 지우지 않은 채 실패를 알린다', async () => {
+  const { backend, files, state } = memoryFiles({ 'holdings.json': JSON.stringify([HOLDING]) });
+  const { storage } = memorySecureStorage({});
+  state.failList = true;
+  state.failClear = true;
+  const startup = createStartup({ boot: () => boot(deps(backend, storage)), reset: resetDeviceData });
+  await quiet(async () => {
+    await startup.start();
+    await startup.resetAndRetry();
+  });
+  assert.deepEqual(startup.getState(), { phase: 'failed', busy: false, resetFailed: true });
+  assert.equal(files.has('holdings.json'), true);
+});

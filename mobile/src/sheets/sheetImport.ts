@@ -174,7 +174,13 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
   const meta = readMeta(snap.tabs.meta);
   if (!meta) return { ok: false, reason: 'meta' };
   // PC는 내보낼 때마다 Meta 시각을 새로 쓴다 — 시각이 같으면 내용도 같다.
-  if (opts.unchangedIf && opts.unchangedIf === meta.exportedAt) {
+  // 대체 보유·월평균 환율 파일은 손상되면 말없이 비워지는 캐시라(onCorrupt 'reset') 여기서 같은 내보내기의 것이 남아 있는지 본다 — 없으면 다시 반영해 채운다.
+  if (
+    opts.unchangedIf &&
+    opts.unchangedIf === meta.exportedAt &&
+    readSheetFallback()?.exportedAt === meta.exportedAt &&
+    readSheetFxMonthly()?.exportedAt === meta.exportedAt
+  ) {
     return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped: [], unchanged: true };
   }
   const skipped: TabSkip[] = [];

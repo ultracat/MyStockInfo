@@ -45,6 +45,8 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/dividendSync/`, `src/dividendSyncAll.ts`, `src/upcomingDividends.ts`, `src/krMarketCalendar.ts`·`src/usMarketCalendar.ts` — dividends.
 - `src/stockNameResolver.ts`, `src/exchangeRateResolver.ts`, `src/fx/` — stock name·current price·exchange-rate fallbacks.
 - `src/google/` — Sheets integration. `src/backup.ts`·`backupCrypto.ts`·`autoBackup.ts` — backup. `src/alerts.ts` — OS notifications. `src/updateCheck.ts` — new-version check.
+- `src/desktopSettings.ts`·`routes/desktopSettings.ts` — desktop app behavior (`desktop-settings.json`: tray residency, first-run guide dismissed) + `DesktopShell`, the handle the Electron main passes to `startServer` for OS-side work
+  (tray, login item, opening the window on notification click). Start-at-login is not stored — the OS login item is the truth.
 - `src/brokerSetup.ts` — `ensureBrokersConfigured()`: injects credentials·token store (`SecretJsonStore`)·cache into the package (`configureBrokers`). Safe to call repeatedly;
   stores are created fresh on each call so `getDataDir()` is called late. Called from ① the top of `createApp()` ② `credentials.ts` (before token invalidation)
   ③ `scripts/lib/live-check.cjs` ④ `test/setup.ts`. **Any new entry point that uses broker functions must call it first** (otherwise `BrokersNotConfiguredError`).

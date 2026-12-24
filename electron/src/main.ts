@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeImage, Notification, session, shell, Tray } from 'electron';
 import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { startServer } from '@mystock/backend';
+import { claimTrayHint, getCloseToTray, startServer, type DesktopShell } from '@mystock/backend';
 import { setupFileLogging } from './logging';
+import { autoStartAvailable, loginItemSettings, relaunchArgs, shouldQuitWhenAllWindowsClosed, shouldStartHidden, trayIconFile } from './trayPolicy';
 
 // 백엔드는 4317을 먼저 시도하고, 다른 프로그램이 쓰고 있으면 그 위의 빈 포트로 옮긴다
 // (findFreeBackendPort). 실제 포트는 렌더러에 URL 해시(`port=`)로 넘긴다 —
@@ -264,6 +265,82 @@ function createWindow() {
   });
 }
 
+/** 창을 앞으로 가져온다. 닫아서 없어졌으면(트레이 상주·mac) 새로 연다. */
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    if (app.isReady()) createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// 트레이 상주(2026-12-24) — "창을 닫아도 트레이에서 계속 실행"이 켜져 있으면 트레이(mac은 메뉴 막대) 아이콘을 두고,
+// 창이 전부 닫혀도 앱을 끝내지 않는다(아래 'window-all-closed'). 알림은 백엔드(이 프로세스)의 타이머가 띄우므로 창이 없어도 온다.
+// 창은 **숨기지 않고 닫는다** — 숨겨 둔 렌더러는 1분 자동 새로고침으로 증권사를 계속 조회해서, 토큰이 하나뿐인 토스에서
+// 휴대폰과 서로 밀어내는 일이 늘어난다. 다시 열 때 새 창을 만든다(mac이 원래 하던 방식 그대로).
+let tray: Tray | null = null;
+
+function ensureTray() {
+  if (tray) return;
+  try {
+    const image = nativeImage.createFromPath(path.join(__dirname, '../assets', trayIconFile(process.platform)));
+    if (image.isEmpty()) throw new Error('트레이 아이콘 파일을 읽지 못했습니다.');
+    if (process.platform === 'darwin') image.setTemplateImage(true);
+    tray = new Tray(image);
+    tray.setToolTip('MyStock');
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: '열기', click: showMainWindow },
+        {
+          // 창이 열려 있으면 화면을 다시 불러오고(⌘R과 같다), 닫혀 있으면 새로 연다(새 창은 최신 값으로 뜬다).
+          label: '지금 새로 고침',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
+            showMainWindow();
+          },
+        },
+        { type: 'separator' },
+        { label: '종료', click: () => app.quit() },
+      ]),
+    );
+    // mac은 아이콘을 누르면 메뉴가 뜬다(표준). Windows·Linux는 왼쪽 클릭으로 바로 연다.
+    if (process.platform !== 'darwin') tray.on('click', showMainWindow);
+  } catch (err) {
+    // 트레이를 못 만들면 상주하지 않는다(shouldQuitWhenAllWindowsClosed의 trayReady) — 보이지 않는 채로 남지 않게.
+    console.error('[electron] 트레이 아이콘을 만들지 못했습니다:', err);
+    tray = null;
+  }
+}
+
+function removeTray() {
+  tray?.destroy();
+  tray = null;
+}
+
+/** 백엔드(설정 화면의 "앱 동작" 카드, 알림 클릭)가 OS 쪽 일을 시킬 때 쓰는 손잡이 — preload/IPC 없이 같은 프로세스에서 넘긴다. */
+const desktopShell: DesktopShell = {
+  autoStartAvailable: autoStartAvailable({ platform: process.platform, isPackaged: app.isPackaged }),
+  getOpenAtLogin: () => {
+    try {
+      return app.getLoginItemSettings(loginItemSettings(process.platform, true)).openAtLogin;
+    } catch (err) {
+      console.error('[electron] 로그인 항목 읽기 실패:', err);
+      return false;
+    }
+  },
+  setOpenAtLogin: (on) => {
+    try {
+      app.setLoginItemSettings(loginItemSettings(process.platform, on));
+    } catch (err) {
+      console.error('[electron] 로그인 항목 설정 실패:', err);
+    }
+  },
+  onCloseToTrayChanged: (on) => (on ? ensureTray() : removeTray()),
+  showWindow: showMainWindow,
+};
+
 // 카메라·마이크·위치·알림 같은 브라우저 권한은 이 앱이 하나도 쓰지 않는다 — 전부 거절한다.
 function denyAllPermissions() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -278,16 +355,8 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    // mac에선 창을 닫아도 앱이 남아 있고 mainWindow는 파괴된 창을 가리킨다 — 새로 연다.
-    if (!mainWindow || mainWindow.isDestroyed()) {
-      if (app.isReady()) createWindow();
-      return;
-    }
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-  });
+  // mac·트레이 상주에선 창을 닫아도 앱이 남아 있고 mainWindow는 파괴된 창을 가리킨다 — showMainWindow가 새로 연다.
+  app.on('second-instance', showMainWindow);
 }
 
 // GPU·유틸리티(네트워크 서비스 등) 자식 프로세스가 죽은 것 — Chromium이 스스로 다시 띄우지만 원인 추적용으로 남긴다.
@@ -337,7 +406,8 @@ async function startApp() {
   // Electron 종료를 보고 Vite까지 내려버려서 넘기지 않는다 — 사용자가 직접 다시 시작한다.
   const requestRestart = app.isPackaged
     ? () => {
-        app.relaunch();
+        // 인자를 직접 준다 — 안 주면 로그인 항목의 `--hidden`까지 물려받아 창 없이 트레이로만 다시 뜬다(trayPolicy.ts).
+        app.relaunch({ args: relaunchArgs(process.argv) });
         app.exit(0);
       }
     : undefined;
@@ -349,6 +419,7 @@ async function startApp() {
     requestRestart,
     // dev Vite가 5173이 아닌 포트로 떴으면 그 origin도 CORS에 허용한다(패키징은 file:// → 'null').
     extraOrigins: app.isPackaged ? [] : [FRONTEND_DEV_ORIGIN],
+    desktop: desktopShell,
   });
 
   // startServer() no longer throws on a listen failure (e.g. a leftover
@@ -366,7 +437,10 @@ async function startApp() {
     app.quit();
   });
 
-  createWindow();
+  const closeToTray = getCloseToTray();
+  if (closeToTray) ensureTray();
+  // 로그인할 때 자동 실행(Windows)은 창 없이 트레이에서 시작한다 — 트레이를 못 만들었으면 평소처럼 창을 연다.
+  if (!shouldStartHidden({ argv: process.argv, closeToTray, trayReady: tray !== null })) createWindow();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -374,5 +448,18 @@ async function startApp() {
 }
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (shouldQuitWhenAllWindowsClosed({ platform: process.platform, closeToTray: getCloseToTray(), trayReady: tray !== null })) {
+    app.quit();
+    return;
+  }
+  // Windows·Linux에서 처음 트레이로 남을 때 한 번 알려 준다 — 창을 닫았는데 앱이 살아 있는 것을 모르면 끝낼 방법도 모른다.
+  if (process.platform !== 'darwin' && Notification.isSupported() && claimTrayHint()) {
+    const hint = new Notification({
+      title: 'MyStock이 계속 실행 중입니다',
+      body: '알림을 받을 수 있게 트레이에 남아 있습니다. 끝내려면 트레이 아이콘 메뉴에서 "종료"를 누르세요. 설정에서 끌 수 있습니다.',
+    });
+    // 다른 알림처럼 누르면 창이 열린다.
+    hint.on('click', showMainWindow);
+    hint.show();
+  }
 });

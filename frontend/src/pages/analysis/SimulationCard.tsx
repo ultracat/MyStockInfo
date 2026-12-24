@@ -3,6 +3,7 @@ import { scenarios, yearsToTarget, type SimulationInput } from '../../calc/simul
 import { krw, maskAmount, plain } from '../../format';
 import type { PlannerState, SimulationPlan } from '../../types';
 import Hint from '../../components/Hint';
+import { useAmountMemo } from '../../hideAmounts';
 
 const won = (v: number) => `${krw.format(Math.round(v))}원`;
 const eok = (v: number) => (Math.abs(v) >= 1e8 ? `${maskAmount((v / 1e8).toFixed(2))}억원` : `${krw.format(Math.round(v / 1e4))}만원`);
@@ -109,7 +110,7 @@ export function SimulationCard({
   };
 
   // 선 그래프(보통 시나리오 자산 + 비관·낙관 범위) — 작은 SVG
-  const chart = useMemo(() => {
+  const chart = useAmountMemo(() => {
     if (!result) return null;
     // 축 눈금(왼쪽 금액, 아래 연차)을 단다 — 예전엔 축이 없어 크기를 가늠할 수 없었다(2026-11-18 UX 점검).
     const W = 720;

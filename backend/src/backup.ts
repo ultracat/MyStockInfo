@@ -8,6 +8,7 @@ import { BackupPasswordError, MIN_BACKUP_PASSWORD_LENGTH, openSecrets, sealSecre
 import { clearCredential, getCredentialFields, listConfiguredBrokers, setCredentialFields } from './credentials';
 import * as googleStore from './google/store';
 import { AUTO_EXPORT_STATE_FILE } from './google/store';
+import { DESKTOP_SETTINGS_FILE } from './desktopSettings';
 import type { GoogleAccountState } from './google/store';
 import { getSecureStorageState } from './secureStorage';
 import { BROKER_IDS } from './knownBrokers';
@@ -115,7 +116,8 @@ export async function createBackupZip(password?: string): Promise<{ buffer: Buff
 
   for (const name of fs.readdirSync(dataDir)) {
     if (!SAFE_FILENAME_RE.test(name)) continue; // 혹시 모를 임시 파일(.tmp 등) 제외
-    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name) || name === AUTO_EXPORT_STATE_FILE) continue;
+    // 앱 동작 설정(트레이 상주 등)은 이 PC의 설정이다 — 백업에 넣지 않는다(desktopSettings.ts).
+    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name) || name === AUTO_EXPORT_STATE_FILE || name === DESKTOP_SETTINGS_FILE) continue;
     zip.addLocalFile(path.join(dataDir, name));
   }
 
@@ -222,7 +224,8 @@ export async function restoreBackupZip(buf: Buffer, password?: string, options: 
     // 접속 토큰은 예전 백업에 들어 있어도 쓰지 않는다(없으면 다시 받는다).
     // 키체인 파일은 예전 형식 백업(secrets.enc.json 없음)에서만 받는다 — 같은 PC면 열린다.
     const unsafe = !SAFE_FILENAME_RE.test(name);
-    if (unsafe || isAccessTokenFile(name) || (secretsEntry && KEYCHAIN_FILES.has(name))) {
+    // 앱 동작 설정은 이 PC의 것을 그대로 둔다(이 파일을 빼기 전에 만든 백업에 들어 있을 수 있다).
+    if (unsafe || isAccessTokenFile(name) || name === DESKTOP_SETTINGS_FILE || (secretsEntry && KEYCHAIN_FILES.has(name))) {
       skipped.push(name);
       continue;
     }

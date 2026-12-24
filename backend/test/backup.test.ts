@@ -169,3 +169,18 @@ test('Google OAuth 클라이언트: 비밀번호 백업에만 암호화돼 들�
   await restoreBackupZip(buffer, PASSWORD);
   assert.equal((await gc.getGoogleClientCredentials())?.clientSecret, 'GOCSPX-testsecret123');
 });
+
+test('앱 동작 설정(desktop-settings.json)은 백업에 넣지 않고, 예전 백업에 들어 있어도 복원으로 덮어쓰지 않는다', async () => {
+  write('desktop-settings.json', { closeToTray: false });
+  write('holdings.json', []);
+  const { buffer } = await createBackupZip();
+  assert.ok(!entryNames(buffer).includes('desktop-settings.json'));
+  assert.ok(entryNames(buffer).includes('holdings.json'));
+
+  // 이 파일을 빼기 전에 만든 백업을 흉내 낸다 — 다른 PC에서 켜 둔 값이 들어 있다.
+  const old = new AdmZip(buffer);
+  old.addFile('desktop-settings.json', Buffer.from(JSON.stringify({ closeToTray: true })));
+  const result = await restoreBackupZip(old.toBuffer());
+  assert.ok(result.skipped.includes('desktop-settings.json'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'desktop-settings.json'), 'utf-8')), { closeToTray: false });
+});

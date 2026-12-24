@@ -7,6 +7,13 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Unreleased
 
+- **Keep running in the tray**: on Windows, after you close the window the app stays in the tray, so dividend-deposit, target-price and weekly-summary notifications keep arriving. The tray menu offers Open, Refresh now and Quit, and clicking a notification opens the window.
+  Turn it on or off in the new **App behavior** ("앱 동작") card in Settings (on by default on Windows; off by default on Linux, where the tray may not be visible, and on macOS, where the app already stays in the Dock after you close the window — turning it on there adds a menu bar icon). ⚠ On Windows, closing the window no longer quits the app — choose **Quit** ("종료") from the tray menu.
+  Closing the window, `⌘Q` and the Dock behave as before on macOS.
+  App behavior settings belong to this computer and are not included in data backups.
+- **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
+- **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
+- **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
 - **Hide amounts**: the eye icon in the sidebar or **⌘⇧H** (Ctrl+Shift+H) hides amounts, P&L, dividends, totals and quantities held as `•••••`. Stock names, returns, weights and public market data (current prices, exchange rates) stay visible.
   The setting is kept for the next launch. CSV and Google Sheets exports and backups contain the real values; the report PDF captures the screen as it is, so saving while hidden produces a hidden PDF.
 

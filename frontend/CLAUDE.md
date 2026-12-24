@@ -51,7 +51,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - **Discard late responses by comparing with the "current selection"** (2026-11-26, `selectionRef`, `isSelected`).
 - **Hide amounts (2026-12-24)**: the default formatters in `format.ts` (`krw`, `usdFmt`, `qtyFmt`, `formatKrwValue`, …) return `•••••` while hiding — money and quantities go through them, never
   `toLocaleString`/own `Intl.NumberFormat`/bare `toFixed` (wrap hand-built text in `maskAmount()`). Public values (quotes, FX rates) and text put into inputs use `plain.*`/`formatPriceIn`, and the file
-  must be listed in `test/hideAmounts.test.ts`. Toggling remounts pages via `key` (formatted strings sit in `useMemo`) — don't replace that with a plain re-render. Details: [Structure](notes/구조.md).
+  must be listed in `test/hideAmounts.test.ts`. Toggling only re-renders (no remount — that would re-query brokers): memoize masked text with `useAmountMemo` instead of `useMemo` (the test scans for it). Details: [Structure](notes/구조.md).
 - **"Today" and years use `localToday()`, `formatLocalDate()`, `currentYear()`, `recentYears()`** — `toISOString().slice(0,10)` is UTC (ESLint blocks it). Don't keep the year in a module constant.
 - **In a broker `<select>`'s `onChange`, set `accountId` to `null` synchronously in the same commit** — resetting it inside an effect fires a fetch with a wrong combination.
   Effects that switch brokers clear the previous broker's data first.

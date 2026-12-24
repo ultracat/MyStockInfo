@@ -5,6 +5,7 @@ import type {
   AccountTaxType,
   AccountTaxTypeEntry,
   AppInfo,
+  DesktopSettings,
   BrokerAccount,
   BrokerId,
   BrokerSummary,
@@ -94,6 +95,8 @@ const BACKGROUND_WRITES = [
   // 계획·목표 값(알림 설정·목표 비중·납입액 등) — 보유·배당 데이터와 무관해서, "데이터 변경"으로 잡으면 숨긴 화면이 다음에 보일 때
   // 간격 제한을 건너뛰고 무거운 배당 동기화까지 다시 돌았다(2026-11-17 UI 점검). 화면끼리는 usePlanner 공유 저장소로 맞춘다.
   /^\/planner$/,
+  // 앱 동작 설정(트레이 상주·자동 실행)·첫 실행 안내 닫기 — 화면 데이터와 무관하다.
+  /^\/desktop-settings(\/welcome\/dismiss)?$/,
   // "다른 기기에서 사용 중" 다시 연결 — 창 포커스마다 다시 시도하므로 실패해도 데이터 변경으로 치지 않는다(성공하면 brokerReconnect.ts가 직접 알린다).
   /^\/accounts\/[^/]+\/reconnect$/,
 ];
@@ -408,6 +411,13 @@ export const api = {
     request<ImportResult>(`/google/sync/${dataType}/import`, {
       method: 'POST',
     }),
+
+  // 앱 동작(트레이 상주·로그인할 때 자동 실행)과 첫 실행 안내 — 백엔드 routes/desktopSettings.ts.
+  getDesktopSettings: () => request<DesktopSettings>('/desktop-settings'),
+  updateDesktopSettings: (patch: { closeToTray?: boolean; openAtLogin?: boolean }) =>
+    request<DesktopSettings>('/desktop-settings', { method: 'PUT', body: JSON.stringify(patch) }),
+  getWelcomeStatus: () => request<{ show: boolean }>('/desktop-settings/welcome'),
+  dismissWelcome: () => request<{ show: boolean }>('/desktop-settings/welcome/dismiss', { method: 'POST' }),
 
   getAppInfo: () => request<AppInfo>('/about'),
   // 새 버전 알림(백엔드 updateCheck.ts) — 실패해도 latest: null로 온다.

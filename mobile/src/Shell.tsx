@@ -124,13 +124,11 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
   // 앱 시작 때 시트 한 번(권한 창 없이) — 재개는 위 resume 리스너.
   useEffect(autoSyncSheets, []);
 
-  // 금액 가리기(위 막대의 눈 아이콘) — 포맷터가 가린다(@frontend/format). 화면·view 모델이 포맷한 글자를 useMemo에 넣어 두므로
-  // `key`에 넣어 화면을 통째로 다시 만든다. 숨겨 둔 탭까지 한꺼번에 다시 받지 않게 지금 탭만 남긴다.
+  // 금액 가리기(위 막대의 눈 아이콘) — 포맷터가 가린다(@frontend/format). 화면을 다시 만들지 않고 다시 그리기만 한다(다시 만들면 증권사를
+  // 다시 조회한다 — 토스는 토큰이 하나이고 호출 한도가 있다). 셸이 다시 그리면 탭도 다시 그려지고, view 모델 글자를 useMemo에 넣어 둔 화면은
+  // useMemo 대신 useAmountMemo를 쓴다(frontend/test/hideAmounts.test.ts가 검사).
   const hidingAmounts = useHideAmounts();
   const toggleAmounts = useCallback(() => {
-    setVisited([stateRef.current.tab]);
-    scrollByTab.current = {};
-    setSettingsFormOpen(false);
     toggleHideAmounts();
   }, []);
 
@@ -157,7 +155,7 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
         <RevokedBanner />
         <StoreRecoveryNotice />
         {visited.map((id) => (
-          <TabSlot key={`${id}:${hidingAmounts ? 'hidden' : 'shown'}`} active={id === tab}>
+          <TabSlot key={id} active={id === tab}>
             {id === 'settings' ? (
               <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />
             ) : (

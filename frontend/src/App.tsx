@@ -9,6 +9,7 @@ import RevokedBanner from './components/RevokedBanner';
 import { revokedBrokers } from './brokerSession';
 import { reconnectRevoked } from './brokerReconnect';
 import { isHideAmountsShortcut, toggleHideAmounts, useHideAmounts } from './hideAmounts';
+import WelcomeGuide from './components/WelcomeGuide';
 
 // 처음 뜨는 대시보드(Overview)만 바로 싣고 나머지 화면은 처음 열 때 불러온다(2026-11-26 — 한 덩어리 622KB라 빌드가 500KB 경고를
 // 냈고, 시작할 때 안 쓰는 화면 코드까지 전부 읽었다). 화면 파일은 dist/assets의 별도 조각(같은 출처 'self'라 CSP와 무관, file://에서도 동작 확인).
@@ -312,7 +313,7 @@ function ZoomIndicator({
  * 한 번 연 화면 하나 — memo라서 App의 상태(검색 창 열림, 줌 sizer 높이 등)가 바뀌어도 숨겨 둔 화면까지 다시 그리지 않는다
  * (2026-11-17 UI 점검: 카드를 펼칠 때마다 높이가 바뀌어 열어 둔 화면 전부가 다시 렌더됐다). 바뀌는 건 `active`뿐.
  */
-const PageSlot = memo(function PageSlot({ id, active }: { id: Page; active: boolean }) {
+const PageSlot = memo(function PageSlot({ id, active }: { id: Page; active: boolean; /** 금액 가리기 — 바뀌면 숨겨 둔 화면도 다시 그린다(값은 포맷터가 읽는다) */ hidingAmounts: boolean }) {
   const PageComponent = PAGES[id];
   return (
     <div style={active ? undefined : { display: 'none' }}>
@@ -395,14 +396,11 @@ export default function App() {
   // 빠른 종목 검색(⌘K / Ctrl+K) — 어느 화면에서든. 입력칸에 글자를 치는 중이어도 연다(⌘·Ctrl 조합이라 겹치지 않음).
   const [searchOpen, setSearchOpen] = useState(false);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
-  // 금액 가리기(⌘⇧H / Ctrl+Shift+H, 사이드바 눈 아이콘) — 포맷터가 가린다(format.ts). 화면은 포맷한 글자를 useMemo에 넣어 두기도 해서
-  // 상태만 바꾸면 옛 글자가 남는다 → 아래 `key`에 넣어 화면을 통째로 다시 만든다. 숨겨 둔 화면까지 한꺼번에 다시 받지 않게 지금 화면만 남긴다.
+  // 금액 가리기(⌘⇧H / Ctrl+Shift+H, 사이드바 눈 아이콘) — 포맷터가 가린다(format.ts). 화면을 다시 만들지 않고 **다시 그리기만** 한다
+  // (다시 만들면 화면마다 증권사를 다시 조회한다 — 토스는 토큰이 하나이고 호출 한도가 있다). 받아 둔 데이터로 글자만 새로 만든다:
+  // 여기서 다시 그리면 아래로 내려가고(PageSlot은 memo라 값을 prop으로 넘긴다), 글자를 넣어 두는 곳은 useMemo 대신 useAmountMemo를 쓴다(hideAmounts.ts, 테스트가 검사).
   const hidingAmounts = useHideAmounts();
-  const pageRef = useRef(page);
-  pageRef.current = page;
   const toggleAmounts = useCallback(() => {
-    setVisited([pageRef.current]);
-    scrollByPage.current = {};
     toggleHideAmounts();
   }, []);
   useEffect(() => {
@@ -431,6 +429,33 @@ export default function App() {
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
+  // 첫 실행 안내(components/WelcomeGuide.tsx) — 키도 기록도 없으면 빈 대시보드 대신 보여 준다. 보여 줄지는 백엔드가 정한다
+  // (desktopSettings.ts — 닫았거나 키·기록이 한 번이라도 생기면 다시 안 뜬다). 떠 있는 동안 대시보드로 돌아올 때마다 다시 물어,
+  // 설정에서 키를 넣고 오면 사라진다. 확인에 실패하면 띄우지 않는다(평소 화면 그대로).
+  const [welcome, setWelcome] = useState(false);
+  // 더 물을 필요가 없다(안 보여도 된다는 답을 받았거나 닫았다). 상태가 아니라 ref — 답이 왔다고 효과를 다시 돌릴 일이 없다.
+  const welcomeDone = useRef(false);
+  useEffect(() => {
+    if (page !== 'overview' || welcomeDone.current) return;
+    let stale = false;
+    api
+      .getWelcomeStatus()
+      .then((s) => {
+        if (!s.show) welcomeDone.current = true;
+        if (!stale) setWelcome(s.show);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [page]);
+  const dismissWelcome = useCallback(() => {
+    welcomeDone.current = true;
+    setWelcome(false);
+    void api.dismissWelcome().catch(() => {});
+  }, []);
+  const showWelcome = welcome && page === 'overview';
+
   function goTo(next: Page) {
     if (next === page) return;
     scrollByPage.current[page] = viewportRef.current?.scrollTop ?? 0;
@@ -452,7 +477,7 @@ export default function App() {
 
   return (
     <div className="app-shell" style={{ '--z': zoom } as React.CSSProperties}>
-      <QuickSearch key={hidingAmounts ? 'hidden' : 'shown'} open={searchOpen} onClose={closeSearch} onNavigate={goTo} />
+      <QuickSearch open={searchOpen} onClose={closeSearch} onNavigate={goTo} />
       <nav className={`sidebar${collapsed ? ' collapsed' : ''}`}>
         <div className="sidebar-header">
           {!collapsed && <h1>MyStock</h1>}
@@ -507,8 +532,11 @@ export default function App() {
         >
           <main className="main" ref={mainRef}>
             <RevokedBanner />
+            {showWelcome && (
+              <WelcomeGuide onOpenSettings={() => goTo('settings')} onOpenHoldings={() => goTo('dashboard')} onDismiss={dismissWelcome} />
+            )}
             {visited.map((id) => (
-              <PageSlot key={`${id}:${hidingAmounts ? 'hidden' : 'shown'}`} id={id} active={id === page} />
+              <PageSlot key={id} id={id} active={id === page && !(showWelcome && id === 'overview')} hidingAmounts={hidingAmounts} />
             ))}
           </main>
         </div>

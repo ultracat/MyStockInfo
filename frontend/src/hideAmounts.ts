@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore, type DependencyList } from 'react';
 import { isHidingAmounts, setHideAmounts, subscribeHideAmounts } from './format';
 
 // 금액 가리기 — 켜짐/꺼짐 상태의 저장·복원과 React 연결. 가리는 일 자체는 format.ts의 포맷터가 한다.
@@ -6,8 +6,10 @@ import { isHidingAmounts, setHideAmounts, subscribeHideAmounts } from './format'
 // 저장은 localStorage(줌 배율 useZoom.ts와 같은 곳 — 데스크톱은 Electron userData, 휴대폰은 앱 데이터 안 WebView 저장소).
 // 동기라서 첫 화면을 그리기 전에 복원된다 — 비동기 저장소였다면 가려 둔 금액이 시작할 때 잠깐 보인다.
 //
-// ⚠ 화면은 포맷터를 훅 없이 부르고 결과 글자를 useMemo에 넣어 두기도 한다 — 상태만 바꿔서는 이미 그린 글자가 남는다.
-// 그래서 셸(데스크톱 App.tsx · 모바일 Shell.tsx)이 `key`에 이 값을 넣어 **화면을 통째로 다시 만든다**(그 화면은 데이터를 다시 받는다).
+// ⚠ 포맷터는 훅 없이 불리므로 상태가 바뀌어도 저절로 다시 그려지지 않는다. 셸(데스크톱 App.tsx · 모바일 Shell.tsx)이 `useHideAmounts()`로
+// 다시 그려 아래로 내려 보내고(화면을 다시 만들지 않는다 — 다시 만들면 증권사를 다시 조회한다), **가려지는 글자를 만들어 넣어 두는 곳은
+// `useMemo` 대신 `useAmountMemo`를 쓴다**(켜고 끌 때 다시 만든다). 빠뜨리면 `frontend/test/hideAmounts.test.ts`의 소스 검사가 막는다.
+// React.memo로 감싼 부품이 금액을 그리면 그 부품도 `useHideAmounts()`를 불러야 한다(지금은 App의 PageSlot뿐 — prop으로 넘긴다).
 
 export const HIDE_AMOUNTS_KEY = 'mystock.hideAmounts';
 
@@ -66,4 +68,15 @@ export function isHideAmountsShortcut(e: { metaKey: boolean; ctrlKey: boolean; a
 /** 지금 가리는 중인지 — 바뀌면 다시 그린다. */
 export function useHideAmounts(): boolean {
   return useSyncExternalStore(subscribeHideAmounts, isHidingAmounts, isHidingAmounts);
+}
+
+/**
+ * 금액·수량 글자를 만들어 넣어 두는 `useMemo` — 금액 가리기를 켜고 끌 때도 다시 만든다.
+ * 의존성 검사는 ESLint가 `useMemo`처럼 한다(eslint.config.mjs `additionalHooks`).
+ */
+export function useAmountMemo<T>(factory: () => T, deps: DependencyList): T {
+  const hiding = useHideAmounts();
+  // 부르는 쪽 의존성에 켜짐/꺼짐을 덧붙인다 — 부르는 쪽 배열은 ESLint가 검사한다.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(factory, [...deps, hiding]);
 }

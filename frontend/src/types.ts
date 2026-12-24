@@ -420,6 +420,16 @@ export interface OssPackageInfo {
   homepage: string | null;
 }
 
+/** 앱 동작 설정(백엔드 routes/desktopSettings.ts). `available`이 false면 Electron 밖(브라우저로 연 dev 화면 등)이라 바꿀 수 없다. */
+export interface DesktopSettings {
+  available: boolean;
+  platform: string;
+  closeToTray: boolean;
+  /** 로그인 항목을 앱이 바꿀 수 있는가 — 설치본의 macOS·Windows만. */
+  autoStartAvailable: boolean;
+  openAtLogin: boolean;
+}
+
 export interface AppInfo {
   name: string;
   version: string;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useContainerWidth } from '../../useContainerWidth';
 import { maskAmount, plain, qtyFmt } from '../../format';
+import { useAmountMemo } from '../../hideAmounts';
 import type { DailyCandle } from '../../types';
 import type { TradeMark } from '../../calc/watchDetail';
 
@@ -108,7 +109,7 @@ export default function DailyPriceChart({
     return { width, plotW, min, max, step, x, y, volTop, maxVol, line, ticks, height, shownMarks, labelEvery, targetLines };
   }, [candles, ma, bands, avgBuy, mode, marks, targetAbove, targetBelow, boxWidth]);
 
-  const staticLayer = useMemo(() => {
+  const staticLayer = useAmountMemo(() => {
     if (!geo) return null;
     const { width, min, max, step, x, y, volTop, maxVol, line, ticks, height, shownMarks, labelEvery, targetLines } = geo;
     return (

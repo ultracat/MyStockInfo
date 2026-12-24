@@ -1,6 +1,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
@@ -11,6 +12,7 @@ import { HIDE_AMOUNTS_KEY, isHideAmountsShortcut, parseHideAmounts, restoreHideA
 import HoldingsTable from '../src/components/HoldingsTable';
 import { AmountTile } from '../src/pages/holdings/StatTiles';
 import { formatTradeAmount } from '../src/calc/trades';
+import { memosMissingHideDep } from './hideAmountsMemoScan';
 
 // 금액 가리기 — 포맷터가 빠짐없이 가리는지, 포맷터를 거치지 않는 길이 새로 생기지 않는지. 금액·종목은 모두 가짜 값.
 
@@ -312,13 +314,55 @@ test('소스: 수량을 포맷터 없이 "주"에 바로 붙이지 않는다', (
   assert.deepEqual(found, []);
 });
 
-test('셸: 가리기를 켜고 끄면 화면을 통째로 다시 만든다(key) — useMemo에 든 글자가 남지 않게', () => {
+// 켜고 끌 때 화면을 다시 만들지 않는다(다시 만들면 화면마다 증권사를 다시 조회한다) — 받아 둔 데이터로 다시 그리기만 한다.
+test('셸: 가리기를 켜고 꺼도 화면을 다시 만들지 않는다(key에 넣지 않음) — 다시 그리기만', () => {
   const app = readFileSync(join(ROOT, 'frontend/src/App.tsx'), 'utf8');
   const shell = readFileSync(join(ROOT, 'mobile/src/Shell.tsx'), 'utf8');
-  assert.match(app, /<PageSlot key=\{`\$\{id\}:\$\{hidingAmounts \? 'hidden' : 'shown'\}`\}/);
-  assert.match(shell, /<TabSlot key=\{`\$\{id\}:\$\{hidingAmounts \? 'hidden' : 'shown'\}`\}/);
+  assert.match(app, /<PageSlot key=\{id\}[^>]*hidingAmounts=\{hidingAmounts\}/, 'PageSlot은 memo라 값을 prop으로 넘겨야 숨겨 둔 화면도 다시 그린다');
+  assert.match(shell, /<TabSlot key=\{id\}/);
+  for (const src of [app, shell]) {
+    assert.match(src, /const hidingAmounts = useHideAmounts\(\);/);
+    assert.doesNotMatch(src, /key=\{[^}]*hidingAmounts/);
+  }
   for (const main of ['frontend/src/main.tsx', 'mobile/src/main.tsx']) {
     const src = readFileSync(join(ROOT, main), 'utf8');
     assert.ok(src.indexOf('restoreHideAmounts();') > 0 && src.indexOf('restoreHideAmounts();') < src.search(/\.render\(/), `${main}: 그리기 전에 복원`);
+  }
+});
+
+test('소스: memo로 감싼 부품은 PageSlot뿐이다(늘리면 그 부품이 useHideAmounts를 부르는지 확인하고 여기 넣는다)', () => {
+  const found = linesMatching(/\bmemo\(/).map((m) => m.file);
+  assert.deepEqual(found, ['frontend/src/App.tsx']);
+});
+
+test('소스: 가려지는 글자를 만들어 넣어 두는 곳은 useMemo가 아니라 useAmountMemo다(아니면 켜고 꺼도 옛 글자가 남는다)', () => {
+  assert.deepEqual(memosMissingHideDep(ROOT, ['frontend/src', 'mobile/src']), []);
+});
+
+test('검사기 자체: 금액 글자를 만드는 useMemo만 잡아낸다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hide-amounts-scan-'));
+  try {
+    mkdirSync(join(dir, 'frontend/src/calc'), { recursive: true });
+    writeFileSync(join(dir, 'frontend/src/format.ts'), 'export const krw = { format: (v: number) => String(v) };\nexport const formatRatePct = (v: number) => `${v}%`;\n');
+    writeFileSync(join(dir, 'frontend/src/calc/rows.ts'), "import { krw } from '../format';\nconst won = (v: number) => `${krw.format(v)}원`;\nexport const rowsOf = (v: number[]) => v.map(won);\nexport const sumOf = (v: number[]) => v.length;\n");
+    writeFileSync(
+      join(dir, 'frontend/src/Page.tsx'),
+      [
+        "import { useMemo } from 'react';",
+        "import { useAmountMemo } from './hideAmounts';",
+        "import { formatRatePct } from './format';",
+        "import { rowsOf, sumOf } from './calc/rows';",
+        'export function Page({ v }: { v: number[] }) {',
+        '  const stale = useMemo(() => rowsOf(v), [v]);', // 6행 — 잡혀야 한다
+        '  const fresh = useAmountMemo(() => rowsOf(v), [v]);',
+        '  const count = useMemo(() => sumOf(v), [v]);', // 금액 글자를 만들지 않는다
+        '  const rate = useMemo(() => formatRatePct(v[0]), [v]);', // 비율은 가리지 않는다
+        '  return [stale, fresh, count, rate].join();',
+        '}',
+      ].join('\n'),
+    );
+    assert.deepEqual(memosMissingHideDep(dir, ['frontend/src']), [{ file: 'frontend/src/Page.tsx', line: 6, uses: ['rowsOf'] }]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

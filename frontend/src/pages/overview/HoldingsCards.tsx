@@ -16,6 +16,7 @@ import {
   type ToKrw,
 } from '../../calc/overview';
 import Hint from '../../components/Hint';
+import { useAmountMemo } from '../../hideAmounts';
 
 /** 대시보드 "전체 계좌 보유종목 비중"·"섹터 비중" 카드 + 보유종목 상세 팝업(종목별/계좌별). */
 export function HoldingsCards({
@@ -35,7 +36,7 @@ export function HoldingsCards({
   // 도넛은 상위 5종목 + "기타"로 접지만, 가운데 숫자를 누르면 보유 중인 전 종목을 수량까지 보여준다.
   const [showDetail, setShowDetail] = useState(false);
   const detailRows = useMemo(() => holdingDetailRows(holdings, toKrw), [holdings, toKrw]);
-  const accountRows = useMemo(() => holdingAccountRows(holdings, accountLabels, toKrw), [holdings, accountLabels, toKrw]);
+  const accountRows = useAmountMemo(() => holdingAccountRows(holdings, accountLabels, toKrw), [holdings, accountLabels, toKrw]);
 
   // ---- 1-2) 섹터 비중(토스 섹터 분류) ----
   // 종목 → 토스 대분류 섹터는 백엔드가 하루 한 번 만들어 둔다(첫 호출은 수십 초 — 화면을 막지 않고 따로 받는다).

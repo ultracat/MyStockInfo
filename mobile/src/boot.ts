@@ -4,9 +4,11 @@ import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 import {
   BROKER_TOKEN_REVOCATION,
   configureBrokers,
+  listAccountLabels,
   phase1Routes,
   platformBrokerCredentials,
   setPlatform,
+  setUpcomingHoldingsFallback,
 } from '@mystock/backend/core';
 import { setTransport } from '@frontend/api';
 import { setHoldingsFallback } from '@frontend/allHoldings';
@@ -74,6 +76,30 @@ function defaultDeps(): BootDeps {
   };
 }
 
+/**
+ * 시작이 순서대로 부르는 코어·화면 쪽 연결 지점 — 기본은 실제 함수. 테스트(test/boot.test.ts)가 기록용으로 바꿔 끼워 위 순서와
+ * 실패 경로(저장 파일·보안 저장소를 못 읽으면 아무것도 연결하지 않는다)를 고정한다. 앱 코드는 두 번째 인자를 넘기지 않는다.
+ */
+export interface BootWiring {
+  setPlatform: typeof setPlatform;
+  configureBrokers: typeof configureBrokers;
+  setTransport: typeof setTransport;
+  setHoldingsFallback: typeof setHoldingsFallback;
+  setUpcomingHoldingsFallback: typeof setUpcomingHoldingsFallback;
+  setFallbackUsdKrwRate: typeof setFallbackUsdKrwRate;
+  onPause: (flush: () => void) => Promise<unknown>;
+}
+
+const realWiring: BootWiring = {
+  setPlatform,
+  configureBrokers,
+  setTransport,
+  setHoldingsFallback,
+  setUpcomingHoldingsFallback,
+  setFallbackUsdKrwRate,
+  onPause: (flush) => CapacitorApp.addListener('pause', flush),
+};
+
 /** 키가 있는지를 답하는 요청 — 키 목록을 못 읽은 동안에는 "없음" 대신 오류로 답한다(화면은 오류 + 다시 시도를 보인다). */
 const KEY_STATUS_PATHS = new Set(['/settings/credentials', '/settings/credential-info', '/accounts']);
 
@@ -105,15 +131,15 @@ export async function resetDeviceData(): Promise<void> {
   await wipeDeviceData(files);
 }
 
-export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
+export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = realWiring): Promise<void> {
   session = { files: deps.files, stores: null };
   const stores = await loadStores(deps.files);
   session.stores = stores;
   const storage = deps.secureStorage;
   const credentials = await createSecureCredentials(storage);
-  setPlatform(createMobilePlatform({ stores, credentials }));
+  wiring.setPlatform(createMobilePlatform({ stores, credentials }));
 
-  configureBrokers({
+  wiring.configureBrokers({
     credentials: platformBrokerCredentials,
     secretStore: <T extends object>(fileName: string) => secretFileStore<T>(storage, fileName),
     cacheStore: <T,>(fileName: string, initial: T) => stores.store<T>(fileName, initial, { onCorrupt: 'reset' }),
@@ -123,15 +149,16 @@ export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
 
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
   const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
-  setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)));
+  wiring.setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)));
 
-  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState() });
-  setHoldingsFallback(fallback.holdings);
-  setFallbackUsdKrwRate(fallback.usdKrwRate);
+  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState(), readLabels: listAccountLabels });
+  wiring.setHoldingsFallback(fallback.holdings);
+  wiring.setUpcomingHoldingsFallback(fallback.upcoming); // 다가오는 배당도 같은 PC 행을 센다
+  wiring.setFallbackUsdKrwRate(fallback.usdKrwRate);
 
   // 백그라운드로 가면 대기 중인 파일 쓰기를 끝낸다 — 그 뒤 시스템이 앱을 끝내도 마지막 값이 남게. 실패는 fileStore가 기록한다.
   // 등록 실패는 오류 종류만 남긴다(앱은 그대로 — 쓰기는 다음 쓰기 때 flush된다).
-  CapacitorApp.addListener('pause', () => {
+  wiring.onPause(() => {
     void stores.flush();
   }).catch((err: unknown) => {
     console.error('[mobile] pause 리스너 등록 실패:', err instanceof Error ? err.name : typeof err);

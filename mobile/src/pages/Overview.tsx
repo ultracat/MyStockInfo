@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
+import { useAmountMemo } from '@frontend/hideAmounts';
 import { useOverviewData } from '@frontend/pages/overview/useOverviewData';
 import { reloadOverview } from '@frontend/pages/overview/overviewStore';
 import type { BrokerId } from '@frontend/types';
@@ -61,7 +62,7 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   const thisMonth = Number(today.slice(5, 7));
   const [expanded, setExpanded] = useState(false);
 
-  const hero = useMemo(
+  const hero = useAmountMemo(
     () => heroSummary({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates }, year),
     [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, year],
   );

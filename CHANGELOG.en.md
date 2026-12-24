@@ -13,6 +13,7 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
   App behavior settings belong to this computer and are not included in data backups.
 - **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
 - **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
+- **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
 
 ## v1.7.0 — 2026-12-09
 

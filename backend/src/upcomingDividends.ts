@@ -1,7 +1,9 @@
 import { isTaxDeferredAccount } from './db/accountTaxTypes';
 import { fetchKisBusinessDays, fetchKisDividendSchedule, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights, getKisAccountId, isKisConfigured, type KisOverseasIceRight, type KisOverseasPeriodRight, withCache } from '@ultracat/korea-broker-api';
 import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
-import { listHoldings } from './db/holdingsStore';
+import { listHoldings, type StoredHolding } from './db/holdingsStore';
+import { KNOWN_BROKERS } from './knownBrokers';
+import { getBrokerAdapter } from './brokerIds';
 import { usMarketClosedDays } from './usMarketCalendar';
 import { appStore } from './core/platform';
 import type { BrokerId } from './brokerIds';
@@ -29,7 +31,8 @@ import { krMarketClosedDays } from './krMarketCalendar';
 //      "자료 없음"이었다). 배당이 기준일 무렵에야 등록돼, 발표만 된 건은 금액이 없다 → 최근 3회 중간값(추정).
 //    - 둘을 예탁원 일정과 같은 모양으로 바꿔 `planSymbolDividends`에 넣는다(주기 추정까지 같은 규칙). 휴일은 NYSE 정기
 //      휴장일 규칙(`usMarketCalendar.ts`)으로 반영한다 — 임시 휴장은 모른다. 금액은 세전(미국 원천징수 15% 전).
-// 보유 수량은 로컬 보유종목 저장소(토스·KIS는 실시간 조회 때 write-through, CSV 증권사는 가져온 값) 기준이다.
+// 보유 수량은 로컬 보유종목 저장소(토스·KIS는 실시간 조회 때 write-through, CSV 증권사는 가져온 값) 기준이다 — 키 없는 API 증권사의 옛 행은 빼고,
+// 휴대폰은 시트의 PC 행을 더한다(`upcomingHoldings`).
 
 export interface UpcomingDividend {
   /** confirmed = KIS 계좌 확정, estimated = 예탁원 일정의 주당 금액, projected = 지난 일정으로 추정. */
@@ -292,6 +295,67 @@ const snapshotStore = () => appStore<UpcomingSnapshot | null>('upcoming-dividend
 
 type HoldingRow = ReturnType<typeof listHoldings>[number];
 
+/**
+ * 증권사 하나의 "PC 기준" 보유(휴대폰 — 시트에서 받은 PC 행). 실시간 조회가 저장소에 남긴 행 대신 쓸 수 있는 값과 그 기준 시각(ISO).
+ * 없으면 null. 계좌 id는 저장소와 같은 내부 id여야 한다(토스는 accountSeq — 세금 유형·별칭이 그 id로 붙는다).
+ */
+export type UpcomingHoldingsFallback = (broker: BrokerId) => { asOf: string; rows: StoredHolding[] } | null;
+
+let holdingsFallback: UpcomingHoldingsFallback | null = null;
+
+/** 휴대폰 boot.ts만 부른다 — 데스크톱은 주입하지 않는다(그러면 아래 `upcomingHoldings`는 저장소 행만 본다). */
+export function setUpcomingHoldingsFallback(provider: UpcomingHoldingsFallback | null): void {
+  holdingsFallback = provider;
+}
+
+/**
+ * 다가오는 배당이 수량을 읽는 보유 행(순수 계산 — 테스트용으로 내보낸다).
+ * - CSV 전용 증권사(KB 포함): 저장소 행 그대로.
+ * - API 증권사, 키 있음: 저장소 행(실시간 조회의 write-through). PC 기준 값이 있고 그게 저장소 행보다 **새로우면**(또는 저장소에 그 증권사 행이
+ *   없으면) PC 기준 값 — 휴대폰에서 토스가 허용 IP 밖이라 한 번도(또는 오래) 조회하지 못한 경우. 한 증권사 안에서 둘을 섞지 않는다.
+ * - API 증권사, 키 없음: PC 기준 값이 있으면 그것, 없으면 **뺀다** — 키를 지운 증권사가 예전에 남긴 행으로 예상 배당을 만들지 않게
+ *   (대시보드·보유 화면도 키 없는 API 증권사는 보이지 않는다).
+ */
+export function upcomingHoldings(
+  stored: StoredHolding[],
+  isConfigured: (broker: BrokerId) => boolean,
+  fallback: UpcomingHoldingsFallback | null
+): StoredHolding[] {
+  const out: StoredHolding[] = [];
+  for (const b of KNOWN_BROKERS) {
+    const rows = stored.filter((h) => h.broker === b.id);
+    if (!b.hasApiIntegration) {
+      out.push(...rows);
+      continue;
+    }
+    let fb: ReturnType<UpcomingHoldingsFallback> = null;
+    try {
+      fb = fallback?.(b.id) ?? null;
+    } catch {
+      fb = null; // 공급자 오류는 없는 것으로
+    }
+    if (!isConfigured(b.id)) {
+      if (fb) out.push(...fb.rows);
+      continue;
+    }
+    const newest = rows.reduce((max, h) => Math.max(max, Date.parse(h.updatedAt) || 0), 0);
+    out.push(...(fb && fb.rows.length > 0 && (rows.length === 0 || Date.parse(fb.asOf) > newest) ? fb.rows : rows));
+  }
+  return out;
+}
+
+function brokerConfigured(broker: BrokerId): boolean {
+  try {
+    return getBrokerAdapter(broker).isConfigured();
+  } catch {
+    return false;
+  }
+}
+
+function currentHoldings(): StoredHolding[] {
+  return upcomingHoldings(listHoldings(), brokerConfigured, holdingsFallback);
+}
+
 function heldSymbols(holdings: HoldingRow[]): { kr: string[]; us: string[] } {
   const live = holdings.filter((h) => h.quantity > 0);
   return {
@@ -460,7 +524,7 @@ function startRebuild(): Promise<void> {
   rebuildJob = (async () => {
     const today = kstToday();
     const kisAccountId = await getKisAccountId();
-    const { kr, us } = heldSymbols(listHoldings());
+    const { kr, us } = heldSymbols(currentHoldings());
     const [confirmed, krCalendar, krRows, usRows] = await Promise.all([
       fetchConfirmed(today, kisAccountId),
       kr.length ? fetchKrCalendar(today) : Promise.resolve({} as BusinessDays),
@@ -471,7 +535,7 @@ function startRebuild(): Promise<void> {
     const cur = store.read();
     const prev = cur && cur.kisAccountId === kisAccountId ? cur : null;
     // 받는 사이 보유가 바뀌었을 수 있다 — 지금 보유 기준으로 남긴다.
-    const held = heldSymbols(listHoldings());
+    const held = heldSymbols(currentHoldings());
     store.write({
       version: SNAPSHOT_VERSION,
       builtDate: today,
@@ -526,7 +590,7 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
     void startRebuild(); // 저장본을 먼저 보여 주고 뒤에서 다시 받는다
   }
 
-  const holdings = listHoldings();
+  const holdings = currentHoldings();
   if (snap && !rebuildJob) {
     const held = heldSymbols(holdings);
     const kr = held.kr.filter((s) => !(s in snap!.kr) && missingTried.get(`kr:${s}`) !== today);

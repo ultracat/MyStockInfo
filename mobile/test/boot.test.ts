@@ -239,6 +239,7 @@ function recordingWiring(log: string[], opts: { pauseFails?: boolean } = {}) {
     },
     setTransport: () => void log.push('setTransport'),
     setHoldingsFallback: () => void log.push('setHoldingsFallback'),
+    setUpcomingHoldingsFallback: () => {}, // 화면용 공급자와 같은 PC 행 — 순서 기록에는 넣지 않는다
     setFallbackUsdKrwRate: () => void log.push('setFallbackUsdKrwRate'),
     onPause: async (flush) => {
       log.push('onPause');

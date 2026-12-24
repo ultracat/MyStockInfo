@@ -1,5 +1,5 @@
 /**
- * build/icon.svg에서 모바일(Capacitor Android·iOS) 아이콘·시작 화면을 만든다 — scripts/generate-icons.cjs가 부른다.
+ * build/icon.svg에서 모바일(Capacitor Android·iOS) 아이콘·시작 화면과 데스크톱 트레이 아이콘을 만든다 — scripts/generate-icons.cjs가 부른다.
  * 산출물은 커밋하되 손으로 고치지 않는다. 표와 결정 근거: electron/notes/앱-아이콘.md "모바일".
  *
  * 데스크톱처럼 화면을 캡처하지 않고 **sRGB 캔버스**에 원하는 픽셀 크기로 바로 그린다 — 캡처는 모니터 색 프로필을 따라가 실행마다·
@@ -127,15 +127,46 @@ function appBackgrounds() {
   };
 }
 
-/** @param {import('electron').BrowserWindow} win 그리기에 쓰는 창(generate-icons.cjs의 렌더 창) */
-async function generateMobileIcons(win) {
+/** 렌더 창에서 icon.svg를 그리는 함수를 만든다. @param {import('electron').BrowserWindow} win generate-icons.cjs의 렌더 창 */
+async function openCanvas(win) {
   await win.loadURL('about:blank');
   // icon.svg 주석의 `--`는 XML 규칙에 어긋나(HTML에 인라인할 땐 괜찮다) DOMParser가 실패하므로 주석을 뺀다.
   const source = fs.readFileSync(SVG, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-  const draw = async (options) => {
+  return async (options) => {
     const call = `(${drawInPage})(${JSON.stringify(source)}, ${JSON.stringify(options)})`;
     return Buffer.from(await win.webContents.executeJavaScript(call), 'base64');
   };
+}
+
+const writeFile = (file, data) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, data);
+};
+
+/**
+ * 데스크톱 트레이 아이콘(electron/assets, main.ts의 ensureTray) — 모바일과 같은 이유로 캡처 없이 캔버스에 바로 그린다.
+ * - `tray.png`(+@2x·@3x, 16pt): Windows·Linux용 색 아이콘 — 타일을 여백 없이 꽉 채운다(16px에선 여백이 아깝다).
+ * - `trayTemplate.png`(+@2x, 18pt): macOS 메뉴 막대용 템플릿 이미지 — 시스템이 알파만 써서 밝음·어두움에 맞춰 칠한다.
+ *   Android 테마 아이콘과 같은 단색 마크(M·기준선·점).
+ * Electron이 화면 배율에 맞춰 `@2x`·`@3x`를 고른다.
+ * @param {import('electron').BrowserWindow} win
+ */
+async function generateTrayIcons(win) {
+  const draw = await openCanvas(win);
+  const dir = path.join(ROOT, 'electron', 'assets');
+  for (const [suffix, scale] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
+    writeFile(path.join(dir, `tray${suffix}.png`), await draw({ box: [100, 100, 824, 824], size: 16 * scale }));
+  }
+  const mark = square(CENTER.x, CENTER.y, 900); // 마크 전체(가장 먼 점 412.5단위)에 여백 조금
+  for (const [suffix, scale] of [['', 1], ['@2x', 2]]) {
+    writeFile(path.join(dir, `trayTemplate${suffix}.png`), await draw({ box: mark, size: 18 * scale, drop: 'background', monochrome: true }));
+  }
+  console.log('✓ electron/assets (tray, trayTemplate)');
+}
+
+/** @param {import('electron').BrowserWindow} win 그리기에 쓰는 창(generate-icons.cjs의 렌더 창) */
+async function generateMobileIcons(win) {
+  const draw = await openCanvas(win);
   /** 알파 채널이 없는 PNG. color 바탕 위에 그려 불투명하다. */
   const drawOpaque = async (options) => {
     const rgba = await draw({ ...options, raw: true });
@@ -144,10 +175,7 @@ async function generateMobileIcons(win) {
     for (let i = 0; i < total * total; i += 1) rgba.copy(rgb, i * 3, i * 4, i * 4 + 3);
     return encodeRgbPng(total, total, rgb);
   };
-  const write = (file, data) => {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, data);
-  };
+  const write = writeFile;
 
   const tile = { box: [0, 0, 1024, 1024] }; // 데스크톱과 같은 타일(여백·둥근 모서리)
   const adaptive = square(CENTER.x, CENTER.y, ADAPTIVE_UNITS);
@@ -213,4 +241,4 @@ async function generateMobileIcons(win) {
   console.log('✓ mobile/ios Assets.xcassets (AppIcon, Splash, AppBackground)');
 }
 
-module.exports = { generateMobileIcons };
+module.exports = { generateMobileIcons, generateTrayIcons };

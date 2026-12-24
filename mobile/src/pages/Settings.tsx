@@ -9,6 +9,7 @@ import { brokerStatusRows, mobileHint } from '../view/settings';
 import { DemoEntryCard } from '../demo/DemoEntryCard';
 import { DeviceDataCard } from './DeviceDataCard';
 import { GoogleSheetsCard } from './GoogleSheetsCard';
+import { PhoneFileCard } from './PhoneFileCard';
 import { secureStoreName } from '../view/platform';
 
 // 모바일 설정 화면 — 증권사 목록(상태 줄) → 하나를 누르면 키 입력 폼. 입력 규칙·문구는 데스크톱 ApiKeyCard와 같은 함수(credentialForm.ts).
@@ -139,6 +140,7 @@ export function Settings({
             </ul>
           )}
           <GoogleSheetsCard />
+          <PhoneFileCard />
           <DeviceDataCard />
           <DemoEntryCard />
           <h2 className="m-section-title">앱 정보</h2>

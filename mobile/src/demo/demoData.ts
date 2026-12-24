@@ -116,7 +116,7 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
       dividends.push({ broker: 'kb', accountId: KB, symbol: '360750', currency: 'KRW', amount: String(9_500 + m * 300), paidDate: `${month}-05`, tax: '1450' });
     if (m % 3 === 0) {
       dividends.push({ broker: 'samsung', accountId: SAMSUNG, symbol: 'AAPL', currency: 'USD', amount: '1.27', paidDate: `${month}-14`, tax: '0.23' });
-      dividends.push({ broker: 'toss', accountId: TOSS, symbol: 'SPY', currency: 'USD', amount: (13.4 + m * 0.1).toFixed(2), paidDate: `${month}-28`, tax: '2.37' });
+      dividends.push({ broker: 'toss', accountId: TOSS, symbol: 'SPY', currency: 'USD', amount: String(Math.round((13.4 + m * 0.1) * 100) / 100), paidDate: `${month}-28`, tax: '2.37' });
       usdMonths.push(month);
     }
   }

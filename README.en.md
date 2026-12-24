@@ -52,7 +52,7 @@ spread across several brokerages on one screen. There is no server — all data 
   dividend history and next dividend, an "if I bought now" calculator, notes), valuation metrics (PER, PBR, etc.), financials, analyst opinions and ETF constituents for Korean stocks, and PER and market cap for US stocks (needs a KIS key).
 - **Settings** ("설정") — API keys (encrypted with the OS keychain), exchange-rate API key, account aliases and tax types, backup/restore (including a daily automatic backup), Google Sheets integration (experimental — turn on automatic export in Settings to overwrite a separate "MyStock (휴대폰용)" phone sheet when data changes, and paste that sheet's ID into the phone app; the "MyStock" sheet you edit and import by hand is left alone).
 - **Notifications** — dividend deposits, watchlist target prices, new trading caution notices on your holdings, and a weekly summary on Fridays (in the OS notification center, while the app is running — it can stay in the tray after you close the window, and optionally start at login).
-- **Conveniences** — quick stock search (⌘K), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
+- **Conveniences** — quick stock search (⌘K), hide amounts (⌘⇧H — amounts and quantities become •••••, weights and returns stay), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
 
 For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
 
@@ -68,6 +68,9 @@ A **read-only** Android app for your phone (preview, versioned separately from t
 - **PC data via the phone sheet** — turn on Google Sheets automatic export in the PC's Settings and paste the "MyStock (휴대폰용)" (phone) sheet ID into the phone's Settings.
   The phone only **reads** that sheet to match the PC for CSV accounts, dividends, account aliases and the monthly trend, and shows "PC basis" values for brokerages
   it can't query right now (["Viewing your PC data on the phone" in the manual](doc/user-manual.en.md#viewing-your-pc-data-on-the-phone)).
+- **By file, without Google** — **Export phone file** ("휴대폰용 파일로 내보내기") in the PC's Settings writes the same content as one passphrase-encrypted file (`.mystock`), and
+  **Import from file** ("파일에서 가져오기") in the phone's Settings opens it. No Google account is needed and there are no automatic updates. The file contains your holdings, so choose
+  a good passphrase and delete the file when you're done (["Importing from a file without Google" in the manual](doc/user-manual.en.md#importing-from-a-file-without-google)).
 - **Toss Securities** can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
 - **Install** — once a **release whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked Pre-release — "Latest" is the PC app) is on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases),
   download `mystock-<version>.apk` from it, **allow installing apps from unknown sources** on the phone, and install it (Android 8.0 or later). **The Google Play Store release is in preparation.**

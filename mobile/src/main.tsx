@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
+import { restoreHideAmounts } from '@frontend/hideAmounts';
 import { App } from './App';
 import { resetDeviceData } from './boot';
 import { bootOrDemo } from './demo/demoBoot';
@@ -15,6 +16,9 @@ import './mobile.css';
 document.documentElement.dataset.platform = Capacitor.getPlatform();
 // Android WebView는 OS 글자 크기를 스스로 따른다. iOS만 네이티브에서 배율을 받는다.
 if (Capacitor.getPlatform() === 'ios') followIosTextSize();
+
+// 금액 가리기 — 첫 화면을 그리기 전에 저장해 둔 상태를 적용한다(가려 둔 금액이 시작할 때 잠깐 보이지 않게).
+restoreHideAmounts();
 
 const root = createRoot(document.getElementById('root')!);
 

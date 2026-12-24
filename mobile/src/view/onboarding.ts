@@ -52,7 +52,8 @@ export const ONBOARDING_SECTIONS: ReadonlyArray<{ title: string; lines: readonly
     title: '연결하는 방법',
     lines: [
       '증권사 API 키 — 증권사 Open API에서 발급받은 키를 설정 → 증권사 연동에 넣습니다.',
-      'PC 앱의 데이터 — PC용 MyStock이 Google Sheets로 내보낸 "휴대폰용 시트"를 설정 → Google Sheets에 연결하면 CSV로 관리하는 계좌와 배당 기록까지 보입니다.',
+      'PC 앱의 데이터(Google Sheets) — PC용 MyStock이 Google Sheets로 내보낸 "휴대폰용 시트"를 설정 → Google Sheets에 연결하면 CSV로 관리하는 계좌와 배당 기록까지 보입니다.',
+      'PC 앱의 데이터(파일) — Google 계정 없이도 됩니다. PC 앱에서 [휴대폰용 파일로 내보내기]로 만든 암호화 파일을 휴대폰으로 옮겨 설정 → 파일에서 가져오기로 읽습니다.',
     ],
   },
 ];
@@ -62,7 +63,7 @@ export const ONBOARDING_DEMO_HELP = '키가 아직 없다면 가짜 포트폴리
 export const DEMO_SETTINGS_TITLE = '예시 데이터를 보고 있습니다';
 export const DEMO_SETTINGS_LINES: readonly string[] = [
   '지금 보이는 종목·수량·금액·계좌는 모두 지어낸 값입니다. 증권사나 Google에 연결하지 않고, 이 휴대폰에 아무것도 저장하지 않습니다.',
-  '증권사 키를 넣거나 PC 시트를 연결하려면 먼저 예시를 끝내 주세요. 앱을 완전히 닫아도 예시는 끝납니다.',
+  '증권사 키를 넣거나 PC 데이터(시트·파일)를 가져오려면 먼저 예시를 끝내 주세요. 앱을 완전히 닫아도 예시는 끝납니다.',
 ];
 export const DEMO_EXIT_LONG_LABEL = '예시 끝내고 설정하기';
 export const DEMO_ENTRY_HELP = '가짜 포트폴리오로 화면을 둘러봅니다. 저장된 키와 기록은 그대로이고, 예시를 끝내면 지금 상태로 돌아옵니다.';

@@ -360,9 +360,9 @@ test('iOS Google 로그인: PKCE S256·state 확인·scope 허용 목록이 그�
 
 // ---------- 입력칸 ----------
 
-test('키·시트 ID 입력칸: 자동 완성·자동 고침·자동 대문자·맞춤법 검사를 끈다(키보드 학습·추천에 남지 않게)', () => {
-  for (const file of ['src/pages/Settings.tsx', 'src/pages/GoogleSheetsCard.tsx']) {
-    const inputs = [...read(file).matchAll(/<input\b([\s\S]*?)\/>/g)].map((m) => m[1]).filter((attrs) => !/type="(checkbox|radio)"/.test(attrs));
+test('키·시트 ID·파일 암호 입력칸: 자동 완성·자동 고침·자동 대문자·맞춤법 검사를 끈다(키보드 학습·추천에 남지 않게)', () => {
+  for (const file of ['src/pages/Settings.tsx', 'src/pages/GoogleSheetsCard.tsx', 'src/pages/PhoneFileCard.tsx']) {
+    const inputs = [...read(file).matchAll(/<input\b([\s\S]*?)\/>/g)].map((m) => m[1]).filter((attrs) => !/type="(checkbox|radio|file)"/.test(attrs));
     assert.ok(inputs.length > 0, file);
     for (const attrs of inputs) {
       for (const attr of ['autoComplete="off"', 'autoCorrect="off"', 'autoCapitalize="off"', 'spellCheck={false}']) {

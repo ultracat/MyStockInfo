@@ -58,6 +58,11 @@ export interface SheetsSyncDeps {
    * 비워진 저장소(배당·보유 등)를 시트에서 다시 채우게. 없으면 0.
    */
   recoveredCount?(): number;
+  /**
+   * 파일에서 가져오기의 상태(phoneFileImport.ts — 없으면 null). 파일이 지금 값의 출처이고(시트보다 나중에 반영) 시트의 내보낸 시각이 파일보다 이르면
+   * **자동** 가져오기는 반영하지 않는다 — PC의 자동 내보내기가 멈춘 옛 시트가, 사용자가 방금 넣은 더 새 파일 값을 덮지 않게. [지금 가져오기]는 그대로 반영한다.
+   */
+  fileImport?(): { importedAt: string; exportedAt: string } | null;
   /** 연결 해제 때 — Google 토큰을 버린다(`googleAuth.ts` `disconnectGoogle`). */
   signOut(): Promise<void>;
   /** 반영한 뒤 — 화면이 다시 읽게(markDataChanged). */
@@ -74,6 +79,8 @@ export interface SheetsSync {
   syncNow(opts: { interactive: boolean }): Promise<void>;
   /** 주소 또는 ID 저장. 알아볼 수 없으면 오류 문구를 돌려주고 아무것도 안 바꾼다. */
   setSpreadsheet(input: string): { ok: true } | { ok: false; error: string };
+  /** 다른 길(파일에서 가져오기 — phoneFileImport.ts)이 저장소를 통째로 바꿨다 — 다음 자동 가져오기가 "이미 반영한 내보내기"로 건너뛰지 않게 표시를 지운다. */
+  forgetApplied(): void;
   /** ID를 지우고 토큰을 버린다 — 가져온 데이터는 지우지 않는다. 기기의 Google 권한을 못 지우면 던진다(ID는 이미 지워짐). */
   disconnect(): Promise<void>;
 }
@@ -141,13 +148,20 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
         const unchangedIf = job.auto && !needsRefill && before.appliedKey === appliedKey && before.skipped.length === 0 ? before.exportedAt : null;
         let result: ApplyResult;
         try {
-          result = deps.apply(snap, id, { kbAccountId, unchangedIf });
+          const fileState = job.auto ? (deps.fileImport?.() ?? null) : null;
+          const fileIsCurrent = fileState !== null && !(Date.parse(before.lastImportAt ?? '') > Date.parse(fileState.importedAt));
+          result = deps.apply(snap, id, { kbAccountId, unchangedIf, skipIfOlderThan: fileIsCurrent ? fileState.exportedAt : null });
         } catch {
           setRuntime({ error: STORE_WRITE_MESSAGE, needsReconnect: false });
           return;
         }
         if (!result.ok) {
           setRuntime({ error: META_INVALID_MESSAGE, needsReconnect: false });
+          return;
+        }
+        if (result.older) {
+          // 파일 값이 더 새것이다 — 가져온 것으로 치지 않는다(시각·출처 그대로). 오류도 아니다.
+          setRuntime({ error: null, needsReconnect: false });
           return;
         }
         file().update((p) => ({
@@ -196,6 +210,11 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
       runtime = { ...runtime, error: null, needsReconnect: false };
       emit();
       return { ok: true };
+    },
+    forgetApplied() {
+      if (persisted().appliedKey == null) return;
+      file().update((p) => ({ ...EMPTY, ...p, appliedKey: null }));
+      emit();
     },
     async disconnect() {
       file().update((p) => ({ ...EMPTY, ...p, spreadsheetId: null }));

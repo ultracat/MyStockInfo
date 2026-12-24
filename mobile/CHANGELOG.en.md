@@ -13,16 +13,17 @@ The first preview version (Android 8.0 or later). It only views data.
 - **Screens** — Dashboard (total assets, P&L, dividends this year, brokerage weights, net-worth trend), Holdings (pick brokerage and account, market value and P&L per stock),
   Dividends (received by year, upcoming), Settings (enter or delete brokerage keys, connect a Google sheet). Move with the bottom tabs; Back returns to the Dashboard and then minimizes the app.
 - **First-run guide** — on a first run with no keys and no imported data, a short guide comes up instead of the Settings screen: what the app shows, that your data stays on this phone
-  (no server), how to connect (brokerage API keys / the PC app's phone Google sheet), and two buttons — **예시 데이터로 둘러보기** (look around with sample data) and **시작하기 (설정으로)** (start — go to Settings). Once you pass it, it doesn't come back.
+  (no server), how to connect (brokerage API keys / the PC app's phone Google sheet / the phone file exported by the PC app), and two buttons — **예시 데이터로 둘러보기** (look around with sample data) and **시작하기 (설정으로)** (start — go to Settings). Once you pass it, it doesn't come back.
 - **Look around with sample data** — without any keys, view the Dashboard, Holdings and Dividends screens with a made-up portfolio (public stocks with invented quantities and prices). While it is on,
   a bar reading "예시 데이터 — 실제 계좌가 아닙니다 [끝내기]" (sample data — not a real account [End]) stays at the top, the app makes no network calls, and nothing is saved on the phone (keys and records you already have are untouched).
-  Key entry and Google Sheets in Settings are available after you end the sample. You can open it again any time from **Settings → 둘러보기** (look around), and fully closing the app ends it too.
+  Key entry, Google Sheets and file import in Settings are available after you end the sample. You can open it again any time from **Settings → 둘러보기** (look around), and fully closing the app ends it too.
 - **Phone-first screens** — the Dashboard shows a large total-assets summary card (P&L and return, P&L including dividends, dividends this year), bars for the top holdings by weight
   (5, or 10 when expanded — tap to open Holdings), a stacked bar of brokerage weights, this year's monthly dividend bars with the monthly average, and the net-worth trend (1M, 3M, 1Y, All).
   Pull down on the Dashboard to refresh. Holdings rows use two lines (name and value / code, quantity and P&L), and dividend records are grouped by month with that month's total.
   Screen titles stay at the top while you scroll.
 - **Today's P&L (vs. previous close)** — the Dashboard summary card shows today's P&L with the % against the previous day, and each top-holding row shows "오늘 +amount (%)". Only holdings queried live on the phone
   from brokerages that provide a previous close (Toss Securities, Korea Investment & Securities domestic) are calculated; "PC 기준" (PC-based) holdings and other brokerages show "—" and are left out of the total (with a "일부 제외" — partly excluded — note).
+- **Hide amounts** — tap the eye icon at the top of the screen to replace amounts and quantities held with `•••••` (stock names, returns and weights stay). The setting is kept when you reopen the app.
 - **Pull to refresh** — switching tabs mid-drag no longer leaves the indicator half open when you come back.
 - **Google Sheets in Settings** — shown as a card like the brokerage list, with the connected sheet, import times and exchange rate on one row each.
 - **Stock names** — a KB Securities balance that comes back without a name is filled in by lookup, and holdings imported from the PC sheet use the PC's stock name (even with no trade records), so you no longer see only the code. For the sheet, the PC app needs to be the new version too.
@@ -38,6 +39,9 @@ The first preview version (Android 8.0 or later). It only views data.
 - **Accuracy of PC-basis values** — when a brokerage such as Toss Securities is shown on "PC basis", P&L "including dividends" still counts that account's dividends and account aliases still attach (before, that brokerage's dividends were dropped entirely).
   Upcoming (expected) dividends now include holdings of PC-basis brokerages and leave out old holdings of a brokerage whose key you deleted. A KB Securities account number entered on the phone that differs from the PC's only in notation (with or without hyphens)
   is matched to the same account when the sheet is imported, so it is no longer counted twice. Automatic import no longer rewrites stored records when the PC hasn't exported anything new.
+- **Import from file (without Google)** — pick the passphrase-encrypted phone file (`.mystock`) exported by the PC app in **Import from file** ("파일에서 가져오기") in Settings and enter the passphrase; it is applied
+  by the same rules as a sheet import (CSV accounts, dividends, account aliases, monthly net worth, exchange rates) and also feeds "PC basis" values. No Google account or permission is needed. A wrong passphrase changes nothing, and the passphrase is not stored.
+  It is a one-time snapshot with no automatic updates; the card shows "File basis <PC export time>" ("파일 기준 …"). The file contains your holdings, so delete it from the phone when you're done. The PC app must also be a version with this feature.
 - **Holdings refresh failure** — if a refresh fails while you're viewing live values, the last values stay with a short notice and "Last live fetch · <time>" (the original error is under "More").
 - **Recovery exits** — a damaged stored file (for example, power lost while saving) no longer locks that data for good: only that file is cleared, the app starts, and a notice at the
   top says what was cleared (before, the only way out was uninstalling the app). If the app cannot start, a screen offers **Retry** and **Reset records only (keep keys)**.

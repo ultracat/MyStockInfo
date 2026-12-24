@@ -24,6 +24,7 @@ import type { KeychainPlugin } from './platform/iosKeychain';
 import { createSecureCredentials, KEYS_UNREAD_MESSAGE, type SecureCredentials, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
+import { currentPcSource, readPhoneFileState } from './sheets/phoneFileImport';
 import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
 import { sheetsSync } from './sheets/useSheetsSync';
 
@@ -149,8 +150,10 @@ export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = 
     fetch: deps.brokerFetch,
   });
 
+  // "PC 기준" 값의 출처 — 연결된 시트와 가져온 파일 중 나중에 반영한 쪽(sheets/phoneFileImport.ts currentPcSource).
+  const pcSource = () => currentPcSource(sheetsSync().getState(), readPhoneFileState());
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
-  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
+  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => pcSource().spreadsheetId });
   // 마지막 조회 값 보관 — 지나가는 보유 응답을 데이터 폴더에 남기고, 키를 바꾸거나 지우면 그 증권사 값을 지운다(lastLive/lastLiveCache.ts).
   // 다시 받으면 되는 값이라 파일이 깨지면 비우고 계속한다('reset' — 안내 배너에도 넣지 않는다).
   const lastLive = createLastLiveCache(stores.store<LastLiveFile>(LAST_LIVE_FILE, EMPTY_LAST_LIVE, { onCorrupt: 'reset' }));
@@ -158,7 +161,7 @@ export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = 
 
   const fallback = createFallbackProviders({
     readFallback: readSheetFallback,
-    readState: () => sheetsSync().getState(),
+    readState: pcSource,
     readLabels: listAccountLabels,
     readLastLive: lastLive.read,
   });

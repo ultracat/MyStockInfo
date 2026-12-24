@@ -382,6 +382,17 @@ async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; 
   return { payload, tossMapComplete };
 }
 
+/**
+ * 휴대폰용 파일(src/phoneFile.ts)에 넣을 내용 — 휴대폰용 시트에 쓰는 것과 같은 탭별 값에, 시트처럼 Meta `exportedAt`을 붙인다.
+ * 로컬 저장소만 읽는다(Google 연결이 없어도 된다 — 시트를 만들거나 쓰지 않는다).
+ */
+export async function buildPhoneFileTabs(now: () => Date = () => new Date()): Promise<{ tabs: Record<SheetTab, string[][]>; exportedAt: string }> {
+  const payload = await buildExportPayload();
+  const [header, schemaVersion, ...rest] = payload.meta;
+  const exportedAt = now().toISOString();
+  return { tabs: { ...payload, meta: [header, schemaVersion, ['exportedAt', exportedAt], ...rest] }, exportedAt };
+}
+
 export interface ExportAllResult {
   spreadsheetId: string;
   spreadsheetUrl: string;

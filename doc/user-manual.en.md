@@ -149,7 +149,7 @@ This is done in **Settings** ("설정") in the sidebar.
 
 1. Check whether each brokerage is connected in the **Brokerage connection status** ("증권사 연동 상태") table. CSV-only brokerages show as "CSV only" ("CSV 전용").
 2. In **Register API key** ("API 키 등록"), pick a brokerage and the fields it needs appear automatically. At first a brokerage you haven't connected yet is selected; brokerages already connected show "(Connected)" ("(연결됨)") next to their name.
-   The shortcut buttons at the top of the Settings screen jump straight down to each card (brokerage connections, API keys, exchange rate, notifications, app behavior, Google Sheets, account nicknames & tax types, backup).
+   The shortcut buttons at the top of the Settings screen jump straight down to each card (brokerage connections, API keys, exchange rate, notifications, app behavior, Google Sheets, phone file, account nicknames & tax types, backup).
 
    | Brokerage | What to enter |
    |---|---|
@@ -182,6 +182,7 @@ Further down the same screen you also set the following.
   - If a notice says "today's call limit has been reached", the key was saved and lookups start working the next day.
 - **USD/KRW exchange rate**: enter an exchange rate to use when the live rate can't be fetched. If you enter one, it takes priority over the live rate.
 - **Google Sheets integration** (experimental): first enter your own Google OAuth client (Client ID/Secret) and click **Save client** ("클라이언트 저장") → **Connect Google account** ("Google 계정 연결"). See [chapter 14](#google-sheets-integration) and the [appendix](#setting-up-a-google-api-key-oauth-client).
+- **Phone file** ("휴대폰용 파일"): to move data to the phone app without a Google account, set a passphrase and click **Export phone file** ("휴대폰용 파일로 내보내기"). See [chapter 14](#phone-file-send-to-your-phone-without-google).
 - **Account nicknames · tax type** ("계좌 별칭 · 세금 유형"): give each account an easy-to-recognize name (nickname), a display account number, and a tax type (regular/ISA/pension savings/IRP).
   - The nickname is used in the account picker on every screen and in the account column of tables (small text under the account number).
   - The tax type is used to calculate [realized gains](#8-realized-gains) (ISA and pension accounts are excluded from the capital gains tax calculation on foreign stocks).
@@ -733,6 +734,23 @@ and **Open** ("열기"). Click **Copy** and paste it into the phone app's **Sett
 > ⚠ **Importing from Google Sheets is different from importing CSV.** It **completely replaces** the data of accounts you manage yourself (CSV-only)
 > with the sheet's contents, and if even one row is invalid, the whole import is canceled.
 
+### Phone file (send to your phone without Google)
+
+A way to see this PC's data in the phone app without a Google account or an OAuth client. It exports **the same content** as the phone sheet (holdings with stock names, trades,
+dividends, account nicknames, monthly net-worth records, exchange rates) as **one passphrase-encrypted file**, and the phone app opens that file. No Google connection is needed.
+
+1. On the **Phone file** ("휴대폰용 파일") card in Settings, enter a **file passphrase** ("파일 암호", 8 characters or more) and **confirm** it. A passphrase is required — there is no unencrypted export.
+2. Click **Export phone file** ("휴대폰용 파일로 내보내기") and choose where to save. The file name carries the date, like `mystock-phone-20261224.mystock`.
+3. Move the file to your phone (USB, a cloud drive, a messenger's "send to myself", etc.).
+4. In the phone app, open **Settings → Import from file** ("파일에서 가져오기"), pick the file and enter the same passphrase (["Importing from a file without Google"](#importing-from-a-file-without-google) under Mobile app).
+
+- ⚠ **The file contains your holdings, amounts and account numbers.** It is encrypted (AES-256-GCM, with the key derived from the passphrase by PBKDF2-SHA256, 600,000 iterations), but a short or
+  obvious passphrase can be guessed — use a long one that others can't guess. **Don't keep the file and the passphrase in the same place (the same chat or email).** Delete the file when you're done.
+- **The passphrase is not stored** — not on this PC, not in the file, not on the phone. If you forget it the file can't be opened; just export again.
+- **API keys are not in the file.** To query live on the phone, enter keys in the phone's Settings separately.
+- **It doesn't update by itself.** The file holds the values at export time. For newer values, export again and import again on the phone (for automatic updates use Google Sheets automatic export above).
+- Toss Securities accounts are written with their display account numbers (same as the sheet). If you export while the Toss account list can't be fetched, accounts may show a sequence number instead — export again once queries work.
+
 ---
 
 ## 15. Convenience Features and Troubleshooting
@@ -761,6 +779,20 @@ and **Open** ("열기"). Click **Copy** and paste it into the phone app's **Sett
 From any screen, press **⌘K** (**Ctrl+K** on Windows and Linux) or click **Stock search** ("종목 검색") at the top of the sidebar to open the search box. Type part of a stock code or name to see stocks that appear in
 your holdings, watchlist, dividends and trades (↑↓ to move, Enter to select, Esc to close); pick one to immediately see that stock's **holdings and P&L by account, dividends in the last 12 months, and recent trades** (and the current price for watchlist stocks). The buttons below take you to the Holdings, Returns by Stock,
 Dividends, Trade History and Watchlist screens. Values for brokerage API accounts are as of the last lookup.
+
+### Hide amounts (⌘⇧H)
+
+Use this in a café, while sharing your screen, or when you want to show someone only weights and returns. Click **Hide amounts** ("금액 가리기", the eye icon) near the top of the sidebar or press
+**⌘⇧H** (**Ctrl+Shift+H** on Windows and Linux) to turn it on; do it again to turn it off. The setting is kept when you quit and reopen the app (it starts hidden next time).
+
+- **Hidden**: market value, purchase amount, P&L amounts, dividend amounts, totals, cash and invested principal, the amount axes and tooltips of charts, and **quantities held** — all shown as `•••••`.
+  Quantities are hidden too because quantity × price gives the amount away. Your average purchase price is hidden as well.
+- **Still visible**: stock names, **ratios** such as return, weight and dividend yield, the sign (+/−) and color of P&L, chart shapes, counts and dates. **Public market data** anyone can look up — current prices, exchange rates, watchlist quotes — also stays visible.
+- **Input fields**: fields for amounts and quantities show dots, and show the text when you click them to edit.
+- Turning it on or off does not query your brokerages again — it only changes the text on screen, using the values already fetched.
+- **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values. OS notifications are controlled separately by **Hide stocks and amounts in notifications** in Settings.
+  **Save as PDF** on the [Report](#11-report) screen captures the screen as it is, so saving while amounts are hidden produces a PDF with `•••••` — turn it off first if you need a report with amounts.
+- It only hides text on screen. It does not encrypt stored data or lock the app.
 
 ### Notifications
 
@@ -914,8 +946,14 @@ You can see what the screens look like before you get any brokerage keys. Tap **
 - **A bar stays at the top** — "예시 데이터 — 실제 계좌가 아닙니다" (sample data — not a real account) with an **끝내기** (End) button, on every tab, so sample and real data can't be confused.
 - **No network, nothing saved** — while the sample is on, the app doesn't connect to brokerages or Google and doesn't read or write the phone's storage. Keys and records you already have stay as they are
   (they are just not shown during the sample).
-- **Settings is locked** — during the sample, the **Settings** tab has only an **예시 끝내고 설정하기** (end the sample and set up) button instead of key entry, Google Sheets and data reset. Reading (such as refresh) works; anything that changes data does not.
+- **Settings is locked** — during the sample, the **Settings** tab has only an **예시 끝내고 설정하기** (end the sample and set up) button instead of key entry, Google Sheets, file import and data reset. Reading (such as refresh) works; anything that changes data does not.
 - **Ending it** — tap **끝내기** on the bar (or **예시 끝내고 설정하기** in Settings) and the sample disappears and the app returns to where it was. Fully closing and reopening the app also ends it.
+
+### Hide amounts
+
+Tap **Hide amounts** ("금액 가리기", the eye icon) at the top right of the screen to replace amounts and quantities held with `•••••`; tap again to show them. Stock names, returns and weights stay visible.
+The setting is kept when you close and reopen the app. Turning it on or off does not query your brokerages again. What is hidden is the same as in the PC app —
+[Hide amounts (⌘⇧H)](#hide-amounts-h).
 
 ### Removing (uninstalling and your data)
 
@@ -947,12 +985,15 @@ You can see what the screens look like before you get any brokerage keys. Tap **
   The card shows the last import time, the PC export time and the PC exchange rate. The phone only **reads** the sheet. If the PC is still exporting or the sheet
   doesn't have the expected format, nothing changes; a missing or malformed tab is skipped and keeps its previous data. When Google access expires,
   **Reconnect Google** ("Google 다시 연결") appears. **Disconnect** ("연결 해제") only stops importing — data already imported stays.
-- **PC basis** ("PC 기준") — with Google Sheets connected, a brokerage that has no key on the phone, or that can't be queried at all right now (outside the
-  allowed IP, in use on another device, network error), is shown from the holdings the PC exported to the sheet and counted in the totals. That brokerage gets
+- **Settings → Import from file** ("파일에서 가져오기") — see PC data without a Google account. Pick the passphrase-encrypted phone file (`.mystock`) exported on the PC and enter the passphrase;
+  it is applied by the same rules as a sheet import and the card shows the PC's export time, like "File basis 2026-12-24 15:05" ("파일 기준 …"). It is a one-time snapshot and doesn't update by itself
+  (steps in ["Importing from a file without Google"](#importing-from-a-file-without-google) below).
+- **PC basis** ("PC 기준") — with Google Sheets connected, or after importing a file, a brokerage that has no key on the phone, or that can't be queried at all right now (outside the
+  allowed IP, in use on another device, network error), is shown from the holdings the PC exported to the sheet (or file) and counted in the totals. That brokerage gets
   the PC's export time, like "Toss Securities — PC basis · Dec 22, 3:05 PM exported" ("토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄"), and the dashboard says
   "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
-  After you disconnect, PC-basis values are no longer used.
+  After you disconnect the sheet, PC-basis values from the sheet are no longer used.
   A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
 - **Last fetched** ("마지막 조회") — every time the phone gets holdings from a brokerage it keeps them on the phone (no Google Sheets needed). Later, when that
   brokerage can't be queried at all (Toss Securities outside the allowed IP, no network, in use on another device — even after restarting the app), the kept values
@@ -973,7 +1014,25 @@ You can see what the screens look like before you get any brokerage keys. Tap **
   after the phone switches from Wi-Fi to mobile data), the last values you received stay on screen with a short notice, and the summary shows when they were fetched, like
   "Last live fetch · Dec 22, 3:05 PM" ("마지막 실시간 조회 · …"). The brokerage's original error is under **More** ("자세히").
 - **Dividends** ("배당") — dividends received by year (monthly bars with the monthly average, and records grouped by month with that month's total in each group header), and upcoming dividends (with a Korea Investment & Securities key).
-- If you have no keys and no data from the sheet, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
+- If you have no keys and no data from a sheet or file, each screen shows "Enter a brokerage key in Settings" ("설정에서 증권사 키를 넣어 주세요") and a **Go to Settings** ("설정으로") button.
+
+### Importing from a file without Google
+
+A way to move PC data to the phone without using a Google account. Create the [phone file](#phone-file-send-to-your-phone-without-google) on the PC first.
+
+1. **PC** — in **Settings → Phone file** ("휴대폰용 파일"), set a passphrase (8 characters or more) and click **Export phone file** ("휴대폰용 파일로 내보내기").
+2. Move the file (`mystock-phone-<date>.mystock`) to your phone. Send the passphrase by **a different route** than the file, or memorize it.
+3. **Phone** — tap **Settings → Import from file → Choose file** ("파일 고르기") and pick the file in the system file picker (no storage permission is requested).
+4. **Phone** — enter the **file passphrase** ("파일 암호") and tap **Import** ("가져오기"). When the card shows the PC's export time, like "File basis 2026-12-24 15:05" ("파일 기준 …"), you're done.
+
+- **What comes over** — the same as the phone sheet: holdings and trades of CSV accounts, dividend records, account nicknames, monthly net-worth records, and monthly-average rates for dollar dividends.
+  Holdings of API brokerages are kept aside and used as **PC basis** when the phone has no key or can't query. The "PC basis · … exported" time on screens is when the file was exported.
+- **With a wrong passphrase** you see "The passphrase is wrong or the file is damaged" ("암호가 맞지 않거나 파일이 손상되었습니다") and **nothing changes.** Just enter it again. The passphrase is not stored on the phone.
+- **No automatic updates.** The file holds the values at export time. Export again on the PC and import again to replace everything with the new values.
+- **If a Google sheet is also connected**, whichever was applied later is shown — after a file import, once the PC exports something **newer** to the sheet the phone switches to the sheet's values automatically, and the card says so.
+  If the sheet's export time is older than the file's, automatic import does not overwrite the file's values (tapping **Import now** ("지금 가져오기") yourself does switch to the sheet).
+- **Delete the file from the phone when you're done.** It contains your holdings and account numbers (encrypted, but it stays in the downloads folder).
+  Data the app imported is removed with **Settings → Reset this device's data (keep keys)** ("이 기기 데이터 초기화(키 유지)").
 
 ### Viewing your PC data on the phone
 

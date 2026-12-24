@@ -7,6 +7,9 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Unreleased
 
+- **Export phone file (send to your phone without Google)**: on the new **Phone file** ("휴대폰용 파일") card in Settings, set a passphrase (8 characters or more) and export; the same content as the phone sheet (holdings with stock names, trades, dividends, account nicknames, monthly net worth, exchange rates)
+  is saved as one passphrase-encrypted file (`mystock-phone-<date>.mystock`). Open it with **Import from file** ("파일에서 가져오기") in the phone app's Settings — no Google account or OAuth client needed.
+  The file is always encrypted (AES-256-GCM, PBKDF2-SHA256 with 600,000 iterations). ⚠ The file contains your holdings and account numbers, so choose a good passphrase and don't keep the file and the passphrase in the same place. The passphrase is not stored, API keys are not in the file, and there are no automatic updates.
 - **Keep running in the tray**: on Windows, after you close the window the app stays in the tray, so dividend-deposit, target-price and weekly-summary notifications keep arriving. The tray menu offers Open, Refresh now and Quit, and clicking a notification opens the window.
   Turn it on or off in the new **App behavior** ("앱 동작") card in Settings (on by default on Windows; off by default on Linux, where the tray may not be visible, and on macOS, where the app already stays in the Dock after you close the window — turning it on there adds a menu bar icon). ⚠ On Windows, closing the window no longer quits the app — choose **Quit** ("종료") from the tray menu.
   Closing the window, `⌘Q` and the Dock behave as before on macOS.
@@ -17,6 +20,8 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 - **Today's P&L (vs. previous close)**: the Dashboard gains a today's P&L card at the top and a **Today's P&L — by stock** card. For each stock it adds up (current price − previous close) × quantity held in KRW and shows the % against the previous day's market value.
   The previous close comes only from values the brokerage provides — Toss Securities (Toss's own daily P&L as is), and Korea Investment & Securities domestic. Other holdings (CSV brokerages, Korea Investment & Securities overseas,
   NH, Kiwoom, LS, DB and KB Securities) show "—" and are left out of the total, and the card shows "일부 제외 — N종목은 전일 종가 없음" (partly excluded). US-dollar stocks are converted at the current exchange rate (rate moves excluded).
+- **Hide amounts**: the eye icon in the sidebar or **⌘⇧H** (Ctrl+Shift+H) hides amounts, P&L, dividends, totals and quantities held as `•••••`. Stock names, returns, weights and public market data (current prices, exchange rates) stay visible.
+  The setting is kept for the next launch. CSV and Google Sheets exports and backups contain the real values; the report PDF captures the screen as it is, so saving while hidden produces a hidden PDF.
 
 ## v1.7.0 — 2026-12-09
 

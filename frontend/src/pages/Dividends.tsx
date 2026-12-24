@@ -27,6 +27,7 @@ import { usePlanner } from '../usePlanner';
 import Hint from '../components/Hint';
 import SectionNav from '../components/SectionNav';
 import { currentYear } from '../format';
+import { useAmountMemo } from '../hideAmounts';
 
 // 배당금 화면 — 2026-11-17 나눴다: 데이터 훅(dividends/use*.ts), 계산(calc/dividends.ts), 카드(dividends/*Card.tsx).
 // 여기엔 여러 카드가 같이 쓰는 것만 둔다 — 배당 기록, 연도 필터, 환율(오늘·지급월 평균), 계좌 별칭, 상단 총합계.
@@ -164,7 +165,7 @@ export default function Dividends() {
   // 전량 매도한 종목은 그 해에 배당을 줬어도 그 해 투자금엔 안 잡힌다. 매매내역이
   // 로컬 저장소 기준이라, 한 번도 조회/동기화/CSV로 안 채운 계좌의 과거 매수도
   // 반영이 안 될 수 있다.
-  const investedByBrokerForYear = useMemo(() => {
+  const investedByBrokerForYear = useAmountMemo(() => {
     if (year === 'ALL') return investedByBroker;
     const cutoff = `${year}-12-31`;
 
@@ -205,14 +206,14 @@ export default function Dividends() {
   }, [records]);
 
   const sums = useMemo(() => brokerDividendSums(visibleRecords, dividendFxRateFor), [visibleRecords, dividendFxRateFor]);
-  const brokerLines = useMemo(
+  const brokerLines = useAmountMemo(
     () =>
       brokerLinesOf(sums, investedByBrokerForYear, effectiveFxRate, (b) =>
         investedLoading ? '불러오는 중...' : investedErrors[b] ? '조회 실패' : '-'
       ),
     [sums, investedByBrokerForYear, effectiveFxRate, investedLoading, investedErrors]
   );
-  const grandTotal = useMemo(
+  const grandTotal = useAmountMemo(
     () => grandTotalOf(sums, investedByBrokerForYear, effectiveFxRate, investedLoading),
     [sums, investedByBrokerForYear, effectiveFxRate, investedLoading]
   );

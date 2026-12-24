@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { TODAY_PNL_LABEL, todayPnl as todayPnlOf } from '@frontend/calc/todayPnl';
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
+import { useAmountMemo } from '@frontend/hideAmounts';
 import { useOverviewData } from '@frontend/pages/overview/useOverviewData';
 import { reloadOverview } from '@frontend/pages/overview/overviewStore';
 import type { BrokerId } from '@frontend/types';
@@ -64,13 +65,13 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   const thisMonth = Number(today.slice(5, 7));
   const [expanded, setExpanded] = useState(false);
 
-  const hero = useMemo(
+  const hero = useAmountMemo(
     () => heroSummary({ holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates }, year),
     [holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, year],
   );
   // 오늘 손익(전일 대비) — 요약 카드 한 줄 + 상위 종목 줄마다. 전일 종가가 없는 보유(PC 기준 행 등)는 "—"·일부 제외.
   const pnl = useMemo(() => todayPnlOf(holdings, toKrw), [holdings, toKrw]);
-  const todayLine = useMemo(() => todaySummary(pnl), [pnl]);
+  const todayLine = useAmountMemo(() => todaySummary(pnl), [pnl]);
   const todayBySymbol = useMemo(() => new Map(pnl.rows.map((r) => [r.symbol, r])), [pnl]);
   const todayOf = useCallback((symbol: string) => todayRowText(todayBySymbol.get(symbol)), [todayBySymbol]);
   const top = useMemo(() => topHoldings(holdings, toKrw, expanded ? TOP_EXPANDED : TOP_COLLAPSED), [holdings, toKrw, expanded]);

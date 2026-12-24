@@ -4,7 +4,7 @@ import { loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { computeRealizedSales } from '../calc/realizedGains';
 import { buildReport } from '../calc/report';
 import { monthlyRateOr } from '../fx';
-import { formatRatePct, formatSignedKrw, krw, localToday, ratioOf } from '../format';
+import { formatRatePct, formatSignedKrw, isHidingAmounts, krw, localToday, ratioOf, usdFmt } from '../format';
 import { BROKER_LABELS } from '../brokers';
 import { accountLabelKey } from '../accountLabels';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
@@ -158,6 +158,12 @@ export default function Report() {
           {saving ? 'PDF 만드는 중...' : 'PDF로 저장'}
         </button>
       </div>
+      {/* PDF는 이 화면을 그대로 찍는다 — 금액 가리기가 켜져 있으면 PDF에도 가려진 채로 나온다 */}
+      {isHidingAmounts() && (
+        <p className="no-print" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+          금액 가리기가 켜져 있어 PDF에도 금액·수량이 •••••로 저장됩니다. 금액이 든 보고서가 필요하면 가리기를 끄고 저장하세요.
+        </p>
+      )}
       {saved && <p className="no-print" style={{ fontSize: 13 }}>{saved}</p>}
       {error && <p className="text-critical">{error}</p>}
 
@@ -251,7 +257,7 @@ export default function Report() {
           </>
         )}
         {report.dividends.unconvertedUsd > 0 && (
-          <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>환율을 몰라 뺀 달러 배당 ${report.dividends.unconvertedUsd.toFixed(2)}</p>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>환율을 몰라 뺀 달러 배당 {usdFmt.format(report.dividends.unconvertedUsd)}</p>
         )}
       </div>
 

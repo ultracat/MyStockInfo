@@ -277,3 +277,18 @@ test('자동 가져오기: 읽지 못해 비운 저장소가 생기면 같은 �
   await auto();
   assert.equal(applied, 3);
 });
+
+test('forgetApplied: 다른 길(파일)이 저장소를 바꾼 뒤에는 같은 내보내기여도 자동 가져오기가 다시 반영한다', async () => {
+  const opts: Array<string | null | undefined> = [];
+  const { sync, calls, advance } = setup({ apply: (_snap, _id, o) => (opts.push(o?.unchangedIf), OK) });
+  sync.setSpreadsheet(ID);
+  await sync.syncNow({ interactive: true });
+  advance(AUTO_SYNC_MIN_INTERVAL_MS);
+  await sync.syncAuto();
+  assert.equal(opts[1], OK.exportedAt, '같은 내보내기 — 건너뛸 수 있다고 알린다');
+  sync.forgetApplied();
+  advance(AUTO_SYNC_MIN_INTERVAL_MS);
+  await sync.syncAuto();
+  assert.equal(opts[2], null, '표시를 지웠으니 다시 반영한다');
+  assert.ok(calls.applied >= 2);
+});

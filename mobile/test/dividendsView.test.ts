@@ -54,7 +54,7 @@ function upcoming(over: Partial<UpcomingDividend>): UpcomingDividend {
 
 test('recordsEmptyText는 대시보드의 배당 없음 문구와 같은 값', () => {
   assert.equal(recordsEmptyText, DIVIDENDS_EMPTY_TEXT);
-  assert.equal(recordsEmptyText, '배당 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 배당 기록을 받아 옵니다.');
+  assert.equal(recordsEmptyText, '배당 기록이 없습니다. 설정에서 Google Sheets를 연결하거나 파일에서 가져오면 PC의 배당 기록이 보입니다.');
 });
 
 test('yearOptions — 기록이 없으면 올해만', () => {

@@ -16,7 +16,7 @@ function make(
   state: { spreadsheetId: string | null; exportedAt: string | null; usdKrwRate: number | null },
   labels: AccountLabel[] = [],
 ) {
-  return createFallbackProviders({ readFallback: () => file, readState: () => state, readLabels: () => labels });
+  return createFallbackProviders({ readFallback: () => file, readState: () => state, isValidSource: (id) => id !== undefined && id === state.spreadsheetId, readLabels: () => labels });
 }
 const CONNECTED = { spreadsheetId: 'fake-sheet-id-0123456789', exportedAt: AT, usdKrwRate: 1350 };
 
@@ -55,7 +55,7 @@ function makeWithLast(
   state: { spreadsheetId: string | null; exportedAt: string | null; usdKrwRate: number | null },
   last: { fetchedAt: string; rows: never[] } | null,
 ) {
-  return createFallbackProviders({ readFallback: () => file, readState: () => state, readLabels: () => [], readLastLive: (b) => (b === 'toss' ? last : null) });
+  return createFallbackProviders({ readFallback: () => file, readState: () => state, isValidSource: (id) => id !== undefined && id === state.spreadsheetId, readLabels: () => [], readLastLive: (b) => (b === 'toss' ? last : null) });
 }
 const NEWER = '2026-12-21T01:00:00.000Z';
 const OLDER = '2026-12-19T01:00:00.000Z';
@@ -144,4 +144,18 @@ test('회귀: 토스가 PC 기준이어도 "배당 포함 손익"에 토스 배�
   assert.equal(heldDividendTotal(asFlat([{ broker: 'toss', accountId: '1', symbol: '000010' }]), dividends, TOSS_LABELS, () => null).totalKrw, 1000);
   // 계좌 별칭도 같은 id로 찾는다
   assert.equal(TOSS_LABELS.find((l) => l.broker === 'toss' && l.accountId === rows[0].accountId)?.label, '가짜 별칭');
+});
+
+// ---- 환율: 실시간이 없을 때 — 마지막 조회 환율과 PC 환율 중 새로운 쪽(보유와 같은 규칙)
+test('환율: 마지막 조회 환율과 PC 환율 중 더 새로운 것 — 같은 시각이면 PC, 시트가 없어도 마지막 조회 환율은 쓴다', () => {
+  const rate = (last: { rate: number; fetchedAt: string } | null, state = CONNECTED as Parameters<typeof make>[1]) =>
+    createFallbackProviders({ readFallback: () => null, readState: () => state, isValidSource: () => false, readLabels: () => [], readLastRate: () => last }).usdKrwRate();
+  const pc = { rate: 1350, exportedAt: AT };
+  assert.deepEqual(rate({ rate: 1390, fetchedAt: NEWER }), { rate: 1390, exportedAt: NEWER, source: 'last-live' });
+  assert.deepEqual(rate({ rate: 1390, fetchedAt: OLDER }), pc);
+  assert.deepEqual(rate({ rate: 1390, fetchedAt: AT }), pc);
+  assert.deepEqual(rate(null), pc);
+  const noSheet = { spreadsheetId: null, exportedAt: null, usdKrwRate: null };
+  assert.deepEqual(rate({ rate: 1390, fetchedAt: OLDER }, noSheet), { rate: 1390, exportedAt: OLDER, source: 'last-live' });
+  assert.equal(rate(null, noSheet), null);
 });

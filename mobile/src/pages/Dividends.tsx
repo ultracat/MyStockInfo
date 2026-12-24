@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
-import { fxFallbackAtOf, loadUsdKrwRates } from '@frontend/fxLoader';
+import { fxFallbackOf, loadUsdKrwRates, type UsdKrwRates } from '@frontend/fxLoader';
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
 import { useAmountMemo } from '@frontend/hideAmounts';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
@@ -10,6 +10,7 @@ import type { BrokerId, DividendRecord } from '@frontend/types';
 import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
 import { MonthBarsChart } from '../components/DashboardCharts';
 import { KeyStatusGate } from '../KeyStatusGate';
+import { latestOnly } from '../latestOnly';
 import { monthlyDividendBars } from '../view/dashboard';
 import { useSheetApplied } from '../useSheetApplied';
 import { dividendsPcFxNote } from '../view/pcBasis';
@@ -35,6 +36,8 @@ export function Dividends({ goTo }: { goTo: (tab: MobileTab) => void }) {
   );
 }
 
+const NO_RATES: UsdKrwRates = { manual: null, live: null, liveFallback: null };
+
 function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTab) => void }) {
   // null = 받는 중
   const [records, setRecords] = useState<DividendRecord[] | null>(null);
@@ -53,22 +56,11 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   const { upcoming, loadUpcoming } = useUpcomingDividends();
 
   // 환율 — 데스크톱 배당 화면과 같은 규칙: 달러 배당은 지급월 평균 환율(한국수출입은행), 그 달을 못 구하면 오늘 환율(수동 > 실시간).
-  const [manualFx, setManualFx] = useState<number | null>(null);
-  const [liveFx, setLiveFx] = useState<number | null>(null);
-  const [fxFallbackAt, setFxFallbackAt] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void loadUsdKrwRates().then((rates) => {
-      if (cancelled) return;
-      setManualFx(rates.manual);
-      if (rates.live !== null) setLiveFx(rates.live);
-      setFxFallbackAt(fxFallbackAtOf(rates)); // 실시간 대신 PC 기준 환율(휴대폰 시트 Meta)이면 그 내보낸 시각
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const todayFx = effectiveRate(manualFx, liveFx);
+  // 실시간이 없으면 대체 환율(PC 기준·마지막 조회)이고 그 시각·출처를 아래에 표시한다. 다시 볼 때·시트나 파일을 반영한 뒤에도 다시 받는다.
+  const [fx, setFx] = useState<UsdKrwRates>(NO_RATES);
+  const loadFx = useMemo(() => latestOnly(loadUsdKrwRates, setFx), []);
+  useEffect(() => void loadFx(), [loadFx]);
+  const todayFx = effectiveRate(fx.manual, fx.live);
   const [monthlyFx, setMonthlyFx] = useState<Record<string, { rate: number; sampleCount: number } | null>>({});
   useEffect(() => {
     const months = [...new Set((records ?? []).filter((r) => r.currency === 'USD').map((r) => r.paidDate.slice(0, 7)))];
@@ -89,13 +81,17 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   }, [records]);
   const rateFor = useCallback((month: string): number | null => monthlyFx[month]?.rate ?? todayFx, [monthlyFx, todayFx]);
 
-  // 다시 볼 때 — 배당 기록·다가오는 배당을 뒤에서 다시 받는다(데스크톱과 같은 간격).
+  // 다시 볼 때 — 배당 기록·오늘 환율·다가오는 배당을 뒤에서 다시 받는다(데스크톱과 같은 간격).
   useResumeRefresh(() => {
     loadRecords();
+    void loadFx();
     if (!upcoming.refreshing) loadUpcoming();
   }, RESUME_REFRESH_MS);
-  // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — 배당은 시트가 원본이다.
-  useSheetApplied(loadRecords);
+  // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 — 배당은 시트가 원본이고, 대체 환율도 새로 왔을 수 있다.
+  useSheetApplied(() => {
+    loadRecords();
+    void loadFx();
+  });
 
   const [year, setYear] = useState(currentYear);
   const today = localToday();
@@ -114,7 +110,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
     () => monthlyDividendBars(records ?? [], year, rateFor, year === thisYear ? thisMonth : 12),
     [records, year, rateFor, thisYear, thisMonth],
   );
-  const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackAt);
+  const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackOf(fx));
   const cards = useAmountMemo(
     () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today)) : null),
     [upcoming.items, records, today],

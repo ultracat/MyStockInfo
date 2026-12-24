@@ -377,7 +377,8 @@ Hover over a bar to see received, expected, and the total including expected sep
   the key alone shows holdings from other brokerages too.
   - **Confirmed** ("확정"): scheduled dividends allocated to your KIS account (tax included exactly). "Quantity × per share" is the per-share dividend derived from the quantity held on the record date and the allocated amount.
   - **Expected** ("예상"): the per-share dividend from the Korea Securities Depository (KSD) dividend schedule × the quantity you hold now — this **also includes domestic holdings at other brokerages** such as Toss and KB.
-    Old holdings records of an API brokerage whose key you deleted (Toss, NH, etc.) are not counted.
+    Old holdings records of an API brokerage whose key you deleted (Toss, NH, etc.) are not counted. After you change a key to another account, the previous account's records aren't counted either
+    (except for Korea Investment & Securities, once the account list has been fetched with the new key).
     You must hold the stock through the record date to receive it; if the payment date isn't set yet, it shows "TBD" ("미정").
   - **Estimated** ("추정"): for stocks that pay regularly (weekly, monthly, quarterly), the next dividend is estimated from the past year's schedule even before KSD posts the next one (monthly-distribution ETFs are posted only a few days before the record date).
     The per-share amount is the **median** of the last 3 payments (a one-off spike is filtered out, and if the distribution goes up or down, it follows the new amount from the second payment after the change).
@@ -1008,8 +1009,9 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   allowed IP, in use on another device, network error), is shown from the holdings the PC exported to the sheet (or file) and counted in the totals. That brokerage gets
   the PC's export time, like "Toss Securities — PC basis · Dec 22, 3:05 PM exported" ("토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄"), and the dashboard says
   "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
-  the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
+  the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"), unless the rate the phone itself last got is more recent (see **Last fetched** below). A single failed account is not replaced (so no account is counted twice).
   After you disconnect the sheet, PC-basis values from the sheet are no longer used.
+  If an import skipped the holdings tab ("this tab keeps its previous data" ("이 탭은 이전 데이터를 그대로 둡니다")), the PC-basis holdings imported earlier stay, with their own export time.
   A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
 - **Last fetched** ("마지막 조회") — every time the phone gets holdings from a brokerage it keeps them on the phone (no Google Sheets needed). Later, when that
   brokerage can't be queried at all (Toss Securities outside the allowed IP, no network, in use on another device — even after restarting the app), the kept values
@@ -1020,9 +1022,11 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   with no key on the phone uses PC basis only. Kept values are used only when **every account** of that brokerage has been fetched (if any account was never fetched
   they aren't used, so totals are never built from some of the accounts). Changing or deleting that brokerage's key erases its kept values, and so does **Reset this device's data (keep keys)**
   ("이 기기 데이터 초기화(키 유지)"). Paper-trading accounts are not kept.
+  The **dollar exchange rate** is kept too, every time it is received. If the live rate is unavailable, the more recent of the last rate received and the PC's exported rate is used, labelled like
+  "Rate: last fetched 14:05 (3 hours ago)" ("환율: 마지막 조회 14:05 (3시간 전)"). It is separate from a manual rate and isn't account data, so deleting a key keeps it; **Reset this device's data (keep keys)** erases it.
 - **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year
   (against invested amount). Today's P&L is the same calculation as the PC [Dashboard](#3-dashboard) — only holdings **queried live on the phone** from brokerages that provide a previous close
-  (Toss Securities, Korea Investment & Securities domestic) are included; holdings shown as "PC 기준" (PC-based) and other brokerages show "—" and are left out of the total
+  (Toss Securities, Korea Investment & Securities domestic) are included; holdings shown as "PC 기준" (PC basis) or "마지막 조회" (last fetched) and other brokerages show "—" and are left out of the total
   ("일부 제외 — N종목은 전일 종가 없음", partly excluded). Each top-holding row also shows "오늘 +amount (%)" for that stock. Below it are the **top holdings by weight** (5, expand with "show top 10" ("상위 10개까지 보기") — tap a row to open Holdings), **weight by brokerage**
   (one stacked bar plus a list), **monthly dividends** (this year's after-tax KRW bars for January–December with the monthly average — tap a bar for that month; the total equals dividends this year),
   and **net worth over time** (1M, 3M, 1Y, All). Pull down from the top of the screen and release to reload, the same as the **Refresh** ("새로고침") button.

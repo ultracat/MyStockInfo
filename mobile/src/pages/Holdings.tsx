@@ -60,7 +60,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
     refreshNotice,
     handleRefresh,
     fallback,
-    fxFallbackAt,
+    fxFallback,
     lastFetchedAt,
     fetchedFor,
     refreshAfterSheetImport,
@@ -102,7 +102,7 @@ function HoldingsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   const failedNotice = failedMarketsNotice(portfolio?.failedMarkets);
   // 고른 증권사를 시트의 PC 행으로 보이는 중(키 없음·실시간 실패) — 증권사 단위로 "PC 기준 · 시각"(공급자는 boot.ts).
   const fallbackLines = fallback && selectedBroker ? holdingsFallbackLines(selectedBroker, fallback) : null;
-  const fxNote = pcBasisFxNote(fxFallbackAt);
+  const fxNote = pcBasisFxNote(fxFallback);
   // 실시간 행을 보던 중 새로고침이 통째로 실패 — 옛 행은 두고(PC 값보다 새롭다) 짧은 안내 + 언제 받은 값인지. 원문 오류는 "자세히" 안에.
   const stale = staleRefreshLines({
     broker: selectedBroker,

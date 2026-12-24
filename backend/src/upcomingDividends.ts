@@ -4,6 +4,7 @@ import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
 import { listHoldings, type StoredHolding } from './db/holdingsStore';
 import { KNOWN_BROKERS } from './knownBrokers';
 import { getBrokerAdapter } from './brokerIds';
+import { knownAccountIds } from './knownAccounts';
 import { usMarketClosedDays } from './usMarketCalendar';
 import { appStore } from './core/platform';
 import type { BrokerId } from './brokerIds';
@@ -315,15 +316,18 @@ export function setUpcomingHoldingsFallback(provider: UpcomingHoldingsFallback |
  *   없으면) PC 기준 값 — 휴대폰에서 토스가 허용 IP 밖이라 한 번도(또는 오래) 조회하지 못한 경우. 한 증권사 안에서 둘을 섞지 않는다.
  * - API 증권사, 키 없음: PC 기준 값이 있으면 그것, 없으면 **뺀다** — 키를 지운 증권사가 예전에 남긴 행으로 예상 배당을 만들지 않게
  *   (대시보드·보유 화면도 키 없는 API 증권사는 보이지 않는다).
+ * - `knownAccounts`가 그 API 증권사의 지금 계좌 목록을 알면, 목록에 없는 계좌의 저장소 행은 뺀다(키를 다른 계좌로 바꾼 뒤 남은 옛 행 —
+ *   저장소에서 지우지는 않는다). 모르면(null — 조회 실패·아직 안 받음) 빼지 않는다.
  */
 export function upcomingHoldings(
   stored: StoredHolding[],
   isConfigured: (broker: BrokerId) => boolean,
-  fallback: UpcomingHoldingsFallback | null
+  fallback: UpcomingHoldingsFallback | null,
+  knownAccounts: (broker: BrokerId) => ReadonlySet<string> | null = () => null
 ): StoredHolding[] {
   const out: StoredHolding[] = [];
   for (const b of KNOWN_BROKERS) {
-    const rows = stored.filter((h) => h.broker === b.id);
+    let rows = stored.filter((h) => h.broker === b.id);
     if (!b.hasApiIntegration) {
       out.push(...rows);
       continue;
@@ -338,6 +342,8 @@ export function upcomingHoldings(
       if (fb) out.push(...fb.rows);
       continue;
     }
+    const ids = knownAccounts(b.id);
+    if (ids) rows = rows.filter((h) => ids.has(h.accountId));
     const newest = rows.reduce((max, h) => Math.max(max, Date.parse(h.updatedAt) || 0), 0);
     out.push(...(fb && fb.rows.length > 0 && (rows.length === 0 || Date.parse(fb.asOf) > newest) ? fb.rows : rows));
   }
@@ -352,8 +358,9 @@ function brokerConfigured(broker: BrokerId): boolean {
   }
 }
 
-function currentHoldings(): StoredHolding[] {
-  return upcomingHoldings(listHoldings(), brokerConfigured, holdingsFallback);
+/** 한국투자증권은 키에 계좌번호가 들어 있어 목록을 받지 않아도 지금 계좌를 안다. */
+function currentHoldings(kisAccountId: string): StoredHolding[] {
+  return upcomingHoldings(listHoldings(), brokerConfigured, holdingsFallback, (b) => (b === 'kis' ? new Set([kisAccountId]) : knownAccountIds(b)));
 }
 
 function heldSymbols(holdings: HoldingRow[]): { kr: string[]; us: string[] } {
@@ -524,7 +531,7 @@ function startRebuild(): Promise<void> {
   rebuildJob = (async () => {
     const today = kstToday();
     const kisAccountId = await getKisAccountId();
-    const { kr, us } = heldSymbols(currentHoldings());
+    const { kr, us } = heldSymbols(currentHoldings(kisAccountId));
     const [confirmed, krCalendar, krRows, usRows] = await Promise.all([
       fetchConfirmed(today, kisAccountId),
       kr.length ? fetchKrCalendar(today) : Promise.resolve({} as BusinessDays),
@@ -535,7 +542,7 @@ function startRebuild(): Promise<void> {
     const cur = store.read();
     const prev = cur && cur.kisAccountId === kisAccountId ? cur : null;
     // 받는 사이 보유가 바뀌었을 수 있다 — 지금 보유 기준으로 남긴다.
-    const held = heldSymbols(currentHoldings());
+    const held = heldSymbols(currentHoldings(kisAccountId));
     store.write({
       version: SNAPSHOT_VERSION,
       builtDate: today,
@@ -590,7 +597,7 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
     void startRebuild(); // 저장본을 먼저 보여 주고 뒤에서 다시 받는다
   }
 
-  const holdings = currentHoldings();
+  const holdings = currentHoldings(kisAccountId);
   if (snap && !rebuildJob) {
     const held = heldSymbols(holdings);
     const kr = held.kr.filter((s) => !(s in snap!.kr) && missingTried.get(`kr:${s}`) !== today);

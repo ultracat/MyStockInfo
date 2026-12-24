@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import DonutChart from '../../components/DonutChart';
 import DonutDetailModal from '../../components/DonutDetailModal';
-import { formatKrwValue } from '../../format';
+import { formatKrwValue, qtyFmt } from '../../format';
 import type { useWhenActive } from '../../pageActivity';
 import type { AccountLabel } from '../../types';
 import {
@@ -134,7 +134,7 @@ export function HoldingsCards({
                 symbol: r.symbol,
                 name: r.name,
                 valueKrw: r.valueKrw,
-                meta: `${r.quantity}주`,
+                meta: `${qtyFmt.format(r.quantity)}주`,
               })),
             },
             {

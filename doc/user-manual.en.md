@@ -751,6 +751,20 @@ From any screen, press **⌘K** (**Ctrl+K** on Windows and Linux) or click **Sto
 your holdings, watchlist, dividends and trades (↑↓ to move, Enter to select, Esc to close); pick one to immediately see that stock's **holdings and P&L by account, dividends in the last 12 months, and recent trades** (and the current price for watchlist stocks). The buttons below take you to the Holdings, Returns by Stock,
 Dividends, Trade History and Watchlist screens. Values for brokerage API accounts are as of the last lookup.
 
+### Hide amounts (⌘⇧H)
+
+Use this in a café, while sharing your screen, or when you want to show someone only weights and returns. Click **Hide amounts** ("금액 가리기", the eye icon) near the top of the sidebar or press
+**⌘⇧H** (**Ctrl+Shift+H** on Windows and Linux) to turn it on; do it again to turn it off. The setting is kept when you quit and reopen the app (it starts hidden next time).
+
+- **Hidden**: market value, purchase amount, P&L amounts, dividend amounts, totals, cash and invested principal, the amount axes and tooltips of charts, and **quantities held** — all shown as `•••••`.
+  Quantities are hidden too because quantity × price gives the amount away. Your average purchase price is hidden as well.
+- **Still visible**: stock names, **ratios** such as return, weight and dividend yield, the sign (+/−) and color of P&L, chart shapes, counts and dates. **Public market data** anyone can look up — current prices, exchange rates, watchlist quotes — also stays visible.
+- **Input fields**: fields for amounts and quantities show dots, and show the text when you click them to edit.
+- Turning it on or off redraws the current screen and fetches its data again. Other screens you had open reload when you go back to them.
+- **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values. OS notifications are controlled separately by **Hide stocks and amounts in notifications** in Settings.
+  **Save as PDF** on the [Report](#11-report) screen captures the screen as it is, so saving while amounts are hidden produces a PDF with `•••••` — turn it off first if you need a report with amounts.
+- It only hides text on screen. It does not encrypt stored data or lock the app.
+
 ### Notifications
 
 Turn them on and off in the **Notifications** ("알림") card in Settings. They appear in your computer's notification center and work only while the app is running (they still work after closing the window, as long as the app is running). The first time, your OS may ask whether to allow notifications.
@@ -878,6 +892,12 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
 5. **Toss Securities** — it can be queried only on Wi-Fi whose IP you registered (blocked on mobile data — see "Toss Securities works only on Wi-Fi whose IP you registered" below).
 6. **Seeing your PC data too (optional)** — to see CSV-managed accounts, dividends and account aliases, connect the PC's phone Google sheet — see
    [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone) below.
+
+### Hide amounts
+
+Tap **Hide amounts** ("금액 가리기", the eye icon) at the top right of the screen to replace amounts and quantities held with `•••••`; tap again to show them. Stock names, returns and weights stay visible.
+The setting is kept when you close and reopen the app. Turning it on or off makes the current screen fetch its data again. What is hidden is the same as in the PC app —
+[Hide amounts (⌘⇧H)](#hide-amounts-h).
 
 ### Removing (uninstalling and your data)
 

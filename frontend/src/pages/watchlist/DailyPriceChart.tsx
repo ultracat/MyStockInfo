@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useContainerWidth } from '../../useContainerWidth';
-import { krw, krwCompact, qtyFmt, usdFmt } from '../../format';
+import { maskAmount, plain, qtyFmt } from '../../format';
 import type { DailyCandle } from '../../types';
 import type { TradeMark } from '../../calc/watchDetail';
 
@@ -20,12 +20,12 @@ const Y_AXIS = 64;
 const RIGHT = 8;
 
 function fmtPrice(v: number, currency: string): string {
-  return currency === 'USD' ? usdFmt.format(v) : `${krw.format(Math.round(v))}원`;
+  return currency === 'USD' ? plain.usd.format(v) : `${plain.krw.format(Math.round(v))}원`; // 공개 시세 — 가리지 않는다
 }
 
 function fmtAxis(v: number, currency: string): string {
   if (currency === 'USD') return `$${v >= 100 ? Math.round(v) : v.toFixed(2)}`;
-  return v >= 100_000 ? krwCompact.format(v) : krw.format(Math.round(v));
+  return v >= 100_000 ? plain.krwCompact.format(v) : plain.krw.format(Math.round(v));
 }
 
 /**
@@ -156,7 +156,7 @@ export default function DailyPriceChart({
               <g>
                 {inRange && <line x1={Y_AXIS} x2={width - RIGHT} y1={ay} y2={ay} stroke="var(--series-5)" strokeWidth={1.25} />}
                 <text x={inRange ? Y_AXIS + 4 : width - RIGHT - 2} y={inRange ? ay - 4 : ay} textAnchor={inRange ? 'start' : 'end'} fontSize={10} fill="var(--series-5)" stroke="var(--surface-1)" strokeWidth={3} paintOrder="stroke">
-                  {inRange ? '' : avgBuy > max ? '↑ ' : '↓ '}내 평균 매수가 {fmtPrice(avgBuy, currency)}
+                  {inRange ? '' : avgBuy > max ? '↑ ' : '↓ '}내 평균 매수가 {maskAmount(fmtPrice(avgBuy, currency))}
                 </text>
               </g>
             );
@@ -244,7 +244,7 @@ export default function DailyPriceChart({
               시가 {fmtPrice(h.open, currency)} · 고가 {fmtPrice(h.high, currency)} · 저가 {fmtPrice(h.low, currency)}
             </div>
           )}
-          <div>거래량 {qtyFmt.format(h.volume)}</div>
+          <div>거래량 {plain.qty.format(h.volume)}</div>
           {ma.map((m) =>
             m.values[hover] !== null ? (
               <div key={m.period}>

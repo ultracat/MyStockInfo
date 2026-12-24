@@ -8,6 +8,7 @@ import { api } from './api';
 import RevokedBanner from './components/RevokedBanner';
 import { revokedBrokers } from './brokerSession';
 import { reconnectRevoked } from './brokerReconnect';
+import { isHideAmountsShortcut, toggleHideAmounts, useHideAmounts } from './hideAmounts';
 
 // 처음 뜨는 대시보드(Overview)만 바로 싣고 나머지 화면은 처음 열 때 불러온다(2026-11-26 — 한 덩어리 622KB라 빌드가 500KB 경고를
 // 냈고, 시작할 때 안 쓰는 화면 코드까지 전부 읽었다). 화면 파일은 dist/assets의 별도 조각(같은 출처 'self'라 CSP와 무관, file://에서도 동작 확인).
@@ -74,6 +75,25 @@ function SearchIcon() {
     <svg {...ICON_PROPS}>
       <circle cx="11" cy="11" r="7" />
       <path d="M21 21l-4.3-4.3" />
+    </svg>
+  );
+}
+
+/** 금액 가리기 토글 — 보이는 중이면 눈, 가리는 중이면 빗금 친 눈. */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg {...ICON_PROPS}>
+      {off ? (
+        <>
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+          <line x1="1" y1="1" x2="23" y2="23" />
+        </>
+      ) : (
+        <>
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
     </svg>
   );
 }
@@ -375,8 +395,23 @@ export default function App() {
   // 빠른 종목 검색(⌘K / Ctrl+K) — 어느 화면에서든. 입력칸에 글자를 치는 중이어도 연다(⌘·Ctrl 조합이라 겹치지 않음).
   const [searchOpen, setSearchOpen] = useState(false);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  // 금액 가리기(⌘⇧H / Ctrl+Shift+H, 사이드바 눈 아이콘) — 포맷터가 가린다(format.ts). 화면은 포맷한 글자를 useMemo에 넣어 두기도 해서
+  // 상태만 바꾸면 옛 글자가 남는다 → 아래 `key`에 넣어 화면을 통째로 다시 만든다. 숨겨 둔 화면까지 한꺼번에 다시 받지 않게 지금 화면만 남긴다.
+  const hidingAmounts = useHideAmounts();
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const toggleAmounts = useCallback(() => {
+    setVisited([pageRef.current]);
+    scrollByPage.current = {};
+    toggleHideAmounts();
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isHideAmountsShortcut(e)) {
+        e.preventDefault();
+        toggleAmounts();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((o) => !o);
@@ -384,7 +419,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [toggleAmounts]);
 
   // "다른 기기에서 사용 중"으로 끊긴 증권사가 있으면 창이 포커스를 받을 때 다시 연결한다(배너 버튼과 함께 두 경로뿐 —
   // 저절로 주기적으로 부르면 다른 기기와 서로 밀어낸다). 밀려난 동안의 1분 자동 새로고침은 백엔드가 증권사에 닿지 않고 바로 409를 준다.
@@ -417,7 +452,7 @@ export default function App() {
 
   return (
     <div className="app-shell" style={{ '--z': zoom } as React.CSSProperties}>
-      <QuickSearch open={searchOpen} onClose={closeSearch} onNavigate={goTo} />
+      <QuickSearch key={hidingAmounts ? 'hidden' : 'shown'} open={searchOpen} onClose={closeSearch} onNavigate={goTo} />
       <nav className={`sidebar${collapsed ? ' collapsed' : ''}`}>
         <div className="sidebar-header">
           {!collapsed && <h1>MyStock</h1>}
@@ -432,6 +467,16 @@ export default function App() {
         <button className="nav-item" onClick={() => setSearchOpen(true)} title={collapsed ? '종목 검색 (⌘K)' : '어느 화면에서든 ⌘K(Ctrl+K)'}>
           <SearchIcon />
           {!collapsed && <span>종목 검색 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>⌘K</span></span>}
+        </button>
+        <button
+          className={`nav-item${hidingAmounts ? ' amounts-hidden' : ''}`}
+          onClick={toggleAmounts}
+          aria-pressed={hidingAmounts}
+          aria-label="금액 가리기"
+          title={collapsed ? `금액 ${hidingAmounts ? '보이기' : '가리기'} (⌘⇧H)` : '금액·수량을 •••••로 가립니다 — ⌘⇧H(Ctrl+Shift+H)'}
+        >
+          <EyeIcon off={hidingAmounts} />
+          {!collapsed && <span>{hidingAmounts ? '금액 가리는 중' : '금액 가리기'} <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>⌘⇧H</span></span>}
         </button>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -463,7 +508,7 @@ export default function App() {
           <main className="main" ref={mainRef}>
             <RevokedBanner />
             {visited.map((id) => (
-              <PageSlot key={id} id={id} active={id === page} />
+              <PageSlot key={`${id}:${hidingAmounts ? 'hidden' : 'shown'}`} id={id} active={id === page} />
             ))}
           </main>
         </div>

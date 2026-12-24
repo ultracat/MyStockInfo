@@ -157,6 +157,17 @@ body {
 }
 
 /* 새 버전 알림 링크(App.tsx) — 메뉴 맨 아래, 눈에 띄게. */
+/* 금액 가리는 중 — 켜져 있음을 사이드바에서 바로 알 수 있게(상태 색 --good/--critical은 손익 전용이라 쓰지 않는다). */
+.nav-item.amounts-hidden {
+  color: var(--series-1);
+  font-weight: 600;
+}
+
+/* 금액 가리기: 입력칸은 포맷터를 거치지 않으므로 숫자 입력칸의 글자를 점으로 가린다(고치려고 누르면 보인다). hideAmounts.ts가 <html>에 클래스를 단다. */
+.hide-amounts input:is([type='number'], [inputmode='numeric'], [inputmode='decimal'], [data-amount]):not(:focus) {
+  -webkit-text-security: disc;
+}
+
 .nav-item.update-link {
   margin-top: 12px;
   color: var(--good);

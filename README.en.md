@@ -52,7 +52,7 @@ spread across several brokerages on one screen. There is no server — all data 
   dividend history and next dividend, an "if I bought now" calculator, notes), valuation metrics (PER, PBR, etc.), financials, analyst opinions and ETF constituents for Korean stocks, and PER and market cap for US stocks (needs a KIS key).
 - **Settings** ("설정") — API keys (encrypted with the OS keychain), exchange-rate API key, account aliases and tax types, backup/restore (including a daily automatic backup), Google Sheets integration (experimental — turn on automatic export in Settings to overwrite a separate "MyStock (휴대폰용)" phone sheet when data changes, and paste that sheet's ID into the phone app; the "MyStock" sheet you edit and import by hand is left alone).
 - **Notifications** — dividend deposits, watchlist target prices, new trading caution notices on your holdings, and a weekly summary on Fridays (in the OS notification center, while the app is running).
-- **Conveniences** — quick stock search (⌘K), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
+- **Conveniences** — quick stock search (⌘K), hide amounts (⌘⇧H — amounts and quantities become •••••, weights and returns stay), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
 
 For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
 

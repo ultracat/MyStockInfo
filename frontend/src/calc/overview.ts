@@ -3,7 +3,7 @@
 import { accountParts, findAccountLabel } from '../accountLabels';
 import { BROKER_LABELS, BROKER_ORDER } from '../brokers';
 import { dividendKey, groupDividendsByAccountSymbol } from '../dividendMatch';
-import { formatKrwValue } from '../format';
+import { formatKrwValue, qtyFmt } from '../format';
 import type { AccountLabel, BrokerId, DividendRecord, MonthlySummaryRow, StoredTrade } from '../types';
 import type { DonutSlice } from '../components/DonutChart';
 import type { MonthlyInvestmentRow } from '../components/MonthlyInvestmentChart';
@@ -189,7 +189,7 @@ export function holdingAccountRows(holdings: FlatHolding[], labels: AccountLabel
         }`,
         brokerOrder: BROKER_ORDER.indexOf(e.broker),
         details: Array.from(e.bySymbol.entries())
-          .map(([symbol, x]) => ({ label: `${x.name} (${symbol}) · ${x.quantity}주`, valueKrw: x.valueKrw }))
+          .map(([symbol, x]) => ({ label: `${x.name} (${symbol}) · ${qtyFmt.format(x.quantity)}주`, valueKrw: x.valueKrw }))
           .sort((a, b) => b.valueKrw - a.valueKrw),
       };
     })

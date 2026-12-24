@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { KisStockDetail, StockNewsItem } from '../types';
-import { krw } from '../format';
+import { plain } from '../format';
 import StockCell from './StockCell';
 
 // 관심종목 상세 아래 — 국내 종목의 한국투자증권 시세 참조 정보(백엔드 routes/kisReports.ts의 /stock-detail).
@@ -9,7 +9,7 @@ import StockCell from './StockCell';
 // 한국투자증권 키가 없으면(409) 아무것도 안 그린다. 실패한 칸(null)은 "불러오지 못했습니다"로.
 
 const pct = (v: number | null, digits = 2) => (v === null ? '-' : `${v.toFixed(digits)}%`);
-const won = (v: number | null) => (v === null ? '-' : `${krw.format(Math.round(v))}원`);
+const won = (v: number | null) => (v === null ? '-' : `${plain.krw.format(Math.round(v))}원`); // 공개 종목 정보 — 가리지 않는다
 const times = (v: number | null) => (v === null ? '-' : `${v.toFixed(2)}배`);
 const muted = { color: 'var(--text-muted)', fontSize: 13 } as const;
 
@@ -93,7 +93,7 @@ export default function KisStockInsights({ symbol }: { symbol: string }) {
             <div className="stat-tile">
               <div className="label">순자산</div>
               <div className="value">
-                {detail.etf.netAssetsEok === null ? '-' : `${krw.format(detail.etf.netAssetsEok)}억원`}
+                {detail.etf.netAssetsEok === null ? '-' : `${plain.krw.format(detail.etf.netAssetsEok)}억원`}
               </div>
             </div>
           </div>
@@ -180,7 +180,7 @@ export default function KisStockInsights({ symbol }: { symbol: string }) {
                     <td>{times(detail.valuation.pbr)}</td>
                     <td>{won(detail.valuation.eps)}</td>
                     <td>{won(detail.valuation.bps)}</td>
-                    <td>{detail.valuation.marketCapEok === null ? '-' : `${krw.format(detail.valuation.marketCapEok)}억원`}</td>
+                    <td>{detail.valuation.marketCapEok === null ? '-' : `${plain.krw.format(detail.valuation.marketCapEok)}억원`}</td>
                     <td>{won(detail.valuation.high52w)}</td>
                     <td>{won(detail.valuation.low52w)}</td>
                     <td>{pct(detail.valuation.foreignHoldingRate)}</td>

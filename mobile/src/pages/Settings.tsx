@@ -6,6 +6,7 @@ import { usePageActive } from '@frontend/pageActivity';
 import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@frontend/pages/settings/credentialForm';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 import { brokerStatusRows, mobileHint } from '../view/settings';
+import { AppLockCard } from './AppLockCard';
 import { DeviceDataCard } from './DeviceDataCard';
 import { GoogleSheetsCard } from './GoogleSheetsCard';
 import { secureStoreName } from '../view/platform';
@@ -138,6 +139,7 @@ export function Settings({
             </ul>
           )}
           <GoogleSheetsCard />
+          <AppLockCard />
           <DeviceDataCard />
           <h2 className="m-section-title">앱 정보</h2>
           <p className="text-muted">MyStock 모바일 {__MOBILE_VERSION__}</p>

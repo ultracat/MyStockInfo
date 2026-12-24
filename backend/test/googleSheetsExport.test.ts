@@ -102,6 +102,8 @@ afterEach(() => {
 });
 
 test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
+  mock.method(getAdapter('toss'), 'isConfigured', () => true); // 키가 없으면 토스 행은 휴대폰용에서 빠진다
+  mock.method(getAdapter('toss'), 'listAccounts', async () => []);
   const result = await exportAll();
   assert.equal(result.spreadsheetId, PHONE_ID);
   assert.match(result.spreadsheetUrl, /fake-phone-sheet-id/);
@@ -277,4 +279,12 @@ test('휴대폰용 시트의 Holdings만 끝에 name 컬럼이 있고, 기본 �
   assert.deepEqual(holdings[0], [...HOLDINGS_SHEET_HEADER, 'name']);
   assert.ok(holdings.every((r) => r.length === holdings[0].length));
   assert.deepEqual(holdings.slice(1).map((r) => [r[2], r.at(-1)]), [['000001', '가짜전자'], ['000002', '가짜하이']]);
+});
+
+test('키를 지운 API 증권사의 보유 행 — 휴대폰용 시트에서만 빠지고 기본 "MyStock" 시트에는 그대로 있다', async () => {
+  const row = (broker: 'nh' | 'samsung', symbol: string) => ({ broker, accountId: '123-45-678901', symbol, name: '가짜', quantity: 1, averagePurchasePrice: 100 });
+  replaceAllHoldings([row('nh', '000001'), row('samsung', '000002')], () => false);
+  assert.deepEqual((await buildExportPayload()).holdings.slice(1).map((r) => r[0]), ['samsung']);
+  assert.equal((await exportDataType('holdings')).rowCount, 2);
+  assert.deepEqual(writes.at(-1)!.values.slice(1).map((r) => r[0]).sort(), ['nh', 'samsung']);
 });

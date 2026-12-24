@@ -1,4 +1,4 @@
-import { listHoldings } from '../db/holdingsStore';
+import { listHoldings, type StoredHolding } from '../db/holdingsStore';
 import { listTrades } from '../db/tradesStore';
 import { listDividends } from '../db/dividends';
 import { importHoldingsRecords } from '../routes/holdingsStore';
@@ -6,8 +6,12 @@ import { importTradesRecords } from '../routes/tradesStore';
 import { importDividendsRecords } from '../routes/dividends';
 import type { ImportResult } from '../routes/importResult';
 import { getAdapter } from '@ultracat/korea-broker-api';
+import { getBrokerAdapter, type BrokerId } from '../brokerIds';
+import { credentialsResetNotice } from '../credentials';
+import { upcomingHoldings } from '../upcomingDividends';
 import { listAccountLabels } from '../db/accountLabels';
 import { listSnapshots } from '../db/portfolioSnapshots';
+import { notifyIfTokenRevoked } from '../core/errors';
 import { getSettings } from '../db/settings';
 import { resolveUsdKrwRate } from '../exchangeRateResolver';
 import { fetchEximbankMonthlyAvgUsdKrwRate } from '../fx/eximbankClient';
@@ -46,7 +50,8 @@ async function fetchTossApiAccountNumbers(): Promise<{ map: Map<string, string>;
     for (const a of accounts) {
       if (a.accountNumber) map.set(a.id, a.accountNumber);
     }
-  } catch {
+  } catch (err) {
+    notifyIfTokenRevoked(err); // 자동 내보내기는 창 없이도 돈다 — 밀려남을 조용히 삼키지 않게
     // 조회 실패해도 수동 내보내기는 막지 않는다 — accountSeq를 그대로 보여준다. 자동 내보내기는 complete를 보고 건너뛴다.
     return { map, complete: false };
   }
@@ -198,8 +203,8 @@ function displayAccountId(broker: string, accountId: string, tossMap: Map<string
   return broker === 'toss' ? (tossMap.get(accountId) ?? accountId) : accountId;
 }
 
-function holdingsToRows(tossMap: Map<string, string>): string[][] {
-  return listHoldings().map((h) => [
+function holdingsToRows(tossMap: Map<string, string>, holdings: StoredHolding[] = listHoldings()): string[][] {
+  return holdings.map((h) => [
     h.broker,
     displayAccountId(h.broker, h.accountId, tossMap),
     h.symbol,
@@ -351,10 +356,35 @@ async function fxMonthlyToRows(): Promise<string[][]> {
   });
 }
 
-/** 휴대폰용 Holdings 탭 — `holdingsToRows`와 같은 행에 종목명을 붙인다(같은 `listHoldings()` 순서). */
-function phoneHoldingsValues(tossMap: Map<string, string>): string[][] {
+/**
+ * 휴대폰용에 넣는 보유 — PC 대시보드·다가오는 배당과 같은 기준(`upcomingHoldings`): 키를 지운 API 증권사가 남긴 옛 행은 뺀다(넣으면 폰
+ * 합계가 PC보다 커진다). CSV 전용·KB증권은 그대로. 기본 "MyStock" 시트와 CSV는 저장소 그대로 내보낸다.
+ * ⚠ 키 저장 파일을 **못 읽었거나 손상돼 비워진** 것은 "키 없음"이 아니다 — 행이 폰에서 사라지지 않게 그때는 전부 둔다
+ * (손상된 경우는 키를 하나라도 다시 넣기 전까지 — 그 뒤로는 키가 없는 증권사의 행이 빠진다).
+ */
+function phoneHoldings(): StoredHolding[] {
   const holdings = listHoldings();
-  return [PHONE_HOLDINGS_SHEET_HEADER, ...holdingsToRows(tossMap).map((row, i) => [...row, holdings[i].name ?? ''])];
+  const configured = (broker: BrokerId): boolean => {
+    try {
+      return getBrokerAdapter(broker).isConfigured();
+    } catch {
+      return true;
+    }
+  };
+  // 앞의 isConfigured가 손상된 파일을 격리할 수 있어 거른 **뒤에** 손상 여부를 본다.
+  const current = upcomingHoldings(holdings, configured, null);
+  if (current.length === holdings.length) return holdings;
+  try {
+    return credentialsResetNotice() === null ? current : holdings;
+  } catch {
+    return holdings;
+  }
+}
+
+/** 휴대폰용 Holdings 탭 — `holdingsToRows`와 같은 행에 종목명을 붙인다(같은 `phoneHoldings()` 순서). */
+function phoneHoldingsValues(tossMap: Map<string, string>): string[][] {
+  const holdings = phoneHoldings();
+  return [PHONE_HOLDINGS_SHEET_HEADER, ...holdingsToRows(tossMap, holdings).map((row, i) => [...row, holdings[i].name ?? ''])];
 }
 
 /** 전체 내보내기의 탭별 값(헤더 포함). Meta의 `exportedAt`은 넣지 않는다 — 쓸 때 붙이므로 내용끼리 비교할 수 있다. */

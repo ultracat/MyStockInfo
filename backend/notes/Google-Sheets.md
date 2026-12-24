@@ -153,6 +153,8 @@ accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움.
 accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `FxMonthly`(month·usdKrwRate — 아래),
 `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 이 순서로 쓴다(Meta는 맨 끝).
 휴대폰용 시트의 `Holdings` 탭만 맨 뒤에 `name` 컬럼이 있다(`PHONE_HOLDINGS_SHEET_HEADER`, 2026-12-23) — 매매 행이 없는 보유가 폰에서 코드만 보였다. 기본 시트·CSV 헤더는 그대로이고, 컬럼을 이름으로 찾으므로 `schemaVersion`은 1 그대로다.
+**키가 없는 API 증권사의 보유 행은 휴대폰용(시트·파일)에서 뺀다**(2026-12-25, `sheetsSync.ts` `phoneHoldings` — `upcomingHoldings`와 같은 규칙, CSV 전용·KB는 그대로). 넣으면 폰 합계가 PC보다 컸다.
+키 저장 파일을 못 읽거나 손상돼 비워졌으면(`credentialsResetNotice`) "키 없음"으로 보지 않고 전부 둔다 — 손상된 경우는 **키를 하나라도 다시 넣기 전까지만**이다(그 뒤로는 아직 키를 안 넣은 증권사의 행이 빠진다). 기본 "MyStock" 시트·CSV는 저장소 그대로.
 Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마지막**에 시각을 채워 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.
@@ -167,7 +169,7 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
 ## 자동 내보내기 (2026-12-22, `google/autoExport.ts`)
 
 - **트리거는 저장소 쓰기 한 곳** — `jsonStore.ts`의 `onJsonStoreWrite`. 보는 파일은 `holdings`·`trades`·`dividends`·`accountLabels`·
-  `portfolio-snapshots`.json. **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
+  `portfolio-snapshots`.json과 `credentials.json`(키를 지우면 그 증권사 행이 빠지므로). **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
   백업 복원은 파일을 직접 쓰므로 알림이 없다 — 다음 쓰기 때 내보낸다.
 - **PC마다 켜야 한다(기본 꺼짐)** — 일부 데이터만 있는 PC(새 PC에 API 키만 등록)가 시트를 덮지 않게, 손으로 고친 시트를 모르는 사이
   덮지 않게. 상태 파일의 `enabled`, `POST /google/auto-export {enabled}`. 켜면 해시를 지우고 한 번 예약, 끄면 대기 중인 것을 취소.

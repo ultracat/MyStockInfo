@@ -16,13 +16,15 @@ import { AUTO_EXPORT_STATE_FILE } from './store';
 // - 사용자가 모르는 사이 브라우저가 뜨면 안 된다 — runNonInteractive: 재로그인이 필요하면 lastError만 남긴다.
 // - 앱 종료는 막지 않는다. 대기 중이던 것은 상태 파일의 `dirty`를 보고 다음 실행에서 내보낸다.
 
-/** 내보내는 데이터가 들어 있는 저장 파일 — db 모듈의 파일 이름과 같아야 한다. */
+/** 내보내는 내용을 바꾸는 저장 파일 — db 모듈의 파일 이름과 같아야 한다. */
 const WATCHED_FILES = new Set([
   'holdings.json',
   'trades.json',
   'dividends.json',
   'accountLabels.json',
   'portfolio-snapshots.json',
+  // 키를 지운 증권사의 보유 행은 휴대폰용에서 빠진다(sheetsSync.ts phoneHoldings) — 지운 것만으로도 다시 내보내게.
+  'credentials.json',
 ]);
 
 const DEBOUNCE_MS = 30_000;

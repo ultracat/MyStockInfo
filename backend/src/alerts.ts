@@ -8,6 +8,8 @@
 //   한국 시간 9~21시에 4시간마다 백그라운드로 동기화한다 — KIS 권리현황·토스 거래내역 전체를 받는 무거운 작업이라 자주 하지 않는다.
 //   지급일이 7일보다 오래된 기록(처음 동기화·과거 보정)은 알리지 않는다.
 // - 주간 요약: 금요일(KST) 18시 이후 한 번 — 이번 주 자산 변화(순자산 기록), 받은 배당, 다음 주 배당 예정, 이번 달 적립이 남은 계획.
+// - 토스가 다른 기기에 밀려나면(창 없이 트레이에만 있을 때도) 확인하던 쪽이 "연결 끊김"을 한 번 알린다(core/errors.ts notifyIfTokenRevoked).
+//   그동안 토스 배당·매수 유의사항·해외 목표가는 멈추고 국내 목표가만 KIS 키가 있으면 이어진다. 토큰을 저절로 다시 받지 않는다.
 // - 개인 정보: 알림은 이 PC의 OS 알림 센터에만 뜬다(종목·금액 포함). 외부로 보내지 않는다.
 //   "알림에 종목·금액 숨기기"면 종류만, 화면의 금액 가리기가 켜져 있으면(desktop-settings.json의 마지막 상태) 종류·종목만 — 아래 `notify`.
 import { getDataDir } from './paths';
@@ -142,7 +144,7 @@ export async function checkTargetPrices(now = Date.now()): Promise<number> {
   const { alerts, watchTargets: all } = getPlanner();
   const watchTargets = all.filter((w) => marketMaybeOpen(w.symbol, now)).slice(0, MAX_PRICE_CHECKS);
   if (!alerts.targetPrice || watchTargets.length === 0) return 0;
-  const { pricesBySymbol } = await resolveStockPrices(watchTargets.map((w) => w.symbol));
+  const { pricesBySymbol } = await resolveStockPrices(watchTargets.map((w) => w.symbol), { kisWhenTossRevoked: true });
   const store = stateStore();
   const state = store.read();
   const notified = { ...state.priceNotified };
@@ -175,7 +177,7 @@ export async function checkNewWarnings(): Promise<number> {
   const symbols = [...new Set(listHoldings().filter((h) => h.quantity > 0).map((h) => h.symbol))];
   // 토스 키가 없으면 아무것도 적지 않는다 — 적으면 "첫 실행은 기록만" 표시가 먼저 서서, 나중에 키를 넣을 때 기존 경고를 전부 알린다.
   if (symbols.length === 0 || !isTossConfigured()) return 0;
-  const { active, failed } = await getActiveWarningsDetailed(symbols);
+  const { active, failed, checked } = await getActiveWarningsDetailed(symbols);
   const store = stateStore();
   const state = store.read();
   const names = new Map(listHoldings().map((h) => [h.symbol, h.name]));
@@ -196,7 +198,8 @@ export async function checkNewWarnings(): Promise<number> {
       notify(`매수 유의사항 — ${names.get(symbol) ?? symbol}`, body, body);
     }
   }
-  store.write({ ...state, warningsSeen: seen, warningsInitialized: true });
+  // 하나도 못 받았으면(토스가 밀려남 등) 첫 확인으로 치지 않는다 — 쳐 버리면 다음에 원래 붙어 있던 경고를 전부 새것으로 알린다.
+  store.write({ ...state, warningsSeen: seen, warningsInitialized: state.warningsInitialized || checked > 0 });
   return count;
 }
 
@@ -258,8 +261,11 @@ export function weeklySummaryText(i: WeeklySummaryInput): string {
   const amounts = (krwSum: number, usdSum: number) => [krwSum ? won(krwSum) : null, usdSum ? `$${usdSum.toFixed(2)}` : null].filter(Boolean).join('·');
   const snaps = [...i.snapshots].sort((a, b) => (a.date < b.date ? -1 : 1));
   const latest = snaps[snaps.length - 1];
-  const weekAgo = [...snaps].reverse().find((s) => s.date <= addDays(i.today, -7));
-  if (latest && weekAgo) {
+  const weekAgoDate = addDays(i.today, -7);
+  // 비교 기록은 7~14일 전 것만 — 더 오래된 것과의 차이는 이번 주 변화가 아니다.
+  const weekAgo = [...snaps].reverse().find((s) => s.date <= weekAgoDate && s.date >= addDays(i.today, -14));
+  // 최근 7일 안의 기록이 있어야 "이번 주 변화"다 — 기록은 창이 열려 있을 때만 쌓여, 트레이에만 있던 주에는 같은 옛 기록끼리 비교해 +0원이 됐다.
+  if (latest && weekAgo && latest.date > weekAgoDate) {
     parts.push(`자산 ${signedWon(latest.totalMarketValueKrw - weekAgo.totalMarketValueKrw)}(${weekAgo.date.slice(5)}→${latest.date.slice(5)})`);
   }
   const from = addDays(i.today, -6);

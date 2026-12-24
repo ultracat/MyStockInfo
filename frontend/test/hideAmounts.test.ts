@@ -11,6 +11,9 @@ import { AMOUNT_MASK, isHidingAmounts, setHideAmounts, subscribeHideAmounts } fr
 import { HIDE_AMOUNTS_KEY, isHideAmountsShortcut, parseHideAmounts, restoreHideAmounts, toggleHideAmounts } from '../src/hideAmounts';
 import HoldingsTable from '../src/components/HoldingsTable';
 import { AmountTile } from '../src/pages/holdings/StatTiles';
+import DailyPriceChart from '../src/pages/watchlist/DailyPriceChart';
+import { WatchTradesSection } from '../src/pages/watchlist/WatchSections';
+import { myTradeSummary } from '../src/calc/watchDetail';
 import { formatTradeAmount } from '../src/calc/trades';
 import { memosMissingHideDep } from './hideAmountsMemoScan';
 
@@ -225,6 +228,39 @@ test('AmountTile(보유 종목 위 합계 타일): 원화·달러·환산 합계
   );
   assertMasked(html, 'AmountTile');
   assert.match(html, /평가금액/);
+});
+
+/** 종가 100~110원, 내 평균 매수가·체결가는 `mine` — 가짜 값. */
+function dailyChartHtml(mine: number | null): string {
+  const candles = Array.from({ length: 11 }, (_, i) => ({ date: `2026-01-${String(i + 10)}`, open: 100 + i, high: 100 + i, low: 100 + i, close: 100 + i, volume: 1, currency: 'KRW' }));
+  return renderToStaticMarkup(
+    createElement(DailyPriceChart, {
+      candles,
+      ma: [],
+      currency: 'KRW',
+      targets: { above: null, below: null },
+      marks: mine === null ? [] : [{ date: '2026-01-12', side: 'BUY', quantity: 1, price: mine }],
+      avgBuy: mine,
+    }),
+  );
+}
+
+test('일봉 차트: 가리면 내 평균 매수가 선·축과 매수 표시 위치로 매수가를 읽을 수 없다', () => {
+  assert.match(dailyChartHtml(97), /내 평균 매수가/);
+  assert.notEqual(dailyChartHtml(97), dailyChartHtml(113));
+  setHideAmounts(true);
+  // 매수가가 달라도(범위 안·위·아래) 그림이 똑같다 — 선, 축 범위, ↑↓ 글자, ▲ 높이 어디에도 매수가가 남지 않는다
+  const hidden = dailyChartHtml(97);
+  assert.doesNotMatch(hidden, /평균 매수가/);
+  assert.match(hidden, /var\(--series-1\)" stroke="var\(--surface-1\)/, '매수한 날 표시는 남는다');
+  for (const price of [105, 113, 500, 1]) assert.equal(dailyChartHtml(price), hidden);
+});
+
+test('관심종목 상세 "내 매매 기록": 체결가도 가린다(한 번만 샀으면 체결가 = 평균 매수가)', () => {
+  setHideAmounts(true);
+  const trade = (side: 'BUY' | 'SELL', executedAt: string) => ({ symbol: '000001', currency: 'KRW', side, quantity: 1, price: 987_654, executedAt });
+  const mine = myTradeSummary([trade('BUY', '2026-01-02'), trade('SELL', '2026-01-03')] as never, '000001', 'KRW', 100);
+  assertMasked(renderToStaticMarkup(createElement(WatchTradesSection, { loading: false, mine, currency: 'KRW' })), 'WatchTradesSection');
 });
 
 test('계산 모듈이 만든 글자(매매내역 금액)도 가려진다', () => {

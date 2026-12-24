@@ -1,7 +1,10 @@
-import { resetDataDir } from './setup';
+import { DATA_DIR, resetDataDir } from './setup';
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
+import { clearCredential, setCredentialFields } from '../src/credentials';
 import { createApp } from '../src/server';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
 import { addDividend } from '../src/db/dividends';
@@ -174,6 +177,44 @@ test('buildPhoneFileTabs — 휴대폰용 시트와 같은 탭에 Meta exportedA
   } finally {
     _setMonthlyAvgRateSourceForTest(null);
   }
+});
+
+// ---- 키를 지운 API 증권사가 남긴 옛 보유 행 — 휴대폰용(시트·파일)에서만 뺀다. 계좌·종목은 가짜.
+
+const oldRow = (broker: 'nh' | 'kb' | 'samsung', symbol: string) => ({ broker, accountId: '123-45-678901', symbol, name: '가짜', quantity: 1, averagePurchasePrice: 100 });
+
+async function phoneBrokers(): Promise<string[]> {
+  _setMonthlyAvgRateSourceForTest(async () => null);
+  try {
+    return (await buildPhoneFileTabs()).tabs.holdings.slice(1).map((r) => r[0]).sort();
+  } finally {
+    _setMonthlyAvgRateSourceForTest(null);
+  }
+}
+
+test('휴대폰용 보유: 키를 지운 API 증권사의 행은 빼고, CSV 전용·KB증권과 키 있는 증권사는 그대로', async () => {
+  resetDataDir();
+  replaceAllHoldings([oldRow('nh', '000001'), oldRow('kb', '000002'), oldRow('samsung', '000003')], () => false);
+  await setCredentialFields('nh', { appKey: 'k', appSecret: 's' });
+  assert.deepEqual(await phoneBrokers(), ['kb', 'nh', 'samsung']);
+  clearCredential('nh');
+  assert.deepEqual(await phoneBrokers(), ['kb', 'samsung']);
+});
+
+test('휴대폰용 보유: 키 저장 파일을 못 읽거나 손상돼 비었으면 "키 없음"으로 보지 않고 행을 남긴다', async () => {
+  resetDataDir();
+  replaceAllHoldings([oldRow('nh', '000001'), oldRow('samsung', '000003')], () => false);
+  const file = path.join(DATA_DIR, 'credentials.json');
+  fs.mkdirSync(file); // 읽으면 EISDIR — 잠깐 못 읽는 상황
+  try {
+    assert.deepEqual(await phoneBrokers(), ['nh', 'samsung']);
+  } finally {
+    fs.rmdirSync(file);
+  }
+  fs.writeFileSync(file, '{손상'); // 읽는 순간 격리되고 빈 값이 된다(credentials.ts onCorrupt: 'reset')
+  assert.deepEqual(await phoneBrokers(), ['nh', 'samsung']);
+  assert.deepEqual(await phoneBrokers(), ['nh', 'samsung'], '격리된 뒤에도 키를 다시 넣기 전까지');
+  resetDataDir();
 });
 
 // ---- 라우트

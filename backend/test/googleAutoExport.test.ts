@@ -2,6 +2,7 @@ import { readJson, resetDataDir } from './setup';
 import { request } from './helpers/appRequest';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { clearCredential, setCredentialFields } from '../src/credentials';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
 import { setUsdKrwRate } from '../src/db/settings';
@@ -585,3 +586,13 @@ for (const [name, stop] of [
     assert.deepEqual(calls, []);
   });
 }
+
+test('증권사 키를 지우면 데이터 쓰기가 없어도 다시 내보낸다 — 그 증권사의 옛 보유가 폰에 남지 않게', async () => {
+  await setCredentialFields('nh', { appKey: 'k', appSecret: 's' });
+  replaceAllHoldings([holding('000001'), { ...holding('000002'), broker: 'nh' as const }], () => false);
+  await elapse();
+  assert.equal(exportCount(), 1);
+  clearCredential('nh');
+  await elapse();
+  assert.equal(exportCount(), 2);
+});

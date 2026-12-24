@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import CollapseToggle from '../../components/CollapseToggle';
 import DividendsChart from '../../components/DividendsChart';
 import { projectionRows, rowsKrw } from '../../calc/projection';
-import { krw, localToday } from '../../format';
+import { krw, localToday, usdFmt } from '../../format';
 import type { DividendRecord, UpcomingDividend } from '../../types';
 import Hint from '../../components/Hint';
 
@@ -89,7 +89,7 @@ export function DividendProjectionCard({
                 </div>
               </div>
               {view.unconvertedUsd > 0 && (
-                <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>환율을 못 구한 달러 ${view.unconvertedUsd.toFixed(2)}는 합계에서 빠졌습니다.</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>환율을 못 구한 달러 {usdFmt.format(view.unconvertedUsd)}는 합계에서 빠졌습니다.</p>
               )}
               <DividendsChart rows={view.received} expectedRows={view.expected} fxRate={rateFor} />
             </>

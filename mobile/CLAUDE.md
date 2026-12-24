@@ -60,6 +60,8 @@ pitfalls that span tasks; write new details and measurements in the note.
 
 ## Pitfalls
 
+- **Hide amounts** — the top bar's eye toggle (`Shell.tsx`) uses the desktop's `@frontend/format` mask + `@frontend/hideAmounts`; toggling only re-renders (no remount, no broker calls) — view-model money text is memoized with `useAmountMemo`, not `useMemo` (scanned by the test).
+  Format money and quantities only with the shared formatters (`frontend/test/hideAmounts.test.ts` scans `mobile/src` too). Note: [skeleton](notes/모바일-골격.md), section `앱 셸`.
 - **Builds come from CI only.** The owner installed Android Studio (2026-12-22) for the **emulator and adb** — run the emulator, install the CI APK
   (`mystock-debug-apk`), inspect over CDP. Don't build the Android app locally, don't commit Android Studio/Gradle output or changed generated files, and
   don't install or upgrade SDK packages yourself. The build of record is `.github/workflows/mobile-android.yml` (wrapper validation, temurin 21,

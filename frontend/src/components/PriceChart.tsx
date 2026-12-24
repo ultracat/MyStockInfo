@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { krw, usdFmt } from '../format';
+import { plain } from '../format';
 
 export interface PricePoint {
   month: string;
@@ -12,7 +12,7 @@ const TOP_MARGIN = 16;
 const AXIS_SPACE = 20;
 
 function formatPrice(v: number, currency: string): string {
-  return currency === 'USD' ? usdFmt.format(v) : `${krw.format(Math.round(v))}원`;
+  return currency === 'USD' ? plain.usd.format(v) : `${plain.krw.format(Math.round(v))}원`; // 공개 시세 — 가리지 않는다
 }
 
 /** 관심종목 상세 보기(Watchlist.tsx)의 월별 종가 단일 시리즈 line chart —

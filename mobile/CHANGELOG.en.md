@@ -18,6 +18,7 @@ The first preview version (Android 8.0 or later). It only views data.
   Screen titles stay at the top while you scroll.
 - **Today's P&L (vs. previous close)** — the Dashboard summary card shows today's P&L with the % against the previous day, and each top-holding row shows "오늘 +amount (%)". Only holdings queried live on the phone
   from brokerages that provide a previous close (Toss Securities, Korea Investment & Securities domestic) are calculated; "PC 기준" (PC-based) holdings and other brokerages show "—" and are left out of the total (with a "일부 제외" — partly excluded — note).
+- **Hide amounts** — tap the eye icon at the top of the screen to replace amounts and quantities held with `•••••` (stock names, returns and weights stay). The setting is kept when you reopen the app.
 - **Pull to refresh** — switching tabs mid-drag no longer leaves the indicator half open when you come back.
 - **Google Sheets in Settings** — shown as a card like the brokerage list, with the connected sheet, import times and exchange rate on one row each.
 - **Stock names** — a KB Securities balance that comes back without a name is filled in by lookup, and holdings imported from the PC sheet use the PC's stock name (even with no trade records), so you no longer see only the code. For the sheet, the PC app needs to be the new version too.

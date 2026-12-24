@@ -3,6 +3,7 @@ import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
 import { fxFallbackAtOf, loadUsdKrwRates } from '@frontend/fxLoader';
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
+import { useAmountMemo } from '@frontend/hideAmounts';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
 import type { BrokerId, DividendRecord } from '@frontend/types';
@@ -99,12 +100,12 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   const [year, setYear] = useState(currentYear);
   const today = localToday();
   const years = useMemo(() => yearOptions(records ?? [], today), [records, today]);
-  const months = useMemo(() => monthTotals(records ?? [], year, rateFor), [records, year, rateFor]);
-  const total = useMemo(
+  const months = useAmountMemo(() => monthTotals(records ?? [], year, rateFor), [records, year, rateFor]);
+  const total = useAmountMemo(
     () => yearTotal(records ?? [], year, rateFor, (m) => monthlyFx[m]?.rate != null),
     [records, year, rateFor, monthlyFx],
   );
-  const rows = useMemo(() => recordRows(records ?? [], year), [records, year]);
+  const rows = useAmountMemo(() => recordRows(records ?? [], year), [records, year]);
   const groups = useMemo(() => groupRecordsByMonth(rows, months), [rows, months]);
   const thisYear = Number(today.slice(0, 4));
   const thisMonth = Number(today.slice(5, 7));
@@ -114,7 +115,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
     [records, year, rateFor, thisYear, thisMonth],
   );
   const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackAt);
-  const cards = useMemo(
+  const cards = useAmountMemo(
     () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today)) : null),
     [upcoming.items, records, today],
   );

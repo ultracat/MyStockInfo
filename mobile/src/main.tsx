@@ -5,8 +5,10 @@ import { restoreHideAmounts } from '@frontend/hideAmounts';
 import { App } from './App';
 import { boot, resetDeviceData } from './boot';
 import { followIosTextSize } from './platform/iosTextScale';
+import { LockGate } from './LockGate';
 import { createStartup } from './startup';
 import { StartupGate } from './StartupGate';
+import { startAppLock } from './useAppLock';
 import './mobile.css';
 
 // 시작(boot.ts — 저장 파일 읽기 → Platform → 증권사 모듈 → 앱 안 전송)을 마친 뒤에만 앱을 그린다(StartupGate).
@@ -33,9 +35,13 @@ const startup = createStartup({
 
 root.render(
   <StrictMode>
-    <StartupGate startup={startup}>
-      <App />
-    </StartupGate>
+    <LockGate>
+      <StartupGate startup={startup}>
+        <App />
+      </StartupGate>
+    </LockGate>
   </StrictMode>,
 );
+// 앱 잠금(LockGate)은 시작 화면보다 바깥 — 잠겨 있으면 시작 실패 화면의 [기록만 초기화]도 보이지 않는다. 시작(boot)은 증권사를 부르지 않으므로 잠긴 채로도 미리 돈다.
+startAppLock();
 void startup.start();

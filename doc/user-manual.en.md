@@ -944,6 +944,21 @@ Tap **Hide amounts** ("금액 가리기", the eye icon) at the top right of the 
 The setting is kept when you close and reopen the app. Turning it on or off does not query your brokerages again. What is hidden is the same as in the PC app —
 [Hide amounts (⌘⇧H)](#hide-amounts-h).
 
+### App lock and screen hiding
+
+**설정 → 화면 보호** (Settings → Screen protection) has two options. Both are stored only on that phone.
+
+- **앱 잠금** (app lock, off by default) — when on, the app asks for device authentication before showing anything when it starts, and when you return from another app after
+  the chosen time (**즉시** immediately, **30초 뒤** after 30 seconds, **5분 뒤** after 5 minutes; 30 seconds by default). Device authentication is whatever unlocks your phone
+  (fingerprint or face, or the PIN, pattern or password). No fingerprint or face data reaches the app — it only learns whether authentication succeeded. While locked you see
+  only "잠겨 있습니다" (locked) and the **잠금 해제** (unlock) button, and no brokerage is queried.
+  - Turning it on requires one successful authentication. It cannot be turned on if the phone has no screen lock (PIN, pattern or password) — set one in the phone's settings first.
+  - If you closed the authentication prompt, tap **잠금 해제** to bring it back. After unlocking, the app reloads from its first screen.
+  - If you remove the phone's screen lock after turning the app lock on, there is nothing left to check against, so the app simply opens.
+  - Time spent behind another screen, such as the Google consent screen, also counts as time away (with **즉시**, you are asked once more when you come back from connecting a sheet).
+- **화면 캡처·최근 앱 미리보기 막기** (block screenshots and the recent-apps preview, on by default) — hides the preview in the recent-apps list and keeps the app's contents out of
+  screenshots, screen recordings and screen sharing. Turn it off for a moment when you need a screenshot (it applies immediately).
+
 ### Removing (uninstalling and your data)
 
 - **Delete just a brokerage's keys** — delete them in **Settings**. Revoking or reissuing the key on the brokerage's portal is a separate step.

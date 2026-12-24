@@ -94,7 +94,9 @@ not to count as "collection", you can answer "no collection, no sharing". If uns
 
 ## Permissions
 
-`mobile/android/app/src/main/AndroidManifest.xml` declares **one permission, `android.permission.INTERNET`** (checked 2026-12-22).
+`mobile/android/app/src/main/AndroidManifest.xml` declares **two permissions, `android.permission.INTERNET` and `android.permission.USE_BIOMETRIC`** (checked 2026-12-24).
+`USE_BIOMETRIC` is a normal permission used to show the device authentication prompt for the app lock (when turned on in Settings) — it is never asked at install, and no fingerprint or face data reaches the app (only success or failure).
+To take store screenshots, turn off "화면 캡처·최근 앱 미리보기 막기" under Settings → 화면 보호 (on by default — screenshots come out black while it is on).
 The Capacitor plugins' manifests (`@capacitor/app`, `@capacitor/filesystem`, `capacitor-secure-storage-plugin`) declare no permissions.
 The merged manifest may show the app-internal `io.github.ultracat.mystock.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` that AndroidX adds (signature level, never asked of the user).
 Check the final list once on the release APK with `aapt dump permissions mystock-<version>.apk` (or the Play Console "App bundle explorer").

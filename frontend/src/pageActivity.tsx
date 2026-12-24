@@ -31,9 +31,14 @@ export function useDocumentVisible(): boolean {
   return useSyncExternalStore(subscribeVisibility, getDocumentVisible, () => true);
 }
 
+/**
+ * 겹쳐 쓰면 바깥 값을 곱한다 — 바깥이 비활성이면 안쪽이 `active`여도 비활성이다(모바일 앱 잠금이 셸 전체를 감싸 비활성으로 만든다, 2026-12-24).
+ * 맨 바깥은 기본값 true라 한 겹으로만 쓰는 데스크톱은 그대로다.
+ */
 export function PageActivity({ active, children }: { active: boolean; children: ReactNode }) {
+  const parent = useContext(PageActiveContext);
   const visible = useDocumentVisible();
-  return <PageActiveContext.Provider value={active && visible}>{children}</PageActiveContext.Provider>;
+  return <PageActiveContext.Provider value={parent && active && visible}>{children}</PageActiveContext.Provider>;
 }
 
 export function usePageActive(): boolean {

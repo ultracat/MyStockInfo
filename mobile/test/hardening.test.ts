@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import capacitorConfig from '../capacitor.config';
 import { SHEETS_READONLY_SCOPE } from '../src/platform/googleAuth';
+import { LOCK_AFTER_OPTIONS } from '../src/view/appLock';
 
 // 보안 핵심 설정을 파일에서 읽어 고정한다 — `cap sync`·템플릿 갱신·다른 수정으로 한 줄이 되돌아가도 CI가 통과하던 것을 막는다.
 // 파일을 글자로 읽는 검사뿐이다(빌드·기기 없음). 값이 정말 기기에서 동작하는지는 노트의 실기기 점검 목록.
@@ -53,10 +54,10 @@ test('AndroidManifest: 백업·기기 이전·평문 HTTP를 모두 끈다', () 
   assert.doesNotMatch(manifest, /networkSecurityConfig/);
 });
 
-test('AndroidManifest: 권한은 INTERNET 하나, 밖으로 여는 구성요소는 시작 액티비티 하나, FileProvider 없음', () => {
+test('AndroidManifest: 권한은 INTERNET과 USE_BIOMETRIC(앱 잠금의 기기 인증 창, 일반 권한) 둘, 밖으로 여는 구성요소는 시작 액티비티 하나, FileProvider 없음', () => {
   const manifest = stripXmlComments(read(`${ANDROID_MAIN}/AndroidManifest.xml`));
   const permissions = [...manifest.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(permissions, ['android.permission.INTERNET']);
+  assert.deepEqual(permissions, ['android.permission.INTERNET', 'android.permission.USE_BIOMETRIC']);
   assert.equal([...manifest.matchAll(/android:exported="true"/g)].length, 1);
   assert.doesNotMatch(manifest, /<provider\b/);
   assert.doesNotMatch(manifest, /<service\b/);
@@ -89,6 +90,68 @@ test('Android Google 권한 플러그인: 시트 읽기 scope 하나만 허용�
   assert.match(java, /raw == null \|\| raw\.length\(\) != 1 \|\| !ALLOWED_SCOPE\.equals\(raw\.optString\(0, ""\)\)/);
   // 리프레시 토큰·서버 인증 코드를 요청하지 않는다.
   assert.doesNotMatch(java, /requestOfflineAccess/);
+});
+
+// Java는 이 테스트 환경(Node)에서 실행할 수 없다 — 소스의 핵심 줄을 글자로 고정한다. 동작 확인은 노트 "앱 잠금·화면 가리기"의 점검 목록(기기).
+
+test('화면 가리기(Android): 웹 화면을 만들기 전에 FLAG_SECURE를 걸고, 설정이 없으면 켠다(끄면 플래그를 내린다)', () => {
+  const activity = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/MainActivity.java`));
+  const apply = activity.indexOf('AppLockPlugin.applyScreenSecurity(this);');
+  const register = activity.indexOf('registerPlugin(AppLockPlugin.class);');
+  const superCreate = activity.indexOf('super.onCreate(savedInstanceState);');
+  assert.ok(register >= 0 && apply >= 0 && superCreate >= 0);
+  assert.ok(register < superCreate, '플러그인 등록은 super.onCreate 전');
+  assert.ok(apply < superCreate, 'FLAG_SECURE는 super.onCreate(웹 화면 생성) 전');
+
+  const plugin = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`));
+  const body = /static void applyScreenSecurity\(Activity activity\) \{([\s\S]*?)\n    \}/.exec(plugin)?.[1] ?? '';
+  assert.match(body, /getBoolean\(KEY_HIDE_SCREEN, true\)/); // 기본 켜짐
+  assert.match(body, /if \(hide\) \{\s*activity\.getWindow\(\)\.addFlags\(WindowManager\.LayoutParams\.FLAG_SECURE\);/);
+  assert.match(body, /else \{\s*activity\.getWindow\(\)\.clearFlags\(WindowManager\.LayoutParams\.FLAG_SECURE\);/);
+  // 설정을 바꾸면 저장한 뒤 같은 함수로 창에 바로 반영한다.
+  const setter = /public void setHideScreen\(PluginCall call\) \{([\s\S]*?)\n    \}/.exec(plugin)?.[1] ?? '';
+  assert.match(setter, /putBoolean\(KEY_HIDE_SCREEN, enabled\)\.commit\(\)/);
+  assert.match(setter, /applyScreenSecurity\(activity\);/);
+  assert.equal([...plugin.matchAll(/FLAG_SECURE/g)].length, 2, 'FLAG_SECURE를 만지는 곳은 applyScreenSecurity뿐');
+});
+
+test('앱 잠금(Android): 기본 꺼짐, 기기 인증에 성공해야만 켜고, 강한 생체 인증 또는 기기 암호만 받는다', () => {
+  const plugin = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`));
+  assert.match(plugin, /getBoolean\(KEY_LOCK_ENABLED, false\)/);
+  // 잠금을 켜는 저장은 enableLock의 인증 성공 콜백 안 한 곳뿐.
+  assert.equal([...plugin.matchAll(/putBoolean\(KEY_LOCK_ENABLED, true\)/g)].length, 1);
+  const enable = /public void enableLock\(PluginCall call\) \{([\s\S]*?)\n    \}/.exec(plugin)?.[1] ?? '';
+  assert.match(enable, /runAuth\(call, \(\) -> \{\s*boolean saved = prefs\(getContext\(\)\)\.edit\(\)\.putBoolean\(KEY_LOCK_ENABLED, true\)/);
+  // 기기 잠금이 없으면 인증을 시작하지 않고 거부한다.
+  assert.match(plugin, /!keyguard\.isDeviceSecure\(\)\) \{\s*call\.reject\("[^"]+", "NO_DEVICE_LOCK"\);/);
+  assert.match(plugin, /setAllowedAuthenticators\(\s*BiometricManager\.Authenticators\.BIOMETRIC_STRONG \| BiometricManager\.Authenticators\.DEVICE_CREDENTIAL\s*\)/);
+  assert.doesNotMatch(plugin, /BIOMETRIC_WEAK/);
+  assert.match(plugin, /setDeviceCredentialAllowed\(true\)/);
+  assert.match(plugin, /createConfirmDeviceCredentialIntent/);
+  // 시스템 오류 문구(errString)는 JS로 넘기지 않는다.
+  assert.equal([...plugin.matchAll(/errString/g)].length, 1);
+});
+
+test('앱 잠금: Capacitor resume·pause는 앱 잠금(useAppLock.ts)만 듣는다 — 셸이 직접 들으면 잠긴 채 증권사를 부른다', () => {
+  const listeners: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(join(MOBILE, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.tsx?$/.test(entry.name) && /addListener\(\s*['"](resume|pause)['"]/.test(stripLineComments(read(rel)))) listeners.push(rel);
+    }
+  };
+  walk('src');
+  // boot.ts의 pause는 저장 대기분을 쓰는 일(증권사 호출 아님).
+  assert.deepEqual(listeners.sort(), ['src/boot.ts', 'src/useAppLock.ts']);
+  assert.doesNotMatch(stripLineComments(read('src/boot.ts')), /addListener\(\s*['"]resume['"]/);
+  assert.match(read('src/Shell.tsx'), /appLock\(\)\.onResumed\(/);
+});
+
+test('앱 잠금: 잠그기까지 시간 선택지가 JS·Android·iOS에서 같다', () => {
+  assert.deepEqual([...LOCK_AFTER_OPTIONS], [0, 30, 300]);
+  assert.match(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`), /seconds == 0 \|\| seconds == 30 \|\| seconds == 300/);
+  assert.match(read(`${IOS_APP}/AppLockPlugin.swift`), /\[0, 30, 300\]\.contains\(seconds\)/);
 });
 
 test('build.gradle: 배포 서명 키는 환경변수로만 받고 release는 축소(R8)한다', () => {
@@ -209,6 +272,39 @@ test('Info.plist: ATS 예외·파일 공유·URL 스킴이 없고 수출 규정 
     assert.ok(!plist.includes(`<key>${key}</key>`), key);
   }
   assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
+});
+
+test('Info.plist: Face ID 사용 설명(NSFaceIDUsageDescription)이 한국어로 있고, 다른 권한 설명 키는 없다', () => {
+  const plist = stripXmlComments(read(`${IOS_APP}/Info.plist`));
+  // 이 키가 없으면 Face ID 기기에서 LAContext.evaluatePolicy가 앱을 죽인다.
+  const text = /<key>NSFaceIDUsageDescription<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1] ?? '';
+  assert.match(text, /[가-힣]/);
+  assert.match(text, /Face ID/);
+  const usageKeys = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((m) => m[1]);
+  assert.deepEqual(usageKeys, ['NSFaceIDUsageDescription']);
+});
+
+test('앱 잠금·화면 가리기(iOS): 비활성이 되는 순간 덮고 활성이 되면 걷는다, 기본 켜짐, 기기 암호까지 허용하는 정책, 프로젝트에 등록', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/AppLockPlugin.swift`));
+  assert.match(swift, /UserDefaults\.standard\.object\(forKey: hideScreenKey\) as\? Bool \?\? true/);
+  assert.match(swift, /selector: #selector\(willResignActive\), name: UIApplication\.willResignActiveNotification/);
+  assert.match(swift, /selector: #selector\(didBecomeActive\), name: UIApplication\.didBecomeActiveNotification/);
+  assert.match(swift, /@objc private func willResignActive\(\) \{[\s\S]*?if MyStockAppLockPlugin\.hideScreen \{ showCover\(\) \}\s*\}/);
+  assert.match(swift, /@objc private func didBecomeActive\(\) \{\s*hideCover\(\)\s*\}/);
+  // 덮개는 불투명(시작 화면 색) — 반투명·블러는 금액 자릿수가 비칠 수 있다.
+  assert.match(swift, /view\.backgroundColor = UIColor\(named: "AppBackground"\) \?\? \.systemBackground/);
+  assert.doesNotMatch(swift, /UIVisualEffectView|\.alpha\b/);
+  // 정책은 기기 암호까지(생체 인증만 받는 .deviceOwnerAuthenticationWithBiometrics 아님).
+  assert.equal([...swift.matchAll(/\.deviceOwnerAuthentication\b/g)].length, 2);
+  assert.doesNotMatch(swift, /deviceOwnerAuthenticationWithBiometrics/);
+  // 잠금을 켜는 저장은 인증 성공 콜백 안 한 곳뿐.
+  assert.equal([...swift.matchAll(/set\(true, forKey: MyStockAppLockPlugin\.lockEnabledKey\)/g)].length, 1);
+  assert.match(swift, /runAuth\(call\) \{\s*UserDefaults\.standard\.set\(true, forKey: MyStockAppLockPlugin\.lockEnabledKey\)/);
+
+  assert.match(read(`${IOS_APP}/CapacitorView.swift`), /registerPluginInstance\(MyStockAppLockPlugin\(\)\)/);
+  const project = read('ios/App/App.xcodeproj/project.pbxproj');
+  const sources = /\/\* Begin PBXSourcesBuildPhase section \*\/([\s\S]*?)\/\* End PBXSourcesBuildPhase section \*\//.exec(project)?.[1] ?? '';
+  assert.match(sources, /AppLockPlugin\.swift in Sources/);
 });
 
 test('PrivacyInfo.xcprivacy: 추적 없음·수집 없음, 이유 필요한 API는 파일 시각(C617.1)·UserDefaults(CA92.1) 둘이고 앱 타깃 리소스에 들어 있다', () => {

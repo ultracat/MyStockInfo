@@ -212,12 +212,19 @@ in an endless back-and-forth. Instead it tells you:
 
 > **On first run**: with no brokerage connected and no records, a **Getting started** guide ("MyStock 시작하기") appears instead of an empty dashboard. It points you to ① adding a brokerage API key in Settings,
 > ② importing a CSV on the Holdings screen for brokerages without an API (Samsung, Mirae Asset, KB, etc.), and ③ (optional) connecting Google Sheets and your phone. It goes away when you press **Close the guide and show the dashboard** ("안내 닫고 대시보드 보기") or once a key or a record exists, and never comes back.
-The shortcuts at the top of the screen (holdings weights, sector weights, dividends, price, currency effect, effective ETF weights, returns, net worth trend) jump straight down to the card you want.
+The shortcuts at the top of the screen (today's P&L, holdings weights, sector weights, dividends, price, currency effect, effective ETF weights, returns, net worth trend) jump straight down to the card you want.
 
 - **Top cards** — every small % under an amount is **relative to the total purchase amount (the money invested in your current holdings)**.
   Cards that include dividends show their period in a badge to the right of the title: **Cumulative** ("누적", everything so far) or **year N** ("N년", that year only).
   - **Total purchase amount / total market value**: shown side by side in one card. Under the market value you see how many % it's up (or down) versus cost.
   - **Total P&L (excluding dividends)**: market value − purchase amount. The return is shown below.
+  - **Today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"): for each stock, **(current price − previous close) × the quantity you hold now**, added up in KRW. The % below it is **relative to the previous day's market value** (this card alone uses a different base).
+    - The previous close comes **only from values the brokerage provides**. For Toss Securities the app uses Toss's own "daily P&L" as is; for Korea Investment & Securities (domestic) it is calculated from the previous close in the holdings response.
+    - Holdings with no previous close available — CSV-managed brokerages (Samsung, Mirae Asset, etc.), Korea Investment & Securities overseas, NH, Kiwoom, LS, DB and KB Securities — show "—" and are left out of the total.
+      The card then shows **"일부 제외 — N종목은 전일 종가 없음"** (partly excluded — N stocks have no previous close), so the amount is the sum of the calculated stocks only, not of everything. If nothing can be calculated, "—" is shown instead of an amount.
+    - Shares bought today are also counted from the previous close, not from your purchase price (for Toss, as Toss calculates it). Stocks sold completely today aren't included.
+    - US-dollar stocks are converted at the current exchange rate — the part caused by the rate moving during the day isn't included. Prices are actual traded prices (not adjusted).
+    - Before the market opens you may see the previous trading day's change. The **Today's P&L — by stock** ("오늘 손익 — 종목별") card right below lists the amount and % per stock (largest moves first; "전체 보기" (show all) when there are more than 10).
   - **Total P&L (including dividends)**: the value above plus the dividends your current holdings received **in that account**. Dividends from stocks you've sold completely aren't included.
     Below it you see the unrealized P&L and the cumulative dividends added to it (one line each), the return including dividends and the share of it that comes from dividends, and "based on accounts you hold now" ("지금 보유 중인 계좌 기준"; hover over ⓘ for an explanation).
   - **Dividends received this year (year N)** ("올해 받은 배당금"): the dividend total for the year selected in the **Monthly dividends** card below (this year by default). It includes every account and stocks you've sold completely; the period is shown in small text below ("Jan 1 – today"). If you pick a past year, the title becomes "Dividends received in year N". The "% of investment" below it is based on your **current** investment,
@@ -956,8 +963,10 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
   After you disconnect, PC-basis values are no longer used.
   A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
-- **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), P&L including dividends, and dividends this year
-  (against invested amount). Below it are the **top holdings by weight** (5, expand with "show top 10" ("상위 10개까지 보기") — tap a row to open Holdings), **weight by brokerage**
+- **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year
+  (against invested amount). Today's P&L is the same calculation as the PC [Dashboard](#3-dashboard) — only holdings **queried live on the phone** from brokerages that provide a previous close
+  (Toss Securities, Korea Investment & Securities domestic) are included; holdings shown as "PC 기준" (PC-based) and other brokerages show "—" and are left out of the total
+  ("일부 제외 — N종목은 전일 종가 없음", partly excluded). Each top-holding row also shows "오늘 +amount (%)" for that stock. Below it are the **top holdings by weight** (5, expand with "show top 10" ("상위 10개까지 보기") — tap a row to open Holdings), **weight by brokerage**
   (one stacked bar plus a list), **monthly dividends** (this year's after-tax KRW bars for January–December with the monthly average — tap a bar for that month; the total equals dividends this year),
   and **net worth over time** (1M, 3M, 1Y, All). Pull down from the top of the screen and release to reload, the same as the **Refresh** ("새로고침") button.
 - **Holdings** ("보유") — pick a brokerage and account to see holdings and P&L (two lines per stock: name and value / code, quantity and P&L; USD stocks show the KRW estimate small underneath). If a **refresh** fails while you're looking at live values (for example, Toss Securities is blocked

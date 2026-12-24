@@ -39,7 +39,7 @@ spread across several brokerages on one screen. There is no server — all data 
 
 ## Features
 
-- **Dashboard** ("대시보드") — purchase and market value across all brokerages and accounts, P&L (excluding and including dividends), holding and sector weights, monthly dividends, monthly returns (compared with KOSPI and KOSDAQ), net-worth trend,
+- **Dashboard** ("대시보드") — purchase and market value across all brokerages and accounts, P&L (excluding and including dividends), today's P&L (vs. previous close — only for brokerages that provide one), holding and sector weights, monthly dividends, monthly returns (compared with KOSPI and KOSDAQ), net-worth trend,
   the stock-price and exchange-rate effects in the P&L of US-dollar assets, and effective holding weights with ETF constituents expanded.
 - **Holdings** ("보유 종목") — P&L and weights per brokerage and account, P&L including dividends, deposit-based invested principal and annualized return (XIRR; Toss, NH, Kiwoom), trading caution notices and market status.
 - **Per-stock returns** ("종목별 수익") — the same stock across several accounts combined into one row of invested amount, market value, cumulative dividends and total return.
@@ -60,7 +60,7 @@ For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
 
 A **read-only** Android app for your phone (preview, versioned separately from the desktop app — [mobile changelog](mobile/CHANGELOG.en.md)).
 
-- **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, dividends this year, top holdings and brokerage weights, monthly dividends, net worth — pull to refresh), **Holdings**
+- **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, today's P&L, dividends this year, top holdings and brokerage weights, monthly dividends, net worth — pull to refresh), **Holdings**
   (stocks and P&L per brokerage and account) and **Dividends** (received and upcoming). Editing, CSV import, dividend sync and the other screens stay in the PC app.
 - **Keys stay on the phone** — like the PC app, there is no server. Keys are in secure storage encrypted with the Android Keystore, records in the app's folder, and both are
   excluded from device backup and device transfer. The app connects directly only to the brokerages' official APIs and (when connected) Google Sheets.

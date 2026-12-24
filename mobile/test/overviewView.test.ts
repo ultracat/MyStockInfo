@@ -169,3 +169,36 @@ test('brokerSlices: 증권사가 준 평가금액(marketValue)이 있으면 그�
     [10_050],
   );
 });
+
+// ---- 오늘 손익(전일 대비) — 계산은 @frontend/calc/todayPnl(frontend/test/todayPnl.test.ts), 여기선 휴대폰 문구만.
+
+test('todaySummary: 합계·등락률·색, 빠진 보유가 있으면 "일부 제외" 안내', async () => {
+  const { todayPnl } = await import('@frontend/calc/todayPnl');
+  const { todaySummary } = await import('../src/view/overview');
+  const toKrw = (a: number, c: string | null) => (c === 'USD' ? a * 1400 : a);
+  const live = { symbol: '005930', name: '삼성전자', currency: 'KRW', quantity: 10, lastPrice: 60000, previousClose: 59000 };
+  const pcRow = { symbol: '035420', name: 'NAVER', currency: 'KRW', quantity: 5, lastPrice: 200000 }; // PC 기준 행 — 전일 종가 없음
+  assert.deepEqual(todaySummary(todayPnl([live], toKrw)), { text: '+10,000원', rateText: '+1.69%', tone: 'good', note: null });
+  assert.deepEqual(todaySummary(todayPnl([{ ...live, previousClose: 61000 }, pcRow], toKrw)), {
+    text: '-10,000원',
+    rateText: '-1.64%',
+    tone: 'critical',
+    note: '일부 제외 — 1종목은 전일 종가 없음',
+  });
+  assert.equal(todaySummary(todayPnl([{ ...live, previousClose: 60000 }], toKrw)).tone, 'flat');
+});
+
+test('todaySummary: 전일 종가가 있는 보유가 하나도 없으면(전부 PC 기준 행) 0원이 아니라 "—"와 이유', async () => {
+  const { todayPnl, TODAY_PNL_EMPTY_TEXT } = await import('@frontend/calc/todayPnl');
+  const { todaySummary } = await import('../src/view/overview');
+  const p = todayPnl([{ symbol: '035420', name: 'NAVER', currency: 'KRW', quantity: 5, lastPrice: 200000 }], (a) => a);
+  assert.deepEqual(todaySummary(p), { text: '—', rateText: null, tone: 'flat', note: TODAY_PNL_EMPTY_TEXT });
+});
+
+test('todayRowText: 상위 종목 줄 — 값이 없으면 "오늘 —", 일부 계좌만 든 종목은 "일부"', async () => {
+  const { todayRowText } = await import('../src/view/overview');
+  assert.deepEqual(todayRowText(undefined), { text: '오늘 —', tone: 'flat' });
+  assert.deepEqual(todayRowText({ symbol: 'A', name: 'A', changeKrw: null, rate: null, partial: false }), { text: '오늘 —', tone: 'flat' });
+  assert.deepEqual(todayRowText({ symbol: 'A', name: 'A', changeKrw: 1200, rate: 0.0041, partial: false }), { text: '오늘 +1,200원 (+0.41%)', tone: 'good' });
+  assert.deepEqual(todayRowText({ symbol: 'A', name: 'A', changeKrw: -500, rate: null, partial: true }), { text: '오늘 -500원 · 일부', tone: 'critical' });
+});

@@ -37,6 +37,9 @@ export interface FlatHolding {
   /** 증권사가 준 평가금액(currency 기준). 합계(총 평가금액)는 이것으로 내므로 비중 조각도 이것을 먼저 쓴다 — 수량 × 현재가로
    *  다시 계산하면 증권사 평가와 조금 달라 "100%" 조각 금액이 가운데 합계와 어긋났다(2026-12-22). 없으면(예전 데이터) 수량 × 현재가. */
   marketValue?: number;
+  /** 전일 종가(주당)·증권사 일간 손익(currency 기준) — 실시간 조회로 받은 줄에만 있다. "오늘 손익"(calc/todayPnl.ts)이 쓴다. */
+  previousClose?: number | null;
+  dailyProfitLossAmount?: number | null;
 }
 
 /** 보유 한 줄의 평가금액(원화 환산 전) — `marketValue`가 있으면 그것, 없으면 수량 × 현재가. */

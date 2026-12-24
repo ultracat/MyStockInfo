@@ -69,6 +69,30 @@ function mapTrade(item: KisDailyCcldItem): TradeRecord {
   };
 }
 
+/**
+ * Returns the previous close implied by a KIS domestic balance row: current price (`prpr`) minus the day-over-day change
+ * (`bfdy_cprs_icdc`), or `null` when either is missing or the result disagrees with the row's own change rate (`fltt_rt`).
+ *
+ * KIS 국내 잔고 한 줄의 전일 종가 — 현재가(`prpr`) − 전일대비증감(`bfdy_cprs_icdc`). 값이 비었거나, 그렇게 구한 등락률이
+ * 같은 줄의 등락율(`fltt_rt`, 퍼센트)과 맞지 않으면(부호 표기가 예상과 다른 경우 등) 추정하지 않고 `null`.
+ */
+export function kisPreviousClose(item: { prpr?: unknown; bfdy_cprs_icdc?: unknown; fltt_rt?: unknown }): number | null {
+  const parse = (v: unknown): number | null => {
+    const s = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  };
+  const price = parse(item.prpr);
+  const change = parse(item.bfdy_cprs_icdc);
+  const ratePct = parse(item.fltt_rt);
+  if (price === null || change === null || ratePct === null || price <= 0) return null;
+  const prev = price - change;
+  if (prev <= 0) return null;
+  // fltt_rt는 소수 둘째 자리까지 — 반올림 오차보다 넉넉한 0.05%p 안에서 맞아야 한다.
+  return Math.abs((change / prev) * 100 - ratePct) <= 0.05 ? prev : null;
+}
+
 function mapPosition(item: Awaited<ReturnType<typeof fetchKisBalance>>['items'][number]): HoldingPosition {
   return {
     symbol: String(item.pdno),
@@ -87,6 +111,7 @@ function mapPosition(item: Awaited<ReturnType<typeof fetchKisBalance>>['items'][
     profitLossRate: num(item.evlu_pfls_rt) / 100,
     commission: null,
     tax: null,
+    previousClose: kisPreviousClose(item),
   };
 }
 

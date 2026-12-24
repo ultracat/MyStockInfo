@@ -46,6 +46,10 @@ export interface HoldingPosition {
   profitLossRate: number;
   commission: number | null;
   tax: number | null;
+  /** 전일 종가(주당, 종목 통화) — 증권사 잔고 응답에 있을 때만(KIS 국내). 실시간 조회 응답에만 있고 저장하지 않는다(다음 날엔 틀린 값). */
+  previousClose?: number | null;
+  /** 증권사가 알려 준 일간 손익(종목 통화) — 토스만. 저장하지 않는다. "오늘 손익" 계산은 calc/todayPnl.ts. */
+  dailyProfitLossAmount?: number | null;
   /** CSV 가져오기에서만 채워진다(예: IRP 계좌의 "개인납입액"/"회사납입액") — 같은
    *  심볼이 한 계좌에 여러 행으로 있을 때 구분하는 자유 텍스트. */
   memo?: string | null;

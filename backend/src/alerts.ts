@@ -50,6 +50,13 @@ function stateStore() {
 
 type Notify = (title: string, body: string) => void;
 
+let showWindowOnClick: (() => void) | null = null;
+
+/** 알림을 눌렀을 때 창을 여는 방법 — Electron 메인이 넘긴다(index.ts `startServer`의 `desktop.showWindow`). */
+export function setNotificationClickHandler(fn: (() => void) | null): void {
+  showWindowOnClick = fn;
+}
+
 function electronNotify(): Notify | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -59,6 +66,8 @@ function electronNotify(): Notify | null {
       const n = new electron.Notification({ title, body });
       // 알림을 누르면 앱 창을 앞으로.
       n.on('click', () => {
+        // 창을 닫고 트레이·Dock에만 남아 있을 수 있다 — 메인이 넘긴 손잡이가 있으면 그쪽이 새 창까지 열어 준다.
+        if (showWindowOnClick) return showWindowOnClick();
         const w = electron.BrowserWindow.getAllWindows()[0];
         if (w) {
           if (w.isMinimized()) w.restore();

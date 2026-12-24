@@ -19,7 +19,7 @@ export function AlertsCard() {
     <div className="card">
       <h3 style={{ marginTop: 0 }}>알림</h3>
       <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 0 }}>
-        컴퓨터의 알림 센터로 알려 줍니다. 앱이 켜져 있을 때만 동작합니다. 처음엔 운영체제가 MyStock의 알림을 허용할지 물을 수 있습니다.
+        컴퓨터의 알림 센터로 알려 줍니다. 앱이 켜져 있을 때만 동작합니다(창을 닫아도 트레이에 남아 있으면 옵니다 — 아래 "앱 동작"). 처음엔 운영체제가 MyStock의 알림을 허용할지 물을 수 있습니다.
       </p>
       {error && <p className="text-critical">{error}</p>}
       {planner &&

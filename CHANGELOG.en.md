@@ -5,6 +5,14 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
+## Unreleased
+
+- **Keep running in the tray**: after you close the window the app stays in the tray (the menu bar on macOS), so dividend-deposit, target-price and weekly-summary notifications keep arriving. The tray menu offers Open, Refresh now and Quit, and clicking a notification opens the window.
+  You can turn it off in the new **App behavior** ("앱 동작") card in Settings (on by default on Windows and macOS; off by default on Linux, where the tray may not be visible). ⚠ On Windows, closing the window no longer quits the app — choose **Quit** ("종료") from the tray menu.
+  Closing the window, `⌘Q` and the Dock behave as before on macOS.
+- **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
+- **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
+
 ## v1.7.0 — 2026-12-09
 
 - **Basis of dividend amounts shown**: cards that include dividends on the Dashboard, Returns by Stock and Holdings now carry a **Cumulative**/**year N** badge and a scope line ("based on accounts you hold now", "per stock · all accounts, incl. sold stocks"), so it's clear why the dividend amounts differ between screens.

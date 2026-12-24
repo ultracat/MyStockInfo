@@ -23,6 +23,8 @@ import { nhReportsRouter } from './routes/nhReports';
 import { kiwoomReportsRouter } from './routes/kiwoomReports';
 import { stockLinksRouter } from './routes/stockLinks';
 import { plannerRouter } from './routes/planner';
+import { createDesktopSettingsRouter } from './routes/desktopSettings';
+import type { DesktopShell } from './desktopSettings';
 import { reportRouter } from './routes/report';
 import { expressErrorHandler, mountCoreRoutes } from './expressAdapter';
 import { phase1Routes } from './core';
@@ -51,7 +53,7 @@ function tokenMatches(header: string | undefined, token: string): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-export function createApp(options: { apiToken: string; requestRestart?: () => void; extraOrigins?: string[] }) {
+export function createApp(options: { apiToken: string; requestRestart?: () => void; extraOrigins?: string[]; desktop?: DesktopShell }) {
   ensureDesktopPlatform();
   ensureBrokersConfigured();
   const app = express();
@@ -100,6 +102,7 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/watchlist', watchlistRouter);
   app.use('/api/portfolio-snapshots', portfolioSnapshotsRouter);
   app.use('/api/backup', createBackupRouter({ requestRestart: options.requestRestart }));
+  app.use('/api/desktop-settings', createDesktopSettingsRouter({ shell: options.desktop }));
   app.use('/api/account-tax-types', accountTaxTypesRouter);
   app.use('/api/stock-links', stockLinksRouter);
 

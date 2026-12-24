@@ -18,7 +18,7 @@ export function storeRecoveryText(files: readonly string[], sheetConnected: bool
 
 export const BOOT_FAILED_TEXT = '앱을 시작하지 못했습니다.';
 export const BOOT_FAILED_HELP =
-  '다시 시도해도 안 되면 이 기기에 저장한 기록만 지우고 시작할 수 있습니다. 증권사 키와 Google 연결은 지우지 않으며, PC 시트를 연결해 두었다면 기록은 다시 가져옵니다.';
+  '다시 시도해도 안 되면 이 기기에 저장한 기록만 지우고 시작할 수 있습니다. 증권사 키는 지우지 않습니다. 연결해 둔 PC 시트 주소도 남겨 기록을 다시 가져오지만, 주소를 읽지 못한 경우에는 설정에서 다시 넣어야 합니다.';
 export const RESET_FAILED_TEXT = '기록을 지우지 못했습니다. 앱을 완전히 닫았다가 다시 열어 시도해 주세요.';
 
 export const RESET_LABEL = '이 기기 데이터 초기화(키 유지)';

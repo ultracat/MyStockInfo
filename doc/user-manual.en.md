@@ -894,7 +894,7 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
 ### When the app won't start or data looks wrong
 
 - **"The app could not start"** (shown in Korean: "앱을 시작하지 못했습니다") — tap **다시 시도** (Retry). If it keeps failing, **기록만 초기화(키 유지)** (reset records only, keep keys)
-  deletes only the records stored on the phone and starts the app (brokerage keys and the Google connection are not deleted). You don't need to uninstall the app.
+  deletes only the records stored on the phone and starts the app (brokerage keys are not deleted; the connected sheet address is kept too, but if it could not be read you need to enter it again in Settings). You don't need to uninstall the app.
 - **"Some saved data could not be read and was cleared"** — when a stored file is damaged (for example, power was lost while saving), only that file is cleared and the app keeps starting.
   With a connected sheet, **Settings → Google Sheets → Import now** fills it again; values that come from a brokerage return on the next query. Keys are untouched.
 - **"The device's secure storage could not be read"** — your keys are not gone. Unlock the device and tap **다시 시도** (Retry). You don't need to enter the keys again.

@@ -18,7 +18,7 @@ export interface FileBackend {
   write(name: string, data: string): Promise<void>;
   /** 대상이 있으면 덮어쓴다. */
   rename(from: string, to: string): Promise<void>;
-  /** 데이터 폴더의 파일을 모두 지운다(목록을 못 읽는 상태에서도 되게 — 폴더째 지우고 다시 만든다). */
+  /** 데이터 폴더의 파일을 모두 지운다 — 목록을 못 읽는 상태에서도 되게 폴더째 지우고 다시 만든다. 끝났을 때 폴더가 비어 있지 않으면 던진다. */
   clear(): Promise<void>;
 }
 
@@ -89,7 +89,11 @@ class FileQueue {
   }
 }
 
-export async function loadStores(backend: FileBackend): Promise<FileStores> {
+/** 읽기 실패 뒤 한 번 더 읽기 전에 기다리는 시간 — 잠깐의 실패(다른 쓰기·잠금 직후)로 멀쩡한 파일을 격리하지 않게. */
+export const READ_RETRY_DELAY_MS = 200;
+
+export async function loadStores(backend: FileBackend, opts: { readRetryDelayMs?: number } = {}): Promise<FileStores> {
+  const readRetryDelayMs = opts.readRetryDelayMs ?? READ_RETRY_DELAY_MS;
   const names = await backend.list();
   const present = new Set(names);
 
@@ -102,11 +106,12 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
   const recoveredListeners = new Set<() => void>();
   let frozen = false;
 
-  /** 한 번 더 읽어 본다(잠깐의 실패) — 그래도 안 되면 던진다. */
+  /** 잠깐 기다렸다 한 번 더 읽어 본다(잠깐의 실패) — 그래도 안 되면 던진다. */
   async function readTwice(name: string): Promise<string | null> {
     try {
       return await backend.read(name);
     } catch {
+      await new Promise((resolve) => setTimeout(resolve, readRetryDelayMs));
       return await backend.read(name);
     }
   }
@@ -133,10 +138,11 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
 
   // 이름 바꾸기가 원자적이지 않은 플랫폼(iOS — 플러그인이 대상을 먼저 지우고 옮긴다)에서 그 사이 앱이 죽으면 `.tmp`만 남는다.
   // 원래 파일이 없고 `.tmp`가 온전한 JSON이면 그 값을 되살린다(반쯤 쓴 것은 파싱에 실패하므로 버려 둔다). 지난 격리본이 남아 있어도 상관없다.
+  // 원래 파일이 있어도 읽지 못한 것(손상·0바이트)이면 온전한 `.tmp`가 더 낫다 — 그 값으로 덮어쓴다(비우지 않으니 알릴 것도 없다).
   for (const name of names) {
     if (!name.endsWith('.json.tmp')) continue;
     const base = name.slice(0, -'.tmp'.length);
-    if (present.has(base)) continue;
+    if (present.has(base) && !damaged.has(base)) continue;
     let raw: string | null;
     try {
       raw = await backend.read(name);
@@ -150,6 +156,7 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
       if (!(err instanceof SyntaxError)) throw err;
       continue;
     }
+    damaged.delete(base);
     queue(base).enqueue('복구', () => backend.rename(name, base));
   }
 
@@ -227,12 +234,15 @@ const DIR = 'mystock';
 
 /** 앱 데이터 폴더(Directory.Data — 앱 지우면 같이 지워짐, 백업 제외는 AndroidManifest)의 `mystock/`. 플러그인은 처음 쓸 때 불러온다
  *  (테스트가 이 파일을 불러도 Capacitor 네이티브 층이 필요 없게). */
-export function capacitorFileBackend(): FileBackend {
-  let fsPromise: Promise<typeof import('@capacitor/filesystem')> | null = null;
+type FilesystemModule = Pick<typeof import('@capacitor/filesystem'), 'Filesystem' | 'Directory' | 'Encoding'>;
+
+/** `load`는 테스트가 가짜 플러그인을 넣을 때만 준다. */
+export function capacitorFileBackend(load: () => Promise<FilesystemModule> = () => import('@capacitor/filesystem')): FileBackend {
+  let fsPromise: Promise<FilesystemModule> | null = null;
   let ready: Promise<void> | null = null;
 
   async function fs() {
-    fsPromise ??= import('@capacitor/filesystem');
+    fsPromise ??= load();
     const mod = await fsPromise;
     ready ??= (async () => {
       try {
@@ -278,10 +288,15 @@ export function capacitorFileBackend(): FileBackend {
       await Filesystem.rename({ from: `${DIR}/${from}`, to: `${DIR}/${to}`, directory: Directory.Data, toDirectory: Directory.Data });
     },
     async clear() {
-      const { Filesystem, Directory } = await fs();
-      await Filesystem.rmdir({ path: DIR, directory: Directory.Data, recursive: true });
-      ready = null; // 다음 호출이 폴더를 다시 만든다
-      await fs();
+      // fs()의 폴더 확인(readdir → mkdir)을 거치지 않는다 — 그 확인이 실패해 시작이 막힌 상태에서도 지울 수 있어야 한다(시작 실패 화면의 [기록만 초기화]).
+      fsPromise ??= load();
+      const { Filesystem, Directory } = await fsPromise;
+      ready = null;
+      // 폴더가 없어서 실패한 것인지 오류 문구로 가리지 않는다 — 지우기·만들기는 해 보고, 마지막에 "비어 있는 폴더가 읽히는가"로 판단한다.
+      await Filesystem.rmdir({ path: DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+      await Filesystem.mkdir({ path: DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+      const left = await Filesystem.readdir({ path: DIR, directory: Directory.Data });
+      if (left.files.length > 0) throw new Error('데이터 폴더를 비우지 못했습니다.');
     },
   };
 }

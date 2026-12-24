@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStores, type FileBackend } from '../src/platform/fileStore';
+import { capacitorFileBackend, loadStores, type FileBackend } from '../src/platform/fileStore';
 
 // 모바일 저장소(메모리 + 파일, 쓰기 큐) — 파일은 메모리 백엔드(Map)로 흉내 낸다. 계좌·금액은 가짜 값.
 
@@ -183,7 +183,7 @@ test('읽을 수 없는 파일 하나가 시작을 막지 않는다 — 그 파�
   state.failReads.add('holdings.json');
   let stores!: Awaited<ReturnType<typeof loadStores>>;
   const logged = await captureErrors(async () => {
-    stores = await loadStores(backend);
+    stores = await loadStores(backend, { readRetryDelayMs: 1 });
     assert.deepEqual(stores.store<number[]>('holdings.json', []).read(), []);
     await stores.flush();
   });
@@ -198,8 +198,18 @@ test('읽기가 한 번만 실패하면(잠깐의 오류) 다시 읽어 그대�
   const { backend, state } = memoryBackend({ 'holdings.json': '[1]' });
   const read = backend.read;
   let calls = 0;
-  backend.read = (name) => (calls++ === 0 ? Promise.reject(new Error('busy')) : read(name));
-  const stores = await loadStores(backend);
+  let failedAt = 0;
+  let retriedAt = 0;
+  backend.read = (name) => {
+    if (calls++ === 0) {
+      failedAt = Date.now();
+      return Promise.reject(new Error('busy'));
+    }
+    retriedAt = Date.now();
+    return read(name);
+  };
+  const stores = await loadStores(backend, { readRetryDelayMs: 30 });
+  assert.ok(retriedAt - failedAt >= 25, '바로 다시 읽지 않고 잠깐 기다린다');
   assert.deepEqual(stores.store<number[]>('holdings.json', []).read(), [1]);
   assert.deepEqual(stores.recovered(), []);
   assert.equal(state.failReads.size, 0);
@@ -308,4 +318,70 @@ test('백엔드가 동기로 던져도(격리 이름 바꾸기) 큐가 멈추지
   });
   assert.equal(files.get('c.json'), '7');
   assert.equal(errors.filter((l) => l.includes('격리 실패')).length, 1);
+});
+
+test('원래 파일이 손상됐는데 온전한 .tmp가 있으면 그 값으로 덮어쓴다 — 비우지 않으니 알림도 없다', async () => {
+  const { backend, files } = memoryBackend({ 'holdings.json': '', 'holdings.json.tmp': '[7]' });
+  const stores = await loadStores(backend);
+  assert.deepEqual(stores.store<number[]>('holdings.json', []).read(), [7]);
+  await stores.flush();
+  assert.equal(files.get('holdings.json'), '[7]');
+  assert.equal(files.has('holdings.json.tmp'), false);
+  assert.deepEqual(stores.recovered(), []);
+  assert.equal([...files.keys()].some((n) => n.includes('.corrupt-')), false);
+});
+
+/** 가짜 Filesystem 플러그인 — 폴더 하나. `broken`이면 readdir·mkdir이 던진다(시작이 막히는 상태), rmdir이 폴더째 지우면 풀린다. */
+function fakeFilesystem(opts: { broken: boolean; rmdirWorks?: boolean; initial?: string[] }) {
+  const state = { broken: opts.broken, exists: true, files: new Set(opts.initial ?? []), calls: [] as string[] };
+  const Filesystem = {
+    async readdir() {
+      state.calls.push('readdir');
+      if (state.broken || !state.exists) throw new Error('readdir failed');
+      return { files: [...state.files].map((name) => ({ name, type: 'file' })) };
+    },
+    async mkdir() {
+      state.calls.push('mkdir');
+      if (state.broken) throw new Error('mkdir failed');
+      if (state.exists) throw new Error('Directory exists');
+      state.exists = true;
+    },
+    async rmdir() {
+      state.calls.push('rmdir');
+      if (opts.rmdirWorks === false) throw new Error('rmdir failed');
+      state.exists = false;
+      state.broken = false;
+      state.files.clear();
+    },
+  };
+  const module = { Filesystem, Directory: { Data: 'DATA' }, Encoding: { UTF8: 'utf8' } };
+  return { state, load: async () => module as unknown as Awaited<ReturnType<NonNullable<Parameters<typeof capacitorFileBackend>[0]>>> };
+}
+
+test('capacitorFileBackend.clear(): 목록 읽기가 계속 실패하는 상태에서도 폴더째 지우고 다시 만든다(폴더 확인을 거치지 않는다)', async () => {
+  const { state, load } = fakeFilesystem({ broken: true, initial: ['holdings.json'] });
+  const backend = capacitorFileBackend(load);
+  await assert.rejects(backend.list());
+  await assert.rejects(backend.list()); // 다시 해도 실패 — 시작이 막힌 상태
+  state.calls.length = 0;
+  await backend.clear();
+  assert.equal(state.calls[0], 'rmdir'); // readdir(폴더 확인)보다 먼저
+  assert.deepEqual(await backend.list(), []);
+});
+
+test('capacitorFileBackend.clear(): 평소(폴더가 있고 읽힘)에도 비운다 — mkdir이 "이미 있음"으로 거부해도 상관없다', async () => {
+  const fake = fakeFilesystem({ broken: false, initial: ['a.json', 'b.json'] });
+  const backend = capacitorFileBackend(fake.load);
+  assert.deepEqual(await backend.list(), ['a.json', 'b.json']);
+  await backend.clear();
+  assert.deepEqual(await backend.list(), []);
+
+  // rmdir이 실패해 파일이 남으면 던진다(지웠다고 하지 않는다)
+  const stuck = fakeFilesystem({ broken: false, rmdirWorks: false, initial: ['a.json'] });
+  await assert.rejects(capacitorFileBackend(stuck.load).clear());
+  // 폴더가 아직 없던 기기에서는 비울 것이 없다 — 만들고 끝
+  const fresh = fakeFilesystem({ broken: false });
+  fresh.state.exists = false;
+  await capacitorFileBackend(fresh.load).clear();
+  assert.equal(fresh.state.exists, true);
 });

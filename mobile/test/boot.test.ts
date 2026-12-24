@@ -36,7 +36,8 @@ function memoryFiles(seed: Record<string, string>) {
     async clear() {
       if (state.failClear) throw new Error('rmdir failed');
       files.clear();
-      state.failList = false; // 폴더를 새로 만들었다
+      // 실제 clear()는 폴더째 지우고 다시 만든다 — 목록이 계속 실패하는 상태에서도 그게 되는지는 fileStore.test.ts의 capacitorFileBackend 테스트가 본다.
+      state.failList = false;
     },
   };
   return { backend, files, state };

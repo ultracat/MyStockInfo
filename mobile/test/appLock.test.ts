@@ -200,7 +200,8 @@ test('잠금 켜짐: 30초 넘게 있다 오면 잠그고 인증 창을 띄운�
   f.auth = ['ok'];
   await lock.unlock();
   assert.equal(lock.getState().phase, 'unlocked');
-  assert.equal(resumed.count, 0);
+  // 셸은 숨긴 채 떠 있었다 — 풀린 순간이 셸에게는 재개다(밀려난 증권사 다시 연결·시트 자동 읽기).
+  assert.equal(resumed.count, 1);
 });
 
 test('"즉시": 뒤로 갔다 오면 항상 잠그지만, 뒤로 가지 않은 가림(null — 알림 창·기기 인증 창)은 잠그지 않는다', async () => {
@@ -324,4 +325,218 @@ test('플러그인 층: 거부 코드를 결과로, 설정은 기본값으로 �
   plugin.takeAway = async () => ({ awayMs: 1234 });
   assert.equal(await native.authenticate('r'), 'ok');
   assert.equal(await native.takeAway(), 1234);
+});
+
+// ---------- 네이티브가 재는 시간과 JS가 어긋나는 때 (2026-12-25 리뷰) ----------
+
+/**
+ * 두 네이티브(AppLockPlugin.java·AppLockPlugin.swift)의 "뒤로 간 시각" 규칙을 그대로 옮긴 가짜(가상 시계). 네이티브 코드는 이 테스트가 실행하지 못한다 —
+ * 규칙을 바꾸면 여기와 hardening.test.ts의 글자 검사도 바꾼다.
+ */
+function clockNative(settings: Partial<AppLockSettings>) {
+  let now = 0;
+  let awayStart = -1;
+  let stopped = false;
+  const { f, native } = fakeNative(settings);
+  native.takeAway = async () => {
+    f.calls.push('takeAway');
+    if (d.beforeTake) await d.beforeTake;
+    const start = awayStart;
+    if (!stopped) awayStart = -1;
+    const value = start < 0 ? null : now - start;
+    if (d.afterTake) await d.afterTake;
+    return value;
+  };
+  const cleared = (outcome: AuthOutcome) => {
+    if (outcome === 'ok') awayStart = -1;
+    return outcome;
+  };
+  const { authenticate, enableLock } = native;
+  native.authenticate = async (reason) => cleared(await authenticate(reason));
+  native.enableLock = async (after, reason) => cleared(await enableLock(after, reason));
+  const d = {
+    f,
+    native,
+    /** 꺼내기 호출이 네이티브에 닿기 전 / 답이 JS에 닿기 전에 멈춰 두려면 채운다. */
+    beforeTake: null as Promise<void> | null,
+    afterTake: null as Promise<void> | null,
+    pass: (ms: number) => void (now += ms),
+    stop() {
+      stopped = true;
+      if (awayStart < 0) awayStart = now;
+    },
+    start: () => void (stopped = false),
+  };
+  return d;
+}
+
+async function clockStarted(settings: Partial<AppLockSettings>) {
+  const d = clockNative(settings);
+  const lock = createAppLock(d.native);
+  await lock.start();
+  const resumed = { count: 0 };
+  lock.onResumed(() => resumed.count++);
+  d.f.calls.length = 0;
+  const leave = () => {
+    lock.onPause();
+    d.stop();
+  };
+  const back = () => {
+    d.start();
+    return lock.onResume();
+  };
+  return { d, lock, resumed, leave, back };
+}
+
+function gate() {
+  let open!: () => void;
+  const promise = new Promise<void>((r) => (open = r));
+  return { promise, open };
+}
+
+for (const lockAfterSeconds of [0, 30, 300] as const) {
+  for (const where of ['beforeTake', 'afterTake'] as const) {
+    test(`오래 나갔다 와서 답(${where})이 오기 전에 또 나가도 그 시간을 잃지 않는다 — ${lockAfterSeconds}초`, async () => {
+      const { d, lock, resumed, leave, back } = await clockStarted({ lockEnabled: true, lockAfterSeconds });
+      d.f.auth = ['canceled'];
+      leave();
+      d.pass(3_600_000);
+      const g = gate();
+      d[where] = g.promise;
+      const first = back();
+      await new Promise((r) => setTimeout(r, 0));
+      leave();
+      d[where] = null;
+      g.open();
+      await first;
+      assert.notEqual(lock.getState().phase, 'unlocked');
+      assert.ok(!d.f.calls.includes('authenticate'), '뒤에 있는 동안에는 인증 창을 띄우지 않는다');
+      assert.equal(resumed.count, 0, '뒤에 있는 동안에는 재개를 전달하지 않는다');
+      d.pass(1_000);
+      await back();
+      assert.equal(lock.getState().phase, 'locked');
+      assert.ok(d.f.calls.includes('authenticate'));
+    });
+  }
+}
+
+test('재개가 잇달아 두 번 와도 먼저 꺼낸(버려진) 답의 시간으로 잠근다', async () => {
+  const { d, lock, leave, back } = await clockStarted({ lockEnabled: true, lockAfterSeconds: 300 });
+  d.f.auth = ['canceled'];
+  leave();
+  d.pass(3_600_000);
+  const a = back();
+  lock.onPause();
+  const b = back();
+  await Promise.all([a, b]);
+  assert.equal(lock.getState().phase, 'locked');
+});
+
+test('짧게 다녀온 답이 다시 나간 뒤에 네이티브에 닿아도, 이어진 긴 외출을 놓치지 않는다', async () => {
+  const { d, lock, leave, back } = await clockStarted({ lockEnabled: true });
+  d.f.auth = ['canceled'];
+  leave();
+  d.pass(5_000);
+  const g = gate();
+  d.beforeTake = g.promise;
+  const first = back();
+  leave(); // 꺼내기 호출이 닿기 전에 다시 나감
+  d.beforeTake = null;
+  g.open();
+  await first;
+  d.pass(3_600_000);
+  await back();
+  assert.equal(lock.getState().phase, 'locked');
+});
+
+test('가려지기만 한 재개(알림 창)에는 지난 외출이 남아 있지 않다 — 풀고 난 뒤에도', async () => {
+  const { d, lock, resumed, leave, back } = await clockStarted({ lockEnabled: true, lockAfterSeconds: 0 });
+  leave();
+  d.pass(10_000);
+  await back(); // 잠금 → 인증 성공
+  assert.equal(lock.getState().phase, 'unlocked');
+  d.f.calls.length = 0;
+  for (let i = 0; i < 3; i++) {
+    lock.onPause();
+    d.pass(60_000);
+    await lock.onResume();
+    assert.equal(lock.getState().phase, 'unlocked');
+  }
+  assert.ok(!d.f.calls.includes('authenticate'));
+  assert.equal(resumed.count, 4);
+});
+
+test('버려진 답을 넘겨받은 뒤 인증에 성공하면 그 시간은 끝난 일이다 — "즉시"에서 다시 잠그는 고리가 없다', async () => {
+  const { d, lock, leave, back } = await clockStarted({ lockEnabled: true, lockAfterSeconds: 0 });
+  leave();
+  d.pass(10_000);
+  const a = back();
+  lock.onPause();
+  await Promise.all([a, back()]);
+  assert.equal(lock.getState().phase, 'unlocked');
+  assert.equal(d.f.calls.filter((c) => c === 'authenticate').length, 1);
+  lock.onPause(); // 인증 창이 닫히며 온 pause·resume
+  await lock.onResume();
+  assert.equal(lock.getState().phase, 'unlocked');
+  assert.equal(d.f.calls.filter((c) => c === 'authenticate').length, 1);
+});
+
+test('잠금이 꺼져 있던 때·설정을 읽던 때의 외출은 나중에 켠 잠금을 걸지 않는다', async () => {
+  // 설정을 읽는 중(loading)에 다녀옴 — 재개는 무시되고 네이티브 값만 남는다
+  const d = clockNative({ lockAfterSeconds: 0 });
+  const lock = createAppLock(d.native);
+  lock.onPause();
+  d.stop();
+  d.pass(3_600_000);
+  d.start();
+  await lock.onResume();
+  await lock.start();
+  assert.equal(lock.getState().phase, 'unlocked');
+  assert.equal(await lock.enable(), 'ok');
+  lock.onPause(); // 알림 창
+  await lock.onResume();
+  assert.equal(lock.getState().phase, 'unlocked');
+
+  // 꺼진 채 재개가 겹쳐 버려진 답
+  const off = await clockStarted({ lockAfterSeconds: 0 });
+  off.leave();
+  off.d.pass(3_600_000);
+  const a = off.back();
+  off.lock.onPause();
+  await Promise.all([a, off.back()]);
+  assert.equal(await off.lock.enable(), 'ok');
+  off.lock.onPause();
+  await off.lock.onResume();
+  assert.equal(off.lock.getState().phase, 'unlocked');
+  assert.ok(!off.d.f.calls.includes('authenticate'));
+});
+
+test('shown: 한 번이라도 열린 적이 있으면 참 — 잠긴 채 시작했으면 풀 때까지 거짓(LockGate가 앱을 그릴지 정한다)', async () => {
+  const { f, native } = fakeNative({ lockEnabled: true });
+  f.auth = ['canceled'];
+  const lock = createAppLock(native);
+  assert.equal(lock.getState().shown, false);
+  await lock.start();
+  assert.equal(lock.getState().shown, false);
+  f.auth = ['ok'];
+  await lock.unlock();
+  assert.equal(lock.getState().shown, true);
+  f.auth = ['canceled'];
+  lock.onPause();
+  f.away = 60_000;
+  await lock.onResume();
+  assert.deepEqual({ phase: lock.getState().phase, shown: lock.getState().shown }, { phase: 'locked', shown: true });
+  assert.equal(createAppLock(null).getState().shown, true);
+});
+
+test('잠긴 채 시작했다가 풀면 재개를 전달하지 않는다 — 셸은 그때 처음 뜨며 스스로 시작 읽기를 한다', async () => {
+  const { f, native } = fakeNative({ lockEnabled: true });
+  f.auth = ['canceled', 'ok'];
+  const lock = createAppLock(native);
+  let resumed = 0;
+  lock.onResumed(() => resumed++);
+  await lock.start();
+  await lock.unlock();
+  assert.equal(lock.getState().phase, 'unlocked');
+  assert.equal(resumed, 0);
 });

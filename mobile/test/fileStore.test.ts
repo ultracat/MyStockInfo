@@ -229,6 +229,38 @@ test('freeze() 뒤에는 파일을 쓰지 않는다 — 대기 중이던 쓰기�
   assert.equal(files.size, 0);
 });
 
+test('thaw(): 초기화가 실패하면 다시 쓴다 — 멈춘 동안 바뀐 값과 이미 지워진 파일까지 메모리 값으로 되돌린다', async () => {
+  const { backend, files } = memoryBackend({ 'a.json': '1', 'b.json': '2' });
+  const stores = await loadStores(backend);
+  const a = stores.store<number>('a.json', 0);
+  await stores.freeze();
+  await backend.clear();
+  a.write(5);
+  await stores.thaw();
+  assert.deepEqual([files.get('a.json'), files.get('b.json')], ['5', '2']);
+  a.write(6);
+  await stores.flush();
+  assert.equal(files.get('a.json'), '6');
+});
+
+test('읽지 못해 비운 캐시(reset)는 recovered()가 아니라 recoveredCaches()에 — 바뀌면 알린다', async () => {
+  const { backend } = memoryBackend({ 'cache.json': '' });
+  const stores = await loadStores(backend);
+  let changed = 0;
+  stores.onRecovered(() => changed++);
+  const original = console.error;
+  console.error = () => {};
+  try {
+    stores.store('cache.json', null, { onCorrupt: 'reset' });
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(stores.recovered(), []);
+  assert.deepEqual(stores.recoveredCaches(), ['cache.json']);
+  assert.equal(stores.recoveredCaches(), stores.recoveredCaches());
+  assert.equal(changed, 1);
+});
+
 test('불러올 때 *.tmp·격리 파일은 저장소로 읽지 않는다', async () => {
   const { backend } = memoryBackend({
     'a.json': '1',

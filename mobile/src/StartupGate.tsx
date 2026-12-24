@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Startup } from './startup';
+import { useMinimizeOnBack } from './useBackButton';
 import { BOOT_FAILED_HELP, BOOT_FAILED_TEXT, RESET_CONFIRM_TEXT, RESET_FAILED_TEXT } from './view/recovery';
 
 // 시작이 끝나야 앱을 그린다. 시작이 실패하면 복구 화면 — [다시 시도]와 [기록만 초기화(키 유지)](한 번 더 확인). 상태는 startup.ts.
@@ -8,6 +9,7 @@ import { BOOT_FAILED_HELP, BOOT_FAILED_TEXT, RESET_CONFIRM_TEXT, RESET_FAILED_TE
 export function StartupGate({ startup, children }: { startup: Startup; children: ReactNode }) {
   const state = useSyncExternalStore(startup.subscribe, startup.getState);
   const [confirming, setConfirming] = useState(false);
+  useMinimizeOnBack(state.phase !== 'ready');
 
   if (state.phase === 'ready') return <>{children}</>;
   if (state.phase === 'starting') return <p className="m-loading text-muted">불러오는 중…</p>;

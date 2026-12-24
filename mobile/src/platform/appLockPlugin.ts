@@ -14,7 +14,10 @@ export interface AppLockPlugin {
   disableLock(): Promise<void>;
   setLockAfter(options: { seconds: number }): Promise<void>;
   authenticate(options: { reason: string }): Promise<void>;
-  /** 마지막으로 뒤에 가 있던 시간(ms, 단조 시계)을 꺼내고 지운다. 뒤로 간 적이 없으면 null. */
+  /**
+   * 아직 꺼내지 않은 외출 중 **가장 이른 것이 시작된 때부터** 지금까지(ms, 단조 시계)를 꺼내고 지운다. 뒤로 간 적이 없으면 null.
+   * 앱이 (다시) 뒤에 있을 때 닿으면 지우지 않는다. 인증에 성공해도 지워진다.
+   */
   takeAway(): Promise<{ awayMs: number | null }>;
 }
 

@@ -99,7 +99,8 @@ function errorState(err: unknown): { error: string | null; needsReconnect: boole
 export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
   const now = deps.now ?? Date.now;
   const listeners = new Set<() => void>();
-  const file = () => appStore<SheetsPersisted>(SHEETS_STATE_FILE, EMPTY, { onCorrupt: 'reset' });
+  // 깨지면 연결이 사라진다 — 다시 채울 길이 사용자뿐이라 'reset'(말없이 비움)이 아니다(알림: view/recovery.ts).
+  const file = () => appStore<SheetsPersisted>(SHEETS_STATE_FILE, EMPTY);
   let runtime = { busy: false, error: null as string | null, needsReconnect: false };
   let snapshot: SheetsSyncState | null = null;
   let lastAttempt = Number.NEGATIVE_INFINITY;

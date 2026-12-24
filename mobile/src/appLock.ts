@@ -17,16 +17,22 @@ import {
 //      │                                        └──resume(오래)──▶ locked ──인증──▶ unlocked
 //      └──잠금 켜짐·설정 못 읽음──▶ locked
 //
+// - `shown`: 한 번이라도 열린 적이 있는가 — 앱 화면은 그때부터 그린다(LockGate). 잠긴 채 시작했으면 풀 때까지 그리지 않는다.
 // - `away`: 뒤로 가는 순간 내용을 가린다(돌아와서 잠글지 정하기 전에 내용이 비치지 않게). 화면은 그대로 두되 비활성(PageActivity).
-// - `locked`: LockGate가 앱 화면을 통째로 내린다(unmount) — 폴링·재개 갱신이 사라져 증권사 호출이 없다. 풀면 처음부터 다시 그린다.
+// - `locked`: 앱 화면은 `away`와 똑같이 숨긴 채 비활성이다(폴링·재개 갱신·증권사 호출 없음). 내리지 않는 이유: 파일 고르기(Android는 다른 액티비티)에서
+//   돌아오며 잠기면 고른 파일이, 다른 앱에서 키를 복사해 오면 입력하던 키가 사라졌다(2026-12-25).
 // - 뒤에 가 있던 시간은 네이티브의 단조 시계로 잰다(`takeAway`) — 기기 시계를 되돌려 잠금을 피할 수 없게, JS가 pause를 못 받아도 맞게.
 //   `null`이면 뒤로 간 적이 없다(알림 창, 기기 인증 창 자체) — 잠그지 않고, 잠긴 상태에서 인증 창을 다시 띄우지도 않는다(취소 → 재개 → 또 띄우는 고리 방지).
-// - 셸의 "재개 때 할 일"(밀려난 증권사 다시 연결·시트 자동 읽기)은 `onResumed`로 받는다 — 잠기지 않은 재개에서만 부른다.
+// - 잠글지는 **앞에 있을 때, 마지막 재개의 답으로만** 정한다. 답이 오기 전에 다시 나갔거나 재개가 또 왔으면 그 시간을 `carried`에 두었다가 다음 판단에서 더 긴 쪽을 쓴다
+//   (네이티브 값은 꺼내면 지워지므로 답을 버리면 외출이 사라진다). 인증에 성공하면 지난 외출은 끝난 일이라 함께 버린다.
+// - 셸의 "재개 때 할 일"(밀려난 증권사 다시 연결·시트 자동 읽기)은 `onResumed`로 받는다 — 잠기지 않은 재개와, 숨겨 둔 화면이 잠금에서 풀릴 때만 부른다.
 
 export type LockPhase = 'loading' | 'unlocked' | 'away' | 'locked';
 
 export interface AppLockState {
   phase: LockPhase;
+  /** 이번 실행에서 한 번이라도 열린 적이 있다 — 앱 화면을 그려도 된다(잠기면 숨긴다). */
+  shown: boolean;
   /** 기기 플러그인이 있는가 — 없으면(브라우저 개발 데모) 잠금·가리기 설정을 보이지 않는다. */
   supported: boolean;
   settings: AppLockSettings;
@@ -44,7 +50,7 @@ export interface AppLock {
   onPause(): void;
   onResume(): Promise<void>;
   unlock(): Promise<void>;
-  /** 잠기지 않은 채 다시 앞으로 왔을 때. */
+  /** 잠기지 않은 채 다시 앞으로 왔을 때, 또는 돌아오며 걸린 잠금을 풀었을 때. */
   onResumed(listener: () => void): () => void;
   /** 잠금 켜기 — 기기 인증에 성공해야 켜진다. */
   enable(): Promise<AuthOutcome>;
@@ -58,6 +64,7 @@ const errorKind = (err: unknown) => (err instanceof Error ? err.name : typeof er
 export function createAppLock(native: AppLockNative | null): AppLock {
   let state: AppLockState = {
     phase: native ? 'loading' : 'unlocked',
+    shown: native === null,
     supported: native !== null,
     settings: DEFAULT_APP_LOCK_SETTINGS,
     busy: false,
@@ -66,6 +73,10 @@ export function createAppLock(native: AppLockNative | null): AppLock {
   /** 설정을 읽지 못했으면 잠금이 켜져 있다고 보고 잠근다 — 풀 때 다시 읽는다. */
   let settingsKnown = native === null;
   let resumeSeq = 0;
+  /** 앱이 뒤에 있거나 가려져 있다(pause ~ resume). */
+  let paused = false;
+  /** 판단에 쓰지 못한 답의 시간(ms) — 다음 판단으로 넘긴다. */
+  let carried: number | null = null;
   const listeners = new Set<() => void>();
   const resumedListeners = new Set<() => void>();
 
@@ -73,6 +84,8 @@ export function createAppLock(native: AppLockNative | null): AppLock {
     state = { ...state, ...patch };
     for (const l of listeners) l();
   };
+  const longer = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+  const open = () => set({ phase: 'unlocked', shown: true, busy: false, message: null });
   const setSettings = (patch: Partial<AppLockSettings>) => set({ settings: { ...state.settings, ...patch } });
   const emitResumed = () => {
     for (const l of resumedListeners) l();
@@ -89,6 +102,14 @@ export function createAppLock(native: AppLockNative | null): AppLock {
     }
   }
 
+  /** 잠금을 풀었다. 숨겨 둔 셸에는 재개로 알린다 — 처음 뜨는 셸은 스스로 시작 읽기를 하고, 아직 가려져 있으면(인증 화면) 곧 올 재개가 알린다. */
+  function unlocked(): void {
+    const wasShown = state.shown;
+    carried = null;
+    open();
+    if (wasShown && !paused) emitResumed();
+  }
+
   async function unlock(): Promise<void> {
     if (!native || state.phase !== 'locked' || state.busy) return;
     set({ busy: true, message: null });
@@ -98,11 +119,11 @@ export function createAppLock(native: AppLockNative | null): AppLock {
         return;
       }
       if (!state.settings.lockEnabled) {
-        set({ phase: 'unlocked', busy: false });
+        unlocked();
         return;
       }
       const outcome = await native.authenticate(LOCK_REASON);
-      if (unlocksApp(outcome)) set({ phase: 'unlocked', busy: false, message: null });
+      if (unlocksApp(outcome)) unlocked();
       else set({ busy: false, message: outcome === 'failed' ? UNLOCK_FAILED_TEXT : null });
     } catch (err) {
       console.error('[mobile] 기기 인증 실패:', errorKind(err));
@@ -124,7 +145,7 @@ export function createAppLock(native: AppLockNative | null): AppLock {
     async start() {
       if (!native || state.phase !== 'loading') return;
       if ((await readSettings(native)) && !state.settings.lockEnabled) {
-        set({ phase: 'unlocked' });
+        open();
         return;
       }
       set({ phase: 'locked' });
@@ -132,10 +153,12 @@ export function createAppLock(native: AppLockNative | null): AppLock {
     },
 
     onPause() {
+      paused = true;
       if (native && state.phase === 'unlocked' && state.settings.lockEnabled) set({ phase: 'away' });
     },
 
     async onResume() {
+      paused = false;
       if (!native) {
         emitResumed();
         return;
@@ -152,7 +175,13 @@ export function createAppLock(native: AppLockNative | null): AppLock {
         console.error('[mobile] 앱이 뒤에 있던 시간을 읽지 못했습니다:', errorKind(err));
         awayMs = Number.POSITIVE_INFINITY; // 모르면 잠근다
       }
-      if (seq !== resumeSeq) return;
+      // 잠금이 꺼져 있던 때의 외출은 넘기지 않는다 — 나중에 켠 잠금을 걸지 않게.
+      if (seq !== resumeSeq || paused) {
+        if (state.settings.lockEnabled) carried = longer(carried, awayMs);
+        return;
+      }
+      awayMs = longer(carried, awayMs);
+      carried = null;
       if (state.phase === 'locked') {
         if (awayMs !== null) await unlock();
         return;
@@ -163,7 +192,7 @@ export function createAppLock(native: AppLockNative | null): AppLock {
           await unlock();
           return;
         }
-        set({ phase: 'unlocked' });
+        open();
       }
       emitResumed();
     },
@@ -179,7 +208,10 @@ export function createAppLock(native: AppLockNative | null): AppLock {
         console.error('[mobile] 앱 잠금 켜기 실패:', errorKind(err));
         outcome = 'failed';
       }
-      if (outcome === 'ok') setSettings({ lockEnabled: true });
+      if (outcome === 'ok') {
+        carried = null;
+        setSettings({ lockEnabled: true });
+      }
       return outcome;
     },
 

@@ -148,6 +148,41 @@ test('앱 잠금: Capacitor resume·pause는 앱 잠금(useAppLock.ts)만 듣는
   assert.match(read('src/Shell.tsx'), /appLock\(\)\.onResumed\(/);
 });
 
+// 규칙의 흐름은 appLock.test.ts `clockNative`(같은 규칙의 가짜)가 본다 — 두 네이티브가 그 규칙과 같은지 글자로 고정한다.
+test('앱 잠금: 뒤로 간 시각은 가장 이른 것을 두고, 꺼내기와 인증 성공만 지운다(Android·iOS)', () => {
+  const java = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`));
+  assert.doesNotMatch(java, /handleOnPause/);
+  assert.match(java, /void handleOnStop\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = true;\s*if \(!authenticating && awayStart < 0\) awayStart = SystemClock\.elapsedRealtime\(\);/);
+  assert.match(java, /void handleOnStart\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = false;/);
+  assert.match(java, /start = awayStart;\s*if \(!stopped\) awayStart = -1;/);
+  assert.equal([...java.matchAll(/awayStart = -1;/g)].length, 3, '선언·꺼내기·인증 성공');
+  assert.equal([...java.matchAll(/authSucceeded\(onSuccess\);/g)].length, 2, '두 인증 길 모두');
+
+  const swift = stripLineComments(read(`${IOS_APP}/AppLockPlugin.swift`));
+  assert.match(swift, /func didEnterBackground\(\) \{\s*inBackground = true\s*if !authenticating && awayStart == nil \{ awayStart = clock_gettime_nsec_np\(CLOCK_MONOTONIC_RAW\) \}/);
+  assert.match(swift, /func willEnterForeground\(\) \{\s*inBackground = false/);
+  assert.match(swift, /selector: #selector\(willEnterForeground\), name: UIApplication\.willEnterForegroundNotification/);
+  assert.match(swift, /let start = self\.awayStart\s*if !self\.inBackground \{ self\.awayStart = nil \}/);
+  assert.match(swift, /if success \{\s*self\.awayStart = nil\s*onSuccess\(\)/);
+  assert.equal([...swift.matchAll(/awayStart = nil/g)].length, 2, '꺼내기·인증 성공');
+});
+
+test('Android 뒤로 가기: 리스너는 useBackButton.ts와 LockGate뿐 — 잠긴 동안 숨어 있는 화면은 반응하지 않는다. 안내·시작 실패 화면은 앱을 내린다', () => {
+  const listeners: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(join(MOBILE, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.tsx?$/.test(entry.name) && /addListener\(\s*['"]backButton['"]/.test(stripLineComments(read(rel)))) listeners.push(rel);
+    }
+  };
+  walk('src');
+  assert.deepEqual(listeners.sort(), ['src/LockGate.tsx', 'src/useBackButton.ts']);
+  assert.match(read('src/useBackButton.ts'), /if \(appLock\(\)\.getState\(\)\.phase !== 'unlocked'\) return;/);
+  assert.match(read('src/App.tsx'), /useMinimizeOnBack\(/);
+  assert.match(read('src/StartupGate.tsx'), /useMinimizeOnBack\(/);
+});
+
 test('앱 잠금: 잠그기까지 시간 선택지가 JS·Android·iOS에서 같다', () => {
   assert.deepEqual([...LOCK_AFTER_OPTIONS], [0, 30, 300]);
   assert.match(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`), /seconds == 0 \|\| seconds == 30 \|\| seconds == 300/);

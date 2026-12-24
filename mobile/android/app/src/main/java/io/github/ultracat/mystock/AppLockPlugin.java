@@ -48,8 +48,12 @@ public class AppLockPlugin extends Plugin {
     private Runnable pendingSuccess;
     /** 기기 인증 창이 떠 있다 — 그 때문에 액티비티가 멈춰도 "뒤로 갔다"로 세지 않는다. */
     private volatile boolean authenticating = false;
-    /** 뒤로 간 시각(elapsedRealtime ms). 뒤로 간 적이 없으면 -1. */
-    private volatile long awayStart = -1;
+    /** awayStart·stopped를 지킨다 — 생명주기는 메인 스레드, 플러그인 호출은 다른 스레드. */
+    private final Object awayLock = new Object();
+    /** 아직 꺼내 가지 않은 외출 중 가장 이른 것이 시작된 시각(elapsedRealtime ms). 없으면 -1. */
+    private long awayStart = -1;
+    /** 지금 뒤에 있다(onStop ~ onStart). */
+    private boolean stopped = false;
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -74,15 +78,30 @@ public class AppLockPlugin extends Plugin {
         );
     }
 
+    // 뒤로 간 시각은 JS가 꺼내 갈 때(takeAway)와 인증에 성공했을 때만 지운다. pause에서 지우거나 stop마다 덮어쓰면, 돌아왔다가 JS의
+    // 꺼내기가 닿기 전에 다시 나갔을 때 앞의 긴 외출이 사라져 잠기지 않는다(2026-12-25 리뷰).
+
     @Override
-    protected void handleOnPause() {
-        // 멈춤(stop) 없이 가려지기만 한 경우(알림 창·대화상자)에 옛 값이 남지 않게 — pause는 항상 stop보다 먼저 온다.
-        awayStart = -1;
+    protected void handleOnStart() {
+        synchronized (awayLock) {
+            stopped = false;
+        }
     }
 
     @Override
     protected void handleOnStop() {
-        if (!authenticating) awayStart = SystemClock.elapsedRealtime();
+        synchronized (awayLock) {
+            stopped = true;
+            if (!authenticating && awayStart < 0) awayStart = SystemClock.elapsedRealtime();
+        }
+    }
+
+    /** 인증에 성공했다 — 그 전의 외출은 끝난 일이다(방금 켠 잠금이나 "즉시"가 옛 시각으로 다시 잠그지 않게). */
+    private void authSucceeded(Runnable onSuccess) {
+        synchronized (awayLock) {
+            awayStart = -1;
+        }
+        onSuccess.run();
     }
 
     @PluginMethod
@@ -153,8 +172,12 @@ public class AppLockPlugin extends Plugin {
 
     @PluginMethod
     public void takeAway(PluginCall call) {
-        long start = awayStart;
-        awayStart = -1;
+        final long start;
+        synchronized (awayLock) {
+            start = awayStart;
+            // 다시 나간 뒤에 늦게 닿은 호출이면 지우지 않는다 — 지우면 지금 이어지는 외출의 시작이 사라진다.
+            if (!stopped) awayStart = -1;
+        }
         JSObject ret = new JSObject();
         if (start < 0) {
             ret.put("awayMs", JSONObject.NULL);
@@ -230,7 +253,7 @@ public class AppLockPlugin extends Plugin {
             @Override
             public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                 authenticating = false;
-                onSuccess.run();
+                authSucceeded(onSuccess);
             }
 
             @Override
@@ -275,7 +298,7 @@ public class AppLockPlugin extends Plugin {
         if (call == null) return;
         getBridge().releaseCall(call);
         if (result.getResultCode() == Activity.RESULT_OK && onSuccess != null) {
-            onSuccess.run();
+            authSucceeded(onSuccess);
         } else {
             call.reject("기기 인증을 취소했습니다.", "CANCELED");
         }

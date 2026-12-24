@@ -24,8 +24,9 @@ import type { KeychainPlugin } from './platform/iosKeychain';
 import { createSecureCredentials, KEYS_UNREAD_MESSAGE, type SecureCredentials, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
-import { currentPcSource, readPhoneFileState } from './sheets/phoneFileImport';
-import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
+import { currentPcSource, PHONE_FILE_STATE_FILE, readPhoneFileState } from './sheets/phoneFileImport';
+import { readSheetFallback, readSheetFxMonthly, SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE } from './sheets/sheetImport';
+import { SHEETS_STATE_FILE } from './sheets/sheetsSync';
 import { sheetsSync } from './sheets/useSheetsSync';
 
 // 앱 시작 순서 — 이 순서를 바꾸지 않는다:
@@ -126,18 +127,29 @@ export function bootStores(): FileStores | null {
 
 /**
  * 이 기기의 데이터 파일을 지운다(키·Google 로그인·시트 연결은 그대로 — platform/deviceReset.ts). 지우지 못하면 던진다.
+ * 던질 때는 저장소를 원래대로 돌려 놓는다(fileStore.ts thaw) — 앱을 계속 써도 저장이 파일에 남는다.
  * 그 뒤 메모리의 값은 지운 파일과 어긋나므로, 부른 쪽이 앱을 다시 시작한다(설정: 화면 다시 불러오기, 시작 실패 화면: boot() 다시).
  */
 export async function resetDeviceData(): Promise<void> {
   const files = session?.files ?? capacitorFileBackend();
   await session?.stores?.freeze();
-  await wipeDeviceData(files);
+  try {
+    await wipeDeviceData(files);
+  } catch (err) {
+    await session?.stores?.thaw();
+    throw err;
+  }
 }
 
 export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = realWiring): Promise<void> {
   session = { files: deps.files, stores: null };
   const stores = await loadStores(deps.files);
   session.stores = stores;
+  // PC 데이터의 출처와 값 — 화면이 그리는 중에 처음 읽는 파일들이라, 깨졌으면 여기서 미리 격리해 첫 화면부터 알린다(StoreRecoveryNotice.tsx).
+  stores.store(SHEETS_STATE_FILE, null);
+  stores.store(PHONE_FILE_STATE_FILE, null);
+  stores.store(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' });
+  stores.store(SHEET_FX_MONTHLY_FILE, null, { onCorrupt: 'reset' });
   const storage = deps.secureStorage;
   const credentials = await createSecureCredentials(storage);
   wiring.setPlatform(createMobilePlatform({ stores, credentials }));

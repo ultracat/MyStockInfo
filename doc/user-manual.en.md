@@ -90,7 +90,7 @@ The app does not install updates automatically. When a new version is out, a **n
 and you download the installer from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) and install it over the old one yourself. You can see what changed in the release notes or in the repository's
 [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md). Check the version you are using under **About** ("정보") in the sidebar.
 
-1. Quit MyStock completely. On macOS press `⌘Q`; on Windows and Linux close the window.
+1. Quit MyStock completely. On macOS press `⌘Q`; on Windows and Linux choose **Quit** ("종료") from the MyStock tray icon's menu (if you turned off [keep running in the tray](#keep-running-in-the-tray-and-start-at-login), just close the window).
 2. Install the new file for your OS.
    - **macOS**: Open the `.dmg`, drag `MyStock` into the Applications folder, and choose **Replace** for the existing app.
    - **Windows**: Run the new `MyStock.Setup.<version>.exe`. It installs over the existing installation.
@@ -149,7 +149,7 @@ This is done in **Settings** ("설정") in the sidebar.
 
 1. Check whether each brokerage is connected in the **Brokerage connection status** ("증권사 연동 상태") table. CSV-only brokerages show as "CSV only" ("CSV 전용").
 2. In **Register API key** ("API 키 등록"), pick a brokerage and the fields it needs appear automatically. At first a brokerage you haven't connected yet is selected; brokerages already connected show "(Connected)" ("(연결됨)") next to their name.
-   The shortcut buttons at the top of the Settings screen jump straight down to each card (brokerage connections, API keys, exchange rate, notifications, Google Sheets, account nicknames & tax types, backup).
+   The shortcut buttons at the top of the Settings screen jump straight down to each card (brokerage connections, API keys, exchange rate, notifications, app behavior, Google Sheets, account nicknames & tax types, backup).
 
    | Brokerage | What to enter |
    |---|---|
@@ -209,6 +209,9 @@ in an endless back-and-forth. Instead it tells you:
 ![Dashboard — summary cards and holdings weights](images/01-dashboard.png)
 
 **Dashboard** ("대시보드") in the sidebar is the first screen you see when you open the app: a summary of **all brokerages and all accounts combined**.
+
+> **On first run**: with no brokerage connected and no records, a **Getting started** guide ("MyStock 시작하기") appears instead of an empty dashboard. It points you to ① adding a brokerage API key in Settings,
+> ② importing a CSV on the Holdings screen for brokerages without an API (Samsung, Mirae Asset, KB, etc.), and ③ (optional) connecting Google Sheets and your phone. It goes away when you press **Close the guide and show the dashboard** ("안내 닫고 대시보드 보기") or once a key or a record exists, and never comes back.
 The shortcuts at the top of the screen (holdings weights, sector weights, dividends, price, currency effect, effective ETF weights, returns, net worth trend) jump straight down to the card you want.
 
 - **Top cards** — every small % under an amount is **relative to the total purchase amount (the money invested in your current holdings)**.
@@ -754,7 +757,7 @@ Dividends, Trade History and Watchlist screens. Values for brokerage API account
 
 ### Notifications
 
-Turn them on and off in the **Notifications** ("알림") card in Settings. They appear in your computer's notification center and work only while the app is running (they still work after closing the window, as long as the app is running). The first time, your OS may ask whether to allow notifications.
+Turn them on and off in the **Notifications** ("알림") card in Settings. They appear in your computer's notification center and work only while the app is running (they still work after closing the window, as long as the app stays in the tray or Dock — see [Keep running in the tray](#keep-running-in-the-tray-and-start-at-login) below). The first time, your OS may ask whether to allow notifications.
 
 - **Dividend deposits**: when dividend sync creates new dividend records (paid in the last 7 days). While the app is running, dividends are synced in the background every 4 hours between 9:00 and 21:00 Korea time
   (NH fetches a new token when it has expired, which may trigger a security notification — the same as when you open the Dividends screen).
@@ -763,6 +766,22 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 - **Purchase cautions on holdings**: when a new caution such as an investment warning is attached to one of your holdings (Toss Securities key required, checked every 2 hours). Cautions already attached when you first turn it on aren't notified.
 - Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown).
 - The same dividend is notified only once (no repeat notification if the brokerage corrects the tax or amount).
+
+
+### Keep running in the tray and start at login
+
+Set these in the **App behavior** ("앱 동작") card in Settings.
+
+- **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"; on by default on Windows, off by default on macOS and Linux): after you close the window the app stays in the tray (the menu bar on macOS), so [notifications](#notifications) keep arriving.
+  From the tray icon's menu, **Open** ("열기") reopens the window (on Windows and Linux clicking the icon also opens it), **Refresh now** ("지금 새로 고침") reloads the screen, and **Quit** ("종료") exits the app. Clicking a notification opens the window too.
+  - On Windows and Linux, the first time the app stays in the tray after you close the window, a one-time "still running" notification appears. With the setting off, closing the window quits the app.
+  - On macOS the app already stays in the Dock after you close the window and quits with `⌘Q` — that stays the same whatever this setting is; the setting only decides whether a menu bar icon is shown (which is why it's off by default). Clicking the Dock icon reopens the window.
+  - While the window is closed, the screen's auto-refresh (brokerage queries) doesn't run; only the checks notifications need run at their set intervals.
+  - On Linux the tray may not be visible depending on the desktop environment (GNOME needs the AppIndicator extension). If the tray icon can't be created, closing the window quits the app even with the setting on.
+    If you can't see the icon but the app is still running, launch MyStock again — the running app's window opens. To quit, turn this setting off in that window's Settings and then close the window.
+  - The settings in this card belong to this computer: they aren't included in data backups and a restore doesn't change them.
+- **Start at login** ("로그인할 때 자동 실행"; off by default, installed builds on macOS and Windows): opens MyStock when you log in to your computer. On Windows, if "keep running in the tray" is on, it starts in the tray without a window.
+  On macOS you can also turn it off under **Login Items** in System Settings, and if the OS doesn't accept the registration the checkbox clears itself again. On Linux the app can't set this for you; add MyStock to your desktop environment's startup applications yourself.
 
 ### Zooming in and out
 - Zoom the content area in and out with a trackpad pinch, **⌘ (Ctrl) + scroll wheel**, or **⌘ (Ctrl) + `+` / `-` / `0`** (`0` returns to 100%).

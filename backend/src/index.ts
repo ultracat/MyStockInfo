@@ -1,8 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { createApp } from './server';
 import { startAutoBackupSchedule } from './autoBackup';
-import { startAlertSchedule } from './alerts';
+import { setNotificationClickHandler, startAlertSchedule } from './alerts';
 import { startAutoExport } from './google/autoExport';
+import type { DesktopShell } from './desktopSettings';
+
+// Electron 메인이 같은 프로세스에서 직접 읽는 데스크톱 설정(트레이 상주 등, desktopSettings.ts).
+export { claimTrayHint, getCloseToTray } from './desktopSettings';
+export type { DesktopShell } from './desktopSettings';
 
 /** apiToken은 `/api/*` 요청마다 요구하는 `Authorization: Bearer` 값이다
  *  (server.ts 참고). Electron은 실행할 때마다 새로 만들어 넘긴다. 안 주면
@@ -11,14 +16,15 @@ import { startAutoExport } from './google/autoExport';
  *  메인만 넘긴다. */
 /** extraOrigins는 CORS 허용 origin 추가분 — dev Vite가 5173이 아닌 포트로 떴을 때
  *  Electron 메인이 그 origin을 넘긴다(server.ts의 DEFAULT_ALLOWED_ORIGINS 참고). */
+/** desktop은 트레이·로그인 항목처럼 OS 쪽에서 해야 하는 일의 손잡이 — Electron 메인만 넘긴다(routes/desktopSettings.ts). */
 export function startServer(
   port = 4317,
   apiToken?: string,
-  options: { requestRestart?: () => void; extraOrigins?: string[] } = {}
+  options: { requestRestart?: () => void; extraOrigins?: string[]; desktop?: DesktopShell } = {}
 ) {
   const token = apiToken ?? randomBytes(32).toString('base64url');
   if (!apiToken) console.log(`[backend] API token: ${token}`);
-  const app = createApp({ apiToken: token, requestRestart: options.requestRestart, extraOrigins: options.extraOrigins });
+  const app = createApp({ apiToken: token, requestRestart: options.requestRestart, extraOrigins: options.extraOrigins, desktop: options.desktop });
   // Express 5의 app.listen은 'error'(포트 사용 중 등)에서도 이 콜백을 오류와 함께 부른다 — 그땐 시작하지 않은 것이니
   // 일정(백업·알림)을 걸지 않고, 안내는 아래 'error' 리스너가 한다.
   const server = app.listen(port, '127.0.0.1', (err?: Error) => {
@@ -27,6 +33,7 @@ export function startServer(
     // 하루 한 번 자동 로컬 백업(autoBackup.ts) — 실제 앱 실행에서만(테스트는 createApp만 쓴다).
     startAutoBackupSchedule();
     // OS 알림(목표가·배당 입금·매수 유의사항, alerts.ts) — 마찬가지로 실제 앱 실행에서만.
+    if (options.desktop) setNotificationClickHandler(options.desktop.showWindow);
     startAlertSchedule();
     // 데이터가 바뀌면 Google Sheets로 자동 내보내기(연결돼 있을 때만, google/autoExport.ts).
     startAutoExport();

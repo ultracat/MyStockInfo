@@ -32,6 +32,9 @@ import java.util.List;
 @CapacitorPlugin(name = "MyStockGoogleAuth")
 public class GoogleAuthPlugin extends Plugin {
 
+    /** 요청을 허용하는 단 하나의 scope — src/platform/googleAuth.ts의 SHEETS_READONLY_SCOPE와 같아야 한다(test/hardening.test.ts가 확인). */
+    private static final String ALLOWED_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+
     private ActivityResultLauncher<IntentSenderRequest> consentLauncher;
     /** 권한 창을 띄운 호출 — 한 번에 하나만. */
     private String pendingCallId;
@@ -47,18 +50,15 @@ public class GoogleAuthPlugin extends Plugin {
 
     @PluginMethod
     public void authorize(PluginCall call) {
+        // JS가 준 scope를 그대로 Google에 넘기지 않는다 — 앱이 쓰는 것(시트 읽기) 하나만 허용한다(iOS GoogleAuthPlugin.swift와 같은 규칙).
+        // WebView 안 코드가 바뀌어도 이 앱 이름으로 다른 권한의 동의 창을 띄우지 못하게.
         List<Scope> scopes = new ArrayList<>();
         JSArray raw = call.getArray("scopes");
-        if (raw != null) {
-            for (int i = 0; i < raw.length(); i++) {
-                String s = raw.optString(i, "");
-                if (!s.isEmpty()) scopes.add(new Scope(s));
-            }
-        }
-        if (scopes.isEmpty()) {
-            call.reject("scopes가 비었습니다.", "INVALID");
+        if (raw == null || raw.length() != 1 || !ALLOWED_SCOPE.equals(raw.optString(0, ""))) {
+            call.reject("scopes가 잘못되었습니다.", "INVALID");
             return;
         }
+        scopes.add(new Scope(ALLOWED_SCOPE));
         final boolean interactive = Boolean.TRUE.equals(call.getBoolean("interactive", true));
         Activity activity = getActivity();
         if (activity == null) {

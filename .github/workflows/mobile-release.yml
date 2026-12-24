@@ -1,6 +1,7 @@
 # 모바일 앱(mobile/) 출시용 빌드 — Play 스토어에 올릴 AAB와 같은 키로 서명한 APK(설치 확인용)를 실행 결과물로 남긴다(2026-12-22).
 # - 태그 `mobile-v<버전>`(예: mobile-v0.1.0)을 올리면 돈다. 태그 버전 = mobile/package.json `version` = build.gradle `versionName`이어야 한다.
-#   Play는 `versionCode`(정수)가 올라가야 받으므로 출시마다 build.gradle에서 함께 올린다. 데스크톱 `v*` 태그·release.yml과는 따로다.
+#   Play는 `versionCode`(정수)가 올라가야 받으므로 출시마다 build.gradle에서 함께 올린다 — "버전 확인" 단계가 직전 `mobile-v*` 태그와 비교해
+#   올라가지 않았으면 빌드 전에 실패한다(scripts/mobile-version-check.cjs). 데스크톱 `v*` 태그·release.yml과는 따로다.
 # - 배포 서명 키는 저장소에 두지 않는다. GitHub 비밀값 4개(MYSTOCK_RELEASE_KEYSTORE_BASE64 = keystore 파일의 base64, …_STORE_PASSWORD,
 #   …_KEY_ALIAS, …_KEY_PASSWORD)를 이 빌드 단계에만 환경변수로 넘기고, 키 파일은 러너 임시 폴더에 풀었다가 끝나면 지운다.
 # - 비밀값이 없을 때: 태그 빌드는 실패한다(서명 안 된 출시본을 만들지 않게). 손으로 실행(workflow_dispatch)하면 저장소의 디버그 키로
@@ -46,21 +47,24 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: 버전 확인(태그 = package.json = versionName)
+      # 태그 = package.json = versionName, 그리고 직전 mobile-v* 태그보다 versionCode·버전이 올라갔는지(Play는 versionCode가 커야 받는다 —
+      # 잊으면 빌드가 다 끝난 뒤 업로드에서야 알게 된다). 판단은 scripts/mobile-version-check.cjs(테스트: mobile/test/releaseVersion.test.ts).
+      # checkout은 얕게 받으므로 비교할 태그만 따로 가져온다(직전 태그의 build.gradle을 `git show`로 읽는다).
+      # 원격에 mobile-v* 태그가 하나도 없으면 가져오지 않는다 — 맞는 ref가 없는 `fetch --depth=1`은 메시지 없이 exit 1로 끝난다(첫 태그 전의 손 실행).
+      # ls-remote는 따로 대입한다 — 조회 자체가 실패하면(네트워크 등) 이 단계가 실패해야지 "태그 없음"으로 넘어가면 안 된다.
+      - name: 버전 확인(태그 = package.json = versionName, versionCode 증가)
         id: version
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          pkg=$(node -p "require('./mobile/package.json').version")
-          gradle=$(sed -nE 's/^ *versionName "([^"]+)".*/\1/p' mobile/android/app/build.gradle)
-          echo "package.json=$pkg versionName=$gradle"
-          [ "$pkg" = "$gradle" ] || { echo "::error::mobile/package.json version($pkg)과 build.gradle versionName($gradle)이 다릅니다"; exit 1; }
-          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "mobile-v$pkg" ]; then
-            echo "::error::태그 $REF_NAME 가 버전 mobile-v$pkg 와 다릅니다"; exit 1
+          remote_tags=$(git ls-remote --tags origin 'refs/tags/mobile-v*')
+          if [ -n "$remote_tags" ]; then
+            git fetch --no-tags --depth=1 origin '+refs/tags/mobile-v*:refs/tags/mobile-v*'
+          else
+            echo "원격에 mobile-v* 태그가 없습니다 — 태그 가져오기를 건너뜁니다"
           fi
-          echo "MOBILE_VERSION=$pkg" >> "$GITHUB_ENV"
-          echo "version=$pkg" >> "$GITHUB_OUTPUT"
+          node scripts/mobile-version-check.cjs
 
       - run: npm ci
 

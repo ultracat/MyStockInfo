@@ -8,6 +8,7 @@ import { api } from './api';
 import RevokedBanner from './components/RevokedBanner';
 import { revokedBrokers } from './brokerSession';
 import { reconnectRevoked } from './brokerReconnect';
+import WelcomeGuide from './components/WelcomeGuide';
 
 // 처음 뜨는 대시보드(Overview)만 바로 싣고 나머지 화면은 처음 열 때 불러온다(2026-11-26 — 한 덩어리 622KB라 빌드가 500KB 경고를
 // 냈고, 시작할 때 안 쓰는 화면 코드까지 전부 읽었다). 화면 파일은 dist/assets의 별도 조각(같은 출처 'self'라 CSP와 무관, file://에서도 동작 확인).
@@ -396,6 +397,33 @@ export default function App() {
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
+  // 첫 실행 안내(components/WelcomeGuide.tsx) — 키도 기록도 없으면 빈 대시보드 대신 보여 준다. 보여 줄지는 백엔드가 정한다
+  // (desktopSettings.ts — 닫았거나 키·기록이 한 번이라도 생기면 다시 안 뜬다). 떠 있는 동안 대시보드로 돌아올 때마다 다시 물어,
+  // 설정에서 키를 넣고 오면 사라진다. 확인에 실패하면 띄우지 않는다(평소 화면 그대로).
+  const [welcome, setWelcome] = useState(false);
+  // 더 물을 필요가 없다(안 보여도 된다는 답을 받았거나 닫았다). 상태가 아니라 ref — 답이 왔다고 효과를 다시 돌릴 일이 없다.
+  const welcomeDone = useRef(false);
+  useEffect(() => {
+    if (page !== 'overview' || welcomeDone.current) return;
+    let stale = false;
+    api
+      .getWelcomeStatus()
+      .then((s) => {
+        if (!s.show) welcomeDone.current = true;
+        if (!stale) setWelcome(s.show);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [page]);
+  const dismissWelcome = useCallback(() => {
+    welcomeDone.current = true;
+    setWelcome(false);
+    void api.dismissWelcome().catch(() => {});
+  }, []);
+  const showWelcome = welcome && page === 'overview';
+
   function goTo(next: Page) {
     if (next === page) return;
     scrollByPage.current[page] = viewportRef.current?.scrollTop ?? 0;
@@ -462,8 +490,11 @@ export default function App() {
         >
           <main className="main" ref={mainRef}>
             <RevokedBanner />
+            {showWelcome && (
+              <WelcomeGuide onOpenSettings={() => goTo('settings')} onOpenHoldings={() => goTo('dashboard')} onDismiss={dismissWelcome} />
+            )}
             {visited.map((id) => (
-              <PageSlot key={id} id={id} active={id === page} />
+              <PageSlot key={id} id={id} active={id === page && !(showWelcome && id === 'overview')} />
             ))}
           </main>
         </div>

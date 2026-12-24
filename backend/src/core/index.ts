@@ -49,6 +49,15 @@ export {
   type SheetTab,
 } from '../google/sheetSchemas';
 export { cellsToRecords, missingColumns, holdingsRowToInput, tradesRowToInput, dividendsRowToInput } from '../sheetRows';
+// 휴대폰용 파일(Google 없이 PC → 폰) — 암호화 형식과 열기. 폰의 "파일에서 가져오기"(mobile/src/sheets/phoneFileImport.ts)가 쓴다.
+export {
+  openPhoneFile,
+  sealPhoneFile,
+  PhoneFileError,
+  PHONE_FILE_MAX_LENGTH,
+  type PhoneFileContent,
+  type PhoneFileErrorCode,
+} from '../phoneFile';
 export { parseHoldingImportRow, parseTradeImportRow, parseDividendImportRow, type HoldingImportRow } from '../importRows';
 export { KNOWN_BROKERS, BROKER_IDS } from '../knownBrokers';
 export { listHoldings, replaceAllHoldings, type StoredHolding, type UpsertHoldingInput } from '../db/holdingsStore';

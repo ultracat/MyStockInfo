@@ -50,7 +50,8 @@ test('204면 undefined', async () => {
   assert.equal(await api.listBrokers(), undefined);
 });
 
-test('전송이 바뀌면 downloadBackup은 지원하지 않는다', async () => {
+test('전송이 바뀌면 downloadBackup·downloadPhoneFile은 지원하지 않는다', async () => {
   setTransport(async () => ({ status: 200, json: {} }));
   await assert.rejects(api.downloadBackup(), { message: '모바일에서는 지원하지 않는 기능입니다.' });
+  await assert.rejects(api.downloadPhoneFile('12345678'), { message: '모바일에서는 지원하지 않는 기능입니다.' });
 });

@@ -1,10 +1,10 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMemoryPlatform, setPlatform } from '@mystock/backend/core';
+import { appStore, createMemoryPlatform, setPlatform } from '@mystock/backend/core';
 import { GoogleAuthError, GoogleAuthRequiredError } from '../src/platform/googleAuth';
 import type { ApplyOptions, ApplyResult, TabSkip } from '../src/sheets/sheetImport';
 import { SheetsReadError, type SheetSnapshot } from '../src/sheets/sheetsClient';
-import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, STORE_WRITE_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
+import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, IMPORT_RULES_VERSION, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, SHEETS_STATE_FILE, STORE_WRITE_MESSAGE, type SheetsPersisted, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
 
 // 가져오기 시점·상태 — 읽기·반영은 가짜. ID는 가짜 값.
 
@@ -128,6 +128,17 @@ test('자동 가져오기: 이미 다 반영한 내보내기(같은 시트·같�
   sync.setSpreadsheet('OTHER_sheet-id_0123456789abcdefABCDEF'); // 다른 시트 — 시각이 우연히 같아도 반영
   await auto();
   assert.equal(applied, 8);
+
+  // 반영 규칙이 바뀐 앱으로 업데이트(저장된 표시가 옛 규칙 버전) — PC가 새로 내보내지 않았어도 한 번 다시 반영
+  await auto();
+  assert.equal(applied, 8);
+  const file = appStore<SheetsPersisted>(SHEETS_STATE_FILE, {} as SheetsPersisted);
+  assert.ok(file.read().appliedKey?.startsWith(`${IMPORT_RULES_VERSION}|`));
+  file.update((p) => ({ ...p, appliedKey: p.appliedKey!.replace(/^\d+\|/, `${IMPORT_RULES_VERSION - 1}|`) }));
+  await auto();
+  assert.equal(applied, 9);
+  await auto();
+  assert.equal(applied, 9);
 });
 
 test('Meta가 맞지 않으면 오류 문구, 마지막 가져오기 시각은 그대로', async () => {

@@ -296,16 +296,13 @@ test('KB 계좌번호: 이 기기 KB 키의 번호와 표기만 다르면 그 �
 });
 
 test('unchangedIf: 같은 내보내기(Meta 시각)면 저장소를 쓰지 않는다 — 배당 id도 그대로, 시각이 다르면 반영', () => {
-  applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789');
-  const before = listDividends().map((d) => d.id);
-  const updatedAt = listHoldings({ broker: 'kb' })[0].updatedAt;
+  // 쓰기를 세는 저장소 — 먼저 한 번 반영해 두고(그때의 배당 id를 기억) 그 뒤의 쓰기만 센다
   let writes = 0;
   const p = createMemoryPlatform();
-  // 지금 값은 그대로 두고 쓰기만 센다
-  const current = { dividends: listDividends(), holdings: listHoldings(), labels: listAccountLabels() };
   setPlatform(p);
-  replaceAllDividends(current.dividends);
+  applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789');
   const ids = listDividends().map((d) => d.id);
+  assert.ok(ids.length > 0);
   const realStore = p.store.bind(p);
   p.store = ((name: string, initial: unknown, opts?: unknown) => {
     const st = realStore(name, initial as never, opts as never);
@@ -316,7 +313,6 @@ test('unchangedIf: 같은 내보내기(Meta 시각)면 저장소를 쓰지 않�
   assert.deepEqual(r, { ok: true, exportedAt: EXPORTED_AT, usdKrwRate: 1400.5, skipped: [], unchanged: true });
   assert.equal(writes, 0);
   assert.deepEqual(listDividends().map((d) => d.id), ids);
-  assert.ok(before.length > 0 && updatedAt);
 
   const again = applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789', { unchangedIf: '2026-12-21T00:00:00.000Z' });
   assert.equal(again.ok && again.unchanged, undefined);

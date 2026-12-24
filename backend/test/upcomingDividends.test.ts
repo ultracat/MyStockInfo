@@ -2,7 +2,7 @@ import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends, upcomingHoldings } from '../src/upcomingDividends';
-import { listHoldings, removeOtherNotationHoldings, replaceAllHoldings, type StoredHolding } from '../src/db/holdingsStore';
+import type { StoredHolding } from '../src/db/holdingsStore';
 import { sameAccountNumber } from '../src/accountNumber';
 import type { BrokerId } from '../src/brokerIds';
 import type { UpcomingDividend } from '../src/upcomingDividends';
@@ -344,23 +344,12 @@ test('upcomingHoldings → itemsFromSnapshot: PC 기준 행의 수량으로 예�
   assert.deepEqual(items.map((i) => [i.broker, i.accountId, i.symbol, i.quantity]), [['toss', '1', '000050', 10]]);
 });
 
-test('removeOtherNotationHoldings: 같은 계좌번호를 다른 표기로 적은 행만 지운다(KB 동기화 뒤 — 같은 계좌가 두 번 합산되지 않게)', () => {
-  replaceAllHoldings(
-    [
-      { broker: 'kb', accountId: '12345678901', symbol: '000010', name: '가짜', quantity: 1, averagePurchasePrice: 1 }, // 방금 동기화한 계좌
-      { broker: 'kb', accountId: '123-45-678901', symbol: '000010', name: '가짜', quantity: 1, averagePurchasePrice: 1 }, // 같은 계좌, 다른 표기
-      { broker: 'kb', accountId: '123-45-678902', symbol: '000020', name: '가짜', quantity: 1, averagePurchasePrice: 1 }, // 다른 계좌
-      { broker: 'kb', accountId: 'IRP 12345678901', symbol: '000030', name: '가짜', quantity: 1, averagePurchasePrice: 1 }, // 글자가 섞인 id는 다른 계좌로 둔다
-      { broker: 'samsung', accountId: '123-45-678901', symbol: '000040', name: '가짜', quantity: 1, averagePurchasePrice: 1 }, // 다른 증권사
-    ],
-    () => false
-  );
-  assert.equal(removeOtherNotationHoldings('kb', '12345678901'), 1);
-  assert.deepEqual(
-    listHoldings().map((h) => `${h.broker}:${h.accountId}`).sort(),
-    ['kb:12345678901', 'kb:123-45-678902', 'kb:IRP 12345678901', 'samsung:123-45-678901'].sort()
-  );
-  assert.equal(removeOtherNotationHoldings('kb', '12345678901'), 0);
+test('sameAccountNumber: 하이픈·공백만 다른 계좌번호는 같은 계좌, 글자가 섞였거나 짧은 내부 id는 문자열이 같을 때만', () => {
+  assert.equal(sameAccountNumber('12345678901', '123-45-678901'), true);
+  assert.equal(sameAccountNumber('123 45 678901', '123-45-678901'), true);
+  assert.equal(sameAccountNumber('123-45-678901', '123-45-678902'), false);
+  assert.equal(sameAccountNumber('IRP 12345678901', '12345678901'), false); // 글자가 섞인 id는 다른 계좌로 둔다
+  assert.equal(sameAccountNumber('IRP 12345678901', 'IRP 12345678901'), true);
   assert.equal(sameAccountNumber('1', '1'), true);
-  assert.equal(sameAccountNumber('1', '01'), false); // 짧은 내부 id(토스 accountSeq 등)는 문자열이 같을 때만
+  assert.equal(sameAccountNumber('1', '01'), false); // 짧은 내부 id(토스 accountSeq 등)
 });

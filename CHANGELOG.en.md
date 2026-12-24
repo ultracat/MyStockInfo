@@ -8,7 +8,6 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 ## Unreleased
 
 - **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
-- **KB Securities holdings sync**: rows entered for the same account with the account number written differently (with or without hyphens) are removed on sync — the account used to be counted twice.
 
 ## v1.7.0 — 2026-12-09
 

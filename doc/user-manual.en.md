@@ -281,7 +281,7 @@ In **Holdings** ("보유 종목") in the sidebar, pick one brokerage and account
   aren't deleted, so refresh again in a moment. In the meantime, the dashboard doesn't record that day's net worth.
   - The **Korean and US market status** (e.g. "Korea regular session · US day market", "Korea closed") is shown at the top of the screen. **When both markets are closed, automatic refresh pauses** (prices aren't moving). Manual refresh always works.
 - The red badge next to a stock name is a **purchase caution**: liquidation trading, short-term overheating, investment warning, investment risk, VI triggered, stock warrants (Toss API key required). Hover over it to see the period.
-- KB Securities API-linked accounts are updated in the background when you open the screen. If the same account was also entered from CSV or a sheet with the account number written differently (with or without hyphens), those old rows are removed on update so the account isn't counted twice.
+- KB Securities API-linked accounts are updated in the background when you open the screen.
 ![Holdings — deposit-based invested principal and return (Toss Securities)](images/02-holdings-b.png)
 
 - **Deposit-based invested principal and return (Toss Securities, NH, Kiwoom Securities)**: in the card above the table, compare the money you moved in from and out to your bank (net deposits) with your current account assets (market value + cash)

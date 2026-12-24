@@ -58,6 +58,7 @@ export function GoogleSheetsCard() {
               type="text"
               value={input}
               autoComplete="off"
+              autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
               onChange={(e) => setInput(e.target.value)}

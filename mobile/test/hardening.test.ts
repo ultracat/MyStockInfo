@@ -1,0 +1,336 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import capacitorConfig from '../capacitor.config';
+import { SHEETS_READONLY_SCOPE } from '../src/platform/googleAuth';
+
+// 보안 핵심 설정을 파일에서 읽어 고정한다 — `cap sync`·템플릿 갱신·다른 수정으로 한 줄이 되돌아가도 CI가 통과하던 것을 막는다.
+// 파일을 글자로 읽는 검사뿐이다(빌드·기기 없음). 값이 정말 기기에서 동작하는지는 노트의 실기기 점검 목록.
+// 여기서 실패하면 "테스트를 고치기" 전에 mobile/CLAUDE.md의 함정 항목을 먼저 읽는다.
+
+const MOBILE = fileURLToPath(new URL('..', import.meta.url));
+const read = (rel: string) => readFileSync(join(MOBILE, rel), 'utf8');
+/** XML·HTML 주석을 뺀다 — 주석 속 설명 문구가 검사에 걸리지 않게. */
+const stripXmlComments = (text: string) => text.replace(/<!--[\s\S]*?-->/g, '');
+/** `//`·`///` 줄 주석과 블록 주석을 뺀다(Swift·Java·Gradle) — 문자열 안 `//`(URL)는 건드리지 않게 줄 머리 주석만. */
+const stripLineComments = (text: string) =>
+  text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//'))
+    .join('\n');
+
+const ANDROID_MAIN = 'android/app/src/main';
+const IOS_APP = 'ios/App/App';
+
+// ---------- Capacitor 설정 ----------
+
+test('capacitor.config: 플러그인 호출 로그를 끄고(loggingBehavior none) CapacitorHttp 전역 패치를 끈다', () => {
+  assert.equal(capacitorConfig.loggingBehavior, 'none');
+  assert.equal(capacitorConfig.plugins?.CapacitorHttp?.enabled, false);
+  assert.equal(capacitorConfig.android?.allowMixedContent, false);
+  assert.equal(capacitorConfig.appId, 'io.github.ultracat.mystock');
+  assert.equal(capacitorConfig.webDir, 'dist');
+});
+
+test('capacitor.config: 원격 주소를 여는 설정·WebView 디버깅 켜기가 없다', () => {
+  assert.equal(capacitorConfig.server, undefined);
+  assert.notEqual(capacitorConfig.android?.webContentsDebuggingEnabled, true);
+  assert.notEqual(capacitorConfig.ios?.webContentsDebuggingEnabled, true);
+});
+
+// ---------- Android ----------
+
+test('AndroidManifest: 백업·기기 이전·평문 HTTP를 모두 끈다', () => {
+  const manifest = stripXmlComments(read(`${ANDROID_MAIN}/AndroidManifest.xml`));
+  assert.match(manifest, /android:allowBackup="false"/);
+  assert.match(manifest, /android:fullBackupContent="false"/);
+  assert.match(manifest, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
+  assert.match(manifest, /android:usesCleartextTraffic="false"/);
+  assert.doesNotMatch(manifest, /android:debuggable/);
+  assert.doesNotMatch(manifest, /networkSecurityConfig/);
+});
+
+test('AndroidManifest: 권한은 INTERNET 하나, 밖으로 여는 구성요소는 시작 액티비티 하나, FileProvider 없음', () => {
+  const manifest = stripXmlComments(read(`${ANDROID_MAIN}/AndroidManifest.xml`));
+  const permissions = [...manifest.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(permissions, ['android.permission.INTERNET']);
+  assert.equal([...manifest.matchAll(/android:exported="true"/g)].length, 1);
+  assert.doesNotMatch(manifest, /<provider\b/);
+  assert.doesNotMatch(manifest, /<service\b/);
+  assert.doesNotMatch(manifest, /<receiver\b/);
+  // 딥링크·파일 열기 진입점 없음 — 시작(MAIN/LAUNCHER) 인텐트 필터만.
+  assert.equal([...manifest.matchAll(/<intent-filter\b/g)].length, 1);
+  assert.doesNotMatch(manifest, /<data\b/);
+});
+
+test('data_extraction_rules: 클라우드 백업·기기 이전 둘 다 모든 도메인을 통째로 뺀다(include 없음)', () => {
+  const rules = stripXmlComments(read(`${ANDROID_MAIN}/res/xml/data_extraction_rules.xml`));
+  const domains = ['root', 'file', 'database', 'sharedpref', 'external', 'device_root', 'device_file', 'device_database', 'device_sharedpref'];
+  for (const section of ['cloud-backup', 'device-transfer']) {
+    const body = new RegExp(`<${section}>([\\s\\S]*?)</${section}>`).exec(rules)?.[1];
+    assert.ok(body, `${section} 절이 없다`);
+    const excluded = [...body.matchAll(/<exclude\s+domain="([^"]+)"\s+path="([^"]+)"\s*\/>/g)].map((m) => `${m[1]}:${m[2]}`);
+    assert.deepEqual(excluded.sort(), domains.map((d) => `${d}:.`).sort(), section);
+  }
+  assert.doesNotMatch(rules, /<include\b/);
+});
+
+test('Android Google 권한 플러그인: 시트 읽기 scope 하나만 허용하고 JS가 준 값으로 Scope를 만들지 않는다', () => {
+  const java = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/GoogleAuthPlugin.java`));
+  const allowed = /ALLOWED_SCOPE\s*=\s*"([^"]+)"/.exec(java)?.[1];
+  assert.equal(allowed, SHEETS_READONLY_SCOPE);
+  // Scope 객체는 상수로만 만든다.
+  const scopeCtors = [...java.matchAll(/new Scope\(([^)]*)\)/g)].map((m) => m[1].trim());
+  assert.deepEqual(scopeCtors, ['ALLOWED_SCOPE']);
+  // 개수 1 + 값 일치가 아니면 INVALID로 거부.
+  assert.match(java, /raw == null \|\| raw\.length\(\) != 1 \|\| !ALLOWED_SCOPE\.equals\(raw\.optString\(0, ""\)\)/);
+  // 리프레시 토큰·서버 인증 코드를 요청하지 않는다.
+  assert.doesNotMatch(java, /requestOfflineAccess/);
+});
+
+test('build.gradle: 배포 서명 키는 환경변수로만 받고 release는 축소(R8)한다', () => {
+  const gradle = stripLineComments(read('android/app/build.gradle'));
+  assert.match(gradle, /System\.getenv\('MYSTOCK_RELEASE_KEYSTORE'\)/);
+  assert.match(gradle, /storePassword System\.getenv\('MYSTOCK_RELEASE_STORE_PASSWORD'\)/);
+  assert.match(gradle, /keyPassword System\.getenv\('MYSTOCK_RELEASE_KEY_PASSWORD'\)/);
+  assert.match(gradle, /release \{\s*minifyEnabled true/);
+  assert.doesNotMatch(gradle, /debuggable\s+true/);
+});
+
+// ---------- 웹 번들(CSP·데모) ----------
+
+const CSP_DIRECTIVES = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-src 'none'",
+];
+
+test('vite.config: 빌드에 넣는 CSP가 정해진 지시문 그대로다(느슨한 값 없음)', () => {
+  const source = read('vite.config.ts');
+  const block = /const MOBILE_CSP = \[([\s\S]*?)\]\.join\('; '\)/.exec(source)?.[1];
+  assert.ok(block, 'MOBILE_CSP를 찾지 못했다');
+  const directives = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(directives, CSP_DIRECTIVES);
+  assert.match(source, /'http-equiv': 'Content-Security-Policy', content: MOBILE_CSP/);
+  assert.match(source, /injectTo: 'head-prepend'/);
+});
+
+test('index.html: 인라인 스크립트·외부 자원이 없다(CSP가 막을 것을 소스에 두지 않는다)', () => {
+  const html = stripXmlComments(read('index.html'));
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0][1], /src="\/src\/main\.tsx"/);
+  assert.equal(scripts[0][2].trim(), '');
+  assert.doesNotMatch(html, /https?:\/\//);
+  assert.doesNotMatch(html, /\son[a-z]+=/i);
+});
+
+test('데모는 dev 전용: main.tsx만 import.meta.env.DEV 뒤에서 동적으로 부르고, 다른 소스는 src/demo를 import하지 않는다', () => {
+  const main = read('src/main.tsx');
+  assert.match(main, /import\.meta\.env\.DEV && [^\n]*\n\s*\? import\('\.\/demo\/demoBoot'\)/);
+  assert.doesNotMatch(main, /^import .*demo/m);
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(join(MOBILE, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (rel !== 'src/demo') walk(rel);
+      } else if (/\.tsx?$/.test(entry.name) && rel !== 'src/main.tsx') {
+        if (/from\s+['"][^'"]*\/demo\/|import\(\s*['"][^'"]*\/demo\//.test(read(rel))) offenders.push(rel);
+      }
+    }
+  };
+  walk('src');
+  assert.deepEqual(offenders, []);
+});
+
+/** 빌드 결과에 있으면 안 되는 데모 전용 글자 — src/demo/ 안에만 있는 값들. */
+const DEMO_MARKERS = ['demo-sheet-000000000000', 'demo-client-id', 'demo-client-secret', '데모 모드', 'demoBoot'];
+
+test('데모 표식 글자가 실제로 src/demo 안에 있다(아래 dist 검사가 헛돌지 않게)', () => {
+  const demoSource = readdirSync(join(MOBILE, 'src/demo'))
+    .map((name) => read(`src/demo/${name}`))
+    .join('\n');
+  for (const marker of DEMO_MARKERS) assert.ok(demoSource.includes(marker), marker);
+});
+
+// dist는 `npm run build:mobile`의 결과 — CI(ci.yml)는 테스트 전에 빌드하므로 늘 검사한다. 로컬에서 빌드한 적이 없으면 건너뛴다.
+const distIndex = join(MOBILE, 'dist/index.html');
+const hasDist = existsSync(distIndex);
+
+test('CI에서는 dist가 있어야 한다(빌드 결과 검사를 건너뛰지 않게)', { skip: !process.env.CI }, () => {
+  assert.ok(hasDist, 'mobile/dist/index.html이 없다 — ci.yml에서 build:mobile이 테스트보다 먼저 돌아야 한다');
+});
+
+test('dist/index.html: 첫 요소가 CSP <meta>이고 인라인 스크립트가 없다', { skip: !hasDist }, () => {
+  const html = readFileSync(distIndex, 'utf8');
+  const metas = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/g)];
+  assert.equal(metas.length, 1);
+  // Vite는 속성 값의 작은따옴표를 &#39;로 적는다 — 브라우저가 읽는 값으로 되돌려 비교한다.
+  assert.equal(metas[0][1].replaceAll('&#39;', "'"), CSP_DIRECTIVES.join('; '));
+  // <head> 바로 뒤(다른 요소보다 먼저) — 그 앞에 놓인 요소에는 CSP가 걸리지 않는다.
+  assert.match(html.replace(/<!--[\s\S]*?-->/g, ''), /<head>\s*<meta http-equiv="Content-Security-Policy"/);
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    assert.match(m[1], /\ssrc="\.\//, '스크립트는 상대 경로 파일이어야 한다');
+    assert.equal(m[2].trim(), '');
+  }
+  assert.doesNotMatch(html, /(?:src|href)="https?:\/\//);
+});
+
+test('dist: 데모 문자열이 없다(가짜 데이터·데모 시작 코드는 배포 번들에 들어가지 않는다)', { skip: !hasDist }, () => {
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.(js|css|html|json|map)$/.test(entry.name)) {
+        const text = readFileSync(path, 'utf8');
+        for (const marker of DEMO_MARKERS) if (text.includes(marker)) found.push(`${entry.name}: ${marker}`);
+      }
+    }
+  };
+  walk(join(MOBILE, 'dist'));
+  assert.deepEqual(found, []);
+});
+
+// ---------- iOS ----------
+
+test('Info.plist: ATS 예외·파일 공유·URL 스킴이 없고 수출 규정 키가 false다', () => {
+  const plist = stripXmlComments(read(`${IOS_APP}/Info.plist`));
+  for (const key of ['NSAppTransportSecurity', 'NSAllowsArbitraryLoads', 'UIFileSharingEnabled', 'LSSupportsOpeningDocumentsInPlace', 'CFBundleURLTypes', 'UIBackgroundModes']) {
+    assert.ok(!plist.includes(`<key>${key}</key>`), key);
+  }
+  assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
+});
+
+test('PrivacyInfo.xcprivacy: 추적 없음·수집 없음, 이유 필요한 API는 UserDefaults(CA92.1)뿐이고 앱 타깃 리소스에 들어 있다', () => {
+  const privacy = stripXmlComments(read(`${IOS_APP}/PrivacyInfo.xcprivacy`));
+  assert.match(privacy, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+  assert.match(privacy, /<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/);
+  assert.match(privacy, /<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
+  const categories = [...privacy.matchAll(/<key>NSPrivacyAccessedAPIType<\/key>\s*<string>([^<]+)<\/string>/g)].map((m) => m[1]);
+  assert.deepEqual(categories, ['NSPrivacyAccessedAPICategoryUserDefaults']);
+  assert.match(privacy, /<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>\s*<string>CA92\.1<\/string>\s*<\/array>/);
+
+  const project = read('ios/App/App.xcodeproj/project.pbxproj');
+  const resources = /\/\* Begin PBXResourcesBuildPhase section \*\/([\s\S]*?)\/\* End PBXResourcesBuildPhase section \*\//.exec(project)?.[1] ?? '';
+  assert.match(resources, /PrivacyInfo\.xcprivacy in Resources/);
+});
+
+test('iOS 앱 코드가 쓰는 "이유 필요한 API"가 개인정보 매니페스트와 맞는다(새 분류를 쓰면 매니페스트에 추가)', () => {
+  const swift = readdirSync(join(MOBILE, IOS_APP))
+    .filter((name) => name.endsWith('.swift'))
+    .map((name) => stripLineComments(read(`${IOS_APP}/${name}`)))
+    .join('\n');
+  assert.match(swift, /UserDefaults\.standard/);
+  // 파일 시각·부팅 시각·디스크 용량·활성 키보드 — 매니페스트에 없는 분류의 대표 API.
+  for (const api of ['creationDate', 'modificationDate', 'contentModificationDateKey', 'systemUptime', 'mach_absolute_time', 'volumeAvailableCapacity', 'systemFreeSize', 'activeInputModes']) {
+    assert.ok(!swift.includes(api), api);
+  }
+});
+
+test('AppDelegate: 쿠키·URLSession 캐시를 끄고 저장 폴더를 백업에서 뺀다', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/AppDelegate.swift`));
+  assert.match(swift, /HTTPCookieStorage\.shared\.cookieAcceptPolicy = \.never/);
+  assert.match(swift, /URLCache\.shared = URLCache\(memoryCapacity: 0, diskCapacity: 0\)/);
+  assert.match(swift, /isExcludedFromBackup = true/);
+});
+
+// ---------- iOS 키체인(재설치 정리·표시 로직) ----------
+// Swift는 이 테스트 환경(Node)에서 실행할 수 없다 — 소스의 핵심 줄을 글자로 고정한다. 동작 확인은 노트 "iOS 점검 목록"(시뮬레이터·실기기).
+
+test('키체인: 이 기기 전용(ThisDeviceOnly)·동기화 안 함, 더 느슨한 접근 등급을 쓰지 않는다', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/KeychainPlugin.swift`));
+  assert.match(swift, /kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/);
+  const accessible = [...swift.matchAll(/kSecAttrAccessible[A-Za-z]+/g)].map((m) => m[0]);
+  assert.deepEqual([...new Set(accessible)], ['kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly']);
+  // 읽기·쓰기 쿼리는 동기화 안 하는 항목만.
+  assert.match(swift, /func serviceQuery\(\)[\s\S]*?kSecAttrSynchronizable as String: false/);
+});
+
+test('키체인 정리 표시: 지우기 성공·항목 없음일 때만 표시하고, 잠긴 기기에서는 지우지 않는다', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/KeychainPlugin.swift`));
+  const wipe = /func wipeStaleItemsIfNeeded\(\) \{([\s\S]*?)\n    \}\n/.exec(swift)?.[1];
+  assert.ok(wipe, 'wipeStaleItemsIfNeeded를 찾지 못했다');
+  // 표시 없는 서비스만 돈다.
+  assert.match(wipe, /for name in staleServices where !defaults\.bool\(forKey: DeviceKeychain\.wipedFlag\(name\)\)/);
+  // 보호 데이터가 안 풀렸으면 그만둔다 — 지우기보다 앞.
+  const guardAt = wipe.indexOf('guard DeviceKeychain.protectedDataAvailable() else { return }');
+  const deleteAt = wipe.indexOf('SecItemDelete(');
+  const flagAt = wipe.indexOf('defaults.set(true, forKey: DeviceKeychain.wipedFlag(name))');
+  assert.ok(guardAt >= 0 && deleteAt > guardAt && flagAt > deleteAt, '순서: 잠금 확인 → 지우기 → 표시');
+  assert.match(wipe, /if status == errSecSuccess \|\| status == errSecItemNotFound \{\s*defaults\.set\(true/);
+  // 표시는 그 한 곳뿐(실패 가지에서는 남기지 않는다).
+  assert.equal([...wipe.matchAll(/defaults\.set\(/g)].length, 1);
+  // 예전 설치 항목은 동기화 여부와 상관없이 지운다.
+  assert.match(wipe, /kSecAttrSynchronizable as String: kSecAttrSynchronizableAny/);
+});
+
+test('키체인 정리 표시: set 성공 뒤에만 우리 서비스에 표시하고, 표시 없는 동안 get·keys는 없는 것으로 답한다', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/KeychainPlugin.swift`));
+  const body = (name: string) => new RegExp(`func ${name}\\([^)]*\\)[^{]*\\{([\\s\\S]*?)\\n    \\}\\n`).exec(swift)?.[1] ?? '';
+  const set = body('set');
+  const guardAt = set.indexOf('guard status == errSecSuccess else { throw Failure(status: status) }');
+  const flagAt = set.indexOf('UserDefaults.standard.set(true, forKey: DeviceKeychain.wipedFlag(name))');
+  assert.ok(guardAt >= 0 && flagAt > guardAt, 'set: 성공 확인 뒤에 표시');
+  assert.match(body('get').trimStart(), /^guard ownServiceIsClean else \{ return nil \}/);
+  assert.match(body('keys').trimStart(), /^guard ownServiceIsClean else \{ return \[\] \}/);
+  // 지우는 쪽(remove)은 표시를 건드리지 않는다.
+  assert.doesNotMatch(body('remove'), /UserDefaults/);
+});
+
+test('키체인 플러그인: 모든 호출이 본문보다 먼저 정리를 부르고, 오류에는 상태 코드만 싣는다', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/KeychainPlugin.swift`));
+  const run = /private func run\([\s\S]*?\{([\s\S]*?)\n    \}\n/.exec(swift)?.[1] ?? '';
+  const wipeAt = run.indexOf('keychain.wipeStaleItemsIfNeeded()');
+  const bodyAt = run.indexOf('call.resolve(try body(key))');
+  assert.ok(wipeAt >= 0 && bodyAt > wipeAt);
+  // get·set·remove·keys 모두 run을 거친다.
+  for (const method of ['get', 'set', 'remove', 'keys']) {
+    assert.match(swift, new RegExp(`@objc func ${method}\\(_ call: CAPPluginCall\\) \\{\\s*run\\(call,`), method);
+  }
+  // 로그에는 숫자 상태만 — 키 이름·값을 넣는 서식(%@)이 없다.
+  for (const log of swift.matchAll(/NSLog\(([^\n]*)\)/g)) assert.doesNotMatch(log[1], /%@/);
+});
+
+test('키체인 서비스 소유: 증권사 키 인스턴스는 자기 것과 옛 플러그인 것만, Google 토큰 인스턴스는 자기 것만 비운다', () => {
+  const keychain = stripLineComments(read(`${IOS_APP}/KeychainPlugin.swift`));
+  assert.match(keychain, /staleServices: \[String\] = \[DeviceKeychain\.service, DeviceKeychain\.pluginService\]/);
+  const google = stripLineComments(read(`${IOS_APP}/GoogleAuthPlugin.swift`));
+  assert.match(google, /DeviceKeychain\(name: DeviceKeychain\.googleService, staleServices: \[DeviceKeychain\.googleService\]\)/);
+  // 서비스 이름 셋은 서로 달라야 한다(JS가 MyStockKeychain으로 리프레시 토큰을 읽지 못하게).
+  const names = ['service', 'pluginService', 'googleService'].map((n) => new RegExp(`static let ${n} = "([^"]+)"`).exec(keychain)?.[1]);
+  assert.ok(names.every(Boolean));
+  assert.equal(new Set(names).size, 3);
+});
+
+test('iOS Google 로그인: PKCE S256·state 확인·scope 허용 목록이 그대로 있다', () => {
+  const swift = stripLineComments(read(`${IOS_APP}/GoogleAuthPlugin.swift`));
+  assert.equal(/static let allowedScope = "([^"]+)"/.exec(swift)?.[1], SHEETS_READONLY_SCOPE);
+  assert.match(swift, /guard scopes == \[GoogleOAuth\.allowedScope\] else/);
+  assert.match(swift, /URLQueryItem\(name: "code_challenge_method", value: "S256"\)/);
+  assert.match(swift, /guard value\("state"\) == state else/);
+  assert.doesNotMatch(swift, /client_secret/);
+});
+
+// ---------- 입력칸 ----------
+
+test('키·시트 ID 입력칸: 자동 완성·자동 고침·자동 대문자·맞춤법 검사를 끈다(키보드 학습·추천에 남지 않게)', () => {
+  for (const file of ['src/pages/Settings.tsx', 'src/pages/GoogleSheetsCard.tsx']) {
+    const inputs = [...read(file).matchAll(/<input\b([\s\S]*?)\/>/g)].map((m) => m[1]).filter((attrs) => !/type="(checkbox|radio)"/.test(attrs));
+    assert.ok(inputs.length > 0, file);
+    for (const attrs of inputs) {
+      for (const attr of ['autoComplete="off"', 'autoCorrect="off"', 'autoCapitalize="off"', 'spellCheck={false}']) {
+        assert.ok(attrs.includes(attr), `${file}: ${attr}`);
+      }
+    }
+  }
+});

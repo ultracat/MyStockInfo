@@ -196,18 +196,21 @@ test('index.html: 인라인 스크립트·외부 자원이 없다(CSP가 막을 
   assert.doesNotMatch(html, /\son[a-z]+=/i);
 });
 
-test('데모는 dev 전용: main.tsx만 import.meta.env.DEV 뒤에서 동적으로 부르고, 다른 소스는 src/demo를 import하지 않는다', () => {
+// 예시 데이터 판정(2026-12-24): "예시 데이터로 둘러보기"는 사용자 기능이라 **src/demo/의 예시 데이터·예시 시작 코드는 배포 번들에 들어간다**(전부 가짜 값).
+// 배포 번들에 없어야 하는 것은 **개발 전용 데모 하나**(src/demo/devDemo.ts — 가짜 키·가짜 시트 연결로 "PC 기준" 경로를 확인하는 `?demo=1`)뿐이다.
+const DEV_ONLY_DEMO = 'src/demo/devDemo.ts';
+
+test('개발 전용 데모(devDemo.ts)는 main.tsx만 import.meta.env.DEV 뒤에서 동적으로 부른다', () => {
   const main = read('src/main.tsx');
-  assert.match(main, /import\.meta\.env\.DEV && [^\n]*\n\s*\? import\('\.\/demo\/demoBoot'\)/);
-  assert.doesNotMatch(main, /^import .*demo/m);
+  assert.match(main, /import\.meta\.env\.DEV && [^\n]*\n\s*\? import\('\.\/demo\/devDemo'\)/);
+  assert.doesNotMatch(main, /^import .*devDemo/m);
   const offenders: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(join(MOBILE, dir), { withFileTypes: true })) {
       const rel = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) {
-        if (rel !== 'src/demo') walk(rel);
-      } else if (/\.tsx?$/.test(entry.name) && rel !== 'src/main.tsx') {
-        if (/from\s+['"][^'"]*\/demo\/|import\(\s*['"][^'"]*\/demo\//.test(read(rel))) offenders.push(rel);
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.tsx?$/.test(entry.name) && rel !== 'src/main.tsx') {
+        if (/from\s+['"][^'"]*devDemo['"]|import\(\s*['"][^'"]*devDemo['"]/.test(read(rel))) offenders.push(rel);
       }
     }
   };
@@ -215,14 +218,44 @@ test('데모는 dev 전용: main.tsx만 import.meta.env.DEV 뒤에서 동적으�
   assert.deepEqual(offenders, []);
 });
 
-/** 빌드 결과에 있으면 안 되는 데모 전용 글자 — src/demo/ 안에만 있는 값들. */
-const DEMO_MARKERS = ['demo-sheet-000000000000', 'demo-client-id', 'demo-client-secret', '데모 모드', 'demoBoot'];
+test('src/demo는 기기 플러그인(Filesystem·보안 저장소·네이티브 HTTP·App)을 직접 부르지 않는다 — 예시는 메모리 자원만 쓴다', () => {
+  for (const name of readdirSync(join(MOBILE, 'src/demo'))) {
+    const source = read(`src/demo/${name}`);
+    assert.doesNotMatch(source, /from\s+['"](@capacitor\/|capacitor-secure-storage-plugin)/, name);
+    assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon/, name);
+  }
+});
 
-test('데모 표식 글자가 실제로 src/demo 안에 있다(아래 dist 검사가 헛돌지 않게)', () => {
-  const demoSource = readdirSync(join(MOBILE, 'src/demo'))
-    .map((name) => read(`src/demo/${name}`))
-    .join('\n');
-  for (const marker of DEMO_MARKERS) assert.ok(demoSource.includes(marker), marker);
+test('예시 중에는 셸이 설정 화면 대신 DemoSettings를 그리고 띠를 단다 — 키 입력·Google 연결·파일 가져오기·잠금 설정에 닿는 길이 없다', () => {
+  // 전송 층(demoTransport)이 못 막는 것들(네이티브 Google 로그인, 파일에서 바로 저장소로 가는 가져오기)은 이 분기 하나가 막는다.
+  const shell = read('src/Shell.tsx');
+  assert.match(shell, /<DemoBanner \/>/);
+  assert.match(shell, /id === 'settings' && isDemoRun\(\) \? \(\s*<DemoSettings \/>\s*\) : id === 'settings' \? \(\s*<Settings\b/);
+  assert.equal([...shell.matchAll(/<Settings\b/g)].length, 1, 'Settings를 그리는 곳은 그 분기 하나');
+  // 화면은 저장소 표시가 아니라 시작이 정한 값(isDemoRun)만 본다
+  for (const file of ['src/Shell.tsx', 'src/App.tsx', 'src/demo/DemoBanner.tsx']) {
+    assert.doesNotMatch(read(file), /\.isDemo\(\)/, file);
+  }
+  const demoSettings = read('src/demo/DemoSettings.tsx');
+  assert.doesNotMatch(demoSettings, /from\s+['"]\.\.\/pages\//);
+  assert.doesNotMatch(demoSettings, /<(input|form|select|textarea)\b/);
+});
+
+/** 빌드 결과에 있으면 안 되는 개발 전용 글자 — devDemo.ts 안에만 있는 값들. */
+const DEV_DEMO_MARKERS = ['demo-sheet-000000000000', 'demo-client-id', 'demo-client-secret', '개발용 데모', 'devDemoBoot'];
+/** 빌드 결과에 **있어야** 하는 예시 모드 글자(띠 문구) — 예시 기능이 빌드에서 빠지지 않았는지. */
+const DEMO_BANNER_MARKER = '예시 데이터 — 실제 계좌가 아닙니다';
+
+test('개발 전용 표식 글자가 실제로 devDemo.ts 안에만 있다(아래 dist 검사가 헛돌지 않게)', () => {
+  const devSource = read(DEV_ONLY_DEMO);
+  for (const marker of DEV_DEMO_MARKERS) assert.ok(devSource.includes(marker), marker);
+  // 표식이 배포되는 소스에 있으면 dist 검사가 늘 실패한다 — 주석도 빌드에서 빠지긴 하지만 문자열로 쓰지 않게 여기서 막는다.
+  for (const name of readdirSync(join(MOBILE, 'src/demo'))) {
+    if (`src/demo/${name}` === DEV_ONLY_DEMO) continue;
+    const code = read(`src/demo/${name}`).replace(/^\s*\/\/.*$/gm, '');
+    for (const marker of DEV_DEMO_MARKERS) assert.ok(!code.includes(marker), `${name}: ${marker}`);
+  }
+  assert.ok(read('src/view/onboarding.ts').includes(DEMO_BANNER_MARKER));
 });
 
 // dist는 `npm run build:mobile`의 결과 — CI(ci.yml)는 테스트 전에 빌드하므로 늘 검사한다. 로컬에서 빌드한 적이 없으면 건너뛴다.
@@ -248,20 +281,23 @@ test('dist/index.html: 첫 요소가 CSP <meta>이고 인라인 스크립트가 
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\//);
 });
 
-test('dist: 데모 문자열이 없다(가짜 데이터·데모 시작 코드는 배포 번들에 들어가지 않는다)', { skip: !hasDist }, () => {
+test('dist: 개발 전용 데모의 글자가 없고(가짜 키·가짜 시트 연결 코드는 배포하지 않는다), 예시 모드 띠 문구는 있다', { skip: !hasDist }, () => {
   const found: string[] = [];
+  let banner = false;
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
       else if (/\.(js|css|html|json|map)$/.test(entry.name)) {
         const text = readFileSync(path, 'utf8');
-        for (const marker of DEMO_MARKERS) if (text.includes(marker)) found.push(`${entry.name}: ${marker}`);
+        for (const marker of DEV_DEMO_MARKERS) if (text.includes(marker)) found.push(`${entry.name}: ${marker}`);
+        if (text.includes(DEMO_BANNER_MARKER)) banner = true;
       }
     }
   };
   walk(join(MOBILE, 'dist'));
   assert.deepEqual(found, []);
+  assert.ok(banner, '예시 모드 띠 문구가 dist에 없다 — 예시 기능이 빌드에서 빠졌다');
 });
 
 // ---------- iOS ----------

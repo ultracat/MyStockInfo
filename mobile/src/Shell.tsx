@@ -6,6 +6,9 @@ import { reconnectRevoked } from '@frontend/brokerReconnect';
 import { revokedBrokers } from '@frontend/brokerSession';
 import { toggleHideAmounts, useHideAmounts } from '@frontend/hideAmounts';
 import { PageActivity } from '@frontend/pageActivity';
+import { DemoBanner } from './demo/DemoBanner';
+import { DemoSettings } from './demo/DemoSettings';
+import { isDemoRun } from './demo/demoSession';
 import { Dividends } from './pages/Dividends';
 import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
@@ -140,6 +143,7 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
 
   return (
     <div className={`m-shell${kbOpen ? ' keyboard-open' : ''}`}>
+      <DemoBanner />
       <header className="m-topbar">
         <span className="m-topbar-title">MyStock</span>
         <button
@@ -158,7 +162,9 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
         <StoreRecoveryNotice />
         {visited.map((id) => (
           <TabSlot key={id} active={id === tab}>
-            {id === 'settings' ? (
+            {id === 'settings' && isDemoRun() ? (
+              <DemoSettings />
+            ) : id === 'settings' ? (
               <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />
             ) : (
               <TabPage id={id} goTo={goTo} />

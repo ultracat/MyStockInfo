@@ -62,6 +62,7 @@ A **read-only** Android app for your phone (preview, versioned separately from t
 
 - **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, today's P&L, dividends this year, top holdings and brokerage weights, monthly dividends, net worth — pull to refresh), **Holdings**
   (stocks and P&L per brokerage and account) and **Dividends** (received and upcoming). Editing, CSV import, dividend sync and the other screens stay in the PC app.
+- **Look around before you have keys** — **예시 데이터로 둘러보기** (look around with sample data) in the first-run guide shows a made-up portfolio (no network, nothing saved, a "sample data" bar at the top).
 - **Keys stay on the phone** — like the PC app, there is no server. Keys are in secure storage encrypted with the Android Keystore, records in the app's folder, and both are
   excluded from device backup and device transfer. The app connects directly only to the brokerages' official APIs and (when connected) Google Sheets.
 - **PC data via the phone sheet** — turn on Google Sheets automatic export in the PC's Settings and paste the "MyStock (휴대폰용)" (phone) sheet ID into the phone's Settings.

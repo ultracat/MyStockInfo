@@ -932,12 +932,23 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
    (you can turn it off again afterwards). If Play Protect warns about an unknown app, choose **Install anyway** (or **More details → Install anyway**).
 3. **Updating** — download the new APK the same way and install it over the old one. Your keys and data stay.
    (The Play Store app and the GitHub APK are signed differently and can't be installed over each other — to switch, uninstall and reinstall, then enter your keys again.)
-4. **First run** — with no keys and no data received from the Google sheet yet, the **Settings** ("설정") tab opens first (if you connected only the sheet, without keys, the **Dashboard** opens). For each brokerage you use, enter its API keys in **Settings** and save
+4. **First run** — with no keys and no data received from the Google sheet yet, a **first-run guide** comes up first (what the app is, that your data stays on the phone, how to connect). Tap **예시 데이터로 둘러보기** (look around with sample data) to see the screens with a made-up portfolio first (see [Looking around with sample data](#looking-around-with-sample-data) below), or **시작하기 (설정으로)** (start — go to Settings) to open the **Settings** ("설정") tab. The guide doesn't come back once you pass it; after that the **Settings** tab opens first (if you connected only the sheet, without keys, the **Dashboard** opens). For each brokerage you use, enter its API keys in **Settings** and save
    (getting keys: [Appendix. Getting API keys](#brokerage-api-keys); you can use the same keys as on the PC, but you have to enter them on the phone separately).
    Once saved, that brokerage shows up on the **Dashboard**, **Holdings** and **Dividends** tabs.
 5. **Toss Securities** — it can be queried only on Wi-Fi whose IP you registered (blocked on mobile data — see "Toss Securities works only on Wi-Fi whose IP you registered" below).
 6. **Seeing your PC data too (optional)** — to see CSV-managed accounts, dividends and account aliases, connect the PC's phone Google sheet — see
    [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone) below.
+
+### Looking around with sample data
+
+You can see what the screens look like before you get any brokerage keys. Tap **예시 데이터로 둘러보기** (look around with sample data) in the first-run guide, or the same button under **Settings → 둘러보기** (look around).
+
+- **Everything is made up** — a portfolio of well-known public stocks with fake quantities, prices and account numbers fills the **Dashboard**, **Holdings** and **Dividends** (received and upcoming).
+- **A bar stays at the top** — "예시 데이터 — 실제 계좌가 아닙니다" (sample data — not a real account) with an **끝내기** (End) button, on every tab, so sample and real data can't be confused.
+- **No network, nothing saved** — while the sample is on, the app doesn't connect to brokerages or Google and doesn't read or write the phone's storage. Keys and records you already have stay as they are
+  (they are just not shown during the sample). The one exception is a display setting such as **Hide amounts**: if you change it during the sample, it stays that way afterwards.
+- **Settings is locked** — during the sample, the **Settings** tab has only an **예시 끝내고 설정하기** (end the sample and set up) button instead of key entry, Google Sheets, file import and data reset. Reading (such as refresh) works; anything that changes data does not.
+- **Ending it** — tap **끝내기** on the bar (or **예시 끝내고 설정하기** in Settings) and the sample disappears and the app returns to where it was. Fully closing and reopening the app also ends it.
 
 ### Hide amounts
 

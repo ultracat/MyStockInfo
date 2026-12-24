@@ -17,9 +17,11 @@ import { createSheetsSync, type SheetsSync, type SheetsSyncDeps, type SheetsSync
 let instance: SheetsSync | null = null;
 let readOverride: SheetsSyncDeps['read'] | null = null;
 
-/** 개발용 데모(`src/demo/`, dev 서버 `?demo=1`)만 — 시트 읽기를 가짜 시트로 바꾼다(Google 권한·네트워크 없이). 처음 쓰기 전에 부른다. */
-export function setSheetReadForDemo(read: SheetsSyncDeps['read']): void {
-  if (!import.meta.env.DEV) return; // 배포 빌드에선 아무것도 하지 않는다
+/**
+ * `src/demo/`만 — 시트 읽기를 바꾼다(Google 권한·네트워크 없이). 처음 쓰기 전에 부른다.
+ * 예시 모드(demoBoot.ts)는 늘 실패하는 읽기를(시트를 읽을 일이 없다), 개발용 데모(devDemo.ts)는 가짜 시트를 넣는다. null이면 원래 읽기로 되돌린다.
+ */
+export function setSheetReadOverride(read: SheetsSyncDeps['read'] | null): void {
   readOverride = read;
 }
 
@@ -39,10 +41,11 @@ export function sheetsSync(): SheetsSync {
   if (!instance) {
     const fetch = createNativeFetch((o) => CapacitorHttp.request(o));
     instance = createSheetsSync({
-      read:
-        readOverride ??
-        ((id, { interactive }) =>
-          readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive })),
+      // 부를 때마다 본다 — 예시 시작이 실패해 실제 시작으로 넘어가면 바꿔 둔 읽기를 되돌린다(demoBoot.ts bootOrDemo).
+      read: (id, opts) =>
+        readOverride
+          ? readOverride(id, opts)
+          : readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive: opts.interactive }),
       apply: applySheetSnapshot,
       kbAccountId: deviceKbAccountId,
       recoveredCount: () => bootStores()?.recovered().length ?? 0,

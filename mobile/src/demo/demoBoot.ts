@@ -1,67 +1,58 @@
-import { boot } from '../boot';
-import type { FileBackend } from '../platform/fileStore';
-import type { SecureStorage } from '../platform/secureCredentials';
-import { SHEETS_STATE_FILE } from '../sheets/sheetsSync';
-import { setSheetReadForDemo, sheetsSync } from '../sheets/useSheetsSync';
-import { DEMO_SPREADSHEET_ID, demoSnapshot } from './demoData';
+import { boot, realWiring, type BootDeps, type BootWiring } from '../boot';
+import { applySheetSnapshot } from '../sheets/sheetImport';
+import { setSheetReadOverride } from '../sheets/useSheetsSync';
+import { demoSnapshot } from './demoData';
+import { demoSession, setDemoRun, type DemoSession } from './demoSession';
+import { createDemoTransport } from './demoTransport';
+import { memoryFiles, memorySecureStorage } from './memoryDeps';
 
-// 개발용 데모 시작 — `npm run dev -w mobile` 후 데스크톱 브라우저에서 `http://localhost:5173/?demo=1`(키 없이 시트만: `?demo=nokey`).
-// main.tsx가 `import.meta.env.DEV`일 때만 동적 import 한다 → 배포 번들(`npm run build:mobile`)에는 이 파일·가짜 데이터가 없다(빌드 결과 grep으로 확인).
-// 실제 boot() 순서를 그대로 타되 바깥 자원만 바꾼다: 메모리 파일(시작 때 googleSheets.json에 데모 시트 ID), 메모리 보안 저장소(토스 가짜 키 하나),
-// 늘 실패하는 증권사 fetch(네트워크 호출 없음 — 토스는 "지금 실시간으로 받지 못함" → PC 기준 대체), 가짜 시트 읽기(실제 가져오기 경로로 반영).
-// 새로고침하면 메모리가 비워져 처음 상태로 돌아간다. 노트: mobile/notes/모바일-골격.md "개발용 데모"
+// "예시 데이터로 둘러보기" 시작 — 사용자가 쓰는 기능이라 **배포 번들에 들어간다**(가짜 데이터만, demoData.ts).
+// 실제 boot() 순서를 그대로 타되 바깥 자원을 전부 메모리로 바꾼다 — 그래서 예시 중에는:
+//  - 기기의 기록 파일·보안 저장소(키)를 읽지도 쓰지도 않는다(memoryDeps.ts — Filesystem·보안 저장소 플러그인을 부르지 않는다).
+//  - 증권사 HTTP가 나가지 않는다: 키가 없어 코어가 부를 일이 없고, 불러도 `blockedFetch`가 던진다. Google 시트 읽기도 막아 둔다(연결된 시트가 없어 부르지 않는다).
+//  - 화면의 요청은 demoTransport.ts를 거친다(쓰기 거부, 증권사 조회는 가짜 값).
+// 예시 데이터는 시트 가져오기와 같은 경로(applySheetSnapshot)로 메모리 저장소에 넣는다. 예시를 끝내면 화면을 다시 불러와 실제 boot()로 돌아간다(demoSession.ts).
+// 노트: mobile/notes/모바일-골격.md "예시 데이터로 둘러보기"
 
-function memoryFiles(seed: Record<string, unknown>): FileBackend {
-  const files = new Map<string, string>(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]));
-  return {
-    list: async () => [...files.keys()],
-    read: async (name) => files.get(name) ?? null,
-    write: async (name, data) => {
-      files.set(name, data);
-    },
-    rename: async (from, to) => {
-      const v = files.get(from);
-      if (v === undefined) throw new Error(`없는 파일: ${from}`);
-      files.set(to, v);
-      files.delete(from);
-    },
-    clear: async () => files.clear(),
-  };
+let blockedCalls = 0;
+
+/** 예시 중 증권사 HTTP를 부른 횟수 — 늘 0이어야 한다(테스트가 본다). */
+export function demoBlockedFetchCalls(): number {
+  return blockedCalls;
 }
 
-function memorySecureStorage(seed: Record<string, string>): SecureStorage {
-  const values = new Map(Object.entries(seed));
-  return {
-    get: async (k) => values.get(k) ?? null,
-    set: async (k, v) => {
-      values.set(k, v);
-    },
-    remove: async (k) => {
-      values.delete(k);
-    },
-    keys: async () => [...values.keys()],
-  };
-}
-
-/** 증권사 HTTP 대신 — 늘 네트워크 오류(실제 서버로 나가지 않는다). */
-const offlineFetch: typeof fetch = async () => {
-  throw new TypeError('데모 모드 — 네트워크 없음');
+const blockedFetch: typeof fetch = async () => {
+  blockedCalls += 1;
+  throw new TypeError('예시 데이터 — 네트워크를 쓰지 않습니다');
 };
 
-export async function demoBoot(): Promise<void> {
-  const noKey = new URLSearchParams(window.location.search).get('demo') === 'nokey';
-  console.info(`[mobile] 데모 모드${noKey ? '(키 없음)' : ''} — 가짜 데이터, 네트워크 호출 없음`);
-  setSheetReadForDemo(async () => demoSnapshot());
-  await boot({
-    files: memoryFiles({
-      [SHEETS_STATE_FILE]: { spreadsheetId: DEMO_SPREADSHEET_ID, lastImportAt: null, exportedAt: null, usdKrwRate: null, skipped: [] },
-    }),
-    // `?demo=nokey` — 증권사 키 없이 시트만 연결한 폰(첫 탭이 대시보드여야 한다, 토스도 키 없음 → PC 기준)
-    secureStorage: memorySecureStorage(
-      noKey ? {} : { 'cred:toss': JSON.stringify({ clientId: 'demo-client-id', clientSecret: 'demo-client-secret' }) },
-    ),
-    brokerFetch: offlineFetch,
+export function demoDeps(): BootDeps {
+  return { files: memoryFiles(), secureStorage: memorySecureStorage(), brokerFetch: blockedFetch };
+}
+
+export async function demoBoot(deps: BootDeps = demoDeps(), wiring: BootWiring = realWiring): Promise<void> {
+  setSheetReadOverride(async () => {
+    throw new Error('예시 데이터 — 시트를 읽지 않습니다');
   });
-  // 첫 화면부터 데이터가 보이게 시트를 한 번 반영해 둔다(셸의 시작 자동 읽기는 5분 간격이라 건너뛴다).
-  await sheetsSync().syncNow({ interactive: false });
+  await boot(deps, { ...wiring, setTransport: (inner) => wiring.setTransport(createDemoTransport(inner)) });
+  if (!applySheetSnapshot(demoSnapshot()).ok) throw new Error('예시 데이터를 넣지 못했습니다');
+}
+
+/**
+ * main.tsx의 시작 함수 — 예시 모드 표시가 켜져 있으면 예시로, 아니면 실제로 시작한다.
+ * 예시 시작이 실패하면 표시를 지우고 실제 시작으로 넘어간다(예시 때문에 앱이 막히지 않게).
+ */
+export async function bootOrDemo(session: DemoSession = demoSession, real: () => Promise<void> = boot, demo: () => Promise<void> = demoBoot): Promise<void> {
+  // 화면이 보는 값(isDemoRun)은 여기서만 정한다 — 예시 시작이 끝난 뒤에 켜고, 그 밖에는 늘 끈다(전송과 화면이 어긋나지 않게).
+  setDemoRun(false);
+  if (!session.isDemo()) return real();
+  try {
+    await demo();
+    setDemoRun(true);
+  } catch (err) {
+    console.error('[mobile] 예시 데이터 시작 실패:', err instanceof Error ? err.name : typeof err);
+    session.clear();
+    setSheetReadOverride(null);
+    await real();
+  }
 }

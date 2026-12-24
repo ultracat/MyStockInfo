@@ -3,7 +3,8 @@ import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import { restoreHideAmounts } from '@frontend/hideAmounts';
 import { App } from './App';
-import { boot, resetDeviceData } from './boot';
+import { resetDeviceData } from './boot';
+import { bootOrDemo } from './demo/demoBoot';
 import { followIosTextSize } from './platform/iosTextScale';
 import { LockGate } from './LockGate';
 import { createStartup } from './startup';
@@ -23,13 +24,14 @@ restoreHideAmounts();
 
 const root = createRoot(document.getElementById('root')!);
 
-// 개발용 데모(`?demo=1`, dev 서버에서만 — 가짜 데이터·네트워크 없음, src/demo/). 배포 빌드에선 import.meta.env.DEV가 false라 이 분기와
-// 동적 import가 통째로 빠진다(데모 문자열이 dist에 없음을 빌드 뒤 grep으로 확인 — 노트 "개발용 데모").
+// 시작 함수 — 보통은 boot(). "예시 데이터로 둘러보기"를 켠 실행이면 예시로 시작한다(demo/demoBoot.ts bootOrDemo — 메모리 저장소·네트워크 없음).
+// 개발용 데모(`?demo=1`, dev 서버에서만 — demo/devDemo.ts)는 배포 빌드에선 import.meta.env.DEV가 false라 이 분기와 동적 import가 통째로 빠진다
+// (그 파일의 표식 글자가 dist에 없음을 test/hardening.test.ts가 본다 — 노트 "개발용 데모").
 const startup = createStartup({
   boot: () =>
     import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
-      ? import('./demo/demoBoot').then((m) => m.demoBoot())
-      : boot(),
+      ? import('./demo/devDemo').then((m) => m.devDemoBoot())
+      : bootOrDemo(),
   reset: resetDeviceData,
 });
 

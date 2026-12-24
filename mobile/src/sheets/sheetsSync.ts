@@ -74,6 +74,8 @@ export interface SheetsSync {
   syncNow(opts: { interactive: boolean }): Promise<void>;
   /** 주소 또는 ID 저장. 알아볼 수 없으면 오류 문구를 돌려주고 아무것도 안 바꾼다. */
   setSpreadsheet(input: string): { ok: true } | { ok: false; error: string };
+  /** 다른 길(파일에서 가져오기 — phoneFileImport.ts)이 저장소를 통째로 바꿨다 — 다음 자동 가져오기가 "이미 반영한 내보내기"로 건너뛰지 않게 표시를 지운다. */
+  forgetApplied(): void;
   /** ID를 지우고 토큰을 버린다 — 가져온 데이터는 지우지 않는다. 기기의 Google 권한을 못 지우면 던진다(ID는 이미 지워짐). */
   disconnect(): Promise<void>;
 }
@@ -196,6 +198,11 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
       runtime = { ...runtime, error: null, needsReconnect: false };
       emit();
       return { ok: true };
+    },
+    forgetApplied() {
+      if (persisted().appliedKey == null) return;
+      file().update((p) => ({ ...EMPTY, ...p, appliedKey: null }));
+      emit();
     },
     async disconnect() {
       file().update((p) => ({ ...EMPTY, ...p, spreadsheetId: null }));

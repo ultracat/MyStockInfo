@@ -17,6 +17,7 @@ import { aboutRouter } from './routes/about';
 import { watchlistRouter } from './routes/watchlist';
 import { portfolioSnapshotsRouter } from './routes/portfolioSnapshots';
 import { createBackupRouter } from './routes/backup';
+import { phoneFileRouter } from './routes/phoneFile';
 import { accountTaxTypesRouter } from './routes/accountTaxTypes';
 import { kisReportsRouter } from './routes/kisReports';
 import { nhReportsRouter } from './routes/nhReports';
@@ -101,6 +102,7 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/about', aboutRouter);
   app.use('/api/watchlist', watchlistRouter);
   app.use('/api/portfolio-snapshots', portfolioSnapshotsRouter);
+  app.use('/api/phone-file', phoneFileRouter);
   app.use('/api/backup', createBackupRouter({ requestRestart: options.requestRestart }));
   app.use('/api/desktop-settings', createDesktopSettingsRouter({ shell: options.desktop }));
   app.use('/api/account-tax-types', accountTaxTypesRouter);

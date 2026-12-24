@@ -11,6 +11,7 @@ import { BrokerStatusCard } from './settings/BrokerStatusCard';
 import { EximbankKeyCard } from './settings/EximbankKeyCard';
 import { FxRateCard } from './settings/FxRateCard';
 import { GoogleSheetsCard } from './settings/GoogleSheetsCard';
+import { PhoneFileCard } from './settings/PhoneFileCard';
 import { errorText, type Notify } from './settings/notify';
 import { useSettingsAccounts } from './settings/useSettingsAccounts';
 import SectionNav from '../components/SectionNav';
@@ -99,6 +100,7 @@ export default function Settings() {
           { id: 'set-alerts', label: '알림' },
           { id: 'set-app', label: '앱 동작' },
           { id: 'set-google', label: 'Google Sheets' },
+          { id: 'set-phone-file', label: '휴대폰용 파일' },
           { id: 'set-accounts', label: '계좌 별칭·세금 유형' },
           { id: 'set-backup', label: '백업' },
         ]}
@@ -122,6 +124,8 @@ export default function Settings() {
       <AppBehaviorCard />
       <div id="set-google" className="section-anchor" />
       <GoogleSheetsCard secureStorage={secureStorage} notify={notify} />
+      <div id="set-phone-file" className="section-anchor" />
+      <PhoneFileCard notify={notify} />
       <div id="set-accounts" className="section-anchor" />
       <AccountLabelsCard accounts={accounts} notify={notify} />
       <div id="set-backup" className="section-anchor" />

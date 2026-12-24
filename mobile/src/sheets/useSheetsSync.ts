@@ -22,6 +22,18 @@ export function setSheetReadForDemo(read: SheetsSyncDeps['read']): void {
   readOverride = read;
 }
 
+/** 이 기기 KB 키에 적어 둔 계좌번호(없으면 null) — 시트·파일의 KB 계좌번호 표기를 여기에 맞춘다(sheetImport.ts `ApplyOptions.kbAccountId`). */
+export async function deviceKbAccountId(): Promise<string | null> {
+  return isKbConfigured() ? await getKbLinkedAccountId() : null;
+}
+
+/** PC 데이터(시트·파일)를 반영한 뒤 — 숨은 화면은 다음에 보일 때, 보이는 화면은 바로 다시 읽게 하고 보유 캐시를 비운다. */
+export function notifyPcDataApplied(): void {
+  resetAllHoldingsCache();
+  markDataChanged();
+  emitSheetApplied();
+}
+
 export function sheetsSync(): SheetsSync {
   if (!instance) {
     const fetch = createNativeFetch((o) => CapacitorHttp.request(o));
@@ -31,15 +43,11 @@ export function sheetsSync(): SheetsSync {
         ((id, { interactive }) =>
           readSheet(id, { fetch, getToken: getSheetsAccessToken, invalidateToken: invalidateSheetsToken }, { interactive })),
       apply: applySheetSnapshot,
-      kbAccountId: async () => (isKbConfigured() ? await getKbLinkedAccountId() : null),
+      kbAccountId: deviceKbAccountId,
       recoveredCount: () => bootStores()?.recovered().length ?? 0,
       signOut: disconnectGoogle,
       // 숨은 화면은 markDataChanged로 다음에 보일 때, 보이는 화면은 emitSheetApplied로 바로(useSheetApplied.ts). PC 행이 바뀌었으니 보유 캐시도 비운다.
-      onApplied: () => {
-        resetAllHoldingsCache();
-        markDataChanged();
-        emitSheetApplied();
-      },
+      onApplied: notifyPcDataApplied,
     });
   }
   return instance;

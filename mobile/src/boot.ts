@@ -23,6 +23,7 @@ import type { KeychainPlugin } from './platform/iosKeychain';
 import { createSecureCredentials, KEYS_UNREAD_MESSAGE, type SecureCredentials, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
+import { currentPcSource, readPhoneFileState } from './sheets/phoneFileImport';
 import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
 import { sheetsSync } from './sheets/useSheetsSync';
 
@@ -147,11 +148,13 @@ export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = 
     fetch: deps.brokerFetch,
   });
 
+  // "PC 기준" 값의 출처 — 연결된 시트와 가져온 파일 중 나중에 반영한 쪽(sheets/phoneFileImport.ts currentPcSource).
+  const pcSource = () => currentPcSource(sheetsSync().getState(), readPhoneFileState());
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
-  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
+  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => pcSource().spreadsheetId });
   wiring.setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)));
 
-  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState(), readLabels: listAccountLabels });
+  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: pcSource, readLabels: listAccountLabels });
   wiring.setHoldingsFallback(fallback.holdings);
   wiring.setUpcomingHoldingsFallback(fallback.upcoming); // 다가오는 배당도 같은 PC 행을 센다
   wiring.setFallbackUsdKrwRate(fallback.usdKrwRate);

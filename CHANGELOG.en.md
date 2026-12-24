@@ -7,6 +7,9 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Unreleased
 
+- **Export phone file (send to your phone without Google)**: on the new **Phone file** ("휴대폰용 파일") card in Settings, set a passphrase (8 characters or more) and export; the same content as the phone sheet (holdings with stock names, trades, dividends, account nicknames, monthly net worth, exchange rates)
+  is saved as one passphrase-encrypted file (`mystock-phone-<date>.mystock`). Open it with **Import from file** ("파일에서 가져오기") in the phone app's Settings — no Google account or OAuth client needed.
+  The file is always encrypted (AES-256-GCM, PBKDF2-SHA256 with 600,000 iterations). ⚠ The file contains your holdings and account numbers, so choose a good passphrase and don't keep the file and the passphrase in the same place. The passphrase is not stored, API keys are not in the file, and there are no automatic updates.
 - **Keep running in the tray**: on Windows, after you close the window the app stays in the tray, so dividend-deposit, target-price and weekly-summary notifications keep arriving. The tray menu offers Open, Refresh now and Quit, and clicking a notification opens the window.
   Turn it on or off in the new **App behavior** ("앱 동작") card in Settings (on by default on Windows; off by default on Linux, where the tray may not be visible, and on macOS, where the app already stays in the Dock after you close the window — turning it on there adds a menu bar icon). ⚠ On Windows, closing the window no longer quits the app — choose **Quit** ("종료") from the tray menu.
   Closing the window, `⌘Q` and the Dock behave as before on macOS.

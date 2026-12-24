@@ -194,3 +194,26 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
   적었으나 사용자 결정으로 바꿨다.
 - 설정 카드의 "복사"는 `document.execCommand('copy')` — Electron 메인이 브라우저 권한을 전부 거절해 `navigator.clipboard`는 실패한다.
 - 가져오기의 시트 행 → 입력 변환(`cellsToRecords`·`*RowToInput`)은 `src/sheetRows.ts`(코어 — 폰과 같이 씀). 행 형식 검증은 `src/importRows.ts`.
+
+## 휴대폰용 파일 — Google 없이 폰으로 보내기 (2026-12-24, `src/phoneFile.ts`·`routes/phoneFile.ts`)
+
+휴대폰용 시트는 PC에 본인 OAuth 클라이언트, 폰에 테스트 사용자·7일 만료가 걸려 있어 대부분의 사용자가 쓰기 어렵다. 그래서 같은 내용을 파일 하나로 옮기는 길을 더했다.
+
+- **내용은 시트와 같다** — `sheetsSync.ts` `buildPhoneFileTabs()`가 `buildExportPayload()`(휴대폰용 시트의 7개 탭 값, 보유 탭의 `name` 포함)에 시트처럼
+  Meta `exportedAt`을 끼워 넣는다. 새 직렬화를 만들지 않았다 — 탭을 더하면 파일에도 저절로 들어간다. 로컬 저장소만 읽으므로 **Google 연결이 없어도 된다**
+  (시트 잠금 `withSheetsLock`도 잡지 않는다). 토스 계좌 목록 조회와 월평균 환율 조회는 시트 내보내기와 똑같이 돈다(실패해도 내보내기는 된다 — 토스 계좌가 순번으로 남는다).
+- **항상 암호화**(평문 내보내기 없음 — 파일에 보유·계좌번호가 들어 있고 메신저·클라우드로 옮겨진다). 암호 8자 이상 → PBKDF2-SHA256 **600,000회**(무작위 16바이트 salt)
+  → AES-256-GCM(무작위 12바이트 IV, 태그 16바이트). 파일은 JSON 한 덩어리 `{ format: 'mystock-phone', v: 1, kdf: 'PBKDF2-SHA256', iter, salt, iv, data }`
+  (salt·iv·data는 base64, data = 암호문 + 태그). **헤더를 GCM 추가 인증 데이터로 묶는다**(`format|v|kdf|iter|salt|iv`) — 헤더를 고치면 복호화가 실패한다.
+- **받는 쪽 검사는 키를 만들기 전에** — `v`·`kdf`가 다르면 `version`(앱 업데이트 안내), `iter`가 정수가 아니거나 **310,000 미만·5,000,000 초과**면 `params`
+  (낮춘 값으로 약한 키를 쓰게 하거나, 큰 값으로 폰을 멈추게 하는 조작을 막는다), salt·IV 길이가 다르면 `params`. 틀린 암호와 바뀐 파일은 GCM이 구별하지 못해 둘 다 `passphrase`.
+  풀린 내용은 아는 탭만 받고(문자열 2차원 배열이 아니면 `content`), Meta `schemaVersion`이 다르면 `version`.
+- **`node:crypto`를 쓰지 않는다** — 폰(WebView)이 같은 파일로 열어야 해서 `globalThis.crypto.subtle`·`btoa`/`atob`·`TextEncoder`만 쓴다. `src/phoneFile.ts`는
+  코어 진입점(`core/index.ts`)에서 내보내므로 `Buffer`·`node:*`를 넣으면 `coreNeutral.test.ts`가 막는다. 백업 암호화(`backupCrypto.ts`, scrypt·`node:crypto`)와 형식을 합치지 않은 이유다.
+- **암호는 저장하지 않는다** — 라우트 `POST /api/phone-file`(body `{ passphrase }`, URL·로그에 남지 않게 body로만)이 받아 쓰고 버린다. 응답은 파일 바이트(`Content-Disposition: attachment`).
+- **저장은 백업 zip과 같은 길** — 렌더러가 `downloadBlob`(`<a download>`)으로 내려받고, 저장 위치는 Electron의 기본 저장 대화상자(메인 프로세스)가 묻는다.
+  preload·IPC를 새로 만들지 않았다(보안 하드닝 그대로). 파일 이름 `mystock-phone-YYYYMMDD.mystock`은 화면이 이 PC 날짜로 붙인다(`frontend/src/phoneFile.ts`).
+- 화면: `frontend/src/pages/settings/PhoneFileCard.tsx`(설정, Google Sheets 카드 바로 아래). 폰 쪽: `mobile/notes/모바일-골격.md` "파일에서 가져오기".
+- 테스트: `backend/test/phoneFile.test.ts`(왕복·틀린 암호·암호문/태그/헤더 변조·모르는 버전·반복 횟수 범위·내용 모양·라우트), `mobile/test/phoneFileImport.test.ts`(실제 암호화 파일로 반영까지).
+- 반복 횟수를 올릴 때: `PHONE_FILE_ITERATIONS`만 올린다(파일에 적혀 있어 옛 파일도 열린다). 상한(`PHONE_FILE_MAX_ITERATIONS`)을 넘기려면 **폰 앱이 먼저** 새 상한으로 배포돼야 한다.
+  형식을 바꾸면 `v`를 올린다 — 옛 폰 앱은 "앱을 업데이트해 주세요"를 보인다.

@@ -67,6 +67,9 @@ A **read-only** Android app for your phone (preview, versioned separately from t
 - **PC data via the phone sheet** — turn on Google Sheets automatic export in the PC's Settings and paste the "MyStock (휴대폰용)" (phone) sheet ID into the phone's Settings.
   The phone only **reads** that sheet to match the PC for CSV accounts, dividends, account aliases and the monthly trend, and shows "PC basis" values for brokerages
   it can't query right now (["Viewing your PC data on the phone" in the manual](doc/user-manual.en.md#viewing-your-pc-data-on-the-phone)).
+- **By file, without Google** — **Export phone file** ("휴대폰용 파일로 내보내기") in the PC's Settings writes the same content as one passphrase-encrypted file (`.mystock`), and
+  **Import from file** ("파일에서 가져오기") in the phone's Settings opens it. No Google account is needed and there are no automatic updates. The file contains your holdings, so choose
+  a good passphrase and delete the file when you're done (["Importing from a file without Google" in the manual](doc/user-manual.en.md#importing-from-a-file-without-google)).
 - **Toss Securities** can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
 - **Install** — once a **release whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked Pre-release — "Latest" is the PC app) is on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases),
   download `mystock-<version>.apk` from it, **allow installing apps from unknown sources** on the phone, and install it (Android 8.0 or later). **The Google Play Store release is in preparation.**

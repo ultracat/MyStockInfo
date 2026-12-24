@@ -44,7 +44,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/rowOwnership.ts` — decides which API·sync rows imports must not touch.
 - `src/dividendSync/`, `src/dividendSyncAll.ts`, `src/upcomingDividends.ts`, `src/krMarketCalendar.ts`·`src/usMarketCalendar.ts` — dividends.
 - `src/stockNameResolver.ts`, `src/exchangeRateResolver.ts`, `src/fx/` — stock name·current price·exchange-rate fallbacks.
-- `src/google/` — Sheets integration. `src/backup.ts`·`backupCrypto.ts`·`autoBackup.ts` — backup. `src/alerts.ts` — OS notifications. `src/updateCheck.ts` — new-version check.
+- `src/google/` — Sheets integration. `src/phoneFile.ts`·`routes/phoneFile.ts` — passphrase-encrypted phone file (same content as the phone sheet; **WebCrypto only, core-neutral** — the phone opens it; [Google Sheets](notes/Google-Sheets.md)). `src/backup.ts`·`backupCrypto.ts`·`autoBackup.ts` — backup. `src/alerts.ts` — OS notifications. `src/updateCheck.ts` — new-version check.
 - `src/desktopSettings.ts`·`routes/desktopSettings.ts` — desktop app behavior (`desktop-settings.json`: tray residency, first-run guide dismissed) + `DesktopShell`, the handle the Electron main passes to `startServer` for OS-side work
   (tray, login item, opening the window on notification click). Start-at-login is not stored — the OS login item is the truth.
 - `src/brokerSetup.ts` — `ensureBrokersConfigured()`: injects credentials·token store (`SecretJsonStore`)·cache into the package (`configureBrokers`). Safe to call repeatedly;

@@ -10,6 +10,7 @@ import { syncLsDividends } from './dividendSync/ls';
 import { syncDbDividends } from './dividendSync/db';
 import type { DividendSyncResult } from './dividendSyncTypes';
 import type { BrokerId } from './brokerIds';
+import { notifyIfTokenRevoked } from './core/errors';
 import { userErrorMessage } from './userErrorMessage';
 import { listDividends, type DividendRecord } from './db/dividends';
 import { redactText } from '@ultracat/korea-broker-api/util';
@@ -50,7 +51,10 @@ export function syncAllDividends(): Promise<DividendSyncAllResult> {
     const errors: Array<{ broker: BrokerId; error: string }> = [];
     settled.forEach((s, i) => {
       if (s.status === 'fulfilled') results.push(s.value);
-      else errors.push({ broker: jobs[i].broker, error: redactText(s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason)) });
+      else {
+        notifyIfTokenRevoked(s.reason); // 여기서 문자열로 바뀌므로 "연결 끊김" 알림은 지금 — 백그라운드 동기화엔 라우트가 없다
+        errors.push({ broker: jobs[i].broker, error: redactText(s.reason instanceof Error ? userErrorMessage(s.reason) : String(s.reason)) });
+      }
       // ↑ 화면에 그대로 나간다 — 증권사 오류 본문의 계좌번호 같은 긴 숫자열을 가린다(handleBrokerApiError와 같은 기준).
     });
     const synced = new Set(jobs.map((j) => j.broker));

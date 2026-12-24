@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useContainerWidth } from '../../useContainerWidth';
 import { maskAmount, plain, qtyFmt } from '../../format';
-import { useAmountMemo } from '../../hideAmounts';
+import { useAmountMemo, useHideAmounts } from '../../hideAmounts';
 import type { DailyCandle } from '../../types';
 import type { TradeMark } from '../../calc/watchDetail';
 
@@ -33,6 +33,7 @@ function fmtAxis(v: number, currency: string): string {
  * 관심종목 상세의 일봉 차트(2026-11-19) — 종가 선 + 이동평균(20·60·120일, 켜고 끔) + 목표가(이상·이하) 점선 + 내 매수(▲)·매도(▼) 표시,
  * 아래에 거래량 막대. 이동평균은 호출부가 **보기 기간보다 긴 일봉으로** 계산해 넘긴다(기간 첫날부터 선이 있게). 목표가가 가격 범위 밖이면
  * 위·아래 가장자리에 화살표 글자로만 알린다(축을 늘리면 가격 움직임이 납작해져서).
+ * 금액 가리기 중에는 내 평균 매수가를 그리지 않고(축에도 안 넣는다) 매수·매도 표시를 그날 종가에 둔다 — 축이 공개 시세라 높이만으로 값을 읽을 수 있다.
  */
 export default function DailyPriceChart({
   candles,
@@ -42,7 +43,7 @@ export default function DailyPriceChart({
   marks,
   mode = 'line',
   bands = null,
-  avgBuy = null,
+  avgBuy: avgBuyPrice = null,
 }: {
   candles: DailyCandle[];
   /** 보여 줄 이동평균 — `values`는 `candles`와 같은 길이. */
@@ -58,6 +59,8 @@ export default function DailyPriceChart({
   avgBuy?: number | null;
 }) {
   const [ref, boxWidth] = useContainerWidth(640);
+  const hiding = useHideAmounts();
+  const avgBuy = hiding ? null : avgBuyPrice;
   const [hover, setHover] = useState<number | null>(null);
   // 마우스를 움직이면 hover만 바뀐다 — 축·선·봉·거래량(수백~천여 개 요소)은 아래 두 useMemo로 한 번만 만들어 두고 hover 때는 세로선·점·툴팁만
   // 다시 그린다(2026-11-19 성능 리뷰: 봉 경계를 넘을 때마다 SVG 전체를 다시 만들었다). 같은 React 요소 객체를 돌려주면 그 아래는 비교도 건너뛴다.
@@ -96,7 +99,7 @@ export default function DailyPriceChart({
     const byDate = new Map(candles.map((c, i) => [c.date, i]));
     const shownMarks = marks.flatMap((m) => {
       const i = byDate.get(m.date);
-      return i === undefined ? [] : [{ ...m, i }];
+      return i === undefined ? [] : [{ ...m, i, at: hiding ? candles[i].close : m.price }];
     });
     // 날짜 라벨 — 대략 6개(월이 바뀌는 첫 봉 우선)
     const labelEvery = Math.max(1, Math.ceil(candles.length / 6));
@@ -107,7 +110,7 @@ export default function DailyPriceChart({
       ] as const
     ).flatMap(([key, v, sign]) => (v === null ? [] : [{ key, v, sign }]));
     return { width, plotW, min, max, step, x, y, volTop, maxVol, line, ticks, height, shownMarks, labelEvery, targetLines };
-  }, [candles, ma, bands, avgBuy, mode, marks, targetAbove, targetBelow, boxWidth]);
+  }, [candles, ma, bands, avgBuy, mode, marks, hiding, targetAbove, targetBelow, boxWidth]);
 
   const staticLayer = useAmountMemo(() => {
     if (!geo) return null;
@@ -187,7 +190,7 @@ export default function DailyPriceChart({
           )}
           {shownMarks.map((m, k) => {
             const px = x(m.i);
-            const py = y(Math.min(max, Math.max(min, m.price)));
+            const py = y(Math.min(max, Math.max(min, m.at)));
             const up = m.side === 'BUY';
             const d = up ? `M ${px} ${py + 3} l -5 9 l 10 0 Z` : `M ${px} ${py - 3} l -5 -9 l 10 0 Z`;
             return <path key={k} d={d} fill={up ? 'var(--series-1)' : 'var(--series-2)'} stroke="var(--surface-1)" strokeWidth={1} />;
@@ -257,7 +260,7 @@ export default function DailyPriceChart({
             .filter((m) => m.i === hover)
             .map((m, k) => (
               <div key={k}>
-                내 {m.side === 'BUY' ? '매수' : '매도'} {qtyFmt.format(m.quantity)}주 @ {fmtPrice(m.price, currency)}
+                내 {m.side === 'BUY' ? '매수' : '매도'} {qtyFmt.format(m.quantity)}주 @ {maskAmount(fmtPrice(m.price, currency))}
               </div>
             ))}
         </div>

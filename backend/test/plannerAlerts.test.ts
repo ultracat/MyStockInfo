@@ -152,6 +152,17 @@ test('주간 요약 문구: 자산 변화·받은 배당·다음 주 예정·적
   );
 });
 
+test('주간 요약 문구: 최근 7일 안의 순자산 기록이 없거나 비교할 이전 기록이 없으면 자산 줄을 빼고 나머지만', () => {
+  const snap = (date: string, v: number) => ({ date, totalMarketValueKrw: v, totalPurchaseAmountKrw: 0, totalProfitLossKrw: 0 });
+  const text = (snapshots: ReturnType<typeof snap>[]) =>
+    weeklySummaryText({ today: '2026-11-20', snapshots, dividends: [div({ paidDate: '2026-11-17' })], upcoming: [], savingsPlans: [], boughtThisMonthKrw: {} });
+  const rest = '배당 1건 10,000원';
+  assert.equal(text([snap('2026-11-01', 1000000), snap('2026-11-10', 1100000)]), rest, '마지막 기록이 7일보다 오래됨');
+  assert.equal(text([snap('2026-11-13', 1000000)]), rest, '7일 전 기록 하나뿐 — 자기 자신과 비교하지 않는다');
+  assert.equal(text([snap('2026-11-19', 1000000)]), rest, '비교할 이전 기록 없음');
+  assert.equal(text([snap('2026-11-13', 1000000), snap('2026-11-14', 1000000)]), `자산 +0원(11-13→11-14) · ${rest}`, '실제로 비교해 0이면 그대로 보인다');
+});
+
 test('주간 요약: 금요일 18시(KST) 이후 하루 한 번, 끄면 안 보냄', async () => {
   const got: string[] = [];
   setNotifier((title) => void got.push(title));

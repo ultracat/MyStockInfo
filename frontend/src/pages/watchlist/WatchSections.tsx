@@ -134,7 +134,7 @@ export function WatchTradesSection({
             {mine.lastSell && (
               <>
                 {' '}
-                · 마지막 매도 {mine.lastSell.date} {price(mine.lastSell.price, currency)}
+                · 마지막 매도 {mine.lastSell.date} {myPrice(mine.lastSell.price, currency)}
                 {mine.lastSell.rateSince !== null && (
                   <>
                     {' '}
@@ -152,7 +152,7 @@ export function WatchTradesSection({
                     <td>{m.date}</td>
                     <td>{m.side === 'BUY' ? '매수' : '매도'}</td>
                     <td>{qtyFmt.format(m.quantity)}주</td>
-                    <td>{price(m.price, currency)}</td>
+                    <td>{myPrice(m.price, currency)}</td>
                   </tr>
                 ))}
               </tbody>

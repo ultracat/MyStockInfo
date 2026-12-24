@@ -1,5 +1,6 @@
 import { fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockWarnings, isTossConfigured, fetchKisEtfComponents, isKisConfigured } from '@ultracat/korea-broker-api';
 import { kstToday } from '@ultracat/korea-broker-api/util';
+import { notifyIfTokenRevoked } from './core/errors';
 import { appStore } from './core/platform';
 
 // 토스 시장 정보(계좌 무관)로 만드는 보조 기능 — 장 운영 상태, 보유 종목 경고, 지수 월말 종가, 섹터 분류.
@@ -122,7 +123,10 @@ export async function getActiveWarningsDetailed(symbols: string[]): Promise<{ ac
   const unique = [...new Set(symbols.filter((s) => SYMBOL_RE.test(s)))];
   await Promise.all(
     unique.map(async (s) => {
-      const list = await fetchTossStockWarnings(s).catch(() => null);
+      const list = await fetchTossStockWarnings(s).catch((err: unknown) => {
+        notifyIfTokenRevoked(err); // 백그라운드 확인(alerts.ts)에서도 "연결 끊김"을 알린다
+        return null;
+      });
       if (list === null) return void failed.push(s);
       const act = activeWarnings(list, today);
       if (act.length > 0) active[s] = act;

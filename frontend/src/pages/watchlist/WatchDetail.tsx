@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { localToday } from '../../format';
+import { useHideAmounts } from '../../hideAmounts';
 import { usePlanner } from '../../usePlanner';
 import PriceChart from '../../components/PriceChart';
 import KisStockInsights from '../../components/KisStockInsights';
@@ -79,6 +80,7 @@ export default function WatchDetail({ entry, entries, onEntryChange }: { entry: 
 
   const { candlesRes, candles, last, tradesRes, divRes, overseasRes } = useWatchData(entry);
 
+  const hiding = useHideAmounts();
   const [chartMode, setChartMode] = useState<'daily' | 'monthly'>('daily');
   const [range, setRange] = useState<DailyRangeKey>('6m');
   const [maOn, setMaOn] = useState<Record<number, boolean>>({ 20: true, 60: true, 120: false });
@@ -226,7 +228,7 @@ export default function WatchDetail({ entry, entries, onEntryChange }: { entry: 
                 볼린저 밴드
               </span>
             </label>
-            {mine.avgBuyPrice !== null && (
+            {mine.avgBuyPrice !== null && !hiding && (
               <label style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <input type="checkbox" checked={showAvgBuy} onChange={(e) => setShowAvgBuy(e.target.checked)} />
                 <svg width={14} height={6} aria-hidden>

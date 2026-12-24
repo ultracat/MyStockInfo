@@ -1,4 +1,5 @@
 import { platform } from './core/platform';
+import { notifyIfTokenRevoked } from './core/errors';
 import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
 
 const KR_SYMBOL_RE = /^\d{6}$/;
@@ -145,14 +146,18 @@ export interface ResolveStockPricesResult {
  *  다만 KIS의 국내주식현재가 조회는 국내(KR) 6자리 종목코드만 지원한다(해외는
  *  거래소코드가 필요한데 이 앱이 그 정보를 안 갖고 있어서 지원 안 함, 상세는
  *  `kisClient.ts`의 `fetchKisDomesticPrice` 주석 참고) — 그래서 토스가 없고
- *  KIS만 있는 경우, 해외 심볼은 여전히 현재가를 못 채운다(0으로 남음). */
-export async function resolveStockPrices(symbols: string[]): Promise<ResolveStockPricesResult> {
+ *  KIS만 있는 경우, 해외 심볼은 여전히 현재가를 못 채운다(0으로 남음).
+ *
+ *  `kisWhenTossRevoked`: 토스가 다른 기기에 밀려난 동안에도 국내 종목은 KIS로 확인한다 — 창 없이 도는 목표가 알림(alerts.ts)만 켠다.
+ *  화면(관심종목·가져오기)은 끊김 배너가 뜨고 등락률 등 나머지도 토스가 필요해 예전 동작 그대로 둔다. */
+export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossRevoked?: boolean } = {}): Promise<ResolveStockPricesResult> {
   const pricesBySymbol: Record<string, number> = {};
   if (symbols.length === 0) return { pricesBySymbol };
 
   const upperSymbols = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
 
   if (isTossConfigured()) {
+    let revoked = false;
     for (let i = 0; i < upperSymbols.length; i += 200) {
       const chunk = upperSymbols.slice(i, i + 200);
       try {
@@ -161,15 +166,19 @@ export async function resolveStockPrices(symbols: string[]): Promise<ResolveStoc
           pricesBySymbol[item.symbol.toUpperCase()] = item.lastPrice;
         }
       } catch (err) {
+        if (notifyIfTokenRevoked(err)) {
+          revoked = true; // 다시 연결 전까지 남은 묶음도 같은 오류다
+          break;
+        }
         console.error('[stockPriceResolver] 토스 현재가 조회 실패:', err);
       }
     }
-    return { pricesBySymbol };
+    if (!revoked || !opts.kisWhenTossRevoked) return { pricesBySymbol };
   }
 
   if (isKisConfigured()) {
     for (const symbol of upperSymbols) {
-      if (!KR_SYMBOL_RE.test(symbol)) continue; // 해외 심볼은 KIS로 조회 불가 — 스킵
+      if (symbol in pricesBySymbol || !KR_SYMBOL_RE.test(symbol)) continue; // 이미 받았거나 해외 심볼은 KIS로 조회 불가 — 스킵
       try {
         const price = await fetchKisDomesticPrice(symbol);
         if (price !== null) pricesBySymbol[symbol] = price;

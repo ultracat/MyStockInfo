@@ -4,7 +4,8 @@ import type { ApplyResult, TabSkip } from './sheetImport';
 import { parseSpreadsheetId, SheetsReadError, type SheetSnapshot } from './sheetsClient';
 
 // 시트 가져오기 상태와 시점 — 앱 시작·재개 때 자동(5분에 한 번까지, 권한 창 없음), 설정의 [지금 가져오기]·[Google 다시 연결]은 사용자가 누를 때(권한 창 가능).
-// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다(iOS는 키체인의 리프레시 토큰 삭제) — 가져온 데이터는 그대로 둔다.
+// 시트 ID와 마지막 결과는 일반 파일 `googleSheets.json`(비밀 아님). 연결 해제 = ID를 지우고 토큰을 버린다(iOS는 키체인의 리프레시 토큰 삭제) — 가져온 데이터는 그대로 둔다
+// (지우려면 설정의 "이 기기 데이터 초기화" — platform/deviceReset.ts).
 // 화면은 React 훅(useSheetsSync.ts)으로 구독한다. 노트: mobile/notes/모바일-골격.md "Sheets 가져오기"
 
 export const SHEETS_STATE_FILE = 'googleSheets.json';
@@ -15,7 +16,7 @@ export const INVALID_ID_MESSAGE = 'Google 시트 주소나 ID를 알아볼 수 �
 const REQUIRED_MESSAGE = 'Google 권한이 필요합니다. [Google 다시 연결]을 눌러 주세요.';
 const CANCELED_MESSAGE = 'Google 권한 요청을 취소했습니다.';
 const UNKNOWN_MESSAGE = '시트를 읽지 못했습니다.';
-export const STORE_WRITE_MESSAGE = '기기 저장소에 쓰지 못했습니다. 앱을 다시 켜 보세요.';
+export const STORE_WRITE_MESSAGE = '기기 저장소에 쓰지 못했습니다. 앱을 다시 켜 보세요. 계속되면 설정의 [이 기기 데이터 초기화(키 유지)]를 눌러 주세요.';
 
 export interface SheetsPersisted {
   spreadsheetId: string | null;

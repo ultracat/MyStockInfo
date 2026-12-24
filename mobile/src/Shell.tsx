@@ -10,6 +10,7 @@ import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
 import { sheetsSync } from './sheets/useSheetsSync';
+import { StoreRecoveryNotice } from './StoreRecoveryNotice';
 import {
   backAction,
   centerScrollDelta,
@@ -130,6 +131,7 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
     <div className={`m-shell${kbOpen ? ' keyboard-open' : ''}`}>
       <div className="m-content" ref={contentRef}>
         <RevokedBanner />
+        <StoreRecoveryNotice />
         {visited.map((id) => (
           <TabSlot key={id} active={id === tab}>
             {id === 'settings' ? (

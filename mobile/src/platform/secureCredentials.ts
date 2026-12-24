@@ -9,8 +9,9 @@ import type { SecureStoragePluginPlugin } from 'capacitor-secure-storage-plugin'
 
 // 증권사 자격증명 — 기기 보안 저장소(capacitor-secure-storage-plugin — 보통 Android Keystore 키로 암호화, ⚠ Keystore 초기화가 실패한 기기에선
 // 플러그인이 조용히 Base64 평문 SharedPreferences로 내려간다: JS에서 알 수 없다, 노트 "알려진 한계")에 `cred:<broker>` → 필드 JSON.
-// 코어의 CredentialsPort는 has/list가 동기라, 시작할 때 키 목록을 읽어 메모리에 둔다. 시작 때 저장소를 못 읽으면(기기 잠금 등)
-// "자격증명 없음"으로 시작한다 — 앱은 뜨고, 사용자가 키를 다시 넣으면 된다(로그엔 오류 종류만).
+// 코어의 CredentialsPort는 has/list가 동기라, 시작할 때 키 목록을 읽어 메모리에 둔다. 시작 때 저장소를 못 읽어도(기기 잠금 등) 앱은 뜬다 —
+// 다만 그 상태는 "키 없음"이 아니라 **"아직 모름"**이다: `ensureListed()`가 다시 읽고(앱 안 전송이 요청마다 부른다 — boot.ts), 그래도 못 읽으면
+// 키 상태를 묻는 요청은 오류 + 다시 시도로 답한다(키가 있는 사용자에게 "키를 넣으세요"가 보이지 않게, 2026-12-24). 로그엔 오류 종류만.
 // 저장·삭제 뒤 접속 토큰 무효화는 포트가 맡는다 — 데스크톱 credentials.ts·코어 createMemoryPlatform과 같은 규칙(invalidatesTokensOnSave).
 // 노트: mobile/notes/ (6단계)
 
@@ -98,7 +99,15 @@ function sameFields(a: Record<string, string>, b: Record<string, string>): boole
   return true;
 }
 
-export async function createSecureCredentials(storage: SecureStorage): Promise<CredentialsPort> {
+/** 키 목록을 아직 못 읽었을 때 키 상태를 묻는 요청에 보이는 문구. */
+export const KEYS_UNREAD_MESSAGE = '기기 보안 저장소를 읽지 못했습니다. 기기 잠금을 푼 상태에서 다시 시도해 주세요.';
+
+export interface SecureCredentials extends CredentialsPort {
+  /** 키 목록을 읽었는가 — 아니면 한 번 다시 읽는다. 여전히 못 읽으면 false(던지지 않는다). */
+  ensureListed(): Promise<boolean>;
+}
+
+export async function createSecureCredentials(storage: SecureStorage): Promise<SecureCredentials> {
   type Broker = Parameters<CredentialsPort['has']>[0];
   const brokers = new Set<Broker>();
   /** 풀어 둔 값 — KIS·KB는 요청마다 get을 부른다(보안 저장소 복호화를 매번 하지 않게). */
@@ -107,17 +116,36 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
   const generation = new Map<Broker, number>();
   const bump = (broker: Broker) => generation.set(broker, (generation.get(broker) ?? 0) + 1);
 
-  try {
-    for (const key of await storage.keys()) {
-      const id = key.startsWith(PREFIX) ? key.slice(PREFIX.length) : null;
-      if (id !== null && isApiBrokerId(id)) brokers.add(id);
-    }
-  } catch (err) {
-    console.error('[credentials] 보안 저장소 목록을 읽지 못해 자격증명 없이 시작합니다:', errorKind(err));
+  /** 키 목록을 읽었는가 — false면 `brokers`는 "없음"이 아니라 "모름"(이번 실행에서 저장한 것만 들어 있다). */
+  let listed = false;
+  let listing: Promise<boolean> | null = null;
+
+  function ensureListed(): Promise<boolean> {
+    if (listed) return Promise.resolve(true);
+    listing ??= (async () => {
+      // 읽는 사이 저장·삭제된 증권사는 그 결과가 더 새롭다 — 목록으로 덮지 않는다.
+      const startedAt = new Map(generation);
+      try {
+        for (const key of await storage.keys()) {
+          const id = key.startsWith(PREFIX) ? key.slice(PREFIX.length) : null;
+          if (id !== null && isApiBrokerId(id) && (generation.get(id) ?? 0) === (startedAt.get(id) ?? 0)) brokers.add(id);
+        }
+        listed = true;
+      } catch (err) {
+        console.error('[credentials] 보안 저장소 목록을 읽지 못했습니다(다음 요청 때 다시 읽습니다):', errorKind(err));
+      } finally {
+        listing = null;
+      }
+      return listed;
+    })();
+    return listing;
   }
 
+  await ensureListed();
+
   async function get(broker: Broker): Promise<Record<string, string> | null> {
-    if (!brokers.has(broker)) return null;
+    // 목록을 못 읽은 동안에는 목록에 없다고 "없음"으로 답하지 않고 저장소에 직접 묻는다.
+    if (!brokers.has(broker) && (await ensureListed()) && !brokers.has(broker)) return null;
     const cached = cache.get(broker);
     if (cached) return { ...cached };
     const startedAt = generation.get(broker) ?? 0;
@@ -133,12 +161,15 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
     } catch {
       throw new Error(`[credentials] "${broker}" 자격증명 데이터가 손상되었습니다. 설정 화면에서 자격증명을 다시 입력해주세요.`);
     }
-    if (unchanged) cache.set(broker, fields);
+    if (unchanged) {
+      cache.set(broker, fields);
+      brokers.add(broker); // 목록을 못 읽은 동안 직접 읽어 찾은 경우
+    }
     return { ...fields };
   }
 
   async function changedFromStored(broker: Broker, fields: Record<string, string>): Promise<boolean> {
-    if (!brokers.has(broker)) return false;
+    if (listed && !brokers.has(broker)) return false;
     try {
       const prev = await get(broker);
       return prev !== null && !sameFields(prev, fields);
@@ -150,6 +181,7 @@ export async function createSecureCredentials(storage: SecureStorage): Promise<C
   return {
     has: (broker) => brokers.has(broker),
     list: () => [...brokers],
+    ensureListed,
     get,
     async set(broker, fields) {
       const changed = await changedFromStored(broker, fields);

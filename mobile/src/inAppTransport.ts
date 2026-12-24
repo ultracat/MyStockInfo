@@ -38,12 +38,20 @@ function toResponse(reply: CoreReply): TransportResponse {
   return { status: reply.status, json: copyJson(reply.json) };
 }
 
+/**
+ * 라우트를 부르기 전에 한 번 — 답을 돌려주면 라우트 대신 그 답을 쓴다(null이면 그대로 진행). `path`는 쿼리를 뗀 경로.
+ * boot.ts가 "보안 저장소 키 목록을 아직 못 읽음"을 여기서 다시 읽고, 그래도 안 되면 키 상태 요청을 오류로 답한다.
+ */
+export type TransportGuard = (method: string, path: string) => Promise<CoreReply | null>;
+
 /** `routes`는 '/api' 아래 경로 표(보통 코어의 phase1Routes). 경로 문법이 잘못된 표는 여기서(앱 시작 때) 던진다. */
-export function createInAppTransport(routes: RouteDef[]): Transport {
+export function createInAppTransport(routes: RouteDef[], guard?: TransportGuard): Transport {
   validateRoutes(routes);
   validateRoutes(silentSkipRoutes);
   return async (method, path, body) => {
     try {
+      const blocked = guard ? await guard(method, path.split(/[?#]/, 1)[0]) : null;
+      if (blocked) return toResponse(blocked);
       const m = matchRoute(routes, method, path) ?? matchRoute(silentSkipRoutes, method, path);
       if (!m) return toResponse(UNSUPPORTED);
       const hash = path.indexOf('#');

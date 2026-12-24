@@ -4,9 +4,11 @@ import type { KvStore, StoreOptions } from '@mystock/backend/core';
 //  - 시작할 때 `loadStores`가 데이터 폴더의 `*.json`을 모두 읽어 메모리에 둔다(읽기는 늘 메모리).
 //  - 쓰기는 메모리를 곧바로 바꾸고, 파일은 파일별 직렬 큐로 `<이름>.tmp`에 쓴 뒤 `<이름>`으로 이름을 바꾼다(쓰는 도중 앱이 꺼져도
 //    원본이나 새 내용 중 하나만 남는다). 아직 시작 안 한 쓰기는 마지막 값 하나로 합친다.
-//  - 손상 JSON은 데스크톱 JsonStore(backend/src/jsonStore.ts "손상된 파일")와 같게: 격리(`<이름>.corrupt-<시각>`, 'reset' 캐시는
-//    `.cache-corrupt-`)하고, 'block'(기본)이면 원래 파일이 다시 생기기 전까지 읽기·쓰기를 거부한다 — 다시 켜도 격리본으로 판단해 그대로 막힌다.
-// 노트: mobile/notes/ (6단계)
+//  - 손상됐거나(JSON 파싱 실패 — 전원이 꺼져 0바이트로 남은 파일 포함) 읽을 수 없는 파일은 **그 파일만** 격리(`<이름>.corrupt-<시각>`, 'reset' 캐시는
+//    `.cache-corrupt-`)하고 빈 값으로 시작한다. 데스크톱 JsonStore는 'block'이면 복원 전까지 읽기·쓰기를 거부하지만, 폰에는 백업 복원이 없고
+//    폰의 데이터는 전부 다시 받을 수 있어(시트 가져오기·증권사 조회) 막지 않는다 — 대신 `recovered()`로 알려 화면이 안내를 띄운다(2026-12-24).
+//  - `freeze()` 뒤에는 파일을 더 쓰지 않는다 — "이 기기 데이터 초기화"(deviceReset.ts)가 지운 파일이 대기 중이던 쓰기로 되살아나지 않게.
+// 노트: mobile/notes/ (6단계, "복구 출구")
 
 /** Capacitor Filesystem을 감싼 얇은 층 — 이름은 데이터 폴더 안 파일 이름(폴더 없음). 테스트는 메모리 구현을 쓴다. */
 export interface FileBackend {
@@ -16,6 +18,8 @@ export interface FileBackend {
   write(name: string, data: string): Promise<void>;
   /** 대상이 있으면 덮어쓴다. */
   rename(from: string, to: string): Promise<void>;
+  /** 데이터 폴더의 파일을 모두 지운다 — 목록을 못 읽는 상태에서도 되게 폴더째 지우고 다시 만든다. 끝났을 때 폴더가 비어 있지 않으면 던진다. */
+  clear(): Promise<void>;
 }
 
 export interface FileStores {
@@ -23,24 +27,12 @@ export interface FileStores {
   store<T>(fileName: string, initial: T, opts?: StoreOptions): KvStore<T>;
   /** 대기 중인 파일 쓰기를 모두 끝낸다(테스트·앱 일시정지 때). */
   flush(): Promise<void>;
-}
-
-/**
- * 데스크톱 `JsonStoreCorruptError`(backend/src/jsonStore.ts)와 같은 이름·문구 — 그쪽은 node:fs를 import해 코어 입구로 닿지 않아 여기 따로 둔다.
- * 문구를 고치면 두 곳을 같이 고친다(화면은 문구를 그대로 보여 준다).
- */
-export class MobileStoreCorruptError extends Error {
-  constructor(
-    readonly fileName: string,
-    readonly quarantinedName: string
-  ) {
-    super(
-      `데이터 파일 ${fileName}이(가) 손상되어 읽을 수 없습니다. 손상된 파일은 데이터 폴더에 ${quarantinedName}(으)로 옮겨 두었습니다. ` +
-        '설정 → 데이터 백업/복원에서 백업(자동 백업 포함)으로 복원해 주세요 — 복원 전까지는 빈 데이터로 덮어쓰지 않도록 이 데이터의 읽기·쓰기를 멈춥니다. ' +
-        `백업 없이 비어 있는 상태로 다시 시작하려면 데이터 폴더의 ${quarantinedName} 파일을 다른 곳으로 옮기세요.`
-    );
-    this.name = 'JsonStoreCorruptError';
-  }
+  /** 이번 실행에서 읽지 못해 비운 저장소의 파일 이름(다시 받으면 되는 'reset' 캐시는 빼고). 바뀌기 전까지 같은 배열을 돌려준다. */
+  recovered(): readonly string[];
+  /** `recovered()`가 바뀔 때 부른다 — 돌려준 함수로 해제. */
+  onRecovered(fn: () => void): () => void;
+  /** 진행 중인 쓰기를 끝내고, 그 뒤로는 파일을 쓰지 않는다(메모리만 바뀐다). 데이터 초기화 직전에 부른다. */
+  freeze(): Promise<void>;
 }
 
 /** 데스크톱 jsonStore.ts의 compactTimestamp와 같은 모양(`20261222T093000123Z`) — 격리본 이름이 두 플랫폼에서 같게. */
@@ -97,44 +89,66 @@ class FileQueue {
   }
 }
 
-const CORRUPT_RE = /^(.+\.json)\.corrupt-/;
+/** 읽기 실패 뒤 한 번 더 읽기 전에 기다리는 시간 — 잠깐의 실패(다른 쓰기·잠금 직후)로 멀쩡한 파일을 격리하지 않게. */
+export const READ_RETRY_DELAY_MS = 200;
 
-export async function loadStores(backend: FileBackend): Promise<FileStores> {
+export async function loadStores(backend: FileBackend, opts: { readRetryDelayMs?: number } = {}): Promise<FileStores> {
+  const readRetryDelayMs = opts.readRetryDelayMs ?? READ_RETRY_DELAY_MS;
   const names = await backend.list();
   const present = new Set(names);
 
   /** 파싱한 값 — 없는 키 = 파일 없음(초기값). */
   const values = new Map<string, unknown>();
-  /** 불러올 때 파싱에 실패한 파일 — 격리 방식('block'/'reset')은 store()가 처음 불릴 때 정해지므로 그때 처리한다. */
-  const corrupt = new Set<string>();
-  /** 'block' 저장소의 격리본(원래 파일이 없을 때만) — 이 이름이 있으면 읽기·쓰기 거부. */
-  const blocked = new Map<string, string>();
+  /** 불러올 때 파싱에 실패했거나 읽지 못한 파일 — 격리본 이름('reset' 캐시인지)과 안내 여부는 store()가 처음 불릴 때 정해지므로 그때 처리한다. */
+  const damaged = new Set<string>();
   const queues = new Map<string, FileQueue>();
+  let recoveredNames: readonly string[] = [];
+  const recoveredListeners = new Set<() => void>();
+  let frozen = false;
+
+  /** 잠깐 기다렸다 한 번 더 읽어 본다(잠깐의 실패) — 그래도 안 되면 던진다. */
+  async function readTwice(name: string): Promise<string | null> {
+    try {
+      return await backend.read(name);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, readRetryDelayMs));
+      return await backend.read(name);
+    }
+  }
 
   for (const name of names) {
     if (!name.endsWith('.json')) continue; // *.tmp·*.corrupt-*·그 밖
-    const raw = await backend.read(name);
+    let raw: string | null;
+    try {
+      raw = await readTwice(name);
+    } catch (err) {
+      // 읽을 수 없는 파일 하나가 시작 전체를 막지 않게 — 그 파일만 비운 것으로 다룬다(내용·경로는 남기지 않는다).
+      console.error(`[fileStore] ${name} 읽기 실패:`, err instanceof Error ? err.name : typeof err);
+      damaged.add(name);
+      continue;
+    }
     if (raw === null) continue;
     try {
       values.set(name, JSON.parse(raw));
     } catch (err) {
       if (!(err instanceof SyntaxError)) throw err;
-      corrupt.add(name);
+      damaged.add(name);
     }
-  }
-  for (const name of [...names].sort()) {
-    const m = CORRUPT_RE.exec(name);
-    if (m && !present.has(m[1])) blocked.set(m[1], name); // 정렬 순서라 마지막(가장 최근) 것이 남는다
   }
 
   // 이름 바꾸기가 원자적이지 않은 플랫폼(iOS — 플러그인이 대상을 먼저 지우고 옮긴다)에서 그 사이 앱이 죽으면 `.tmp`만 남는다.
-  // 원래 파일이 없고 `.tmp`가 온전한 JSON이면 그 값을 되살린다(반쯤 쓴 것은 파싱에 실패하므로 버려 둔다).
+  // 원래 파일이 없고 `.tmp`가 온전한 JSON이면 그 값을 되살린다(반쯤 쓴 것은 파싱에 실패하므로 버려 둔다). 지난 격리본이 남아 있어도 상관없다.
+  // 원래 파일이 있어도 읽지 못한 것(손상·0바이트)이면 온전한 `.tmp`가 더 낫다 — 그 값으로 덮어쓴다(비우지 않으니 알릴 것도 없다).
   for (const name of names) {
     if (!name.endsWith('.json.tmp')) continue;
     const base = name.slice(0, -'.tmp'.length);
-    // 'block' 격리본이 있는 저장소는 막힌 채 둔다. 'reset' 캐시의 남은 격리본(`.cache-corrupt-`)은 되살리기를 막지 않는다.
-    if (present.has(base) || blocked.has(base)) continue;
-    const raw = await backend.read(name);
+    if (present.has(base) && !damaged.has(base)) continue;
+    let raw: string | null;
+    try {
+      raw = await backend.read(name);
+    } catch {
+      continue;
+    }
     if (raw === null) continue;
     try {
       values.set(base, JSON.parse(raw));
@@ -142,6 +156,7 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
       if (!(err instanceof SyntaxError)) throw err;
       continue;
     }
+    damaged.delete(base);
     queue(base).enqueue('복구', () => backend.rename(name, base));
   }
 
@@ -155,34 +170,27 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
   }
 
   function quarantine(name: string, onCorrupt: 'block' | 'reset'): void {
-    corrupt.delete(name);
+    damaged.delete(name);
     const tag = onCorrupt === 'reset' ? 'cache-corrupt' : 'corrupt';
     const qName = `${name}.${tag}-${compactTimestamp(new Date())}`;
     // 파싱 오류 문구는 남기지 않는다 — 요즘 V8은 문구에 파일 내용 일부를 넣는다.
-    console.error(`[fileStore] ${name} 파싱 실패 — ${qName}(으)로 격리`);
-    queue(name).enqueue('격리', () => backend.rename(name, qName));
-    if (onCorrupt === 'block') blocked.set(name, qName);
+    console.error(`[fileStore] ${name} 읽지 못함 — ${qName}(으)로 격리`);
+    if (!frozen) queue(name).enqueue('격리', () => backend.rename(name, qName));
+    if (onCorrupt === 'reset') return; // 다시 받으면 되는 캐시 — 알릴 것 없다
+    recoveredNames = [...recoveredNames, name];
+    for (const l of recoveredListeners) l();
   }
 
   function store<T>(fileName: string, initial: T, opts?: StoreOptions): KvStore<T> {
-    const onCorrupt = opts?.onCorrupt ?? 'block';
-    if (corrupt.has(fileName)) quarantine(fileName, onCorrupt);
-
-    function assertNotBlocked(): void {
-      if (onCorrupt !== 'block') return;
-      const q = blocked.get(fileName);
-      if (q) throw new MobileStoreCorruptError(fileName, q);
-    }
+    if (damaged.has(fileName)) quarantine(fileName, opts?.onCorrupt ?? 'block');
 
     function read(): T {
-      assertNotBlocked();
       return values.has(fileName) ? (values.get(fileName) as T) : structuredClone(initial);
     }
 
     function write(value: T): void {
-      assertNotBlocked();
       values.set(fileName, value);
-      queue(fileName).write(JSON.stringify(value, null, 2));
+      if (!frozen) queue(fileName).write(JSON.stringify(value, null, 2));
     }
 
     return {
@@ -207,19 +215,34 @@ export async function loadStores(backend: FileBackend): Promise<FileStores> {
     }
   }
 
-  return { store, flush };
+  return {
+    store,
+    flush,
+    recovered: () => recoveredNames,
+    onRecovered(fn) {
+      recoveredListeners.add(fn);
+      return () => recoveredListeners.delete(fn);
+    },
+    async freeze() {
+      frozen = true;
+      await flush();
+    },
+  };
 }
 
 const DIR = 'mystock';
 
 /** 앱 데이터 폴더(Directory.Data — 앱 지우면 같이 지워짐, 백업 제외는 AndroidManifest)의 `mystock/`. 플러그인은 처음 쓸 때 불러온다
  *  (테스트가 이 파일을 불러도 Capacitor 네이티브 층이 필요 없게). */
-export function capacitorFileBackend(): FileBackend {
-  let fsPromise: Promise<typeof import('@capacitor/filesystem')> | null = null;
+type FilesystemModule = Pick<typeof import('@capacitor/filesystem'), 'Filesystem' | 'Directory' | 'Encoding'>;
+
+/** `load`는 테스트가 가짜 플러그인을 넣을 때만 준다. */
+export function capacitorFileBackend(load: () => Promise<FilesystemModule> = () => import('@capacitor/filesystem')): FileBackend {
+  let fsPromise: Promise<FilesystemModule> | null = null;
   let ready: Promise<void> | null = null;
 
   async function fs() {
-    fsPromise ??= import('@capacitor/filesystem');
+    fsPromise ??= load();
     const mod = await fsPromise;
     ready ??= (async () => {
       try {
@@ -263,6 +286,17 @@ export function capacitorFileBackend(): FileBackend {
     async rename(from, to) {
       const { Filesystem, Directory } = await fs();
       await Filesystem.rename({ from: `${DIR}/${from}`, to: `${DIR}/${to}`, directory: Directory.Data, toDirectory: Directory.Data });
+    },
+    async clear() {
+      // fs()의 폴더 확인(readdir → mkdir)을 거치지 않는다 — 그 확인이 실패해 시작이 막힌 상태에서도 지울 수 있어야 한다(시작 실패 화면의 [기록만 초기화]).
+      fsPromise ??= load();
+      const { Filesystem, Directory } = await fsPromise;
+      ready = null;
+      // 폴더가 없어서 실패한 것인지 오류 문구로 가리지 않는다 — 지우기·만들기는 해 보고, 마지막에 "비어 있는 폴더가 읽히는가"로 판단한다.
+      await Filesystem.rmdir({ path: DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+      await Filesystem.mkdir({ path: DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+      const left = await Filesystem.readdir({ path: DIR, directory: Directory.Data });
+      if (left.files.length > 0) throw new Error('데이터 폴더를 비우지 못했습니다.');
     },
   };
 }

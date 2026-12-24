@@ -8,6 +8,7 @@ import { api } from './api';
 import RevokedBanner from './components/RevokedBanner';
 import { revokedBrokers } from './brokerSession';
 import { reconnectRevoked } from './brokerReconnect';
+import { isHideAmountsShortcut, toggleHideAmounts, useHideAmounts } from './hideAmounts';
 import WelcomeGuide from './components/WelcomeGuide';
 
 // 처음 뜨는 대시보드(Overview)만 바로 싣고 나머지 화면은 처음 열 때 불러온다(2026-11-26 — 한 덩어리 622KB라 빌드가 500KB 경고를
@@ -75,6 +76,25 @@ function SearchIcon() {
     <svg {...ICON_PROPS}>
       <circle cx="11" cy="11" r="7" />
       <path d="M21 21l-4.3-4.3" />
+    </svg>
+  );
+}
+
+/** 금액 가리기 토글 — 보이는 중이면 눈, 가리는 중이면 빗금 친 눈. */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg {...ICON_PROPS}>
+      {off ? (
+        <>
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+          <line x1="1" y1="1" x2="23" y2="23" />
+        </>
+      ) : (
+        <>
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
     </svg>
   );
 }
@@ -293,7 +313,7 @@ function ZoomIndicator({
  * 한 번 연 화면 하나 — memo라서 App의 상태(검색 창 열림, 줌 sizer 높이 등)가 바뀌어도 숨겨 둔 화면까지 다시 그리지 않는다
  * (2026-11-17 UI 점검: 카드를 펼칠 때마다 높이가 바뀌어 열어 둔 화면 전부가 다시 렌더됐다). 바뀌는 건 `active`뿐.
  */
-const PageSlot = memo(function PageSlot({ id, active }: { id: Page; active: boolean }) {
+const PageSlot = memo(function PageSlot({ id, active }: { id: Page; active: boolean; /** 금액 가리기 — 바뀌면 숨겨 둔 화면도 다시 그린다(값은 포맷터가 읽는다) */ hidingAmounts: boolean }) {
   const PageComponent = PAGES[id];
   return (
     <div style={active ? undefined : { display: 'none' }}>
@@ -376,8 +396,20 @@ export default function App() {
   // 빠른 종목 검색(⌘K / Ctrl+K) — 어느 화면에서든. 입력칸에 글자를 치는 중이어도 연다(⌘·Ctrl 조합이라 겹치지 않음).
   const [searchOpen, setSearchOpen] = useState(false);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  // 금액 가리기(⌘⇧H / Ctrl+Shift+H, 사이드바 눈 아이콘) — 포맷터가 가린다(format.ts). 화면을 다시 만들지 않고 **다시 그리기만** 한다
+  // (다시 만들면 화면마다 증권사를 다시 조회한다 — 토스는 토큰이 하나이고 호출 한도가 있다). 받아 둔 데이터로 글자만 새로 만든다:
+  // 여기서 다시 그리면 아래로 내려가고(PageSlot은 memo라 값을 prop으로 넘긴다), 글자를 넣어 두는 곳은 useMemo 대신 useAmountMemo를 쓴다(hideAmounts.ts, 테스트가 검사).
+  const hidingAmounts = useHideAmounts();
+  const toggleAmounts = useCallback(() => {
+    toggleHideAmounts();
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isHideAmountsShortcut(e)) {
+        e.preventDefault();
+        toggleAmounts();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((o) => !o);
@@ -385,7 +417,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [toggleAmounts]);
 
   // "다른 기기에서 사용 중"으로 끊긴 증권사가 있으면 창이 포커스를 받을 때 다시 연결한다(배너 버튼과 함께 두 경로뿐 —
   // 저절로 주기적으로 부르면 다른 기기와 서로 밀어낸다). 밀려난 동안의 1분 자동 새로고침은 백엔드가 증권사에 닿지 않고 바로 409를 준다.
@@ -461,6 +493,16 @@ export default function App() {
           <SearchIcon />
           {!collapsed && <span>종목 검색 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>⌘K</span></span>}
         </button>
+        <button
+          className={`nav-item${hidingAmounts ? ' amounts-hidden' : ''}`}
+          onClick={toggleAmounts}
+          aria-pressed={hidingAmounts}
+          aria-label="금액 가리기"
+          title={collapsed ? `금액 ${hidingAmounts ? '보이기' : '가리기'} (⌘⇧H)` : '금액·수량을 •••••로 가립니다 — ⌘⇧H(Ctrl+Shift+H)'}
+        >
+          <EyeIcon off={hidingAmounts} />
+          {!collapsed && <span>{hidingAmounts ? '금액 가리는 중' : '금액 가리기'} <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>⌘⇧H</span></span>}
+        </button>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -494,7 +536,7 @@ export default function App() {
               <WelcomeGuide onOpenSettings={() => goTo('settings')} onOpenHoldings={() => goTo('dashboard')} onDismiss={dismissWelcome} />
             )}
             {visited.map((id) => (
-              <PageSlot key={id} id={id} active={id === page && !(showWelcome && id === 'overview')} />
+              <PageSlot key={id} id={id} active={id === page && !(showWelcome && id === 'overview')} hidingAmounts={hidingAmounts} />
             ))}
           </main>
         </div>

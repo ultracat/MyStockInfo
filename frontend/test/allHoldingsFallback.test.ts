@@ -136,6 +136,34 @@ test('허용 IP 막힘으로 증권사 전체가 실패 → failed로 대체, �
   assert.deepEqual(m.holdingsFallbackLines(all), [msg], '증권사 하나면 줄도 하나, 글자는 같다');
 });
 
+test('마지막 조회 값(source: last-live)으로 대체 → lastLiveBrokers에만 들어가고 문구는 "마지막 조회", PC 기준과 겹치지 않는다', async () => {
+  routes['/accounts/toss'] = fail(403, 'ip-not-allowed');
+  const fetchedAt = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+  m.setHoldingsFallback((broker) => (broker === 'toss' ? { exportedAt: fetchedAt, rows: FALLBACK.rows, source: 'last-live' } : null));
+  const all = await m.loadAllHoldings();
+  assert.equal(all.lines.length, 2, '그 증권사 행은 한 벌만');
+  assert.deepEqual(all.lastLiveBrokers, { toss: fetchedAt });
+  assert.deepEqual(all.fallbackBrokers, {});
+  assert.deepEqual(all.failedBrokers, []);
+  assert.equal(m.holdingsFailureMessage(all), null);
+  const lines = m.holdingsFallbackLines(all);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^토스증권 — 마지막 조회 .*\(3시간 전\)/);
+  assert.doesNotMatch(lines[0], /PC 기준/);
+  assert.match(lines[0], /허용 IP/, 'IP 안내는 남는다');
+});
+
+test('실시간이 되면 공급자를 부르지 않는다 — 마지막 조회 값이 있어도 실시간이 먼저', async () => {
+  m.setHoldingsFallback((broker, reason) => {
+    calls.push([broker, reason]);
+    return { exportedAt: EXPORTED_AT, rows: FALLBACK.rows, source: 'last-live' };
+  });
+  const all = await m.loadAllHoldings();
+  assert.deepEqual(calls, []);
+  assert.deepEqual(all.lastLiveBrokers, {});
+  assert.deepEqual(all.lines.map((l) => l.marketValue).sort(), [300, 400]);
+});
+
 test('holdingsFallbackLines: 증권사마다 한 줄, 한 줄로 이으면 holdingsFallbackMessage', () => {
   const all = { fallbackBrokers: { toss: EXPORTED_AT, kis: EXPORTED_AT } };
   const lines = m.holdingsFallbackLines(all);

@@ -4,7 +4,7 @@ import type { BrokerId } from '../types';
 import HoldingsTable, { type HoldingSort } from '../components/HoldingsTable';
 import PurchaseMarketTile from '../components/PurchaseMarketTile';
 import PrincipalCard from '../components/PrincipalCard';
-import { krw } from '../format';
+import { plain } from '../format';
 import { findAccountLabel, formatAccountOption } from '../accountLabels';
 import { useStockLinkResolver } from '../components/StockNameLink';
 import { anyMarketOpen, describeMarket, useStockWarnings } from '../marketInsights';
@@ -297,7 +297,7 @@ export default function Dashboard() {
             if (!hasUnconvertedUsd && effectiveFxRate && portfolio.positions.some((p) => p.currency === 'USD'))
               parts.push(
                 <span key="fx">
-                  적용 환율 1 USD = {krw.format(Math.round(effectiveFxRate))}원{manualFxRate ? '(설정에서 직접 입력)' : '(실시간 조회)'}
+                  적용 환율 1 USD = {plain.krw.format(Math.round(effectiveFxRate))}원{manualFxRate ? '(설정에서 직접 입력)' : '(실시간 조회)'}
                 </span>
               );
             if (isCurrentBrokerApi && selectedBroker === 'toss' && portfolio.cashBalanceKrw !== null)

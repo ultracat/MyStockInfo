@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import Hint from '../../components/Hint';
+import StockCell from '../../components/StockCell';
+import { formatRatePct, formatSignedKrw } from '../../format';
+import { TODAY_PNL_HELP, todayPnlEmptyText, todayPnlExcludedNote, type TodayPnl } from '../../calc/todayPnl';
+
+/** 처음 보이는 줄 수 — 넘으면 "전체 보기". */
+const COLLAPSED_ROWS = 10;
+
+const tone = (v: number) => (v > 0 ? 'var(--good)' : v < 0 ? 'var(--critical)' : undefined);
+
+/**
+ * 대시보드 "오늘 손익 — 종목별" 카드 — 전 증권사·계좌를 종목으로 합친 오늘 변동(calc/todayPnl.ts). 전일 종가가 없는 종목은 "—"로 두고
+ * 합계에서 빠졌다는 것을 카드 위에 알린다. 보유가 없으면 그리지 않는다.
+ */
+export function TodayPnlCard({ pnl }: { pnl: TodayPnl }) {
+  const [showAll, setShowAll] = useState(false);
+  if (pnl.rows.length === 0) return null;
+  const excluded = todayPnlExcludedNote(pnl);
+  const rows = showAll ? pnl.rows : pnl.rows.slice(0, COLLAPSED_ROWS);
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>오늘 손익 — 종목별</h3>
+      <Hint>{TODAY_PNL_HELP}</Hint>
+      {pnl.totalKrw === null ? (
+        <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>{todayPnlEmptyText(pnl)}</p>
+      ) : (
+        <>
+          {excluded && <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>{excluded} — 아래 "—" 줄은 합계에 들어 있지 않습니다.</p>}
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left' }}>종목</th>
+                  <th>오늘 손익</th>
+                  <th>전일 대비</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.symbol}>
+                    <td style={{ textAlign: 'left' }}>
+                      <StockCell symbol={r.symbol} name={r.name} url={null} />
+                    </td>
+                    <td style={{ color: r.changeKrw === null ? 'var(--text-muted)' : tone(r.changeKrw) }}>
+                      {r.changeKrw === null ? '—' : formatSignedKrw(r.changeKrw)}
+                      {r.partial && <span className="cell-sub">일부 계좌 제외</span>}
+                    </td>
+                    <td style={{ color: r.changeKrw === null ? 'var(--text-muted)' : tone(r.changeKrw) }}>
+                      {r.changeKrw === null ? '—' : formatRatePct(r.rate)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {pnl.rows.length > COLLAPSED_ROWS && (
+            <button type="button" className="ghost no-print" style={{ marginTop: 8 }} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+              {showAll ? `상위 ${COLLAPSED_ROWS}개만 보기` : `전체 ${pnl.rows.length}개 보기`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

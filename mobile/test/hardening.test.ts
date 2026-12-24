@@ -132,6 +132,22 @@ test('앱 잠금(Android): 기본 꺼짐, 기기 인증에 성공해야만 켜�
   assert.equal([...plugin.matchAll(/errString/g)].length, 1);
 });
 
+test('앱 잠금: Capacitor resume·pause는 앱 잠금(useAppLock.ts)만 듣는다 — 셸이 직접 들으면 잠긴 채 증권사를 부른다', () => {
+  const listeners: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(join(MOBILE, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.tsx?$/.test(entry.name) && /addListener\(\s*['"](resume|pause)['"]/.test(stripLineComments(read(rel)))) listeners.push(rel);
+    }
+  };
+  walk('src');
+  // boot.ts의 pause는 저장 대기분을 쓰는 일(증권사 호출 아님).
+  assert.deepEqual(listeners.sort(), ['src/boot.ts', 'src/useAppLock.ts']);
+  assert.doesNotMatch(stripLineComments(read('src/boot.ts')), /addListener\(\s*['"]resume['"]/);
+  assert.match(read('src/Shell.tsx'), /appLock\(\)\.onResumed\(/);
+});
+
 test('앱 잠금: 잠그기까지 시간 선택지가 JS·Android·iOS에서 같다', () => {
   assert.deepEqual([...LOCK_AFTER_OPTIONS], [0, 30, 300]);
   assert.match(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`), /seconds == 0 \|\| seconds == 30 \|\| seconds == 300/);
@@ -419,9 +435,9 @@ test('iOS Google 로그인: PKCE S256·state 확인·scope 허용 목록이 그�
 
 // ---------- 입력칸 ----------
 
-test('키·시트 ID 입력칸: 자동 완성·자동 고침·자동 대문자·맞춤법 검사를 끈다(키보드 학습·추천에 남지 않게)', () => {
-  for (const file of ['src/pages/Settings.tsx', 'src/pages/GoogleSheetsCard.tsx']) {
-    const inputs = [...read(file).matchAll(/<input\b([\s\S]*?)\/>/g)].map((m) => m[1]).filter((attrs) => !/type="(checkbox|radio)"/.test(attrs));
+test('키·시트 ID·파일 암호 입력칸: 자동 완성·자동 고침·자동 대문자·맞춤법 검사를 끈다(키보드 학습·추천에 남지 않게)', () => {
+  for (const file of ['src/pages/Settings.tsx', 'src/pages/GoogleSheetsCard.tsx', 'src/pages/PhoneFileCard.tsx']) {
+    const inputs = [...read(file).matchAll(/<input\b([\s\S]*?)\/>/g)].map((m) => m[1]).filter((attrs) => !/type="(checkbox|radio|file)"/.test(attrs));
     assert.ok(inputs.length > 0, file);
     for (const attrs of inputs) {
       for (const attr of ['autoComplete="off"', 'autoCorrect="off"', 'autoCapitalize="off"', 'spellCheck={false}']) {

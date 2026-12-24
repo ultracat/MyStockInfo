@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { rebalance } from '../calc/rebalance';
-import { krw, formatSignedKrw } from '../format';
+import { krw, formatSignedKrw, maskAmount } from '../format';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import { usePlanner } from '../usePlanner';
 import type { TargetWeight } from '../types';
@@ -196,7 +196,7 @@ export default function Rebalance() {
                       <td style={{ color: r.targetPct === null ? 'var(--text-muted)' : undefined }}>
                         {r.targetPct === null ? '유지' : Math.abs(r.diffKrw) < 1 ? '맞음' : `${r.diffKrw > 0 ? '매수' : '매도'} ${signedWon(r.diffKrw)}`}
                         {r.targetPct !== null && r.diffShares !== null && Math.abs(r.diffKrw) >= 1 && (
-                          <span className="cell-sub">{`${r.diffShares > 0 ? '+' : ''}${r.diffShares.toFixed(r.diffShares % 1 === 0 ? 0 : 2)}주`}</span>
+                          <span className="cell-sub">{`${r.diffShares > 0 ? '+' : ''}${maskAmount(r.diffShares.toFixed(r.diffShares % 1 === 0 ? 0 : 2))}주`}</span>
                         )}
                       </td>
                       <td>{r.buyOnlyKrw > 0 ? won(r.buyOnlyKrw) : '-'}</td>

@@ -49,9 +49,22 @@ export {
   type SheetTab,
 } from '../google/sheetSchemas';
 export { cellsToRecords, missingColumns, holdingsRowToInput, tradesRowToInput, dividendsRowToInput } from '../sheetRows';
+// 휴대폰용 파일(Google 없이 PC → 폰) — 암호화 형식과 열기. 폰의 "파일에서 가져오기"(mobile/src/sheets/phoneFileImport.ts)가 쓴다.
+export {
+  openPhoneFile,
+  sealPhoneFile,
+  PhoneFileError,
+  PHONE_FILE_MAX_LENGTH,
+  type PhoneFileContent,
+  type PhoneFileErrorCode,
+} from '../phoneFile';
 export { parseHoldingImportRow, parseTradeImportRow, parseDividendImportRow, type HoldingImportRow } from '../importRows';
 export { KNOWN_BROKERS, BROKER_IDS } from '../knownBrokers';
 export { listHoldings, replaceAllHoldings, type StoredHolding, type UpsertHoldingInput } from '../db/holdingsStore';
+// 휴대폰만: 다가오는 배당이 시트의 PC 행도 세게(boot.ts), 시트의 KB 계좌번호 표기를 이 기기 KB 키의 표기에 맞추게(sheetImport.ts).
+export { setUpcomingHoldingsFallback, type UpcomingHoldingsFallback } from '../upcomingDividends';
+export { sameAccountNumber } from '../accountNumber';
+export { getKbLinkedAccountId, isKbConfigured } from '@ultracat/korea-broker-api';
 export { listTrades, replaceAllTrades, type StoredTrade, type ImportTradeInput } from '../db/tradesStore';
 export { listDividends, replaceAllDividends, type DividendRecord, type NewDividendInput } from '../db/dividends';
 export { listAccountLabels, replaceAllAccountLabels, type AccountLabel } from '../db/accountLabels';

@@ -27,7 +27,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - `src/App.tsx` — left nav + `page` state (`Page` type, `PAGES`, `NAV_ITEMS`), keeping screens alive (`visited`, `PageActivity`), `React.lazy` chunks, `PageErrorBoundary`.
 - `src/pageActivity.tsx` — whether a page is visible (`useResumeRefresh`, `useWhenActive`). `src/useZoom.ts` — single source of truth for the screen scale.
 - `src/api.ts` — backend calls (port and token come from the URL hash), `markDataChanged()`, `BACKGROUND_WRITES`. `src/types.ts` — mirror of backend response types.
-- `src/format.ts` — shared number/money/date formatting (`localToday`, `formatRatePct`, `formatMoneyIn`, …). `src/fx.ts`·`fxLoader.ts` — exchange-rate rules and fetching.
+- `src/format.ts` — shared number/money/date formatting (`localToday`, `formatRatePct`, `formatMoneyIn`, …) and the hide-amounts mask; `src/hideAmounts.ts` — its persistence, shortcut and hook. `src/fx.ts`·`fxLoader.ts` — exchange-rate rules and fetching.
 - `src/brokers.ts` — broker names, order, `API_BROKER_IDS`, `CSV_ONLY_BROKER_IDS`. `src/accountLabels.ts` — account aliases and display numbers.
 - `src/dividendOwnership.ts`·`dividendMatch.ts` — dividend row ownership rules, dividend ↔ holding-account matching. `src/kbSync.ts` — KB integration status.
 - `src/csv.ts`·`importResult.ts` — CSV parser/serializer (formula-injection safe), import result messages. `src/stockLinks.ts` — resolves external stock links.
@@ -49,6 +49,9 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - **Calculations go in pure `src/calc/` modules + tests**. `api.ts` reads `window`, so testable logic belongs in modules that don't import api.
 - **Helpers used by useMemo are wrapped in `useCallback`, and the dependency list holds the helper itself** (2026-11-17). Zero lint warnings is the bar.
 - **Discard late responses by comparing with the "current selection"** (2026-11-26, `selectionRef`, `isSelected`).
+- **Hide amounts (2026-12-24)**: the default formatters in `format.ts` (`krw`, `usdFmt`, `qtyFmt`, `formatKrwValue`, …) return `•••••` while hiding — money and quantities go through them, never
+  `toLocaleString`/own `Intl.NumberFormat`/bare `toFixed` (wrap hand-built text in `maskAmount()`). Public values (quotes, FX rates) and text put into inputs use `plain.*`/`formatPriceIn`, and the file
+  must be listed in `test/hideAmounts.test.ts`. Toggling only re-renders (no remount — that would re-query brokers): memoize masked text with `useAmountMemo` instead of `useMemo` (the test scans for it). Details: [Structure](notes/구조.md).
 - **"Today" and years use `localToday()`, `formatLocalDate()`, `currentYear()`, `recentYears()`** — `toISOString().slice(0,10)` is UTC (ESLint blocks it). Don't keep the year in a module constant.
 - **In a broker `<select>`'s `onChange`, set `accountId` to `null` synchronously in the same commit** — resetting it inside an effect fires a fetch with a wrong combination.
   Effects that switch brokers clear the previous broker's data first.

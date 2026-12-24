@@ -3,7 +3,7 @@ import type { AccountLabel, UpcomingDividend } from '../types';
 import { BROKER_LABELS } from '../brokers';
 import { findAccountLabel } from '../accountLabels';
 import AccountCell from './AccountCell';
-import { krw, localToday, usd4dp, usdFmt } from '../format';
+import { krw, localToday, plain, usdFmt } from '../format';
 import CollapseToggle from './CollapseToggle';
 import Hint from './Hint';
 import StockCell from './StockCell';
@@ -114,7 +114,7 @@ export default function UpcomingDividends({
 }
 
 const money = (currency: 'KRW' | 'USD', v: number) => (currency === 'USD' ? usdFmt.format(v) : `${krw.format(v)}원`);
-const perShareText = (currency: 'KRW' | 'USD', v: number) => (currency === 'USD' ? usd4dp.format(v) : `${krw.format(v)}원`);
+const perShareText = (currency: 'KRW' | 'USD', v: number) => (currency === 'USD' ? plain.usd4dp.format(v) : `${plain.krw.format(v)}원`); // 주당 배당은 공개 값
 
 /** 국내(원화)·해외(달러) 한 묶음 — 소제목 + 표 + 그 통화의 합계. 통화가 달라 환율로 합치지 않고 묶음마다 따로 합산한다. */
 function DividendSection({

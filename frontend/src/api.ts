@@ -488,6 +488,21 @@ export const api = {
     }
     return res.blob();
   },
+  // 휴대폰용 파일(Google 없이 폰으로 보내기) — 휴대폰용 시트와 같은 내용을 암호로 잠근 파일. 암호는 body로만 보낸다(backend routes/phoneFile.ts).
+  downloadPhoneFile: async (passphrase: string): Promise<Blob> => {
+    if (transport !== httpTransport) throw new Error('모바일에서는 지원하지 않는 기능입니다.');
+    const { baseUrl, token } = httpConnection();
+    const res = await fetch(`${baseUrl}/phone-file`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passphrase }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error ?? `휴대폰용 파일 만들기 실패: ${res.status}`);
+    }
+    return res.blob();
+  },
   // zip을 base64로 감싸 보통 JSON body로 보낸다(이 앱이 전부 JSON body만 쓰는
   // 관례 유지 — backend/notes/백업.md의 "백업/복원" 절 참고).
   // 자동 로컬 백업(백엔드 autoBackup.ts) — 비밀 정보 없는 하루 한 벌 + 복원 직전 한 벌, 최근 7개.

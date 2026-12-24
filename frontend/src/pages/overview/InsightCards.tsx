@@ -3,7 +3,7 @@ import { api } from '../../api';
 import CollapseToggle from '../../components/CollapseToggle';
 import { fxEffect, lookThrough } from '../../calc/insights';
 import type { FlatHolding } from '../../calc/overview';
-import { krw, formatSignedKrw } from '../../format';
+import { krw, formatSignedKrw, plain } from '../../format';
 import type { StoredTrade } from '../../types';
 import Hint from '../../components/Hint';
 import StockCell from '../../components/StockCell';
@@ -90,7 +90,7 @@ export function FxEffectCard({ holdings, trades, currentFx }: { holdings: FlatHo
                         <td style={{ textAlign: 'left' }}>
                           <StockCell symbol={r.symbol} name={r.name} url={null} />
                         </td>
-                        <td>{krw.format(Math.round(r.purchaseFx))}원</td>
+                        <td>{plain.krw.format(Math.round(r.purchaseFx))}원</td>
                         <td className={signClass(r.priceEffectKrw)}>{signedWon(r.priceEffectKrw)}</td>
                         <td className={signClass(r.fxEffectKrw)}>{signedWon(r.fxEffectKrw)}</td>
                         <td className={signClass(r.totalKrw)}>{signedWon(r.totalKrw)}</td>
@@ -99,7 +99,7 @@ export function FxEffectCard({ holdings, trades, currentFx }: { holdings: FlatHo
                   </tbody>
                 </table>
               </div>
-              <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>지금 환율 {krw.format(Math.round(currentFx))}원 기준.</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>지금 환율 {plain.krw.format(Math.round(currentFx))}원 기준.</p>
             </>
           )}
           {result.unknown.length > 0 && (

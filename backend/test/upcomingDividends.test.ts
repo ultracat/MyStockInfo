@@ -1,7 +1,10 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends } from '../src/upcomingDividends';
+import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends, upcomingHoldings } from '../src/upcomingDividends';
+import type { StoredHolding } from '../src/db/holdingsStore';
+import { sameAccountNumber } from '../src/accountNumber';
+import type { BrokerId } from '../src/brokerIds';
 import type { UpcomingDividend } from '../src/upcomingDividends';
 import { type KisOverseasIceRight, type KisOverseasPeriodRight } from '@ultracat/korea-broker-api';
 
@@ -266,4 +269,87 @@ test('itemsFromSnapshot: 미국 종목은 달러·센트 반올림, 출처는 ki
   );
   const items = itemsFromSnapshot({ confirmed: [], krCalendar: {}, kr: {}, us: { XYZ: rows } }, [holding('toss', '1', 'XYZ', 7, 'USD')], '2026-11-16', '');
   assert.deepEqual(items.map((i) => [i.currency, i.source, i.grossAmount]), [['USD', 'kis-overseas', Math.round(0.0537 * 7 * 100) / 100]]);
+});
+
+// ---- 수량을 읽는 보유 행(upcomingHoldings) — 키 없는 API 증권사의 옛 행, 휴대폰의 PC 기준 행. 계좌·종목·수량은 지어낸 값.
+const stored = (broker: BrokerId, accountId: string, symbol: string, quantity: number, updatedAt: string): StoredHolding => ({
+  broker,
+  accountId,
+  symbol,
+  name: '가짜',
+  market: 'KR',
+  currency: 'KRW',
+  quantity,
+  lastPrice: 100,
+  averagePurchasePrice: 100,
+  purchaseAmount: 100 * quantity,
+  marketValue: 100 * quantity,
+  profitLossAmount: 0,
+  profitLossRate: 0,
+  commission: null,
+  tax: null,
+  memo: null,
+  updatedAt,
+});
+const keyOf = (rows: StoredHolding[]) => rows.map((h) => `${h.broker}:${h.accountId}:${h.symbol}:${h.quantity}`).sort();
+
+test('upcomingHoldings: 키를 지운 API 증권사가 남긴 옛 행은 빼고, CSV 전용 증권사(KB 포함)와 키 있는 증권사는 그대로', () => {
+  const rows = [
+    stored('kis', '12345678-01', '000010', 3, '2026-12-20T00:00:00.000Z'),
+    stored('nh', '123-45-678901', '000020', 5, '2026-11-01T00:00:00.000Z'), // 키를 지운 증권사
+    stored('kb', '123-45-678902', '000030', 7, '2026-12-01T00:00:00.000Z'),
+    stored('samsung', '123-45-678903', '000040', 9, '2026-12-01T00:00:00.000Z'),
+  ];
+  assert.deepEqual(keyOf(upcomingHoldings(rows, (b) => b === 'kis', null)), [
+    'kb:123-45-678902:000030:7',
+    'kis:12345678-01:000010:3',
+    'samsung:123-45-678903:000040:9',
+  ]);
+});
+
+test('upcomingHoldings: 휴대폰 — 키 없는 증권사는 PC 기준 행으로, 키가 있어도 저장소에 없거나 PC 값이 더 새로우면 PC 기준 행(섞지 않는다)', () => {
+  const rows = [
+    stored('kis', '12345678-01', '000010', 3, '2026-12-22T00:00:00.000Z'),
+    stored('toss', '1', '000050', 1, '2026-12-01T00:00:00.000Z'), // 와이파이에서 예전에 받은 값
+    stored('nh', '123-45-678901', '000020', 5, '2026-11-01T00:00:00.000Z'), // 키 없음 — 옛 행
+  ];
+  const pc: Partial<Record<BrokerId, StoredHolding[]>> = {
+    kis: [stored('kis', '12345678-01', '000010', 99, '2026-12-21T00:00:00.000Z')], // 저장소가 더 새롭다 → 쓰지 않는다
+    toss: [stored('toss', '1', '000050', 4, '2026-12-21T00:00:00.000Z'), stored('toss', '1', '000060', 2, '2026-12-21T00:00:00.000Z')],
+    nh: [stored('nh', '123-45-678901', '000020', 6, '2026-12-21T00:00:00.000Z')],
+    kiwoom: [stored('kiwoom', '1234-5678', '000070', 8, '2026-12-21T00:00:00.000Z')], // 키는 있는데 한 번도 못 받음
+  };
+  const fallback = (b: BrokerId) => (pc[b] ? { asOf: '2026-12-21T06:00:00.000Z', rows: pc[b]! } : null);
+  assert.deepEqual(keyOf(upcomingHoldings(rows, (b) => b !== 'nh', fallback)), [
+    'kis:12345678-01:000010:3',
+    'kiwoom:1234-5678:000070:8',
+    'nh:123-45-678901:000020:6',
+    'toss:1:000050:4',
+    'toss:1:000060:2',
+  ]);
+  // 공급자가 던지면 없는 것으로(저장소 행만)
+  assert.deepEqual(
+    keyOf(
+      upcomingHoldings(rows, () => true, () => {
+        throw new Error('x');
+      })
+    ),
+    ['kis:12345678-01:000010:3', 'nh:123-45-678901:000020:5', 'toss:1:000050:1']
+  );
+});
+
+test('upcomingHoldings → itemsFromSnapshot: PC 기준 행의 수량으로 예상 배당이 나온다', () => {
+  const rows = upcomingHoldings([], () => false, (b) => (b === 'toss' ? { asOf: '2026-12-21T06:00:00.000Z', rows: [stored('toss', '1', '000050', 10, '2026-12-21T00:00:00.000Z')] } : null));
+  const items = itemsFromSnapshot({ confirmed: [], krCalendar: {}, kr: { '000050': monthly }, us: {} }, rows, '2026-11-10', '12345678-01');
+  assert.deepEqual(items.map((i) => [i.broker, i.accountId, i.symbol, i.quantity]), [['toss', '1', '000050', 10]]);
+});
+
+test('sameAccountNumber: 하이픈·공백만 다른 계좌번호는 같은 계좌, 글자가 섞였거나 짧은 내부 id는 문자열이 같을 때만', () => {
+  assert.equal(sameAccountNumber('12345678901', '123-45-678901'), true);
+  assert.equal(sameAccountNumber('123 45 678901', '123-45-678901'), true);
+  assert.equal(sameAccountNumber('123-45-678901', '123-45-678902'), false);
+  assert.equal(sameAccountNumber('IRP 12345678901', '12345678901'), false); // 글자가 섞인 id는 다른 계좌로 둔다
+  assert.equal(sameAccountNumber('IRP 12345678901', 'IRP 12345678901'), true);
+  assert.equal(sameAccountNumber('1', '1'), true);
+  assert.equal(sameAccountNumber('1', '01'), false); // 짧은 내부 id(토스 accountSeq 등)
 });

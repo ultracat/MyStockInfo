@@ -39,6 +39,8 @@ export interface OverviewState {
   indexCloses: IndexCloses;
   /** 대체 보유(휴대폰 — 시트의 PC 행)로 채운 증권사 → PC 내보낸 시각. 데스크톱은 늘 빈 객체(allHoldings.ts). */
   fallbackBrokers: Partial<Record<BrokerId, string>>;
+  /** 마지막 조회 값(휴대폰 — 기기에 남겨 둔 실시간 행)으로 채운 증권사 → 그 조회 시각. 데스크톱은 늘 빈 객체(allHoldings.ts). */
+  lastLiveBrokers: Partial<Record<BrokerId, string>>;
   /** 실시간 환율 대신 PC 기준 환율을 썼으면 그 내보낸 시각. */
   fxFallbackAt: string | null;
   /** PC 기준으로 채운 증권사 안내(holdingsFallbackMessage) — 없으면 null. */
@@ -67,6 +69,7 @@ const INITIAL: OverviewState = {
   monthlyAvgFxRates: {},
   indexCloses: {},
   fallbackBrokers: {},
+  lastLiveBrokers: {},
   fxFallbackAt: null,
   fallbackNotice: null,
   fallbackNoticeLines: [],
@@ -157,6 +160,8 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
       lastPrice: r.lastPrice,
       purchaseAmount: r.purchaseAmount,
       marketValue: r.marketValue,
+      previousClose: r.previousClose,
+      dailyProfitLossAmount: r.dailyProfitLossAmount,
     });
     const pv = toKrwNow(r.purchaseAmount, r.currency);
     const mv = toKrwNow(r.marketValue, r.currency);
@@ -183,12 +188,14 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     lastLoadedAt: new Date(),
     error: partialError,
     fallbackBrokers: all.fallbackBrokers,
+    lastLiveBrokers: all.lastLiveBrokers,
     fxFallbackAt: all.fxFallbackAt,
     fallbackNotice: holdingsFallbackMessage(all),
     fallbackNoticeLines: holdingsFallbackLines(all),
   });
-  // PC 기준 값(휴대폰 대체 보유·환율)이 섞인 합계는 오늘 순자산이 아니다
-  const usedPcBasis = Object.keys(all.fallbackBrokers).length > 0 || all.fxFallbackAt !== null;
+  // PC 기준 값(휴대폰 대체 보유·환율)이나 마지막 조회 값이 섞인 합계는 오늘 순자산이 아니다
+  const usedPcBasis =
+    Object.keys(all.fallbackBrokers).length > 0 || Object.keys(all.lastLiveBrokers).length > 0 || all.fxFallbackAt !== null;
 
   const heldSymbols = new Set(flat.filter((h) => h.quantity > 0).map((h) => h.symbol));
   void loadMonthlyClosePrices(heldSymbols, allTrades);

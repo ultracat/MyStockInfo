@@ -189,4 +189,3 @@ export function replaceAllHoldings(rows: UpsertHoldingInput[], preserve: (h: Sto
   const now = new Date().toISOString();
   store().update((current) => [...current.filter(preserve), ...rows.map((row) => toStoredHolding(row, now))]);
 }
-

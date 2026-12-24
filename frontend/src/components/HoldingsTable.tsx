@@ -1,5 +1,5 @@
 import type { HoldingPosition } from '../types';
-import { formatMoneyIn as formatMoney, formatRatePct, qtyFmt } from '../format';
+import { formatMoneyIn as formatMoney, formatPriceIn, formatRatePct, qtyFmt } from '../format';
 import StockCell from './StockCell';
 import WarningBadges from './WarningBadges';
 import type { ActiveWarning } from '../types';
@@ -97,7 +97,8 @@ export default function HoldingsTable({
               <td>{qtyFmt.format(r.quantity)}</td>
               <td>
                 {formatMoney(r.averagePurchasePrice, r.currency)}
-                <span className="cell-sub">{formatMoney(r.lastPrice, r.currency)}</span>
+                {/* 현재가는 공개 시세 — 금액 가리기 때도 보인다 */}
+                <span className="cell-sub">{formatPriceIn(r.lastPrice, r.currency)}</span>
               </td>
               <td>{formatMoney(r.purchaseAmount, r.currency)}</td>
               <td>{formatMoney(r.marketValue, r.currency)}</td>

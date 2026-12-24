@@ -1,7 +1,7 @@
 import { BROKER_LABELS } from '../../brokers';
 import { FINANCIAL_INCOME_THRESHOLD_KRW, type DividendIncomeSummary } from '../../calc/realizedGains';
 import Hint from '../../components/Hint';
-import { formatKrwValue } from '../../format';
+import { formatKrwValue, usdFmt } from '../../format';
 
 /**
  * 배당소득 카드 — 고른 연도·증권사의 일반계좌 배당 합계(달러는 지급월 평균 환율)와 금융소득종합과세 기준(연 2,000만원) 대비 비율,
@@ -25,8 +25,8 @@ export function DividendIncomeCard({ year, summary }: { year: number; summary: D
           <div className="label">{year}년 배당소득 합계(일반계좌, 원화 환산)</div>
           <div className="value">{formatKrwValue(summary.convertedKrw)}</div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-            {summary.count}건 · 원화 {formatKrwValue(summary.krwTotal)} · 달러 $
-            {summary.usdTotal.toFixed(2)}
+            {summary.count}건 · 원화 {formatKrwValue(summary.krwTotal)} · 달러{' '}
+            {usdFmt.format(summary.usdTotal)}
             {summary.unconvertedCount > 0 && ` · 환율 미적용 ${summary.unconvertedCount}건 제외`}
           </div>
         </div>
@@ -76,7 +76,7 @@ export function DividendIncomeCard({ year, summary }: { year: number; summary: D
                   <td>{BROKER_LABELS[r.broker]}</td>
                   <td>{r.count}</td>
                   <td>{formatKrwValue(r.krw)}</td>
-                  <td>${r.usd.toFixed(2)}</td>
+                  <td>{usdFmt.format(r.usd)}</td>
                   <td>{formatKrwValue(r.totalKrw)}</td>
                 </tr>
               ))}

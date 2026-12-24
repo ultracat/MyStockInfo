@@ -61,7 +61,8 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
+      // useAmountMemo(frontend/src/hideAmounts.ts) — 금액 가리기를 켜고 끌 때도 다시 만드는 useMemo. 의존성 배열을 똑같이 검사한다.
+      'react-hooks/exhaustive-deps': ['warn', { additionalHooks: '^useAmountMemo$' }],
       // `toISOString().slice(0, 10)`은 UTC 날짜라 한국 오전 9시 전엔 하루 전이 된다(오늘 날짜·파일 이름·조회 기간이 어제로 — 2026-11-26
       // 점검에서 여러 화면에서 발견). 화면 코드는 format.ts의 localToday()/formatLocalDate()만 쓴다.
       'no-restricted-syntax': [

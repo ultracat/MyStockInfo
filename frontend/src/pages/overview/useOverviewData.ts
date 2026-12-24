@@ -74,6 +74,7 @@ export function useOverviewData() {
     loadingClosePrices: s.loadingClosePrices,
     indexCloses: s.indexCloses,
     fallbackBrokers: s.fallbackBrokers,
+    lastLiveBrokers: s.lastLiveBrokers,
     fxFallbackAt: s.fxFallbackAt,
     fallbackNotice: s.fallbackNotice,
     fallbackNoticeLines: s.fallbackNoticeLines,

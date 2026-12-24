@@ -1,4 +1,4 @@
-import { formatLocalDateTime } from '@frontend/format';
+import { formatLocalDateTime, plain } from '@frontend/format';
 import type { SheetTab } from '@mystock/backend/core';
 import type { TabSkip } from '../sheets/sheetImport';
 
@@ -28,11 +28,9 @@ export function sheetsTimeRows(state: { lastImportAt: string | null; exportedAt:
   ];
 }
 
-const krw = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
-
 /** PC 기준 환율 줄 — 없으면 null. */
 export function sheetsFxRow(rate: number | null): SheetsRow | null {
-  return rate !== null && rate > 0 ? { label: 'PC 기준 환율', value: `${krw.format(rate)}원` } : null;
+  return rate !== null && rate > 0 ? { label: 'PC 기준 환율', value: `${plain.krw2dp.format(rate)}원` } : null;
 }
 
 function skipReason(s: TabSkip): string {

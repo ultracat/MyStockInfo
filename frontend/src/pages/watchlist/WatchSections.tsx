@@ -1,9 +1,9 @@
-import { qtyFmt, usdFmt } from '../../format';
+import { plain, qtyFmt } from '../../format';
 import DividendBars from './DividendBars';
 import type { myTradeSummary, monthlyReturnGrid } from '../../calc/watchDetail';
 import type { OverseasStockDetail, SymbolDividends } from '../../types';
 import type { Load } from './useWatchData';
-import { pct, price, rateClass, usdCap } from './watchUi';
+import { myPrice, pct, price, rateClass, usdCap } from './watchUi';
 
 // 관심종목 상세의 표시 전용 칸들(월별 등락률·배당·내 매매·미국 종목 정보) — 2026-11-26 WatchDetail.tsx에서 옮겼다(동작 그대로).
 
@@ -130,7 +130,7 @@ export function WatchTradesSection({
       ) : (
         <>
           <p style={{ fontSize: 13, margin: '0 0 6px' }}>
-            매수 {qtyFmt.format(mine.buyQty)}주{mine.avgBuyPrice !== null && ` (평균 ${price(mine.avgBuyPrice, currency)})`} · 매도 {qtyFmt.format(mine.sellQty)}주
+            매수 {qtyFmt.format(mine.buyQty)}주{mine.avgBuyPrice !== null && ` (평균 ${myPrice(mine.avgBuyPrice, currency)})`} · 매도 {qtyFmt.format(mine.sellQty)}주
             {mine.lastSell && (
               <>
                 {' '}
@@ -179,10 +179,10 @@ export function OverseasInfoSection({ overseasRes }: { overseasRes: Load<Oversea
             [
               ['PER', overseasRes.value.per?.toFixed(2)],
               ['PBR', overseasRes.value.pbr?.toFixed(2)],
-              ['EPS', overseasRes.value.eps != null ? usdFmt.format(overseasRes.value.eps) : null],
-              ['BPS', overseasRes.value.bps != null ? usdFmt.format(overseasRes.value.bps) : null],
+              ['EPS', overseasRes.value.eps != null ? plain.usd.format(overseasRes.value.eps) : null],
+              ['BPS', overseasRes.value.bps != null ? plain.usd.format(overseasRes.value.bps) : null],
               ['시가총액', overseasRes.value.marketCap ? usdCap(overseasRes.value.marketCap) : null],
-              ['52주 최고 · 최저', overseasRes.value.high52 != null && overseasRes.value.low52 != null ? `${usdFmt.format(overseasRes.value.high52)} · ${usdFmt.format(overseasRes.value.low52)}` : null],
+              ['52주 최고 · 최저', overseasRes.value.high52 != null && overseasRes.value.low52 != null ? `${plain.usd.format(overseasRes.value.high52)} · ${plain.usd.format(overseasRes.value.low52)}` : null],
             ] as const
           ).map(([label, v]) => (
             <div className="stat-tile" key={label}>

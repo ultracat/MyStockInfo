@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import type { WatchlistEntry } from '../types';
-import { formatRatePct, krw2dp, usdFmt } from '../format';
+import { formatPriceIn, formatRatePct } from '../format';
 import { useStockLinkResolver } from '../components/StockNameLink';
 import WarningBadges from '../components/WarningBadges';
 import { useStockWarnings } from '../marketInsights';
@@ -19,7 +19,7 @@ function formatPrice(entry: WatchlistEntry): string {
 }
 
 function priceIn(v: number, currency: string | null): string {
-  return currency === 'USD' ? usdFmt.format(v) : `${krw2dp.format(v)}원`;
+  return formatPriceIn(v, currency); // 공개 시세 — 가리지 않는다
 }
 
 export default function Watchlist() {

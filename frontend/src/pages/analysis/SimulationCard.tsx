@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { scenarios, yearsToTarget, type SimulationInput } from '../../calc/simulation';
-import { krw } from '../../format';
+import { krw, maskAmount, plain } from '../../format';
 import type { PlannerState, SimulationPlan } from '../../types';
 import Hint from '../../components/Hint';
+import { useAmountMemo } from '../../hideAmounts';
 
 const won = (v: number) => `${krw.format(Math.round(v))}원`;
-const eok = (v: number) => (Math.abs(v) >= 1e8 ? `${(v / 1e8).toFixed(2)}억원` : `${krw.format(Math.round(v / 1e4))}만원`);
+const eok = (v: number) => (Math.abs(v) >= 1e8 ? `${maskAmount((v / 1e8).toFixed(2))}억원` : `${krw.format(Math.round(v / 1e4))}만원`);
 
 const DEFAULTS: SimulationPlan = {
   startKrw: null,
@@ -24,7 +25,7 @@ const DEFAULTS: SimulationPlan = {
 const isMoney = (k: string) => k.endsWith('Krw');
 const withCommas = (raw: string) => {
   const digits = raw.replace(/[^0-9]/g, '');
-  return digits === '' ? '' : krw.format(Number(digits));
+  return digits === '' ? '' : plain.krw.format(Number(digits)); // 입력칸 글자 — 가리면 저장 값이 깨진다
 };
 
 type Field = { key: keyof SimulationPlan; label: string; step?: string; hint?: string };
@@ -58,7 +59,7 @@ export function SimulationCard({
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     const p = planner?.simulation ?? DEFAULTS;
-    setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, p[f.key] === null ? '' : isMoney(f.key) ? krw.format(Number(p[f.key])) : String(p[f.key])])));
+    setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, p[f.key] === null ? '' : isMoney(f.key) ? plain.krw.format(Number(p[f.key])) : String(p[f.key])])));
     setReinvest(p.reinvest);
   }, [planner]);
 
@@ -109,7 +110,7 @@ export function SimulationCard({
   };
 
   // 선 그래프(보통 시나리오 자산 + 비관·낙관 범위) — 작은 SVG
-  const chart = useMemo(() => {
+  const chart = useAmountMemo(() => {
     if (!result) return null;
     // 축 눈금(왼쪽 금액, 아래 연차)을 단다 — 예전엔 축이 없어 크기를 가늠할 수 없었다(2026-11-18 UX 점검).
     const W = 720;

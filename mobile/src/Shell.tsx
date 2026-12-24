@@ -4,6 +4,7 @@ import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import RevokedBanner from '@frontend/components/RevokedBanner';
 import { reconnectRevoked } from '@frontend/brokerReconnect';
 import { revokedBrokers } from '@frontend/brokerSession';
+import { toggleHideAmounts, useHideAmounts } from '@frontend/hideAmounts';
 import { PageActivity } from '@frontend/pageActivity';
 import { Dividends } from './pages/Dividends';
 import { Holdings } from './pages/Holdings';
@@ -125,12 +126,33 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
   // 앱 시작 때 시트 한 번(권한 창 없이) — 재개는 위 resume 리스너.
   useEffect(autoSyncSheets, []);
 
+  // 금액 가리기(위 막대의 눈 아이콘) — 포맷터가 가린다(@frontend/format). 화면을 다시 만들지 않고 다시 그리기만 한다(다시 만들면 증권사를
+  // 다시 조회한다 — 토스는 토큰이 하나이고 호출 한도가 있다). 셸이 다시 그리면 탭도 다시 그려지고, view 모델 글자를 useMemo에 넣어 둔 화면은
+  // useMemo 대신 useAmountMemo를 쓴다(frontend/test/hideAmounts.test.ts가 검사).
+  const hidingAmounts = useHideAmounts();
+  const toggleAmounts = useCallback(() => {
+    toggleHideAmounts();
+  }, []);
+
   const resized = useKeyboardOpen();
   const editing = useIosTextEntry(contentRef);
   const kbOpen = resized || editing;
 
   return (
     <div className={`m-shell${kbOpen ? ' keyboard-open' : ''}`}>
+      <header className="m-topbar">
+        <span className="m-topbar-title">MyStock</span>
+        <button
+          type="button"
+          className={`m-eye${hidingAmounts ? ' active' : ''}`}
+          onClick={toggleAmounts}
+          aria-pressed={hidingAmounts}
+          aria-label="금액 가리기"
+        >
+          <EyeIcon off={hidingAmounts} />
+          <span>{hidingAmounts ? '가리는 중' : '금액 가리기'}</span>
+        </button>
+      </header>
       <div className="m-content" ref={contentRef}>
         <RevokedBanner />
         <StoreRecoveryNotice />
@@ -158,6 +180,25 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
         ))}
       </nav>
     </div>
+  );
+}
+
+/** 금액 가리기 토글 — 보이는 중이면 눈, 가리는 중이면 빗금 친 눈(데스크톱 App.tsx와 같은 그림). */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {off ? (
+        <>
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+          <line x1="1" y1="1" x2="23" y2="23" />
+        </>
+      ) : (
+        <>
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+    </svg>
   );
 }
 

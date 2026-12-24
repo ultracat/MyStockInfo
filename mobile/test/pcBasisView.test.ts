@@ -29,6 +29,21 @@ test('holdingsFallbackLines: 이유를 붙이고, 허용 IP 막힘이면 IP 안�
   assert.equal(holdingsFallbackLines('toss', { exportedAt: AT, reason: 'failed', error: '네트워크 오류' }, NOW).ipHint, null);
 });
 
+test('마지막 조회 값: 보유 화면 문구는 "PC 기준"이 아니라 "마지막 조회 시각 (지난 시간)", 요약 아래 한 줄도 다르다', () => {
+  const fetched = new Date(2026, 11, 23, 6, 30).toISOString();
+  const last = holdingsFallbackLines('toss', { exportedAt: fetched, reason: 'failed', error: 'ip-not-allowed', source: 'last-live' }, NOW);
+  assert.equal(last.notice, '토스증권 — 마지막 조회 06:30 (2시간 전) · 지금 실시간으로 받지 못함');
+  assert.equal(last.basisNote, '마지막 조회 값');
+  assert.match(last.ipHint ?? '', /허용 IP/);
+  assert.equal(holdingsFallbackLines('toss', { exportedAt: AT, reason: 'failed', error: null }, NOW).basisNote, 'PC 기준 값');
+});
+
+test('pcBasisTotalNote: 마지막 조회 값으로 채운 증권사는 PC 기준과 따로 적는다', () => {
+  assert.equal(pcBasisTotalNote({}, null, { toss: AT }), '합계에 마지막 조회 값이 들어 있습니다(토스증권).');
+  assert.equal(pcBasisTotalNote({ kis: AT }, AT, { toss: AT }), '합계에 PC 기준 값(한국투자증권)과 마지막 조회 값(토스증권)이 들어 있습니다.');
+  assert.equal(pcBasisTotalNote({}, null, {}), null);
+});
+
 test('dividendsPcFxNote: 그 해 달러 배당 중 월평균 환율이 없는 달이 있고 오늘 환율이 PC 기준일 때만', () => {
   const recs = [
     { currency: 'USD', paidDate: '2026-03-15' },

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { effectiveRate } from '../../fx';
 import { fxFallbackAtOf, loadUsdKrwRates } from '../../fxLoader';
-import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallbackReason } from '../../allHoldings';
+import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallback, type HoldingsFallbackReason } from '../../allHoldings';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
@@ -43,6 +43,8 @@ export function useHoldings() {
     broker: BrokerId;
     exportedAt: string;
     rows: StoredHolding[];
+    /** 'last-live'면 PC 행이 아니라 이 기기가 마지막으로 직접 받은 행(`exportedAt` = 그 조회 시각) — 휴대폰 화면이 "마지막 조회"로 표시한다. */
+    source?: 'last-live';
     reason: HoldingsFallbackReason;
     /** 'failed'일 때 실시간 조회 오류 문구(허용 IP 안내용). */
     error: string | null;
@@ -219,13 +221,13 @@ export function useHoldings() {
   /** 대체 보유로 들어간다 — 계좌 목록은 PC 행의 계좌들. */
   function enterFallback(
     broker: BrokerId,
-    fb: { exportedAt: string; rows: StoredHolding[] },
+    fb: HoldingsFallback,
     reason: HoldingsFallbackReason,
     error: string | null
   ): BrokerAccount[] {
     // 방금 실시간이 실패했다 — 쿨다운이 지나야 다시 확인(키 없음은 확인에 호출이 없어 쿨다운이 필요 없다)
     lastLiveProbeRef.current = reason === 'failed' ? Date.now() : null;
-    setFallback({ broker, exportedAt: fb.exportedAt, rows: fb.rows, reason, error });
+    setFallback({ broker, exportedAt: fb.exportedAt, rows: fb.rows, source: fb.source, reason, error });
     return Array.from(new Set(fb.rows.map((r) => r.accountId))).map((id) => ({ id }));
   }
 
@@ -260,7 +262,9 @@ export function useHoldings() {
       // 아직 실패 — PC 행을 그대로 쓴다
     }
     const fresh = holdingsFallbackFor(fb.broker, fb.reason);
-    if (fresh && fallbackRef.current === fb && fresh.exportedAt !== fb.exportedAt) setFallback({ ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows });
+    if (fresh && fallbackRef.current === fb && (fresh.exportedAt !== fb.exportedAt || fresh.source !== fb.source)) {
+      setFallback({ ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows, source: fresh.source });
+    }
     return false;
   }
 

@@ -12,6 +12,7 @@ import { setTransport } from '@frontend/api';
 import { setHoldingsFallback } from '@frontend/allHoldings';
 import { setFallbackUsdKrwRate } from '@frontend/fxLoader';
 import { createInAppTransport, type TransportGuard } from './inAppTransport';
+import { createLastLiveCache, EMPTY_LAST_LIVE, LAST_LIVE_FILE, withLastLiveCache, type LastLiveFile } from './lastLive/lastLiveCache';
 import { wipeDeviceData } from './platform/deviceReset';
 import { capacitorFileBackend, loadStores, type FileBackend, type FileStores } from './platform/fileStore';
 import { createMobilePlatform } from './platform/mobilePlatform';
@@ -30,7 +31,8 @@ import { sheetsSync } from './sheets/useSheetsSync';
 //  3. configureBrokers — 자격증명 포트의 set/clear가 토큰을 무효화할 때 설정된 증권사 모듈이 필요하다(화면이 부르기 전에 끝나야 한다).
 //     자격증명·밀려남 정책은 데스크톱 backend/src/brokerSetup.ts와 같은 코어 상수, HTTP는 네이티브(nativeFetch.ts).
 //  4. setTransport — 이때부터 화면의 api.*가 코어 라우트로 간다(월평균 환율만 시트 값 — sheets/fxMonthlyRoute.ts).
-//  5. "PC 기준" 공급자 주입(시트의 대체 보유·환율 — sheets/fallbackProvider.ts). 그다음 main.tsx가 렌더한다.
+//     전송은 "마지막 조회 값 보관"으로 한 겹 감싼다(성공한 보유 응답을 남김 — lastLive/lastLiveCache.ts).
+//  5. 대체 보유 공급자 주입(마지막 조회 값·시트의 "PC 기준" 보유·환율 — sheets/fallbackProvider.ts). 그다음 main.tsx가 렌더한다.
 // 노트: mobile/notes/ (6단계)
 
 const SECRET_FILE_PREFIX = 'secret-file:';
@@ -123,9 +125,16 @@ export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
 
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
   const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
-  setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)));
+  // 마지막 조회 값 보관 — 지나가는 보유 응답을 데이터 폴더에 남기고, 키를 바꾸거나 지우면 그 증권사 값을 지운다(lastLive/lastLiveCache.ts).
+  // 다시 받으면 되는 값이라 파일이 깨지면 비우고 계속한다('reset' — 안내 배너에도 넣지 않는다).
+  const lastLive = createLastLiveCache(stores.store<LastLiveFile>(LAST_LIVE_FILE, EMPTY_LAST_LIVE, { onCorrupt: 'reset' }));
+  setTransport(withLastLiveCache(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)), lastLive));
 
-  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState() });
+  const fallback = createFallbackProviders({
+    readFallback: readSheetFallback,
+    readState: () => sheetsSync().getState(),
+    readLastLive: lastLive.read,
+  });
   setHoldingsFallback(fallback.holdings);
   setFallbackUsdKrwRate(fallback.usdKrwRate);
 

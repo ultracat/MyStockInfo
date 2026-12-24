@@ -4,6 +4,7 @@ import { fxFallbackAtOf, loadUsdKrwRates } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
 import { pcBasisText } from './format';
+import { lastLiveText } from './lastLive';
 import type { BrokerId, StoredHolding } from './types';
 import { ipNotAllowedHint, isIpNotAllowed, objectParticle } from './brokerErrors';
 
@@ -54,6 +55,11 @@ export interface AllHoldings {
    * (합계에 들어가 있다). 실패 원인은 `failedReasons`에 남는다(허용 IP 안내용).
    */
   fallbackBrokers: Partial<Record<BrokerId, string>>;
+  /**
+   * 대체 보유 중 "마지막 조회 값"(휴대폰 — 그 증권사에서 마지막으로 직접 받아 기기에 남겨 둔 실시간 행)으로 채운 증권사와 그 조회 시각.
+   * `fallbackBrokers`(PC 기준)와 겹치지 않는다 — 한 증권사는 실시간·마지막 조회·PC 기준 중 하나만 합계에 들어간다. 데스크톱은 늘 빈 객체.
+   */
+  lastLiveBrokers: Partial<Record<BrokerId, string>>;
   /** `fxRate`가 대체 환율(PC 기준)이면 그 내보낸 시각, 아니면 null. */
   fxFallbackAt: string | null;
 }
@@ -61,11 +67,18 @@ export interface AllHoldings {
 /** 대체 보유를 부르는 이유 — 이 기기에 키가 없음, 또는 이번 조회에서 그 증권사 **전체**가 실패(허용 IP 막힘·밀려남·네트워크 등). */
 export type HoldingsFallbackReason = 'no-key' | 'failed';
 
-/** 증권사 하나의 대체 보유 — PC가 내보낸 시각과 그때의 보유 행(계좌 id는 시트 그대로 — 토스는 표시용 계좌번호). 없으면 null. */
-export type HoldingsFallbackProvider = (
-  broker: BrokerId,
-  reason: HoldingsFallbackReason
-) => { exportedAt: string; rows: StoredHolding[] } | null;
+/**
+ * 증권사 하나의 대체 보유 — PC가 내보낸 시각과 그때의 보유 행(계좌 id는 시트 그대로 — 토스는 표시용 계좌번호).
+ * `source: 'last-live'`면 PC 행이 아니라 이 기기가 그 증권사에서 마지막으로 직접 받은 행이고 `exportedAt`은 그 조회 시각이다
+ * ("PC 기준"이 아니라 "마지막 조회"로 표시 — lastLive.ts). 무엇을 줄지(우선순위)는 공급자가 정한다.
+ */
+export interface HoldingsFallback {
+  exportedAt: string;
+  rows: StoredHolding[];
+  source?: 'last-live';
+}
+
+export type HoldingsFallbackProvider = (broker: BrokerId, reason: HoldingsFallbackReason) => HoldingsFallback | null;
 
 let fallbackProvider: HoldingsFallbackProvider | null = null;
 
@@ -80,7 +93,7 @@ export function setHoldingsFallback(provider: HoldingsFallbackProvider | null): 
 }
 
 /** 공급자에게 대체 보유를 묻는다(보유 화면 useHoldings도 쓴다). 공급자가 없거나 행이 없으면 null. 공급자 오류는 없는 것으로. */
-export function holdingsFallbackFor(broker: BrokerId, reason: HoldingsFallbackReason): { exportedAt: string; rows: StoredHolding[] } | null {
+export function holdingsFallbackFor(broker: BrokerId, reason: HoldingsFallbackReason): HoldingsFallback | null {
   if (!fallbackProvider) return null;
   try {
     const fb = fallbackProvider(broker, reason);
@@ -106,7 +119,7 @@ export async function failedFallbackAfterProbe(
   broker: BrokerId,
   accountIds: string[],
   fetchOne: (accountId: string) => Promise<unknown>
-): Promise<{ exportedAt: string; rows: StoredHolding[] } | null> {
+): Promise<HoldingsFallback | null> {
   const fb = holdingsFallbackFor(broker, 'failed');
   if (!fb) return null;
   const rs = await Promise.allSettled(accountIds.map((id) => fetchOne(id)));
@@ -147,27 +160,31 @@ export async function probeLiveRecovery(o: {
  * 없으면 null(데스크톱은 늘 null).
  */
 export function holdingsFallbackMessage(
-  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons'>>,
+  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons' | 'lastLiveBrokers'>>,
   now: number = Date.now()
 ): string | null {
   const lines = holdingsFallbackLines(all, now);
   return lines.length ? lines.join(' ') : null;
 }
 
-/** 같은 안내를 증권사마다 한 줄씩(휴대폰 대시보드가 줄마다 그린다 — 한 문단으로 이으면 증권사 경계가 안 보였다). 없으면 빈 배열. */
+/**
+ * 같은 안내를 증권사마다 한 줄씩(휴대폰 대시보드가 줄마다 그린다 — 한 문단으로 이으면 증권사 경계가 안 보였다). 없으면 빈 배열.
+ * 마지막 조회 값으로 채운 증권사는 "토스증권 — 마지막 조회 14:05 (3시간 전)"(PC 기준 줄 뒤에).
+ */
 export function holdingsFallbackLines(
-  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons'>>,
+  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons' | 'lastLiveBrokers'>>,
   now: number = Date.now()
 ): string[] {
-  return (Object.entries(all.fallbackBrokers) as [BrokerId, string][]).map(([b, at]) => {
-    const hint = isIpNotAllowed(all.failedReasons?.[b]) ? ` ${ipNotAllowedHint(b)}` : '';
-    return `${BROKER_LABELS[b]} — ${pcBasisText(at, now)}${hint}`;
-  });
+  const hintOf = (b: BrokerId) => (isIpNotAllowed(all.failedReasons?.[b]) ? ` ${ipNotAllowedHint(b)}` : '');
+  return [
+    ...(Object.entries(all.fallbackBrokers) as [BrokerId, string][]).map(([b, at]) => `${BROKER_LABELS[b]} — ${pcBasisText(at, now)}${hintOf(b)}`),
+    ...(Object.entries(all.lastLiveBrokers ?? {}) as [BrokerId, string][]).map(([b, at]) => `${BROKER_LABELS[b]} — ${lastLiveText(at, now)}${hintOf(b)}`),
+  ];
 }
 
 /** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. */
 export function holdingsFailureMessage(
-  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons' | 'fallbackBrokers'>>
+  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons' | 'fallbackBrokers' | 'lastLiveBrokers'>>
 ): string | null {
   const parts = all.failedBrokers.map((b) => BROKER_LABELS[b]);
   const accountCounts = new Map<BrokerId, number>();
@@ -189,7 +206,7 @@ export function holdingsFailureMessage(
   // 원인을 알 수 있으면 덧붙인다 — 허용 IP 밖(토스: 휴대폰 모바일 데이터 등)은 문구만으로는 이유를 알 수 없었다(2026-12-22 실기기).
   // PC 기준으로 채운 증권사의 안내는 holdingsFallbackMessage가 한다(여기 넣으면 두 번 나온다).
   for (const [b, reason] of Object.entries(all.failedReasons ?? {}) as [BrokerId, string][]) {
-    if (all.fallbackBrokers?.[b]) continue;
+    if (all.fallbackBrokers?.[b] || all.lastLiveBrokers?.[b]) continue;
     if (isIpNotAllowed(reason)) msg += ` ${ipNotAllowedHint(b)}`;
   }
   return msg;
@@ -235,6 +252,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   const failedBrokers: BrokerId[] = [];
   const failedReasons: Partial<Record<BrokerId, string>> = {};
   const fallbackBrokers: Partial<Record<BrokerId, string>> = {};
+  const lastLiveBrokers: Partial<Record<BrokerId, string>> = {};
   const noteReason = (b: BrokerId, e: unknown) => {
     if (!failedReasons[b]) failedReasons[b] = (e as Error)?.message ?? String(e);
   };
@@ -278,7 +296,9 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   const takeFallback = (b: BrokerId, reason: HoldingsFallbackReason): Row[] | null => {
     const fb = holdingsFallbackFor(b, reason);
     if (!fb) return null;
-    fallbackBrokers[b] = fb.exportedAt;
+    // 마지막 조회 값과 PC 기준은 따로 적는다(표시 문구가 다르다) — 한 증권사는 둘 중 하나에만 들어간다.
+    if (fb.source === 'last-live') lastLiveBrokers[b] = fb.exportedAt;
+    else fallbackBrokers[b] = fb.exportedAt;
     return fb.rows;
   };
 
@@ -338,6 +358,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
     failedAccounts,
     partialAccounts,
     fallbackBrokers,
+    lastLiveBrokers,
     fxFallbackAt: fxFallbackAtOf(rates),
   };
 }

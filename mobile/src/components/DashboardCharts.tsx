@@ -18,13 +18,27 @@ import {
 // CSP style-src 'self': React style 객체는 CSSOM이라 막히지 않는다(노트 "앱 셸").
 
 /** 보유 비중 상위 종목 — 이름·비중·평가액 + 가로 막대. 줄을 누르면 `onSelect`(보유 탭으로). */
-export function TopHoldingsList({ data, onSelect }: { data: TopHoldings; onSelect: () => void }) {
+export function TopHoldingsList({
+  data,
+  onSelect,
+  today,
+}: {
+  data: TopHoldings;
+  onSelect: () => void;
+  /** 종목 코드 → 오늘 손익 글자·색(view/overview.ts `todayRowText`). 없는 종목은 "오늘 —". */
+  today: (symbol: string) => { text: string; tone: 'good' | 'critical' | 'flat' };
+}) {
   const max = data.rows[0]?.weight ?? 0;
   return (
     <ul className="m-bars" aria-label="보유 비중 상위 종목">
       {data.rows.map((r) => (
         <li key={r.symbol}>
-          <button type="button" className="m-bar-row" onClick={onSelect} aria-label={`${r.name} ${pct(r.weight)} ${formatKrwValue(r.valueKrw)} — 보유 화면으로`}>
+          <button
+            type="button"
+            className="m-bar-row"
+            onClick={onSelect}
+            aria-label={`${r.name} ${pct(r.weight)} ${formatKrwValue(r.valueKrw)} ${today(r.symbol).text} — 보유 화면으로`}
+          >
             <span className="m-bar-line">
               <span className="m-bar-name">{r.name}</span>
               <span className="m-bar-pct">{pct(r.weight)}</span>
@@ -32,7 +46,12 @@ export function TopHoldingsList({ data, onSelect }: { data: TopHoldings; onSelec
             <span className="m-bar-track" aria-hidden="true">
               <span className="m-bar-fill" style={{ width: `${max > 0 ? (r.weight / max) * 100 : 0}%` }} />
             </span>
-            <span className="m-bar-sub text-muted">{formatKrwValue(r.valueKrw)}</span>
+            <span className="m-bar-sub text-muted">
+              {formatKrwValue(r.valueKrw)} ·{' '}
+              <span className={today(r.symbol).tone === 'good' ? 'text-good' : today(r.symbol).tone === 'critical' ? 'text-critical' : undefined}>
+                {today(r.symbol).text}
+              </span>
+            </span>
           </button>
         </li>
       ))}

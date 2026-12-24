@@ -16,6 +16,8 @@ The first preview version (Android 8.0 or later). It only views data.
   (5, or 10 when expanded — tap to open Holdings), a stacked bar of brokerage weights, this year's monthly dividend bars with the monthly average, and the net-worth trend (1M, 3M, 1Y, All).
   Pull down on the Dashboard to refresh. Holdings rows use two lines (name and value / code, quantity and P&L), and dividend records are grouped by month with that month's total.
   Screen titles stay at the top while you scroll.
+- **Today's P&L (vs. previous close)** — the Dashboard summary card shows today's P&L with the % against the previous day, and each top-holding row shows "오늘 +amount (%)". Only holdings queried live on the phone
+  from brokerages that provide a previous close (Toss Securities, Korea Investment & Securities domestic) are calculated; "PC 기준" (PC-based) holdings and other brokerages show "—" and are left out of the total (with a "일부 제외" — partly excluded — note).
 - **Pull to refresh** — switching tabs mid-drag no longer leaves the indicator half open when you come back.
 - **Google Sheets in Settings** — shown as a card like the brokerage list, with the connected sheet, import times and exchange rate on one row each.
 - **Stock names** — a KB Securities balance that comes back without a name is filled in by lookup, and holdings imported from the PC sheet use the PC's stock name (even with no trade records), so you no longer see only the code. For the sheet, the PC app needs to be the new version too.

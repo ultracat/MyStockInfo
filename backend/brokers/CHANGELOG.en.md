@@ -4,6 +4,14 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## Unreleased
+
+- Added: `HoldingPosition.previousClose` (previous trading day's close per share, actual traded price) and `HoldingPosition.dailyProfitLossAmount` (the day's P/L as the broker reports it) —
+  both optional, filled **only from fields present in the broker's holdings response**. Toss: `dailyProfitLoss.amount` → `dailyProfitLossAmount` / KIS domestic (`TTTC8434R`): current price `prpr` −
+  day-over-day change `bfdy_cprs_icdc` → `previousClose` (`null` when it disagrees with the row's change rate `fltt_rt`).
+  Nothing is filled for the other brokers (their holdings responses have no such field, or it has not been verified with real keys)
+- Changed: the type of `TossHoldingsItem.dailyProfitLoss` went from `unknown` (optional) to `{ amount: number; rate: number } | null` — converted to numbers, `null` when missing or not numeric
+
 ## 0.4.0 — 2026-12-22
 
 The main entry point can now be used from bundlers and WebViews (browser-like runtimes) — **breaking change**: the file stores moved to a subpath.

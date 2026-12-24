@@ -134,6 +134,8 @@ try {
 알아 둘 값:
 - 금액은 숫자(원래 문자열인 증권사도 숫자로 바꿔 줍니다). `HoldingPosition`의 금액은 그 종목의 통화(`currency`) 기준입니다.
 - `profitLossRate`는 비율입니다 — `0.1077` = 10.77%.
+- `previousClose`(전일 종가)·`dailyProfitLossAmount`(증권사가 알려 주는 일간 손익)는 선택 항목입니다 — 잔고 응답에 그 값이 있는 증권사만 채웁니다
+  (토스: 일간 손익, KIS 국내: 전일 종가). 없으면 `undefined`/`null`이니 추정해서 채우지 마세요.
 - **`failedMarkets`가 있으면 부분 결과**입니다(예: 국내는 성공, 해외 잔고는 실패 → `['US']`). 결과를 저장한다면 그 시장의 기존 기록은 지우지 마세요 —
   "미국 종목을 다 팔았다"로 읽으면 안 됩니다.
 - 모의투자 계좌(NH)는 `listAccounts({ includePaper: true })`일 때만 오고 `paper: true`입니다. 실제 자산 합계에서는 빼세요. 모의투자 판정은 `accountType` 문구가 아니라 `paper`로 하세요.

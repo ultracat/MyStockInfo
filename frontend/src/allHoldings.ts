@@ -20,6 +20,9 @@ export interface HoldingLine {
   purchaseAmount: number;
   marketValue: number;
   profitLossAmount: number;
+  /** 전일 종가·증권사 일간 손익 — 실시간 조회로 받은 줄에만(로컬 저장소·PC 기준 행에는 없다). "오늘 손익"(calc/todayPnl.ts)이 쓴다. */
+  previousClose?: number | null;
+  dailyProfitLossAmount?: number | null;
 }
 
 /**
@@ -339,6 +342,8 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
           purchaseAmount: r.purchaseAmount,
           marketValue: r.marketValue,
           profitLossAmount: r.profitLossAmount,
+          previousClose: r.previousClose ?? null,
+          dailyProfitLossAmount: r.dailyProfitLossAmount ?? null,
         });
       }
     })

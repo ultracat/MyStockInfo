@@ -249,3 +249,19 @@ test('토스 거래내역·매매내역: 매번 새 커서로 200페이지 상�
   await assert.rejects(fetchTossOrders(1, '2026-01-01', '2026-01-31', { forceRefresh: true }), /끝까지 받지 못했습니다/);
   assert.equal(pathCalls('/api/v1/orders').length, 200);
 });
+
+test('토스 보유: 종목의 일간 손익(dailyProfitLoss.amount)을 숫자로 — 없거나 숫자가 아니면 null(보유 조회는 막지 않는다)', async () => {
+  const withItems = (items: unknown[]) => () => {
+    const base = defaultHandlers()['/api/v1/holdings']({} as Call, 1).body as { result: Record<string, unknown> };
+    return { body: { result: { ...base.result, items } } };
+  };
+  handlers['/api/v1/holdings'] = withItems([
+    holdingItem({ dailyProfitLoss: { amount: '-12000', rate: '-0.0197' } }),
+    holdingItem({ symbol: 'AAPL', currency: 'USD', marketCountry: 'US', dailyProfitLoss: { amount: '1.5', rate: '0.0042' } }),
+    holdingItem({ symbol: '000660' }),
+    holdingItem({ symbol: '035420', dailyProfitLoss: { amount: 'abc', rate: '0' } }),
+  ]);
+  const p = await tossAdapter.getPortfolio('1', { forceRefresh: true });
+  assert.deepEqual(p.positions.map((x) => x.dailyProfitLossAmount), [-12000, 1.5, null, null]);
+  assert.ok(p.positions.every((x) => x.previousClose === undefined), '토스 잔고 응답에는 전일 종가가 없다');
+});

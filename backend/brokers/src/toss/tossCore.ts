@@ -89,7 +89,8 @@ export interface TossHoldingsItem {
   averagePurchasePrice: number;
   marketValue: { purchaseAmount: number; amount: number; amountAfterCost: number };
   profitLoss: { amount: number; amountAfterCost: number; rate: number; rateAfterCost: number };
-  dailyProfitLoss?: unknown;
+  /** 일간 손익(거래 통화 기준) — 공식 명세 `HoldingsItem.dailyProfitLoss`. 값이 없거나 숫자가 아니면 null(보유 조회는 막지 않는다). */
+  dailyProfitLoss: { amount: number; rate: number } | null;
   cost: { commission: number; tax: number | null };
 }
 
@@ -123,6 +124,14 @@ export function parsePrice(p: RawTossPrice): TossPrice {
   return { krw: toNum(p.krw), usd: p.usd == null ? null : toNum(p.usd) };
 }
 
+/** 종목의 일간 손익 — 부가 정보라 형식이 어긋나도 던지지 않고 null로 둔다(보유 목록 전체를 막지 않게). */
+function parseDailyProfitLoss(d: RawTossHoldingsItem['dailyProfitLoss'] | null | undefined): { amount: number; rate: number } | null {
+  if (!d || typeof d.amount !== 'string' || typeof d.rate !== 'string' || d.amount.trim() === '' || d.rate.trim() === '') return null;
+  const amount = Number(d.amount);
+  const rate = Number(d.rate);
+  return Number.isFinite(amount) && Number.isFinite(rate) ? { amount, rate } : null;
+}
+
 export function parseHoldingsItem(item: RawTossHoldingsItem): TossHoldingsItem {
   return {
     symbol: item.symbol,
@@ -143,7 +152,7 @@ export function parseHoldingsItem(item: RawTossHoldingsItem): TossHoldingsItem {
       rate: toNum(item.profitLoss.rate),
       rateAfterCost: toNum(item.profitLoss.rateAfterCost),
     },
-    dailyProfitLoss: item.dailyProfitLoss,
+    dailyProfitLoss: parseDailyProfitLoss(item.dailyProfitLoss),
     cost: {
       commission: toNum(item.cost.commission),
       tax: item.cost.tax == null ? null : toNum(item.cost.tax),

@@ -14,6 +14,9 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 - **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
 - **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
 - **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
+- **Today's P&L (vs. previous close)**: the Dashboard gains a today's P&L card at the top and a **Today's P&L — by stock** card. For each stock it adds up (current price − previous close) × quantity held in KRW and shows the % against the previous day's market value.
+  The previous close comes only from values the brokerage provides — Toss Securities (Toss's own daily P&L as is), and Korea Investment & Securities domestic. Other holdings (CSV brokerages, Korea Investment & Securities overseas,
+  NH, Kiwoom, LS, DB and KB Securities) show "—" and are left out of the total, and the card shows "일부 제외 — N종목은 전일 종가 없음" (partly excluded). US-dollar stocks are converted at the current exchange rate (rate moves excluded).
 
 ## v1.7.0 — 2026-12-09
 

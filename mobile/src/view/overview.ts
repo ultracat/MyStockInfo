@@ -10,6 +10,7 @@ import {
   type RateFor,
   type ToKrw,
 } from '@frontend/calc/overview';
+import { todayPnlEmptyText, todayPnlExcludedNote, type TodayPnl, type TodayPnlRow } from '@frontend/calc/todayPnl';
 import type { DonutSlice } from '@frontend/components/DonutChart';
 import { formatKrwValue, formatRatePct, formatSignedKrw, ratioOf } from '@frontend/format';
 import type { AccountLabel, BrokerId, DividendRecord } from '@frontend/types';
@@ -189,4 +190,31 @@ export function unconvertedUsdCount(holdings: FlatHolding[], toKrw: ToKrw): numb
 /** 환율이 없어 합계에서 빠진 달러 종목 안내 — 보유 화면과 같은 "환율 미적용" 낱말. 없으면 null. */
 export function unconvertedNotice(n: number): string | null {
   return n > 0 ? `환율 미적용 — 환율을 가져오지 못해 달러 종목 ${n}개(환산 못 함)를 합계에서 뺐습니다.` : null;
+}
+
+// ---- 오늘 손익(전일 대비) ------------------------------------------------------------------------------------------
+
+/** 요약 카드의 "오늘" 줄 — 값·등락률·색과, 합계에서 빠진 보유가 있을 때의 안내(없으면 null). 계산은 데스크톱과 같은 `todayPnl`. */
+export interface TodaySummary {
+  /** "+12,000원", 값이 하나도 없으면 "—". */
+  text: string;
+  /** "+1.23%" — 값이 없으면 null. */
+  rateText: string | null;
+  tone: Tone;
+  /** "일부 제외 — …" 또는 값이 없을 때의 이유. 다 들어갔으면 null. */
+  note: string | null;
+}
+
+const toneOf = (v: number): Tone => (v > 0 ? 'good' : v < 0 ? 'critical' : 'flat');
+
+export function todaySummary(p: TodayPnl): TodaySummary {
+  if (p.totalKrw === null) return { text: '—', rateText: null, tone: 'flat', note: todayPnlEmptyText(p) };
+  return { text: formatSignedKrw(p.totalKrw), rateText: formatRatePct(p.rate), tone: toneOf(p.totalKrw), note: todayPnlExcludedNote(p) };
+}
+
+/** 상위 종목 줄에 붙는 "오늘 +1,200원 (+0.41%)" — 전일 종가가 없는 종목은 "오늘 —"(색 없음). 일부 계좌만 든 종목은 "일부"를 붙인다. */
+export function todayRowText(row: TodayPnlRow | undefined): { text: string; tone: Tone } {
+  if (!row || row.changeKrw === null) return { text: '오늘 —', tone: 'flat' };
+  const rate = row.rate === null ? '' : ` (${formatRatePct(row.rate)})`;
+  return { text: `오늘 ${formatSignedKrw(row.changeKrw)}${rate}${row.partial ? ' · 일부' : ''}`, tone: toneOf(row.changeKrw) };
 }

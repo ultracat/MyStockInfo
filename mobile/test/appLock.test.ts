@@ -333,18 +333,26 @@ test('플러그인 층: 거부 코드를 결과로, 설정은 기본값으로 �
  * 두 네이티브(AppLockPlugin.java·AppLockPlugin.swift)의 "뒤로 간 시각" 규칙을 그대로 옮긴 가짜(가상 시계). 네이티브 코드는 이 테스트가 실행하지 못한다 —
  * 규칙을 바꾸면 여기와 hardening.test.ts의 글자 검사도 바꾼다.
  */
-function clockNative(settings: Partial<AppLockSettings>, authScreen: 'overlay' | 'activity' = 'overlay') {
+/** 'vendor' = Android 11+인데 제조사가 기기 암호 화면을 다른 액티비티로 띄워 앱이 멈춘다(네이티브는 'overlay'와 같은 길을 탄다). */
+type AuthScreen = 'overlay' | 'activity' | 'vendor';
+/** AppLockPlugin.java AUTH_RETURN_GRACE_MS. iOS에는 없다(인증 창이 앱을 뒤로 보내지 않는다). */
+const AUTH_RETURN_GRACE_MS = 2_000;
+
+function clockNative(settings: Partial<AppLockSettings>, authScreen: AuthScreen = 'overlay') {
   let now = 0;
   let awayStart = -1;
   let stopped = false;
   let authenticating = false;
+  let stampedByAuth = false;
   const { f, native } = fakeNative(settings);
   native.takeAway = async () => {
     f.calls.push('takeAway');
     if (d.beforeTake) await d.beforeTake;
     const start = awayStart;
     if (!stopped) awayStart = -1;
-    const value = start < 0 ? null : now - start;
+    const returning = stampedByAuth && start >= 0 && now - start < AUTH_RETURN_GRACE_MS;
+    if (!stopped) stampedByAuth = false;
+    const value = start < 0 || returning ? null : now - start;
     if (d.afterTake) await d.afterTake;
     return value;
   };
@@ -353,7 +361,10 @@ function clockNative(settings: Partial<AppLockSettings>, authScreen: 'overlay' |
     authenticating = true;
     const outcome = await call();
     authenticating = false;
-    if (outcome === 'ok') awayStart = stopped && authScreen === 'overlay' ? now : -1;
+    if (outcome === 'ok') {
+      stampedByAuth = stopped && authScreen !== 'activity';
+      awayStart = stampedByAuth ? now : -1;
+    }
     return outcome;
   };
   const { authenticate, enableLock } = native;
@@ -368,14 +379,16 @@ function clockNative(settings: Partial<AppLockSettings>, authScreen: 'overlay' |
     pass: (ms: number) => void (now += ms),
     stop() {
       stopped = true;
-      if (!authenticating && awayStart < 0) awayStart = now;
+      if (authenticating) return;
+      stampedByAuth = false;
+      if (awayStart < 0) awayStart = now;
     },
     start: () => void (stopped = false),
   };
   return d;
 }
 
-async function clockStarted(settings: Partial<AppLockSettings>, authScreen?: 'overlay' | 'activity') {
+async function clockStarted(settings: Partial<AppLockSettings>, authScreen?: AuthScreen) {
   const d = clockNative(settings, authScreen);
   const lock = createAppLock(d.native);
   await lock.start();
@@ -595,8 +608,8 @@ test('잠금을 켜는 인증에 성공한 순간 나가도 한 시간 뒤에는
 });
 
 // "즉시"의 고리: 인증 창 자체가 만드는 pause·stop·resume이 어떤 순서로 와도 인증은 한 번이고 열린다.
-for (const screen of ['overlay', 'activity'] as const) {
-  for (const stops of screen === 'activity' ? [true] : [false]) {
+for (const screen of ['overlay', 'activity', 'vendor'] as const) {
+  for (const stops of [screen !== 'overlay']) {
     for (const okFirst of [true, false]) {
       test(`"즉시" 고리 없음: 인증 창(${screen}, ${stops ? 'stop까지' : 'pause만'}), 성공 답이 재개보다 ${okFirst ? '먼저' : '나중'}`, async () => {
         const { d, lock, leave, back } = await clockStarted({ lockEnabled: true, lockAfterSeconds: 0 }, screen);
@@ -614,6 +627,7 @@ for (const screen of ['overlay', 'activity'] as const) {
           g.open();
           await first;
           assert.equal(lock.getState().phase, 'away');
+          d.pass(300); // 인증 화면이 닫히고 앱이 다시 앞으로 오는 데 걸리는 시간
           await back();
         } else {
           await back();
@@ -626,3 +640,54 @@ for (const screen of ['overlay', 'activity'] as const) {
     }
   }
 }
+
+/** "즉시"로 잠긴 뒤 인증에 성공하는데, 그 성공 답이 앱이 멈춰 있을 때 온 상태까지. */
+async function okWhileStopped() {
+  const s = await clockStarted({ lockEnabled: true, lockAfterSeconds: 0 }, 'vendor');
+  s.leave();
+  s.d.pass(10_000);
+  const g = gate();
+  s.d.f.authGate = g.promise;
+  const first = s.back();
+  await tick();
+  s.leave();
+  g.open();
+  await first;
+  s.d.f.authGate = null;
+  s.d.f.auth = ['canceled'];
+  s.d.f.calls.length = 0;
+  return s;
+}
+
+test('성공한 순간 나가 2초 넘게 있다 오면 "즉시"는 잠근다', async () => {
+  const { d, lock, back } = await okWhileStopped();
+  d.pass(2_000);
+  await back();
+  assert.equal(lock.getState().phase, 'locked');
+  assert.deepEqual(d.f.calls, ['takeAway', 'authenticate']);
+});
+
+test('인증 화면에서 돌아온 것으로 봐주는 2초는 그 뒤의 진짜 외출로 이어지지 않는다', async () => {
+  // 꺼내 간 뒤의 외출
+  const a = await okWhileStopped();
+  a.d.pass(100);
+  await a.back();
+  assert.equal(a.lock.getState().phase, 'unlocked');
+  a.leave();
+  a.d.pass(500);
+  await a.back();
+  assert.equal(a.lock.getState().phase, 'locked');
+  // 꺼내 가기 전에 다시 나간 외출
+  const b = await okWhileStopped();
+  b.d.pass(100);
+  const g = gate();
+  b.d.beforeTake = g.promise;
+  const first = b.back();
+  b.leave();
+  b.d.beforeTake = null;
+  g.open();
+  await first;
+  b.d.pass(500);
+  await b.back();
+  assert.equal(b.lock.getState().phase, 'locked');
+});

@@ -152,12 +152,16 @@ test('앱 잠금: Capacitor resume·pause는 앱 잠금(useAppLock.ts)만 듣는
 test('앱 잠금: 뒤로 간 시각은 가장 이른 것을 두고, 꺼내기와 인증 성공만 지운다(Android·iOS)', () => {
   const java = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/AppLockPlugin.java`));
   assert.doesNotMatch(java, /handleOnPause/);
-  assert.match(java, /void handleOnStop\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = true;\s*if \(!authenticating && awayStart < 0\) awayStart = SystemClock\.elapsedRealtime\(\);/);
+  assert.match(java, /void handleOnStop\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = true;\s*if \(authenticating\) return;\s*stampedByAuth = false;\s*if \(awayStart < 0\) awayStart = SystemClock\.elapsedRealtime\(\);/);
   assert.match(java, /void handleOnStart\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = false;/);
   assert.match(java, /start = awayStart;\s*if \(!stopped\) awayStart = -1;/);
   assert.equal([...java.matchAll(/awayStart = -1;/g)].length, 2, '선언·꺼내기');
   // 성공 답이 뒤에서 왔으면 지금부터 센다 — 인증 창이 다른 액티비티인 Android 10 이하는 늘 뒤에서 오므로 뺀다("즉시"가 고리가 된다).
-  assert.match(java, /awayStart = stopped && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R \? SystemClock\.elapsedRealtime\(\) : -1;/);
+  assert.match(java, /stampedByAuth = stopped && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R;\s*awayStart = stampedByAuth \? SystemClock\.elapsedRealtime\(\) : -1;/);
+  // 11 이상에서도 인증 화면을 액티비티로 띄우는 기기가 있을 수 있다 — 성공하고 곧바로 돌아온 것은 외출이 아니다("즉시"가 끝없이 묻지 않게).
+  assert.match(java, /AUTH_RETURN_GRACE_MS = 2000;/);
+  assert.match(java, /returning = stampedByAuth && start >= 0 && now - start < AUTH_RETURN_GRACE_MS;\s*if \(!stopped\) stampedByAuth = false;/);
+  assert.match(java, /if \(start < 0 \|\| returning\) \{\s*ret\.put\("awayMs", JSONObject\.NULL\);/);
   assert.equal([...java.matchAll(/authSucceeded\(onSuccess\);/g)].length, 2, '두 인증 길 모두');
 
   const swift = stripLineComments(read(`${IOS_APP}/AppLockPlugin.swift`));

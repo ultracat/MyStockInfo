@@ -54,6 +54,10 @@ public class AppLockPlugin extends Plugin {
     private long awayStart = -1;
     /** 지금 뒤에 있다(onStop ~ onStart). */
     private boolean stopped = false;
+    /** awayStart가 onStop이 아니라 인증 성공 때 적힌 것이다(authSucceeded). */
+    private boolean stampedByAuth = false;
+    /** 인증에 성공하고 이 안에 돌아왔으면 외출이 아니라 인증 화면이 닫힌 것으로 본다. */
+    private static final long AUTH_RETURN_GRACE_MS = 2000;
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -92,7 +96,10 @@ public class AppLockPlugin extends Plugin {
     protected void handleOnStop() {
         synchronized (awayLock) {
             stopped = true;
-            if (!authenticating && awayStart < 0) awayStart = SystemClock.elapsedRealtime();
+            if (authenticating) return;
+            // 진짜 외출 — 인증 직후라고 봐주지 않는다.
+            stampedByAuth = false;
+            if (awayStart < 0) awayStart = SystemClock.elapsedRealtime();
         }
     }
 
@@ -100,10 +107,12 @@ public class AppLockPlugin extends Plugin {
      * 인증에 성공했다 — 그 전의 외출은 끝난 일이다(방금 켠 잠금이나 "즉시"가 옛 시각으로 다시 잠그지 않게).
      * 성공한 순간 나갔으면(인증 중의 stop은 세지 않았다) 지금부터 센다 — 안 그러면 한참 뒤에 돌아와도 묻지 않는다.
      * Android 10(API 29) 이하는 빼 둔다: 기기 암호 화면이 다른 액티비티라 우리 앱이 멈춘 채 성공이 올 수 있어, 세면 "즉시"가 끝없이 다시 묻는다.
+     * 11 이상에서도 그 화면을 액티비티로 띄우는 기기가 있을 수 있어, 곧바로 돌아온 것은 takeAway가 외출로 치지 않는다(AUTH_RETURN_GRACE_MS).
      */
     private void authSucceeded(Runnable onSuccess) {
         synchronized (awayLock) {
-            awayStart = stopped && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? SystemClock.elapsedRealtime() : -1;
+            stampedByAuth = stopped && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+            awayStart = stampedByAuth ? SystemClock.elapsedRealtime() : -1;
         }
         onSuccess.run();
     }
@@ -176,17 +185,21 @@ public class AppLockPlugin extends Plugin {
 
     @PluginMethod
     public void takeAway(PluginCall call) {
+        final long now = SystemClock.elapsedRealtime();
         final long start;
+        final boolean returning;
         synchronized (awayLock) {
             start = awayStart;
             // 다시 나간 뒤에 늦게 닿은 호출이면 지우지 않는다 — 지우면 지금 이어지는 외출의 시작이 사라진다.
             if (!stopped) awayStart = -1;
+            returning = stampedByAuth && start >= 0 && now - start < AUTH_RETURN_GRACE_MS;
+            if (!stopped) stampedByAuth = false;
         }
         JSObject ret = new JSObject();
-        if (start < 0) {
+        if (start < 0 || returning) {
             ret.put("awayMs", JSONObject.NULL);
         } else {
-            ret.put("awayMs", Math.max(0L, SystemClock.elapsedRealtime() - start));
+            ret.put("awayMs", Math.max(0L, now - start));
         }
         call.resolve(ret);
     }

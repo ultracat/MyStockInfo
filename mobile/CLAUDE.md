@@ -118,9 +118,18 @@ pitfalls that span tasks; write new details and measurements in the note.
   changing root `build.files`.
 - **"PC basis" fallback replaces a broker only when the whole broker failed or has no key on the phone** — never mix live and sheet rows of one broker
   (Toss sheet rows use the display account number, live rows use accountSeq → double counting). Desktop never sets the providers; keep it that way.
+<<<<<<< HEAD
   The same provider also serves the "last fetched" rows and must return **one** source per broker (last fetched or PC basis, never both); last-fetched rows are
   written only from complete successful responses, served only when **every** non-paper account of the broker's last account list is cached (never a subset),
   and never used for a broker without a key.
+=======
+- **"PC basis" rows are stored with the sheet's display account number but handed out with the internal account id** (`fallbackProvider.ts`
+  `toInternalAccountIds`, via the account-label `accountNumber`) — dividends, aliases and tax types match on the internal id, so raw rows silently drop
+  a broker's dividends from "P&L incl. dividends". Any new consumer of PC rows (like core upcoming dividends, `setUpcomingHoldingsFallback`) must take them from the provider, not from `sheetFallback.json`.
+- **Auto import skips an export it already applied in full** (`googleSheets.json` `appliedKey` + Meta `exportedAt`); a manual import always applies. It applies again
+  when a store was emptied after a failed read (`recoveredCount` ← fileStore `recovered()`), so the sheet refills it.
+  A new input that changes what an import writes (like the phone's KB account number) must go into `appliedKey`; when the import rules themselves change, bump `IMPORT_RULES_VERSION` (`sheetsSync.ts`).
+>>>>>>> origin/main
 - **Sheets import never empties local data on a bad read** — no valid Meta = no change; a tab that is missing, header-less or has any bad row is skipped whole.
   Disconnect keeps imported data. The phone never writes to the sheet.
 - **The phone has no Korea Eximbank key** (`mobilePlatform` secrets = null) — monthly-average USD rates come from the sheet's `FxMonthly` tab, served by

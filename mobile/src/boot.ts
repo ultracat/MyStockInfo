@@ -4,9 +4,11 @@ import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 import {
   BROKER_TOKEN_REVOCATION,
   configureBrokers,
+  listAccountLabels,
   phase1Routes,
   platformBrokerCredentials,
   setPlatform,
+  setUpcomingHoldingsFallback,
 } from '@mystock/backend/core';
 import { setTransport } from '@frontend/api';
 import { setHoldingsFallback } from '@frontend/allHoldings';
@@ -85,6 +87,7 @@ export interface BootWiring {
   configureBrokers: typeof configureBrokers;
   setTransport: typeof setTransport;
   setHoldingsFallback: typeof setHoldingsFallback;
+  setUpcomingHoldingsFallback: typeof setUpcomingHoldingsFallback;
   setFallbackUsdKrwRate: typeof setFallbackUsdKrwRate;
   onPause: (flush: () => void) => Promise<unknown>;
 }
@@ -94,6 +97,7 @@ const realWiring: BootWiring = {
   configureBrokers,
   setTransport,
   setHoldingsFallback,
+  setUpcomingHoldingsFallback,
   setFallbackUsdKrwRate,
   onPause: (flush) => CapacitorApp.addListener('pause', flush),
 };
@@ -155,9 +159,11 @@ export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = 
   const fallback = createFallbackProviders({
     readFallback: readSheetFallback,
     readState: () => sheetsSync().getState(),
+    readLabels: listAccountLabels,
     readLastLive: lastLive.read,
   });
   wiring.setHoldingsFallback(fallback.holdings);
+  wiring.setUpcomingHoldingsFallback(fallback.upcoming); // 다가오는 배당도 같은 PC 행을 센다
   wiring.setFallbackUsdKrwRate(fallback.usdKrwRate);
 
   // 백그라운드로 가면 대기 중인 파일 쓰기를 끝낸다 — 그 뒤 시스템이 앱을 끝내도 마지막 값이 남게. 실패는 fileStore가 기록한다.

@@ -26,6 +26,7 @@ import {
   replaceAllHoldings,
   replaceAllSnapshots,
   replaceAllTrades,
+  sameAccountNumber,
   tradesRowToInput,
   type AccountLabel,
   type BrokerId,
@@ -46,6 +47,7 @@ import type { SheetSnapshot } from './sheetsClient';
 //     폰이 실시간 조회로 쓴 API 증권사 행은 남긴다. API 증권사 보유 행은 전부 대체 보유 저장소(sheetFallback.json)로 — 키가 있는 증권사도
 //     (조회 실패 때 쓰도록). 화면에 넣을지는 작업 5가 정한다. API 증권사 매매는 폰이 받지 않는다.
 //     FxMonthly(PC 배당 환산용 월평균 환율)는 sheetFxMonthly.json으로 통째 교체.
+//     KB 계좌번호는 이 기기 KB 키에 적은 번호와 표기만 다르면(하이픈 유무) 그 표기로 바꿔 받는다(`ApplyOptions.kbAccountId`) — 같은 계좌가 두 번 합산되지 않게.
 //  4. 행 형식 검증은 데스크톱 CSV·Sheets 가져오기와 같은 함수(코어 importRows.ts·sheetRows.ts). 종목명은 네트워크로 찾지 않는다 —
 //     시트 Holdings의 `name`(휴대폰용 시트만, 옛 시트엔 없음) → 시트 Trades의 이름 → 종목명 캐시 → 이미 있는 로컬 기록 → 심볼 순(PC가 이미 조회해 둔 값이라 폰에서 다시 부르지 않는다).
 //     보유 금액은 PC가 계산한 값을 그대로 쓰고 손익만 평가금액-매입금액으로 다시 계산한다(데스크톱 가져오기와 같은 규칙).
@@ -96,8 +98,19 @@ export interface TabSkip {
 }
 
 export type ApplyResult =
-  | { ok: true; exportedAt: string; usdKrwRate: number | null; skipped: TabSkip[] }
+  /** `unchanged`: 지난번에 다 반영한 것과 같은 내보내기라 저장소를 건드리지 않았다(`ApplyOptions.unchangedIf`). */
+  | { ok: true; exportedAt: string; usdKrwRate: number | null; skipped: TabSkip[]; unchanged?: true }
   | { ok: false; reason: 'meta' };
+
+export interface ApplyOptions {
+  /**
+   * 이 기기 KB 키에 적어 둔 계좌번호(없으면 null). 시트의 KB 계좌번호가 표기만 다르면(하이픈 유무) 이 표기로 바꿔 받는다 —
+   * 폰의 KB 동기화는 이 번호로 저장하므로, 그대로 두면 같은 계좌가 두 계좌로 합계에 두 번 들어간다.
+   */
+  kbAccountId?: string | null;
+  /** Meta `exportedAt`이 이 값과 같으면 아무것도 쓰지 않고 `unchanged`로 끝낸다 — 자동 가져오기가 같은 내보내기를 다시 쓰지 않게(sheetsSync.ts가 정한다). */
+  unchangedIf?: string | null;
+}
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -157,10 +170,24 @@ function validateAll<T>(tab: SheetTab, items: Array<{ row: number; result: RowRe
   return items.map((i) => (i.result as { input: T }).input);
 }
 
-export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string): ApplyResult {
+export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, opts: ApplyOptions = {}): ApplyResult {
   const meta = readMeta(snap.tabs.meta);
   if (!meta) return { ok: false, reason: 'meta' };
+  // PC는 내보낼 때마다 Meta 시각을 새로 쓴다 — 시각이 같으면 내용도 같다.
+  // 대체 보유·월평균 환율 파일은 손상되면 말없이 비워지는 캐시라(onCorrupt 'reset') 여기서 같은 내보내기의 것이 남아 있는지 본다 — 없으면 다시 반영해 채운다.
+  if (
+    opts.unchangedIf &&
+    opts.unchangedIf === meta.exportedAt &&
+    readSheetFallback()?.exportedAt === meta.exportedAt &&
+    readSheetFxMonthly()?.exportedAt === meta.exportedAt
+  ) {
+    return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped: [], unchanged: true };
+  }
   const skipped: TabSkip[] = [];
+  const kbLinked = opts.kbAccountId?.trim() || null;
+  /** KB 계좌번호를 이 기기 KB 키의 표기로(같은 번호일 때만). */
+  const localAccountId = <T extends string | null | undefined>(broker: unknown, accountId: T): T | string =>
+    broker === 'kb' && kbLinked && typeof accountId === 'string' && sameAccountNumber(accountId, kbLinked) ? kbLinked : accountId;
 
   // ---- 계좌 별칭(토스 표시 번호 → accountSeq 역맵도 여기서)
   let labels: AccountLabel[] | null = null;
@@ -179,6 +206,18 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
       }),
       skipped,
     );
+    if (labels && kbLinked) {
+      // 표기를 바꾼 뒤 같은 계좌가 두 줄이 되면 첫 줄만
+      const seen = new Set<string>();
+      labels = labels
+        .map((l) => ({ ...l, accountId: localAccountId(l.broker, l.accountId) }))
+        .filter((l) => {
+          const k = `${l.broker}|${l.accountId}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+    }
   }
   const tossReverse = new Map<string, string>();
   // 별칭 탭을 건너뛴 회차는 지난번에 받은 별칭으로(PC는 별칭 없는 토스 계좌도 행을 쓴다 — 역맵의 유일한 출처).
@@ -212,16 +251,17 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
       .map((r, i) => ({ row: i + 1, input: tradesRowToInput({ ...r, executedAt: normalizeSheetDate(r.executedAt) }, tossReverse) }))
       .filter((x) => !isApiBroker(String(x.input.broker)))
       .map((x) => ({ row: x.row, result: parseTradeImportRow(x.input) }));
-    trades = validateAll('trades', items, skipped)?.map((t) => ({ ...t, name: t.name ?? nameOf(t.symbol) })) ?? null;
+    trades = validateAll('trades', items, skipped)?.map((t) => ({ ...t, accountId: localAccountId(t.broker, t.accountId), name: t.name ?? nameOf(t.symbol) })) ?? null;
   }
 
   // ---- 보유
   let holdingRows: HoldingImportRow[] | null = null;
   const holdingRecs = tabRecords(snap, 'holdings', HOLDINGS_SHEET_HEADER, skipped);
   if (holdingRecs) {
-    // 표시 번호를 그대로 둔다(빈 역맵) — 대체 행은 시트의 계좌 id를 그대로 쓴다(Review Focus 1).
+    // 표시 번호를 그대로 둔다(빈 역맵) — 대체 행은 시트의 계좌 id를 그대로 저장하고, 화면에 넘길 때 별칭으로 내부 id(토스 accountSeq)로
+    // 되돌린다(fallbackProvider.ts `toInternalAccountIds` — 별칭 탭이 나중에 와도 맞게, 이미 저장된 파일도 그대로 쓰게).
     const items = holdingRecs.map((r, i) => ({ row: i + 1, result: parseHoldingImportRow(holdingsRowToInput(r, new Map())) }));
-    holdingRows = validateAll('holdings', items, skipped);
+    holdingRows = validateAll('holdings', items, skipped)?.map((h) => ({ ...h, accountId: localAccountId(h.broker, h.accountId) })) ?? null;
   }
 
   // ---- 배당
@@ -229,7 +269,7 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string):
   const dividendRecs = tabRecords(snap, 'dividends', DIVIDENDS_SHEET_HEADER, skipped);
   if (dividendRecs) {
     const items = dividendRecs.map((r, i) => ({ row: i + 1, result: parseDividendImportRow(dividendsRowToInput({ ...r, paidDate: normalizeSheetDate(r.paidDate) }, tossReverse)) }));
-    dividends = validateAll('dividends', items, skipped)?.map((d) => ({ ...d, name: nameOf(d.symbol) })) ?? null;
+    dividends = validateAll('dividends', items, skipped)?.map((d) => ({ ...d, accountId: localAccountId(d.broker, d.accountId), name: nameOf(d.symbol) })) ?? null;
   }
 
   // ---- 스냅숏

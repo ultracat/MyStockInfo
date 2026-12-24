@@ -265,6 +265,40 @@ test('초기화가 실패하면 아무것도 지우지 않은 채 실패를 알�
   assert.equal(files.has('holdings.json'), true);
 });
 
+test('초기화가 일부만 되고 실패하면 시트 ID는 남기고, 저장을 다시 켠다 — 그 뒤 저장이 메모리에만 남지 않는다', async () => {
+  const { backend, files } = memoryFiles({
+    'holdings.json': JSON.stringify([HOLDING]),
+    [SHEETS_STATE_FILE]: JSON.stringify({ spreadsheetId: SHEET_ID }),
+  });
+  await boot(deps(backend, memorySecureStorage({}).storage));
+  let idAtFailure: unknown;
+  backend.clear = async () => {
+    files.clear();
+    files.set('stuck.json', '1');
+    throw new Error('not empty');
+  };
+  const write = backend.write;
+  backend.write = async (name, data) => {
+    if (name === SHEETS_STATE_FILE) idAtFailure = JSON.parse(data);
+    await write(name, data);
+  };
+  await assert.rejects(resetDeviceData());
+  assert.deepEqual(idAtFailure, { spreadsheetId: SHEET_ID });
+  assert.equal(JSON.parse(files.get(SHEETS_STATE_FILE)!).spreadsheetId, SHEET_ID);
+  // 화면이 보이는 값과 파일이 같다("지우지 못했습니다")
+  assert.deepEqual(JSON.parse(files.get('holdings.json')!), [HOLDING]);
+  platform().store<unknown[]>('holdings.json', []).write([]);
+  await bootStores()!.flush();
+  assert.deepEqual(JSON.parse(files.get('holdings.json')!), []);
+});
+
+test('시트 연결·가져온 파일의 상태가 깨졌으면 시작하면서 바로 알림에 올린다. PC 값 캐시는 따로', async () => {
+  const { backend } = memoryFiles({ [SHEETS_STATE_FILE]: '', 'phoneFile.json': '', 'sheetFallback.json': '', 'sheetFxMonthly.json': '' });
+  await quiet(() => boot(deps(backend, memorySecureStorage({}).storage)));
+  assert.deepEqual([...bootStores()!.recovered()].sort(), [SHEETS_STATE_FILE, 'phoneFile.json'].sort());
+  assert.deepEqual([...bootStores()!.recoveredCaches()].sort(), ['sheetFallback.json', 'sheetFxMonthly.json']);
+});
+
 // ---------- 시작 순서 (BootWiring) ----------
 // 시작 순서(boot.ts 머리 주석 "이 순서를 바꾸지 않는다")와 실패 경로 — 바깥 자원(파일·보안 저장소)은 메모리 가짜,
 // 코어·화면 연결 지점(BootWiring)은 부른 순서만 적는 가짜. 실제 boot() 본문을 그대로 탄다. 값은 모두 가짜.

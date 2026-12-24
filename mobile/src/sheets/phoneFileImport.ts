@@ -25,7 +25,8 @@ export interface PhoneFilePersisted {
 }
 
 function stateFile() {
-  return appStore<PhoneFilePersisted | null>(PHONE_FILE_STATE_FILE, null, { onCorrupt: 'reset' });
+  // 깨지면 "PC 기준" 값의 출처가 사라진다 — 다시 채울 길이 사용자뿐이라 'reset'(말없이 비움)이 아니다(알림: view/recovery.ts).
+  return appStore<PhoneFilePersisted | null>(PHONE_FILE_STATE_FILE, null);
 }
 
 export function readPhoneFileState(): PhoneFilePersisted | null {

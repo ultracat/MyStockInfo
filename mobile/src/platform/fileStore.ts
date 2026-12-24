@@ -29,10 +29,17 @@ export interface FileStores {
   flush(): Promise<void>;
   /** 이번 실행에서 읽지 못해 비운 저장소의 파일 이름(다시 받으면 되는 'reset' 캐시는 빼고). 바뀌기 전까지 같은 배열을 돌려준다. */
   recovered(): readonly string[];
-  /** `recovered()`가 바뀔 때 부른다 — 돌려준 함수로 해제. */
+  /** 이번 실행에서 읽지 못해 비운 'reset' 캐시의 파일 이름 — 보통은 알릴 것이 없지만, 다시 채울 길이 사용자뿐일 때가 있다(view/recovery.ts filesToReport). */
+  recoveredCaches(): readonly string[];
+  /** `recovered()`·`recoveredCaches()`가 바뀔 때 부른다 — 돌려준 함수로 해제. */
   onRecovered(fn: () => void): () => void;
   /** 진행 중인 쓰기를 끝내고, 그 뒤로는 파일을 쓰지 않는다(메모리만 바뀐다). 데이터 초기화 직전에 부른다. */
   freeze(): Promise<void>;
+  /**
+   * `freeze()`를 되돌린다 — 데이터 초기화가 실패했을 때. 파일 일부가 이미 지워졌을 수 있으므로 메모리의 값을 모두 다시 써서 화면이 보이는 값과 파일을 맞춘다.
+   * 안 되돌리면 그 뒤의 저장이 말없이 메모리에만 남는다.
+   */
+  thaw(): Promise<void>;
 }
 
 /** 데스크톱 jsonStore.ts의 compactTimestamp와 같은 모양(`20261222T093000123Z`) — 격리본 이름이 두 플랫폼에서 같게. */
@@ -103,6 +110,7 @@ export async function loadStores(backend: FileBackend, opts: { readRetryDelayMs?
   const damaged = new Set<string>();
   const queues = new Map<string, FileQueue>();
   let recoveredNames: readonly string[] = [];
+  let recoveredCacheNames: readonly string[] = [];
   const recoveredListeners = new Set<() => void>();
   let frozen = false;
 
@@ -176,8 +184,8 @@ export async function loadStores(backend: FileBackend, opts: { readRetryDelayMs?
     // 파싱 오류 문구는 남기지 않는다 — 요즘 V8은 문구에 파일 내용 일부를 넣는다.
     console.error(`[fileStore] ${name} 읽지 못함 — ${qName}(으)로 격리`);
     if (!frozen) queue(name).enqueue('격리', () => backend.rename(name, qName));
-    if (onCorrupt === 'reset') return; // 다시 받으면 되는 캐시 — 알릴 것 없다
-    recoveredNames = [...recoveredNames, name];
+    if (onCorrupt === 'reset') recoveredCacheNames = [...recoveredCacheNames, name];
+    else recoveredNames = [...recoveredNames, name];
     for (const l of recoveredListeners) l();
   }
 
@@ -219,12 +227,18 @@ export async function loadStores(backend: FileBackend, opts: { readRetryDelayMs?
     store,
     flush,
     recovered: () => recoveredNames,
+    recoveredCaches: () => recoveredCacheNames,
     onRecovered(fn) {
       recoveredListeners.add(fn);
       return () => recoveredListeners.delete(fn);
     },
     async freeze() {
       frozen = true;
+      await flush();
+    },
+    async thaw() {
+      frozen = false;
+      for (const [name, value] of values) queue(name).write(JSON.stringify(value, null, 2));
       await flush();
     },
   };

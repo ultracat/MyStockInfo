@@ -32,14 +32,21 @@ final class MyStockAppLockPlugin: CAPPlugin, CAPBridgedPlugin {
     private var cover: UIView?
     /// 기기 인증 창이 떠 있다(또는 앱이 활성이 되기를 기다리는 중).
     private var authenticating = false
-    /// 뒤로 간 시각(단조 시계 ns). 뒤로 간 적이 없으면 nil.
+    /// 아직 꺼내 가지 않은 외출 중 가장 이른 것이 시작된 시각(단조 시계 ns). 없으면 nil.
+    /// JS가 꺼내 갈 때와 인증에 성공했을 때만 지운다 — 비활성이 될 때 지우거나 뒤로 갈 때마다 덮어쓰면, 돌아왔다가 JS의 꺼내기가
+    /// 닿기 전에 다시 나갔을 때 앞의 긴 외출이 사라져 잠기지 않는다(2026-12-25 리뷰).
     private var awayStart: UInt64?
+    /// 지금 뒤에 있다(didEnterBackground ~ willEnterForeground).
+    private var inBackground = false
+    /// 인증 창을 띄운 뒤 앱이 뒤로 갔다(iOS 인증 창은 앱을 뒤로 보내지 않으므로 사용자가 나간 것이다).
+    private var leftDuringAuth = false
     private var activeObserver: NSObjectProtocol?
 
     override func load() {
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(willResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(willEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
         center.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
@@ -55,13 +62,17 @@ final class MyStockAppLockPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc private func willResignActive() {
-        // 뒤로 가지 않고 가려지기만 한 경우(제어 센터·인증 창)에 옛 값이 남지 않게 — 이 알림은 항상 didEnterBackground보다 먼저 온다.
-        awayStart = nil
         if MyStockAppLockPlugin.hideScreen { showCover() }
     }
 
     @objc private func didEnterBackground() {
-        if !authenticating { awayStart = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }
+        inBackground = true
+        if authenticating { leftDuringAuth = true }
+        if !authenticating && awayStart == nil { awayStart = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }
+    }
+
+    @objc private func willEnterForeground() {
+        inBackground = false
     }
 
     @objc private func didBecomeActive() {
@@ -145,7 +156,8 @@ final class MyStockAppLockPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func takeAway(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             let start = self.awayStart
-            self.awayStart = nil
+            // 다시 나간 뒤에 늦게 닿은 호출이면 지우지 않는다 — 지우면 지금 이어지는 외출의 시작이 사라진다.
+            if !self.inBackground { self.awayStart = nil }
             guard let start = start else {
                 call.resolve(["awayMs": NSNull()])
                 return
@@ -176,10 +188,19 @@ final class MyStockAppLockPlugin: CAPPlugin, CAPBridgedPlugin {
             self.authenticating = true
             // 앞으로 오는 중(아직 비활성)에 부르면 시스템이 인증을 바로 취소한다 — 활성이 된 뒤에 띄운다.
             self.whenActive {
+                self.leftDuringAuth = false
                 context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, evalError in
                     DispatchQueue.main.async {
                         self.authenticating = false
                         if success {
+                            // 앱이 멈춰 있다가 돌아온 뒤에야 도착한 성공 — 얼마나 나가 있었는지 모르니 받지 않는다(잠긴 채 [잠금 해제]).
+                            if self.leftDuringAuth && !self.inBackground {
+                                call.reject("기기 인증을 취소했습니다.", "CANCELED")
+                                return
+                            }
+                            // 인증 전의 외출은 끝난 일이다 — 방금 켠 잠금이나 "즉시"가 옛 시각으로 다시 잠그지 않게.
+                            // 성공한 순간 나갔으면(인증 중에 뒤로 간 것은 세지 않았다) 지금부터 센다.
+                            self.awayStart = self.inBackground ? clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) : nil
                             onSuccess()
                             return
                         }

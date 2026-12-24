@@ -4,7 +4,9 @@ import { demoSession, isDemoRun } from './demo/demoSession';
 import { Onboarding } from './pages/Onboarding';
 import { sheetsSync } from './sheets/useSheetsSync';
 import { Shell } from './Shell';
+import { useMinimizeOnBack } from './useBackButton';
 import { fetchKeyInfo } from './useKeyedBrokers';
+import { useShownOnce } from './useShownOnce';
 import { shouldShowOnboarding } from './view/onboarding';
 import { configuredCount, initialTab, type MobileTab } from './view/shell';
 
@@ -15,6 +17,9 @@ import { configuredCount, initialTab, type MobileTab } from './view/shell';
 export function App() {
   const [first, setFirst] = useState<MobileTab | null>(null);
   const [onboarding, setOnboarding] = useState(false);
+  // 셸은 처음 뜰 때 증권사를 조회한다 — 시작하자마자 나가거나 잠겼으면(숨은 채 여기까지 왔으면) 다시 보일 때 띄운다. 한 번 뜬 뒤에는 내리지 않는다.
+  const loading = !useShownOnce(first !== null) || first === null; // 뒤쪽 비교는 타입 좁히기용
+  useMinimizeOnBack(loading || onboarding); // 셸이 뜨면 셸이 듣는다
 
   useEffect(() => {
     let cancelled = false;
@@ -47,7 +52,7 @@ export function App() {
     };
   }, []);
 
-  if (first === null) return <p className="m-loading text-muted">불러오는 중…</p>;
+  if (loading) return <p className="m-loading text-muted">불러오는 중…</p>;
   if (onboarding) {
     return (
       <Onboarding

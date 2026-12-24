@@ -969,7 +969,7 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   (fingerprint or face, or the PIN, pattern or password). No fingerprint or face data reaches the app — it only learns whether authentication succeeded. While locked you see
   only "잠겨 있습니다" (locked) and the **잠금 해제** (unlock) button, and no brokerage is queried.
   - Turning it on requires one successful authentication. It cannot be turned on if the phone has no screen lock (PIN, pattern or password) — set one in the phone's settings first.
-  - If you closed the authentication prompt, tap **잠금 해제** to bring it back. After unlocking, the app reloads from its first screen.
+  - If you closed the authentication prompt, tap **잠금 해제** to bring it back. If the app locked while you were using it (you left and came back), unlocking returns you to the screen you were on — a file you had picked or a key you were typing is still there.
   - If you remove the phone's screen lock after turning the app lock on, there is nothing left to check against, so the app simply opens.
   - Time spent behind another screen, such as the Google consent screen, also counts as time away (with **즉시**, you are asked once more when you come back from connecting a sheet).
 - **화면 캡처·최근 앱 미리보기 막기** (block screenshots and the recent-apps preview, on by default) — hides the preview in the recent-apps list and keeps the app's contents out of
@@ -981,8 +981,8 @@ The setting is kept when you close and reopen the app. Turning it on or off does
 - **Disconnect the Google sheet** — **Disconnect** under **Settings → Google Sheets**. Data already imported stays. You can remove the app's access to your Google account
   in your Google Account settings (Security → Third-party apps & services).
 - **Delete just the records (keys stay)** — **Reset this device's data (keep keys)** under **Settings → This device's data**. It deletes the holdings, trades and dividends
-  imported from the PC sheet and the values fetched so far from the phone (it asks once more; this cannot be undone). Brokerage keys and the Google connection (including the sheet address)
-  stay, so a connected sheet is imported again next time. Use it too for data left behind after disconnecting the sheet.
+  imported from the PC sheet or a file and the values fetched so far from the phone (it asks once more; this cannot be undone). Brokerage keys and the Google connection (including the sheet address)
+  stay, so a connected sheet is imported again next time. Records imported from a file do not come back by themselves — import the file again. Use it too for data left behind after disconnecting the sheet.
 - **Delete everything** — uninstalling the app (Android Settings → Apps → MyStock → Uninstall, or long-press the icon and uninstall) deletes every key, token and record stored on the phone.
   The phone app is excluded from device backup and device transfer, so no copy is left elsewhere. Google sheets the PC created live in your Google Drive — delete them there.
   See the [privacy policy](../PRIVACY.en.md) for details.
@@ -993,6 +993,7 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   deletes only the records stored on the phone and starts the app (brokerage keys are not deleted; the connected sheet address is kept too, but if it could not be read you need to enter it again in Settings). You don't need to uninstall the app.
 - **"Some saved data could not be read and was cleared"** — when a stored file is damaged (for example, power was lost while saving), only that file is cleared and the app keeps starting.
   With a connected sheet, **Settings → Google Sheets → Import now** fills it again; values that come from a brokerage return on the next query. Keys are untouched.
+  If the sheet connection was cleared, connect the sheet again under **Settings → Google Sheets**; if data imported from a file was cleared, import the file again under **Settings → Import from file** ("파일에서 가져오기"). The notice says which one applies.
 - **"The device's secure storage could not be read"** — your keys are not gone. Unlock the device and tap **다시 시도** (Retry). You don't need to enter the keys again.
 
 **What works now**

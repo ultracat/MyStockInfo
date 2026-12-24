@@ -19,14 +19,16 @@ async function readSpreadsheetId(files: FileBackend): Promise<string | null> {
   }
 }
 
-/** 지우지 못하면 던진다. 시트 ID를 다시 쓰지 못한 것은 던지지 않는다(데이터는 이미 지워졌다 — 시트만 다시 연결하면 된다). */
+/** 지우지 못하면 던진다 — 그때도 시트 ID는 다시 써 둔다(폴더 지우기는 일부만 되고 실패할 수 있다). 시트 ID를 다시 쓰지 못한 것은 던지지 않는다(데이터는 이미 지워졌다 — 시트만 다시 연결하면 된다). */
 export async function wipeDeviceData(files: FileBackend): Promise<void> {
   const spreadsheetId = await readSpreadsheetId(files);
-  await files.clear();
-  if (spreadsheetId === null) return;
   try {
-    await files.write(SHEETS_STATE_FILE, JSON.stringify({ spreadsheetId }));
-  } catch (err) {
-    console.error('[deviceReset] 시트 연결을 다시 쓰지 못했습니다:', err instanceof Error ? err.name : typeof err);
+    await files.clear();
+  } finally {
+    if (spreadsheetId !== null) {
+      await files.write(SHEETS_STATE_FILE, JSON.stringify({ spreadsheetId })).catch((err: unknown) => {
+        console.error('[deviceReset] 시트 연결을 다시 쓰지 못했습니다:', err instanceof Error ? err.name : typeof err);
+      });
+    }
   }
 }

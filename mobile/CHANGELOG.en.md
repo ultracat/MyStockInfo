@@ -46,15 +46,16 @@ The first preview version (Android 8.0 or later). It only views data.
   It is a one-time snapshot with no automatic updates; the card shows "File basis <PC export time>" ("파일 기준 …"). The file contains your holdings, so delete it from the phone when you're done. The PC app must also be a version with this feature.
 - **Holdings refresh failure** — if a refresh fails while you're viewing live values, the last values stay with a short notice and "Last live fetch · <time>" (the original error is under "More").
 - **Recovery exits** — a damaged stored file (for example, power lost while saving) no longer locks that data for good: only that file is cleared, the app starts, and a notice at the
-  top says what was cleared (before, the only way out was uninstalling the app). If the app cannot start, a screen offers **Retry** and **Reset records only (keep keys)**.
-  Settings gains **Reset this device's data (keep keys)**, which deletes only imported records and fetched values (brokerage keys and the Google connection stay — also the way to
+  top says what was cleared and what to do about it, including reconnecting the sheet or importing the file again (before, the only way out was uninstalling the app). If the app cannot start, a screen offers **Retry** and **Reset records only (keep keys)**.
+  Settings gains **Reset this device's data (keep keys)**, which deletes only records imported from the sheet or a file and fetched values (brokerage keys and the Google connection stay — also the way to
   delete data left after disconnecting the sheet). If the device's secure storage cannot be read briefly at startup, keys no longer look missing; they show again once it can be read.
 - **App lock and screen hiding** — Settings gains a **화면 보호** (screen protection) section. With **앱 잠금** (app lock, off by default) on, the app asks for device
   authentication (fingerprint, face, or the device PIN/pattern/password; on iOS Face ID, Touch ID or the passcode) when it starts and when you come back to it (immediately, after
-  30 seconds or after 5 minutes — 30 seconds by default). While locked, no screen is drawn and no brokerage is queried. Turning it on requires one successful authentication, and it
+  30 seconds or after 5 minutes — 30 seconds by default). While locked, no app content is shown and no brokerage is queried. If the app locked while in use, unlocking returns to the screen you were on (including a picked file or a half-typed key). Turning it on requires one successful authentication, and it
   cannot be turned on if the device has no screen lock.
   **화면 캡처·최근 앱 미리보기 막기** (block screenshots and the recent-apps preview, on by default) keeps amounts out of the recent-apps preview, screenshots and screen recordings —
   turn it off in Settings when you need a screenshot. On iOS it is named **앱 전환 화면에서 내용 가리기** and only covers the app switcher (iOS cannot block screenshots).
+- **Android Back button** — Back also minimizes the app on the first-run guide and the "could not start" screen.
 - **Security** — keys are in secure storage encrypted with the Android Keystore and records only in the app's folder; both are excluded from device backup and transfer, plain HTTP
   is blocked, and there are no analytics, ad or crash-reporting tools. The Google access token is kept only in memory. The only permissions are Internet and the device authentication prompt (for the app lock — never asked at install, and no fingerprint or face data reaches the app).
   Key and sheet-address fields are marked to skip autocomplete, autocorrect, auto-capitalization and spell check (whether a keyboard app honors these hints depends on the keyboard). The app can only ask Google for the Sheets read-only permission.

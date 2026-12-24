@@ -48,9 +48,9 @@ pitfalls that span tasks; write new details and measurements in the note.
   CI: `.github/workflows/mobile-ios.yml` (ad-hoc signed simulator build, artifact `mystock-ios-simulator-app`; the workflow was disabled on GitHub for runner capacity 2026-12-22…24 and re-enabled 2026-12-25 — if it is off again, build locally). Platform differences: `src/view/platform.ts`.
 - iOS text size and keyboard: in-app plugin `MyStockTextScale` (`CapacitorView.swift`) → `platform/iosTextScale.ts` sets `--text-scale`; every `font-size` in `mobile.css` is `calc(Nrem * var(--text-scale, 1))`. While a text field has focus, `Shell.tsx` `useIosTextEntry` hides the tab bar (focus, not window height).
 - `src/App.tsx` → `src/Shell.tsx` — first tab: dashboard if any broker key or sheet-imported brokers to show, dividends if only records, else Settings (`view/shell.ts` `initialTab`); then shell: `RevokedBanner` + tabs kept mounted under `PageActivity` +
-  bottom tab bar; Capacitor `resume` = desktop window focus (`reconnectRevoked`), `backButton` via `view/shell.ts` `backAction`. `src/mobile.css` holds the desktop color variables (same names·values — keep in sync).
+  bottom tab bar; Capacitor `resume` = desktop window focus (`reconnectRevoked`), `backButton` (always through `src/useBackButton.ts`, which ignores it while locked) via `view/shell.ts` `backAction`. `src/mobile.css` holds the desktop color variables (same names·values — keep in sync).
 - App lock and screen hiding: in-app plugin `MyStockAppLock` (`android/.../AppLockPlugin.java`, `ios/App/App/AppLockPlugin.swift`, JS `platform/appLockPlugin.ts`) → state machine `src/appLock.ts`
-  (singleton + Capacitor `pause`/`resume` in `useAppLock.ts`) → `LockGate.tsx` (wraps `StartupGate` in `main.tsx`; **locked = app tree unmounted**, so no polling and no broker calls) and Settings `pages/AppLockCard.tsx`.
+  (singleton + Capacitor `pause`/`resume` in `useAppLock.ts`) → `LockGate.tsx` (wraps `StartupGate` in `main.tsx`; **started locked = app tree not rendered; locked after use = kept mounted but `display: none` + `inert` + `PageActivity` inactive**, so no polling and no broker calls, and a picked file or half-typed key survives) and Settings `pages/AppLockCard.tsx`.
   Pure rules and texts: `view/appLock.ts`. Settings live natively (SharedPreferences / UserDefaults), not in the data folder.
 - `src/pages/*.tsx` — screens (narrow layouts; reuse desktop hooks/calc/small parts via `@frontend`, never desktop page files). Screen math lives in
   `src/view/*.ts` pure functions (tested). `__MOBILE_VERSION__` (from `package.json`, Vite `define`, `src/globals.d.ts`) is build-only — keep it out of `view/`.
@@ -99,21 +99,22 @@ pitfalls that span tasks; write new details and measurements in the note.
 - **iOS rename is delete-then-move** (not atomic) — `loadStores` recovers a lone `<name>.json.tmp`; keep that.
 - **Core store reads are synchronous**, so every store file is read into memory at boot. Store files are not fsynced, so a file can end up empty or corrupt —
   **the phone never blocks on that** (unlike desktop `JsonStore` `'block'`; the phone has no backup restore and all its data can be fetched again): a corrupt or unreadable
-  file is quarantined alone, the store starts empty, and `FileStores.recovered()` feeds a visible notice (`StoreRecoveryNotice.tsx`). Don't reintroduce blocking, and
+  file is quarantined alone, the store starts empty, and `FileStores.recovered()` feeds a visible notice (`StoreRecoveryNotice.tsx`). Use `onCorrupt: 'reset'` (silent) only for data that refills by itself; `sheetFallback.json`/`sheetFxMonthly.json` are also reported when the source is an imported file. Don't reintroduce blocking, and
   don't point phone users at "backup/restore".
 - **Sample-data mode must never touch the device or the network.** It runs on memory-only `BootDeps` (no Filesystem/secure-storage plugin calls — the user's real keys and records are neither read nor written),
   its transport refuses every non-GET, and Settings is replaced by `DemoSettings` (no key entry, Sheets, file import or reset). Don't switch real ↔ sample inside one run — module-level caches
   (`setPlatform`, `allHoldings`, `sheetsSync`) would leak; always go through `demoSession.enter()/exit()` (reload). Screens read `isDemoRun()` (fixed once by `bootOrDemo`), never the storage flag. A new broker-backed read used by a screen needs a fake answer in `demoTransport.ts`.
   `demoData.ts` ships in the build: fake values only (public stocks, invented quantities, `123-45-678901`-style accounts). Only `devDemo.ts` is dev-only (`hardening.test.ts` checks `dist` for its markers).
 - **Recovery exits** — `startup.ts` + `StartupGate.tsx` (boot failure → retry / reset records), Settings `DeviceDataCard.tsx`; both call `boot.ts` `resetDeviceData`
-  (`platform/deviceReset.ts`: freeze stores → clear the data folder → write back only the sheet ID). It must never touch secure storage (keys, tokens) or Google sign-in.
+  (`platform/deviceReset.ts`: freeze stores → clear the data folder → write back only the sheet ID, even on failure; on failure `thaw()` rewrites the in-memory values so saving keeps working). It must never touch secure storage (keys, tokens) or Google sign-in.
   After a reset the page reloads (memory no longer matches the files). Never show or log raw error text on these screens.
 - **A failed secure-storage `keys()` at boot means "unknown", not "no keys"** — `ensureListed()` re-reads on every transport request (`keyListGuard` in `boot.ts`);
   while still unreadable, key-status routes answer 503 (screens show error + retry) instead of an empty list.
 - **Security settings are pinned by `test/hardening.test.ts`** — when you change one on purpose (new permission, CSP directive, keychain service, a new
   required-reason API in Swift → `PrivacyInfo.xcprivacy`), change the test in the same commit and say why in the note.
 - **App lock rules** (details in the note's app-lock section, dated 2026-12-24): Android applies `FLAG_SECURE` in `MainActivity` *before* `super.onCreate` (default on); the lock is enabled only inside the native
-  auth-success callback; time away comes from a native monotonic clock (`takeAway`, `null` = never backgrounded — auth prompts must not count, or "immediately" loops); the shell's resume work
+  auth-success callback; time away comes from a native monotonic clock (`takeAway`, `null` = never backgrounded — auth prompts must not count, or "immediately" loops); native keeps the **earliest untaken** start (cleared only by `takeAway` in the foreground and by a successful auth — never in pause/stop),
+  and `appLock.ts` carries an unused answer into the next decision; the hidden tree stays mounted while locked, so **any new timer, listener or portal in a screen must respect `usePageActive`** (portals to `document.body` would show over the lock); the shell's resume work
   goes through `appLock().onResumed`, never a direct Capacitor `resume` listener (it would call brokers while locked). Android has two permissions now (`INTERNET`, `USE_BIOMETRIC`);
   iOS needs `NSFaceIDUsageDescription`. With the default setting, emulator/device screenshots are black — turn the setting off first.
 - **Both Google plugins accept exactly one scope** (`spreadsheets.readonly`; Android `ALLOWED_SCOPE`, iOS `GoogleOAuth.allowedScope`, JS `SHEETS_READONLY_SCOPE`) and reject anything else as `INVALID` —

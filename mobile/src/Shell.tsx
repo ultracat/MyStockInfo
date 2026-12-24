@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { App as CapacitorApp } from '@capacitor/app';
-import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import RevokedBanner from '@frontend/components/RevokedBanner';
 import { reconnectRevoked } from '@frontend/brokerReconnect';
 import { revokedBrokers } from '@frontend/brokerSession';
@@ -16,6 +15,7 @@ import { Settings } from './pages/Settings';
 import { sheetsSync } from './sheets/useSheetsSync';
 import { StoreRecoveryNotice } from './StoreRecoveryNotice';
 import { appLock } from './useAppLock';
+import { minimizeApp, useBackButton } from './useBackButton';
 import {
   backAction,
   centerScrollDelta,
@@ -38,21 +38,6 @@ import {
 /** 시작·재개 자동 읽기. */
 function autoSyncSheets(): void {
   void sheetsSync().syncAuto(); // 시트 ID가 있고 5분이 지났을 때만, 권한 창 없이(sheets/sheetsSync.ts)
-}
-
-/** Capacitor 리스너 등록 — 등록은 비동기라 정리는 등록이 끝난 뒤 지운다. 실패하면 오류 종류만 남긴다(boot.ts와 같은 규칙). */
-function useCapacitorListener(register: () => Promise<PluginListenerHandle>, name: string): void {
-  const registerRef = useRef(register);
-  registerRef.current = register;
-  useEffect(() => {
-    const handle = registerRef.current();
-    handle.catch((err: unknown) => {
-      console.error(`[mobile] ${name} 리스너 등록 실패:`, err instanceof Error ? err.name : typeof err);
-    });
-    return () => {
-      void handle.then((h) => h.remove()).catch(() => {});
-    };
-  }, [name]);
 }
 
 /** 화면은 다른 탭으로 옮길 수 있다(예: 키가 없을 때 보유 화면의 "설정으로" 버튼). 쓰지 않는 화면은 props를 받지 않아도 된다. */
@@ -96,24 +81,20 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
     contentRef.current?.scrollTo(0, scrollByTab.current[tab] ?? 0);
   }, [tab]);
 
-  useCapacitorListener(
-    () =>
-      CapacitorApp.addListener('backButton', () => {
-        const { tab: current, settingsFormOpen: formOpen } = stateRef.current;
-        switch (backAction(current, formOpen)) {
-          case 'closeForm':
-            setCloseFormSignal((n) => n + 1);
-            break;
-          case 'toOverview':
-            goTo('overview');
-            break;
-          case 'minimize':
-            void CapacitorApp.minimizeApp().catch(() => {});
-            break;
-        }
-      }),
-    'backButton',
-  );
+  useBackButton(() => {
+    const { tab: current, settingsFormOpen: formOpen } = stateRef.current;
+    switch (backAction(current, formOpen)) {
+      case 'closeForm':
+        setCloseFormSignal((n) => n + 1);
+        break;
+      case 'toOverview':
+        goTo('overview');
+        break;
+      case 'minimize':
+        minimizeApp();
+        break;
+    }
+  });
 
   // 다른 기기에 밀려난 증권사 다시 연결 — 배너 버튼과 이 경로뿐(저절로 주기적으로 부르면 다른 기기와 서로 밀어낸다). 데스크톱 App.tsx focus와 같다.
   // Capacitor `resume`을 직접 듣지 않고 앱 잠금을 거친다(appLock.ts onResumed) — 잠긴 채 돌아왔으면 부르지 않는다(잠긴 동안 증권사 호출 없음).

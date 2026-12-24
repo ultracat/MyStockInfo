@@ -634,8 +634,23 @@ button.m-chip.active {
 }
 
 /* 화면 위 여백은 .m-page가 맡아(.m-content 위 여백 0) — 화면보다 앞에 오는 "다른 기기에서 사용 중" 배너는 따로 띄운다 */
-.m-content > .revoked-banner {
+.m-content > .revoked-banner,
+.m-content > .m-store-notice {
   margin-top: 0.75rem;
+}
+
+/* 읽지 못해 비운 저장소 알림(StoreRecoveryNotice) — 문구 옆에 [닫기] */
+.m-store-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--text-primary);
+}
+
+/* 시작 실패 화면(StartupGate) — 문단 사이 간격 */
+.m-boot-failed > p {
+  margin-bottom: 0.75rem;
 }
 
 .m-pull-ready,

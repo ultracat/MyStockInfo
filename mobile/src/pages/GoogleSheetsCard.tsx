@@ -31,7 +31,7 @@ export function GoogleSheetsCard() {
       setNote('시트 연결은 해제했지만 이 기기의 Google 권한을 지우지 못했습니다. 다시 연결한 뒤 해제해 보세요.');
       return;
     }
-    setNote('연결을 해제했습니다. 이미 가져온 데이터는 그대로 남고, 더 이상 시트에서 가져오지 않습니다.');
+    setNote('연결을 해제했습니다. 이미 가져온 데이터는 그대로 남고, 더 이상 시트에서 가져오지 않습니다. 지우려면 아래 [이 기기 데이터 초기화(키 유지)]를 누르세요.');
   }
 
   const fx = sheetsFxRow(state.usdKrwRate);

@@ -884,9 +884,20 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
 - **Delete just a brokerage's keys** — delete them in **Settings**. Revoking or reissuing the key on the brokerage's portal is a separate step.
 - **Disconnect the Google sheet** — **Disconnect** under **Settings → Google Sheets**. Data already imported stays. You can remove the app's access to your Google account
   in your Google Account settings (Security → Third-party apps & services).
+- **Delete just the records (keys stay)** — **Reset this device's data (keep keys)** under **Settings → This device's data**. It deletes the holdings, trades and dividends
+  imported from the PC sheet and the values fetched so far from the phone (it asks once more; this cannot be undone). Brokerage keys and the Google connection (including the sheet address)
+  stay, so a connected sheet is imported again next time. Use it too for data left behind after disconnecting the sheet.
 - **Delete everything** — uninstalling the app (Android Settings → Apps → MyStock → Uninstall, or long-press the icon and uninstall) deletes every key, token and record stored on the phone.
   The phone app is excluded from device backup and device transfer, so no copy is left elsewhere. Google sheets the PC created live in your Google Drive — delete them there.
   See the [privacy policy](../PRIVACY.en.md) for details.
+
+### When the app won't start or data looks wrong
+
+- **"The app could not start"** (shown in Korean: "앱을 시작하지 못했습니다") — tap **다시 시도** (Retry). If it keeps failing, **기록만 초기화(키 유지)** (reset records only, keep keys)
+  deletes only the records stored on the phone and starts the app (brokerage keys are not deleted; the connected sheet address is kept too, but if it could not be read you need to enter it again in Settings). You don't need to uninstall the app.
+- **"Some saved data could not be read and was cleared"** — when a stored file is damaged (for example, power was lost while saving), only that file is cleared and the app keeps starting.
+  With a connected sheet, **Settings → Google Sheets → Import now** fills it again; values that come from a brokerage return on the next query. Keys are untouched.
+- **"The device's secure storage could not be read"** — your keys are not gone. Unlock the device and tap **다시 시도** (Retry). You don't need to enter the keys again.
 
 **What works now**
 

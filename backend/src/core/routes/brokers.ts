@@ -17,7 +17,7 @@ import { kstToday } from '@ultracat/korea-broker-api/util';
 import { KNOWN_BROKERS } from '../../knownBrokers';
 import { getBrokerAdapter, isApiBrokerId, type BrokerId } from '../../brokerIds';
 import { clearBrokerRevokedNotice } from '../../brokerRevokedNotice';
-import { listHoldings, replaceSnapshot } from '../../db/holdingsStore';
+import { listHoldings, removeOtherNotationHoldings, replaceSnapshot } from '../../db/holdingsStore';
 import { listAccountLabels } from '../../db/accountLabels';
 import { resolveStockNames } from '../../stockNameResolver';
 import { getTossCashFlows } from '../../cashFlows/toss';
@@ -240,6 +240,8 @@ export const brokerRoutes: RouteDef[] = [
         if ('error' in resolved) return fail(400, resolved.error);
         const positions = await fetchKbPortfolio();
         replaceSnapshot('kb', resolved.accountId, await fillKbNames(resolved.accountId, positions));
+        // 같은 계좌를 다른 표기(하이픈 유무)로 적은 행은 방금 받은 값의 옛 사본이다 — 남기면 같은 계좌가 합계에 두 번 들어간다.
+        removeOtherNotationHoldings('kb', resolved.accountId);
         return ok({ synced: positions.length, accountId: resolved.accountId });
       } catch (err) {
         return toErrorReply(err);

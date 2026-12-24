@@ -15,6 +15,10 @@ KB는 앱키가 계좌 하나에 고정돼 `BrokerAdapter`로 표현할 수 없�
 **이 두 라우트는 Settings.tsx가 아니라 Dashboard.tsx/Trades.tsx가 호출한다** — 그 계좌가 화면에 보이는 시점에 자동으로(+수동 새로고침 버튼) 백그라운드 동기화가
 일어난다(`frontend/notes/구조.md`의 `kbSync.ts` 절 — 예전 Settings.tsx의 "KB증권 실시간 동기화" 카드는 없앴다). 동기화 후엔 다른 CSV 전용 계좌와 완전히 동일하게 보인다
 (별도 프론트 분기 불필요).
+- **계좌번호 표기**(2026-12-24): 자격증명에 적은 번호와 CSV·시트로 들어온 행의 번호가 표기만 다르면(하이픈·공백 유무 — `src/accountNumber.ts` `sameAccountNumber`,
+  숫자·구분 기호로만 된 6자리 이상끼리만 비교) 예전엔 같은 계좌가 두 계좌로 남아 합계에 두 번 들어갔다. `POST /kb/sync-holdings`가 스냅숏을 쓴 뒤
+  `removeOtherNotationHoldings('kb', accountId)`로 다른 표기의 행을 지운다(방금 받은 값의 옛 사본). 휴대폰은 시트를 받을 때 KB 계좌번호를 이 기기 키의 표기로 바꿔 받는다
+  (`mobile/src/sheets/sheetImport.ts` `ApplyOptions.kbAccountId`). 매매내역(`sync-trades`)은 그대로다 — 표기가 다른 매매 행은 합쳐지지 않는다(알려진 한계).
 
 - 앱 쪽 결과: 보유 시장은 통화로 정한다(`marketFromCurrency`)는 매핑은 라이브러리에 있다. KB 종목코드 형식(6자리/ISIN)은 아직 실데이터로 확인 못 했다 — 동기화된 값이 화면에서 맞는지 재확인할 것(→ 라이브러리 노트 "검증 상태").
 - 잔고의 종목명(`is_nm`)이 비어 오면 `POST /kb/sync-holdings`가 저장 전에 `resolveStockNames`(캐시→토스→KIS→KB)로 채우고, 못 찾으면 그 계좌에 저장돼 있던 이름을 남긴다. 조회 실패는 동기화를 실패시키지 않는다(2026-12-23).

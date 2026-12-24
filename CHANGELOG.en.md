@@ -5,6 +5,11 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
+## Unreleased
+
+- **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
+- **KB Securities holdings sync**: rows entered for the same account with the account number written differently (with or without hyphens) are removed on sync — the account used to be counted twice.
+
 ## v1.7.0 — 2026-12-09
 
 - **Basis of dividend amounts shown**: cards that include dividends on the Dashboard, Returns by Stock and Holdings now carry a **Cumulative**/**year N** badge and a scope line ("based on accounts you hold now", "per stock · all accounts, incl. sold stocks"), so it's clear why the dividend amounts differ between screens.

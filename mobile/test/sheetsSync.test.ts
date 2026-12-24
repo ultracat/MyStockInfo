@@ -2,7 +2,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryPlatform, setPlatform } from '@mystock/backend/core';
 import { GoogleAuthError, GoogleAuthRequiredError } from '../src/platform/googleAuth';
-import type { ApplyResult } from '../src/sheets/sheetImport';
+import type { ApplyOptions, ApplyResult, TabSkip } from '../src/sheets/sheetImport';
 import { SheetsReadError, type SheetSnapshot } from '../src/sheets/sheetsClient';
 import { AUTO_SYNC_MIN_INTERVAL_MS, createSheetsSync, INVALID_ID_MESSAGE, META_INVALID_MESSAGE, STORE_WRITE_MESSAGE, type SheetsSyncDeps } from '../src/sheets/sheetsSync';
 
@@ -58,7 +58,76 @@ test('자동 가져오기: 비대화형, 5분에 한 번까지 — 수동은 간
   assert.equal(s.usdKrwRate, 1400);
   assert.ok(s.lastImportAt);
   assert.equal(s.error, null);
-  assert.equal(calls.applied, 3);
+  assert.equal(calls.applied, 3); // 이 가짜 반영은 늘 반영한다 — 같은 내보내기를 건너뛰는 것은 아래 테스트
+});
+
+test('자동 가져오기: 이미 다 반영한 내보내기(같은 시트·같은 Meta 시각)는 다시 쓰지 않는다 — 수동·새 내보내기·건너뛴 탭이 있던 회차·KB 계좌가 바뀐 뒤엔 반영', async () => {
+  let exportedAt = OK.exportedAt;
+  let skipped: TabSkip[] = [];
+  let kb: string | null = null;
+  const seen: Array<ApplyOptions | undefined> = [];
+  let t = 1_000_000_000_000;
+  let applied = 0;
+  const sync = createSheetsSync({
+    read: () => Promise.resolve<SheetSnapshot>({ tabs: {} }),
+    // 진짜 applySheetSnapshot과 같은 규칙: unchangedIf가 Meta 시각과 같으면 쓰지 않는다
+    apply: (_snap, _id, opts) => {
+      seen.push(opts);
+      return opts?.unchangedIf === exportedAt ? { ...OK, exportedAt, unchanged: true } : { ...OK, exportedAt, skipped };
+    },
+    kbAccountId: () => Promise.resolve(kb),
+    signOut: () => Promise.resolve(),
+    onApplied: () => applied++,
+    now: () => t,
+  });
+  const auto = async () => {
+    t += AUTO_SYNC_MIN_INTERVAL_MS;
+    await sync.syncAuto();
+  };
+  sync.setSpreadsheet(ID);
+
+  await auto(); // 처음 — 반영
+  assert.equal(applied, 1);
+  assert.equal(seen[0]?.unchangedIf, null);
+  const firstImportAt = sync.getState().lastImportAt;
+
+  await auto(); // 같은 내보내기 — 쓰지 않고 화면도 다시 읽히지 않는다. 확인한 시각만 갱신
+  assert.equal(applied, 1);
+  assert.equal(seen[1]?.unchangedIf, exportedAt);
+  assert.notEqual(sync.getState().lastImportAt, firstImportAt);
+  assert.equal(sync.getState().error, null);
+
+  await sync.syncNow({ interactive: false }); // 사용자가 누르면 늘 반영
+  assert.equal(applied, 2);
+  assert.equal(seen[2]?.unchangedIf, null);
+
+  exportedAt = '2026-12-23T06:00:00.000Z'; // PC가 새로 내보냄
+  await auto();
+  assert.equal(applied, 3);
+  assert.equal(sync.getState().exportedAt, exportedAt);
+
+  skipped = [{ tab: 'dividends', reason: 'rows', rows: [2] }]; // 건너뛴 탭이 있던 회차 뒤엔 같은 시각이어도 다시 반영(탭이 고쳐졌을 수 있다)
+  await sync.syncNow({ interactive: false });
+  assert.equal(applied, 4);
+  await auto();
+  assert.equal(applied, 5);
+  assert.equal(seen[5]?.unchangedIf, null);
+  skipped = [];
+  await auto();
+  assert.equal(applied, 6);
+  await auto();
+  assert.equal(applied, 6);
+
+  kb = '12345678901'; // 이 기기에 KB 키를 넣었다 — 계좌번호 표기를 맞추러 다시 반영
+  await auto();
+  assert.equal(applied, 7);
+  assert.equal(seen.at(-1)?.kbAccountId, '12345678901');
+  await auto();
+  assert.equal(applied, 7);
+
+  sync.setSpreadsheet('OTHER_sheet-id_0123456789abcdefABCDEF'); // 다른 시트 — 시각이 우연히 같아도 반영
+  await auto();
+  assert.equal(applied, 8);
 });
 
 test('Meta가 맞지 않으면 오류 문구, 마지막 가져오기 시각은 그대로', async () => {

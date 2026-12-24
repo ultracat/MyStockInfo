@@ -99,6 +99,11 @@ pitfalls that span tasks; write new details and measurements in the note.
   changing root `build.files`.
 - **"PC basis" fallback replaces a broker only when the whole broker failed or has no key on the phone** — never mix live and sheet rows of one broker
   (Toss sheet rows use the display account number, live rows use accountSeq → double counting). Desktop never sets the providers; keep it that way.
+- **"PC basis" rows are stored with the sheet's display account number but handed out with the internal account id** (`fallbackProvider.ts`
+  `toInternalAccountIds`, via the account-label `accountNumber`) — dividends, aliases and tax types match on the internal id, so raw rows silently drop
+  a broker's dividends from "P&L incl. dividends". Any new consumer of PC rows (like core upcoming dividends, `setUpcomingHoldingsFallback`) must take them from the provider, not from `sheetFallback.json`.
+- **Auto import skips an export it already applied in full** (`googleSheets.json` `appliedKey` + Meta `exportedAt`); a manual import always applies.
+  A new input that changes what an import writes (like the phone's KB account number) must go into `appliedKey`.
 - **Sheets import never empties local data on a bad read** — no valid Meta = no change; a tab that is missing, header-less or has any bad row is skipped whole.
   Disconnect keeps imported data. The phone never writes to the sheet.
 - **The phone has no Korea Eximbank key** (`mobilePlatform` secrets = null) — monthly-average USD rates come from the sheet's `FxMonthly` tab, served by

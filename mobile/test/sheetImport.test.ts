@@ -273,3 +273,53 @@ test('FxMonthly: 없는 탭(옛 PC)·틀린 행이면 그 탭만 건너뛰고 �
   applySheetSnapshot(fullSheet({ fxMonthly: [FX_MONTHLY_SHEET_HEADER] }), 'fake-sheet');
   assert.deepEqual(readSheetFxMonthly()?.rates, {});
 });
+
+test('KB 계좌번호: 이 기기 KB 키의 번호와 표기만 다르면 그 표기로 받는다 — 보유·매매·배당·별칭 모두(폰 KB 동기화와 두 번 합산되지 않게)', () => {
+  // 폰 KB 동기화가 하이픈 없는 번호로 써 둔 행
+  replaceAllHoldings([{ broker: 'kb', accountId: '12345678901', symbol: '000001', name: '가짜전자', quantity: 2, averagePurchasePrice: 100 }], () => false);
+  const sheet = fullSheet({
+    dividends: tab(DIVIDENDS_SHEET_HEADER, [{ broker: 'kb', accountId: '123-45-678901', symbol: '000001', currency: 'KRW', amount: '50', paidDate: '2026-03-02' }]),
+  });
+  const r = applySheetSnapshot(sheet, 'fake-sheet-id-0123456789', { kbAccountId: '12345678901' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(listHoldings({ broker: 'kb' }).map((h) => `${h.accountId}:${h.symbol}:${h.quantity}`), ['12345678901:000001:2']); // 한 계좌, 한 번
+  assert.deepEqual(listTrades().map((t) => t.accountId), ['12345678901']);
+  assert.deepEqual(listDividends().map((d) => d.accountId), ['12345678901']);
+  assert.deepEqual(listAccountLabels('kb').map((l) => `${l.accountId}:${l.label}`), ['12345678901:연금 가짜']);
+  assert.deepEqual(readSheetFallback()?.holdings.map((h) => h.accountId), ['111-22-333333']); // 다른 증권사는 그대로
+
+  // KB 키가 없거나 다른 계좌면 시트 표기 그대로
+  applySheetSnapshot(sheet, 'fake-sheet-id-0123456789', { kbAccountId: null });
+  assert.deepEqual(listHoldings({ broker: 'kb' }).map((h) => h.accountId), ['123-45-678901']);
+  applySheetSnapshot(sheet, 'fake-sheet-id-0123456789', { kbAccountId: '12345678902' });
+  assert.deepEqual(listHoldings({ broker: 'kb' }).map((h) => h.accountId), ['123-45-678901']);
+});
+
+test('unchangedIf: 같은 내보내기(Meta 시각)면 저장소를 쓰지 않는다 — 배당 id도 그대로, 시각이 다르면 반영', () => {
+  applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789');
+  const before = listDividends().map((d) => d.id);
+  const updatedAt = listHoldings({ broker: 'kb' })[0].updatedAt;
+  let writes = 0;
+  const p = createMemoryPlatform();
+  // 지금 값은 그대로 두고 쓰기만 센다
+  const current = { dividends: listDividends(), holdings: listHoldings(), labels: listAccountLabels() };
+  setPlatform(p);
+  replaceAllDividends(current.dividends);
+  const ids = listDividends().map((d) => d.id);
+  const realStore = p.store.bind(p);
+  p.store = ((name: string, initial: unknown, opts?: unknown) => {
+    const st = realStore(name, initial as never, opts as never);
+    return { ...st, read: () => st.read(), write: (v: never) => (writes++, st.write(v)), update: (fn: never) => (writes++, st.update(fn)) };
+  }) as typeof p.store;
+
+  const r = applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789', { unchangedIf: EXPORTED_AT });
+  assert.deepEqual(r, { ok: true, exportedAt: EXPORTED_AT, usdKrwRate: 1400.5, skipped: [], unchanged: true });
+  assert.equal(writes, 0);
+  assert.deepEqual(listDividends().map((d) => d.id), ids);
+  assert.ok(before.length > 0 && updatedAt);
+
+  const again = applySheetSnapshot(fullSheet(), 'fake-sheet-id-0123456789', { unchangedIf: '2026-12-21T00:00:00.000Z' });
+  assert.equal(again.ok && again.unchanged, undefined);
+  assert.ok(writes > 0);
+  assert.notDeepEqual(listDividends().map((d) => d.id), ids); // 반영하면 통째 교체(새 id)
+});

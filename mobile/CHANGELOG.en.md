@@ -24,6 +24,9 @@ The first preview version (Android 8.0 or later). It only views data.
 - **Seeing PC data** — connect the "MyStock (휴대폰용)" (phone) sheet that the PC exports automatically to Google Sheets (read-only permission) to match the PC for CSV accounts'
   holdings and trades, dividends, account aliases, monthly net worth, and monthly average rates for dollar dividends. Brokerages that have no key on the phone or can't be queried
   at all right now show the PC's values instead, marked "PC basis · <export time>".
+- **Accuracy of PC-basis values** — when a brokerage such as Toss Securities is shown on "PC basis", P&L "including dividends" still counts that account's dividends and account aliases still attach (before, that brokerage's dividends were dropped entirely).
+  Upcoming (expected) dividends now include holdings of PC-basis brokerages and leave out old holdings of a brokerage whose key you deleted. A KB Securities account number entered on the phone that differs from the PC's only in notation (with or without hyphens)
+  is treated as the same account and no longer counted twice. Automatic import no longer rewrites stored records when the PC hasn't exported anything new.
 - **Holdings refresh failure** — if a refresh fails while you're viewing live values, the last values stay with a short notice and "Last live fetch · <time>" (the original error is under "More").
 - **Security** — keys are in secure storage encrypted with the Android Keystore and records only in the app's folder; both are excluded from device backup and transfer, plain HTTP
   is blocked, and there are no analytics, ad or crash-reporting tools. The Google access token is kept only in memory. The only permission is Internet.

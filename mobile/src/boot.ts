@@ -4,9 +4,11 @@ import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 import {
   BROKER_TOKEN_REVOCATION,
   configureBrokers,
+  listAccountLabels,
   phase1Routes,
   platformBrokerCredentials,
   setPlatform,
+  setUpcomingHoldingsFallback,
 } from '@mystock/backend/core';
 import { setTransport } from '@frontend/api';
 import { setHoldingsFallback } from '@frontend/allHoldings';
@@ -91,8 +93,9 @@ export async function boot(deps: BootDeps = defaultDeps()): Promise<void> {
   const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => sheetsSync().getState().spreadsheetId });
   setTransport(createInAppTransport([monthlyAvgRoute, ...phase1Routes]));
 
-  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState() });
+  const fallback = createFallbackProviders({ readFallback: readSheetFallback, readState: () => sheetsSync().getState(), readLabels: listAccountLabels });
   setHoldingsFallback(fallback.holdings);
+  setUpcomingHoldingsFallback(fallback.upcoming); // 다가오는 배당도 같은 PC 행을 센다
   setFallbackUsdKrwRate(fallback.usdKrwRate);
 
   // 백그라운드로 가면 대기 중인 파일 쓰기를 끝낸다 — 그 뒤 시스템이 앱을 끝내도 마지막 값이 남게. 실패는 fileStore가 기록한다.

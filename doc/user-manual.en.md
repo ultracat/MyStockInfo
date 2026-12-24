@@ -281,7 +281,7 @@ In **Holdings** ("보유 종목") in the sidebar, pick one brokerage and account
   aren't deleted, so refresh again in a moment. In the meantime, the dashboard doesn't record that day's net worth.
   - The **Korean and US market status** (e.g. "Korea regular session · US day market", "Korea closed") is shown at the top of the screen. **When both markets are closed, automatic refresh pauses** (prices aren't moving). Manual refresh always works.
 - The red badge next to a stock name is a **purchase caution**: liquidation trading, short-term overheating, investment warning, investment risk, VI triggered, stock warrants (Toss API key required). Hover over it to see the period.
-- KB Securities API-linked accounts are updated in the background when you open the screen.
+- KB Securities API-linked accounts are updated in the background when you open the screen. If the same account was also entered from CSV or a sheet with the account number written differently (with or without hyphens), those old rows are removed on update so the account isn't counted twice.
 ![Holdings — deposit-based invested principal and return (Toss Securities)](images/02-holdings-b.png)
 
 - **Deposit-based invested principal and return (Toss Securities, NH, Kiwoom Securities)**: in the card above the table, compare the money you moved in from and out to your bank (net deposits) with your current account assets (market value + cash)
@@ -366,6 +366,7 @@ Hover over a bar to see received, expected, and the total including expected sep
   the key alone shows holdings from other brokerages too.
   - **Confirmed** ("확정"): scheduled dividends allocated to your KIS account (tax included exactly). "Quantity × per share" is the per-share dividend derived from the quantity held on the record date and the allocated amount.
   - **Expected** ("예상"): the per-share dividend from the Korea Securities Depository (KSD) dividend schedule × the quantity you hold now — this **also includes domestic holdings at other brokerages** such as Toss and KB.
+    Old holdings records of an API brokerage whose key you deleted (Toss, NH, etc.) are not counted.
     You must hold the stock through the record date to receive it; if the payment date isn't set yet, it shows "TBD" ("미정").
   - **Estimated** ("추정"): for stocks that pay regularly (weekly, monthly, quarterly), the next dividend is estimated from the past year's schedule even before KSD posts the next one (monthly-distribution ETFs are posted only a few days before the record date).
     The per-share amount is the **median** of the last 3 payments (a one-off spike is filtered out, and if the distribution goes up or down, it follows the new amount from the second payment after the change).
@@ -904,6 +905,7 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
   "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
   After you disconnect, PC-basis values are no longer used.
+  A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
 - **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), P&L including dividends, and dividends this year
   (against invested amount). Below it are the **top holdings by weight** (5, expand with "show top 10" ("상위 10개까지 보기") — tap a row to open Holdings), **weight by brokerage**
   (one stacked bar plus a list), **monthly dividends** (this year's after-tax KRW bars for January–December with the monthly average — tap a bar for that month; the total equals dividends this year),

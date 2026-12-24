@@ -10,7 +10,7 @@ import type { SheetFxMonthly } from '../src/sheets/sheetImport';
 const FILE: SheetFxMonthly = { spreadsheetId: 'fake-sheet', exportedAt: '2026-12-22T06:05:00.000Z', rates: { '2026-01': 1400, '2026-03': 1450.25 } };
 
 function route(file: SheetFxMonthly | null, connected: string | null) {
-  return createSheetMonthlyAvgRoute({ read: () => file, spreadsheetId: () => connected });
+  return createSheetMonthlyAvgRoute({ read: () => file, isValidSource: (id) => id !== undefined && id === connected });
 }
 
 test('연결된 시트에서 받은 달은 PC 값, 없는 달은 null — 데스크톱 라우트와 같은 응답 모양', async () => {

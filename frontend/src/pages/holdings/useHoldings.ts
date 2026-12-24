@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { effectiveRate } from '../../fx';
-import { fxFallbackAtOf, loadUsdKrwRates } from '../../fxLoader';
+import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from '../../fxLoader';
 import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallback, type HoldingsFallbackReason } from '../../allHoldings';
+import { fallbackView, refreshedFallback, stillFallbackNotice, type ActiveFallback } from '../../calc/holdingsFallback';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
+import type { FallbackSource } from '../../lastLive';
 import { API_BROKER_IDS } from '../../brokers';
 import { holdingsRefreshTarget } from '../../calc/holdingsRefresh';
 import { useOnReconnected } from '../../brokerSession';
@@ -34,21 +36,12 @@ export function useHoldings() {
   const [manualFxRate, setManualFxRate] = useState<number | null>(null);
   const [liveFxRate, setLiveFxRate] = useState<number | null>(null);
   const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
-  // 실시간 환율 자리에 PC 기준 환율(휴대폰 대체 환율)이 들어 있으면 그 내보낸 시각(수동 환율이 있으면 null).
-  const [fxFallbackAt, setFxFallbackAt] = useState<string | null>(null);
+  // 실시간 환율 자리에 대체 환율(휴대폰 — PC 기준 또는 마지막 조회)이 들어 있으면 그 시각·출처(수동 환율이 있으면 null).
+  const [fxFallback, setFxFallback] = useState<FxFallback | null>(null);
 
   // 대체 보유(휴대폰만 — allHoldings.ts setHoldingsFallback). 고른 API 증권사가 이 기기에 키가 없거나 계좌 목록부터 실패하면 시트의 PC 행을
   // CSV 전용처럼 로컬로 합성해 보여 준다(폴링 없음). 계좌 하나의 조회만 실패하면 대체하지 않는다(실시간 행과 섞이지 않게). 데스크톱은 늘 null.
-  const [fallback, setFallback] = useState<{
-    broker: BrokerId;
-    exportedAt: string;
-    rows: StoredHolding[];
-    /** 'last-live'면 PC 행이 아니라 이 기기가 마지막으로 직접 받은 행(`exportedAt` = 그 조회 시각) — 휴대폰 화면이 "마지막 조회"로 표시한다. */
-    source?: 'last-live';
-    reason: HoldingsFallbackReason;
-    /** 'failed'일 때 실시간 조회 오류 문구(허용 IP 안내용). */
-    error: string | null;
-  } | null>(null);
+  const [fallback, setFallback] = useState<ActiveFallback | null>(null);
   const fallbackRef = useRef(fallback);
   fallbackRef.current = fallback;
   // 대체 중인 증권사를 실시간으로 다시 시도할 때 아래 증권사 effect를 다시 돌린다.
@@ -164,7 +157,7 @@ export function useHoldings() {
         userPickedAccountRef.current = false;
         setManualFxRate(null);
         setLiveFxRate(null);
-        setFxFallbackAt(null);
+        setFxFallback(null);
         setFallback(null);
 
         // CSV 전용 브로커(KB/삼성/미래에셋)는 listAccounts API 자체가 없다 — 로컬
@@ -204,7 +197,7 @@ export function useHoldings() {
           if (cancelled) return;
           setManualFxRate(rates.manual);
           if (rates.live !== null) setLiveFxRate(rates.live);
-          setFxFallbackAt(fxFallbackAtOf(rates));
+          setFxFallback(fxFallbackOf(rates));
         }
       } catch (e) {
         if (!cancelled) setError((e as Error).message);
@@ -234,14 +227,15 @@ export function useHoldings() {
   /**
    * 대체 중인 증권사를 실시간으로 다시 시도한다(새로고침·다시 보일 때·다시 연결). **보이는 PC 행과 계좌 선택은 건드리지 않고** 뒤에서
    * 그 증권사 계좌를 조회해 보고(probeLiveRecovery — 계좌 목록만 받아진 것은 복귀가 아니다, 60초 쿨다운), 증권사 전체 실패가 아니면
-   * 증권사 effect를 다시 돌려 실시간으로 바꾸고 true. 아니면 PC 행만 새로 읽어(시트를 그 사이 다시 가져왔을 수 있다) 조용히 두고 false.
+   * 증권사 effect를 다시 돌려 실시간으로 바꾸고 `live: true`. 아니면 PC 행만 새로 읽어(시트를 그 사이 다시 가져왔을 수 있다) 조용히 두고 `live: false`와
+   * 지금 보이는 값의 출처(안내 문구용 — 방금 바뀐 상태는 아직 렌더 전이라 ref로는 모른다).
    */
-  async function retryLiveFromFallback(): Promise<boolean> {
+  async function retryLiveFromFallback(): Promise<{ live: boolean; source: FallbackSource }> {
     const fb = fallbackRef.current;
-    if (!fb) return false;
+    if (!fb) return { live: false, source: undefined };
     try {
       const list = await api.listBrokers();
-      if (fallbackRef.current !== fb) return false;
+      if (fallbackRef.current !== fb) return { live: false, source: fallbackRef.current?.source };
       const now = Date.now();
       const configured = !!list.find((b) => b.id === fb.broker)?.configured;
       const decision = await probeLiveRecovery({
@@ -252,20 +246,21 @@ export function useHoldings() {
         getPortfolio: (id) => api.getPortfolio(fb.broker, id),
       });
       if (configured && decision !== 'cooldown') lastLiveProbeRef.current = now; // 실제로 조회해 본 때만
-      if (fallbackRef.current !== fb) return false;
+      if (fallbackRef.current !== fb) return { live: false, source: fallbackRef.current?.source };
       if (decision === 'live') {
         setBrokers(list);
         setLiveRetry((n) => n + 1);
-        return true;
+        return { live: true, source: undefined };
       }
     } catch {
       // 아직 실패 — PC 행을 그대로 쓴다
     }
     const fresh = holdingsFallbackFor(fb.broker, fb.reason);
     if (fresh && fallbackRef.current === fb && (fresh.exportedAt !== fb.exportedAt || fresh.source !== fb.source)) {
-      setFallback({ ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows, source: fresh.source });
+      setFallback(refreshedFallback(fb, fresh));
+      return { live: false, source: fresh.source };
     }
-    return false;
+    return { live: false, source: fb.source };
   }
 
   // KB증권의 API 연동 계좌를 계좌 목록에 합쳐 넣고, 기본 선택 계좌로 강제한다.
@@ -593,12 +588,12 @@ export function useHoldings() {
   // 실시간 환율이 없으면 다시 받는다 — 증권사를 고를 때만 받아서, 그때 토스가 밀려나 있었으면(다른 기기에서 사용 중) 다시 연결·
   // 새로고침 뒤에도 "환율 미적용"이 남았다(2026-12-22 실기기와 PC 번갈아 쓰기). 받는 사이 증권사를 옮겼으면 버린다. 실패는 조용히.
   function reloadLiveRateIfMissing() {
-    if (liveFxRate !== null && fxFallbackAt === null) return; // PC 기준 환율이면 실시간을 다시 시도한다
+    if (liveFxRate !== null && fxFallback === null) return; // 대체 환율이면 실시간을 다시 시도한다
     const b = selectionRef.current.broker;
     void loadUsdKrwRates().then((rates) => {
       if (rates.live === null || selectionRef.current.broker !== b) return;
       setLiveFxRate(rates.live);
-      setFxFallbackAt(fxFallbackAtOf(rates));
+      setFxFallback(fxFallbackOf(rates));
     });
   }
 
@@ -610,7 +605,8 @@ export function useHoldings() {
     if (fallbackRef.current) {
       setRefreshing(true);
       try {
-        if (!(await retryLiveFromFallback())) setRefreshNotice('아직 실시간으로 받지 못해 PC 기준 값을 보여 줍니다.');
+        const r = await retryLiveFromFallback();
+        if (!r.live) setRefreshNotice(stillFallbackNotice(r.source));
       } finally {
         setRefreshing(false);
       }
@@ -688,18 +684,18 @@ export function useHoldings() {
 
   /**
    * 휴대폰이 시트를 다시 가져온 뒤(보이는 화면) — 별칭·배당을 다시 읽고, PC 행(대체 보유)이면 새 PC 행으로, CSV 전용이면 로컬 저장소를 다시 읽는다.
-   * 실시간 API 증권사는 시트와 무관해 건드리지 않는다. PC 기준 환율이면 새 값으로. 데스크톱은 부르지 않는다.
+   * 실시간 API 증권사는 시트와 무관해 건드리지 않는다. 대체 환율이면 새 값으로. 데스크톱은 부르지 않는다.
    */
   async function refreshAfterSheetImport() {
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api.listDividends().then(setDividends).catch(() => {});
-    if (fxFallbackAt !== null) reloadLiveRateIfMissing();
+    reloadLiveRateIfMissing(); // 없던 환율도 이번 가져오기로 생겼을 수 있다(실시간이면 아무것도 안 한다)
     const fb = fallbackRef.current;
     if (fb) {
       const fresh = holdingsFallbackFor(fb.broker, fb.reason);
       if (fallbackRef.current !== fb) return;
       if (fresh) {
-        setFallback({ ...fb, exportedAt: fresh.exportedAt, rows: fresh.rows });
+        setFallback(refreshedFallback(fb, fresh));
         const ids = Array.from(new Set(fresh.rows.map((r) => r.accountId)));
         setAccounts(ids.map((id) => ({ id })));
         if (accountId && accountId !== ALL_ACCOUNTS && !ids.includes(accountId)) setAccountId(ids[0] ?? null);
@@ -737,10 +733,10 @@ export function useHoldings() {
     portfolio,
     manualFxRate,
     effectiveFxRate,
-    /** 대체 보유 중이면 그 PC 내보낸 시각·이유·실시간 오류(휴대폰만, 데스크톱은 늘 null). */
-    fallback: fallback && fallback.broker === selectedBroker ? { exportedAt: fallback.exportedAt, reason: fallback.reason, error: fallback.error } : null,
-    /** 환율이 PC 기준 환율이면 그 내보낸 시각. */
-    fxFallbackAt,
+    /** 대체 보유 중이면 그 시각·출처(PC 기준/마지막 조회)·이유·실시간 오류(휴대폰만, 데스크톱은 늘 null). */
+    fallback: fallbackView(fallback, selectedBroker),
+    /** 환율이 대체 환율(PC 기준 또는 마지막 조회)이면 그 시각·출처. */
+    fxFallback,
     /** 마지막으로 보유를 받은 시각(ms) — 휴대폰이 새로고침 실패 때 "마지막 실시간 조회"로 보인다. 데스크톱은 쓰지 않는다. */
     lastFetchedAt,
     /** `portfolio`(와 `lastFetchedAt`)를 받은 증권사·계좌 — 휴대폰이 지금 선택과 다르면 옛 행을 보이지 않는다. 데스크톱은 쓰지 않는다. */

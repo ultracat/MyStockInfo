@@ -96,7 +96,7 @@ test('summaryTiles: 배당 기록이 없으면 "0원" 대신 "-"와 배당 화�
   assert.deepEqual(tiles[2], {
     label: '올해 배당',
     value: '-',
-    sub: '배당 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 배당 기록을 받아 옵니다.',
+    sub: '배당 기록이 없습니다. 설정에서 Google Sheets를 연결하거나 파일에서 가져오면 PC의 배당 기록이 보입니다.',
     tone: 'flat',
   });
 });

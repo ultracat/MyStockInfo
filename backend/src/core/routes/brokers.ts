@@ -17,6 +17,7 @@ import { kstToday } from '@ultracat/korea-broker-api/util';
 import { KNOWN_BROKERS } from '../../knownBrokers';
 import { getBrokerAdapter, isApiBrokerId, type BrokerId } from '../../brokerIds';
 import { clearBrokerRevokedNotice } from '../../brokerRevokedNotice';
+import { trackAccountList } from '../../knownAccounts';
 import { listHoldings, replaceSnapshot } from '../../db/holdingsStore';
 import { listAccountLabels } from '../../db/accountLabels';
 import { resolveStockNames } from '../../stockNameResolver';
@@ -93,7 +94,10 @@ export const brokerRoutes: RouteDef[] = [
         if (!adapter.isConfigured()) {
           return fail(409, `${adapter.displayName} API 키가 설정되지 않았습니다.`);
         }
-        return ok(await adapter.listAccounts({ forceRefresh, includePaper }));
+        const remember = trackAccountList(broker);
+        const accounts = await adapter.listAccounts({ forceRefresh, includePaper });
+        remember(accounts.map((a) => a.id));
+        return ok(accounts);
       } catch (err) {
         return toErrorReply(err);
       }

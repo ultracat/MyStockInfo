@@ -81,11 +81,12 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
 
   const reason = emptyReason(keyed, data.loading, data.error, holdings.length);
   // 휴대폰이 시트에서 받은 PC 값이 섞였으면 증권사 단위로 알린다(공급자는 boot.ts — 4단계 작업 5).
-  const totalNote = pcBasisTotalNote(data.fallbackBrokers, data.fxFallbackAt, data.lastLiveBrokers);
-  const fxNote = pcBasisFxNote(data.fxFallbackAt);
+  const totalNote = pcBasisTotalNote(data.fallbackBrokers, data.fxFallback, data.lastLiveBrokers);
+  const fxNote = pcBasisFxNote(data.fxFallback);
 
   // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 다시 읽는다(숨은 화면은 markDataChanged가 다음에 보일 때).
-  useSheetApplied(() => void reloadOverview());
+  // 첫 받기가 도는 중에 반영됐으면 그 받기는 옛 저장소를 읽었을 수 있다 — 합류하지 않고 끝난 뒤 한 번 더.
+  useSheetApplied(() => void reloadOverview({ afterInflight: true }));
 
   const busy = data.refreshing || data.loading;
   const refresh = data.handleRefresh;

@@ -9,6 +9,7 @@ import { KEYS_UNREAD_MESSAGE, type SecureStorage } from '../src/platform/secureC
 import { createStartup } from '../src/startup';
 import { SHEETS_STATE_FILE } from '../src/sheets/sheetsSync';
 import { LAST_LIVE_FILE } from '../src/lastLive/lastLiveCache';
+import { LAST_LIVE_RATE_FILE } from '../src/lastLive/lastLiveRate';
 
 // 시작(boot)과 복구 출구를 실제 순서로 — 바깥 자원(파일·보안 저장소·증권사 HTTP)만 가짜. 키·계좌·시트 ID는 가짜 값.
 
@@ -181,6 +182,44 @@ test('마지막 조회 값: 증권사가 통째로 안 되면 남겨 둔 값으�
   const after = await quiet(() => loadAllHoldings());
   assert.deepEqual(after.lastLiveBrokers, {});
   assert.deepEqual(after.lines, []);
+});
+
+test('마지막 조회 환율: 시트 없이도 달러 보유가 합계에 들어가고(출처 = 마지막 조회), 이 기기 데이터 초기화가 함께 지운다', async () => {
+  const usd = structuredClone(LAST_LIVE);
+  usd.brokers.kis['12345678-01'].positions[0].currency = 'USD';
+  const rate = { rate: 1390, fetchedAt: '2026-12-23T05:00:00.000Z' };
+  const { backend, files } = memoryFiles({ [LAST_LIVE_FILE]: JSON.stringify(usd), [LAST_LIVE_RATE_FILE]: JSON.stringify(rate) });
+  const { storage } = memorySecureStorage({ 'cred:kis': JSON.stringify(KIS_FULL) });
+  await boot(deps(backend, storage));
+  resetAllHoldingsCache();
+  const all = await quiet(() => loadAllHoldings());
+  assert.equal(all.fxRate, 1390);
+  assert.deepEqual(all.fxFallback, { at: rate.fetchedAt, source: 'last-live' });
+  await bootStores()!.flush();
+  assert.deepEqual(JSON.parse(files.get(LAST_LIVE_RATE_FILE)!), rate, '못 받은 조회는 남겨 둔 값을 건드리지 않는다');
+
+  await resetDeviceData();
+  assert.equal(files.has(LAST_LIVE_RATE_FILE), false);
+  await boot(deps(backend, storage));
+  resetAllHoldingsCache();
+  const after = await quiet(() => loadAllHoldings());
+  assert.deepEqual([after.fxRate, after.fxFallback], [null, null]);
+});
+
+test('마지막 조회 환율: 토스에서 받은 실시간 환율을 파일에 남긴다', async () => {
+  const { backend, files } = memoryFiles({});
+  const { storage } = memorySecureStorage({ 'cred:toss': JSON.stringify({ clientId: 'FAKE-ID', clientSecret: 'FAKE-SECRET' }) });
+  const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  const brokerFetch = (async (url: string | URL) =>
+    String(url).includes('/oauth2/token')
+      ? reply({ access_token: 'tok', token_type: 'Bearer', expires_in: 86400 })
+      : reply({ result: { baseCurrency: 'USD', quoteCurrency: 'KRW', rate: '1400', midRate: '1395' } })) as typeof fetch;
+  await boot({ files: backend, secureStorage: storage, brokerFetch });
+  assert.equal((await api.getUsdKrwRate({ forceRefresh: true })).midRate, 1395);
+  await bootStores()!.flush();
+  const saved = JSON.parse(files.get(LAST_LIVE_RATE_FILE)!) as { rate: number; fetchedAt: string };
+  assert.equal(saved.rate, 1395);
+  assert.ok(!Number.isNaN(Date.parse(saved.fetchedAt)));
 });
 
 test('마지막 조회 값: 그 증권사 키를 지우거나 다시 넣으면 남겨 둔 값을 지운다', async () => {

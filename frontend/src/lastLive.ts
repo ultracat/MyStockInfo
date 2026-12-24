@@ -1,6 +1,12 @@
 // "마지막 조회" 표시 문구 — 휴대폰이 증권사에서 마지막으로 직접 받아 이 기기에 남겨 둔 실시간 값(대체 보유의 한 종류, allHoldings.ts)을
 // 지금 값·"PC 기준" 값과 구분해 알린다. 순수 함수(api를 읽지 않는다) — 데스크톱은 이 값을 만들지 않는다.
 
+/**
+ * 대체 값(보유·환율)의 출처 — 'last-live'는 이 기기가 마지막으로 직접 받은 값, undefined는 PC가 내보낸 값("PC 기준").
+ * 화면으로 넘기는 칸은 선택(`?`)이 아니라 이 타입으로 **꼭 적게** 둔다 — 빠뜨리면 마지막 조회 값이 "PC 기준"으로 보인다.
+ */
+export type FallbackSource = 'last-live' | undefined;
+
 /** "오래됨"을 붙이는 나이 — PC 기준 표시(format.ts PC_BASIS_STALE_MS)와 같은 7일. */
 export const LAST_LIVE_STALE_MS = 7 * 24 * 60 * 60_000;
 

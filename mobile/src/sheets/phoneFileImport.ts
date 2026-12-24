@@ -42,7 +42,7 @@ export interface PcSource {
 
 /**
  * 지금 "PC 기준" 값의 출처 — 연결된 시트와 가져온 파일 중 **나중에 반영한 쪽**(둘 다 같은 저장소를 통째로 바꾸므로 마지막에 쓴 쪽이 지금 값이다).
- * 대체 보유·월평균 환율은 이 출처에서 받은 것만 쓴다(fallbackProvider.ts·fxMonthlyRoute.ts의 ID 비교).
+ * Meta의 PC 환율에 쓴다. 대체 보유·월평균 환율은 파일마다 적힌 **자기 출처**로 따로 본다(아래 `isPcSourceValid`).
  * 시트를 연결만 하고 아직 못 가져왔으면(7일 만료 등) 파일이 그대로 쓰인다. 파일보다 나중에 시트를 가져온 뒤 연결을 해제하면 출처가 없다
  * (저장소는 시트 값이라 옛 파일로 돌아가지 않는다 — 파일을 다시 가져오면 된다).
  */
@@ -62,6 +62,16 @@ export function currentPcSource(
   // 시트가 나중인데 연결을 해제했으면 저장소는 시트 값이다 — 옛 파일(과 그 환율)로 되돌아가지 않는다(해제하면 PC 기준 값을 쓰지 않는 기존 규칙).
   if (sheetIsLater) return sheetSource ?? none;
   return fileSource;
+}
+
+/**
+ * 대체 보유·월평균 환율 파일에 적힌 출처를 지금 써도 되는지 — 지금 연결된 시트 자신이거나, 가져온 파일(상태가 남아 있을 때)이면 된다.
+ * 출처가 바뀐 회차에 그 탭을 건너뛰면 파일은 이전 출처의 것인 채로 남는데 그 값은 여전히 이 사용자가 가져온 PC 값이다.
+ * 해제했거나 바꾼 시트의 값, 출처를 모르는 옛 파일은 쓰지 않는다.
+ */
+export function isPcSourceValid(sourceId: string | undefined, sheet: { spreadsheetId: string | null }, file: PhoneFilePersisted | null): boolean {
+  if (!sourceId) return false;
+  return sourceId === FILE_SOURCE_ID ? file !== null : sourceId === sheet.spreadsheetId;
 }
 
 export const FILE_TOO_LARGE_MESSAGE = 'MyStock 휴대폰용 파일이 아닙니다(너무 큽니다).';

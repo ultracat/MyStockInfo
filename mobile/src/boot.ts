@@ -15,6 +15,7 @@ import { setHoldingsFallback } from '@frontend/allHoldings';
 import { setFallbackUsdKrwRate } from '@frontend/fxLoader';
 import { createInAppTransport, type TransportGuard } from './inAppTransport';
 import { createLastLiveCache, EMPTY_LAST_LIVE, LAST_LIVE_FILE, withLastLiveCache, type LastLiveFile } from './lastLive/lastLiveCache';
+import { createLastLiveRate, LAST_LIVE_RATE_FILE, withLastLiveRate, type LastLiveRateFile } from './lastLive/lastLiveRate';
 import { wipeDeviceData } from './platform/deviceReset';
 import { capacitorFileBackend, loadStores, type FileBackend, type FileStores } from './platform/fileStore';
 import { createMobilePlatform } from './platform/mobilePlatform';
@@ -24,7 +25,7 @@ import type { KeychainPlugin } from './platform/iosKeychain';
 import { createSecureCredentials, KEYS_UNREAD_MESSAGE, type SecureCredentials, type SecureStorage } from './platform/secureCredentials';
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
-import { currentPcSource, readPhoneFileState } from './sheets/phoneFileImport';
+import { currentPcSource, isPcSourceValid, readPhoneFileState } from './sheets/phoneFileImport';
 import { readSheetFallback, readSheetFxMonthly } from './sheets/sheetImport';
 import { sheetsSync } from './sheets/useSheetsSync';
 
@@ -34,7 +35,7 @@ import { sheetsSync } from './sheets/useSheetsSync';
 //  3. configureBrokers — 자격증명 포트의 set/clear가 토큰을 무효화할 때 설정된 증권사 모듈이 필요하다(화면이 부르기 전에 끝나야 한다).
 //     자격증명·밀려남 정책은 데스크톱 backend/src/brokerSetup.ts와 같은 코어 상수, HTTP는 네이티브(nativeFetch.ts).
 //  4. setTransport — 이때부터 화면의 api.*가 코어 라우트로 간다(월평균 환율만 시트 값 — sheets/fxMonthlyRoute.ts).
-//     전송은 "마지막 조회 값 보관"으로 한 겹 감싼다(성공한 보유 응답을 남김 — lastLive/lastLiveCache.ts).
+//     전송은 "마지막 조회 값 보관"으로 한 겹 감싼다(성공한 보유·실시간 환율 응답을 남김 — lastLive/).
 //  5. 대체 보유 공급자 주입(마지막 조회 값·시트의 "PC 기준" 보유·환율 — sheets/fallbackProvider.ts). 그다음 main.tsx가 렌더한다.
 // 노트: mobile/notes/ (6단계)
 
@@ -152,18 +153,25 @@ export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = 
 
   // "PC 기준" 값의 출처 — 연결된 시트와 가져온 파일 중 나중에 반영한 쪽(sheets/phoneFileImport.ts currentPcSource).
   const pcSource = () => currentPcSource(sheetsSync().getState(), readPhoneFileState());
+  // 대체 보유·월평균 환율은 파일마다 적힌 자기 출처로 본다(그 탭만 건너뛴 회차에는 마지막 출처와 다르다).
+  const isValidSource = (id: string | undefined) => isPcSourceValid(id, sheetsSync().getState(), readPhoneFileState());
   // 월평균 환율은 PC가 시트로 보낸 값(폰에는 한국수출입은행 키가 없다) — 코어 라우트보다 앞에 둔다(첫 일치).
-  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => pcSource().spreadsheetId });
+  const monthlyAvgRoute = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, isValidSource });
   // 마지막 조회 값 보관 — 지나가는 보유 응답을 데이터 폴더에 남기고, 키를 바꾸거나 지우면 그 증권사 값을 지운다(lastLive/lastLiveCache.ts).
   // 다시 받으면 되는 값이라 파일이 깨지면 비우고 계속한다('reset' — 안내 배너에도 넣지 않는다).
   const lastLive = createLastLiveCache(stores.store<LastLiveFile>(LAST_LIVE_FILE, EMPTY_LAST_LIVE, { onCorrupt: 'reset' }));
-  wiring.setTransport(withLastLiveCache(createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials)), lastLive));
+  // 실시간 환율도 같은 식으로(lastLive/lastLiveRate.ts).
+  const lastRate = createLastLiveRate(stores.store<LastLiveRateFile | null>(LAST_LIVE_RATE_FILE, null, { onCorrupt: 'reset' }));
+  const inApp = createInAppTransport([monthlyAvgRoute, ...phase1Routes], keyListGuard(credentials));
+  wiring.setTransport(withLastLiveRate(withLastLiveCache(inApp, lastLive), lastRate));
 
   const fallback = createFallbackProviders({
     readFallback: readSheetFallback,
+    isValidSource,
     readState: pcSource,
     readLabels: listAccountLabels,
     readLastLive: lastLive.read,
+    readLastRate: lastRate.read,
   });
   wiring.setHoldingsFallback(fallback.holdings);
   wiring.setUpcomingHoldingsFallback(fallback.upcoming); // 다가오는 배당도 같은 PC 행을 센다

@@ -82,7 +82,7 @@ test('공급자가 없으면(데스크톱) 결과가 예전과 같다 — 대체
   assert.deepEqual(all.lines, []);
   assert.deepEqual(all.failedBrokers, ['toss']);
   assert.deepEqual(all.fallbackBrokers, {});
-  assert.equal(all.fxFallbackAt, null);
+  assert.equal(all.fxFallback, null);
   assert.equal(m.holdingsFallbackMessage(all), null);
   assert.match(m.holdingsFailureMessage(all) ?? '', /토스증권을 불러오지 못해 합계에서 빠졌습니다/);
 });
@@ -223,25 +223,25 @@ test('공급자가 null이면 예전처럼 실패로 남는다', async () => {
 
 test('환율: 실시간이 없으면 대체 환율(PC 기준), 수동 환율이 있으면 그 표시를 하지 않는다', async () => {
   routes['/market-info/exchange-rate/usd-krw'] = fail(502, '네트워크 오류');
-  assert.deepEqual(await fx.loadUsdKrwRates(), { manual: null, live: null, liveFallbackAt: null }, '공급자 없음 = 예전과 같음');
+  assert.deepEqual(await fx.loadUsdKrwRates(), { manual: null, live: null, liveFallback: null }, '공급자 없음 = 예전과 같음');
 
   fx.setFallbackUsdKrwRate(() => ({ rate: 1350, exportedAt: EXPORTED_AT }));
-  assert.deepEqual(await fx.loadUsdKrwRates(), { manual: null, live: 1350, liveFallbackAt: EXPORTED_AT });
+  assert.deepEqual(await fx.loadUsdKrwRates(), { manual: null, live: 1350, liveFallback: { at: EXPORTED_AT, source: undefined } });
   m.resetAllHoldingsCache();
   const all = await m.loadAllHoldings();
   assert.equal(all.fxRate, 1350);
-  assert.equal(all.fxFallbackAt, EXPORTED_AT);
+  assert.deepEqual(all.fxFallback, { at: EXPORTED_AT, source: undefined });
 
   routes['/settings/fx-rate'] = ok({ usdKrwRate: 1300 });
   m.resetAllHoldingsCache();
   const manual = await m.loadAllHoldings();
   assert.equal(manual.fxRate, 1300);
-  assert.equal(manual.fxFallbackAt, null);
+  assert.equal(manual.fxFallback, null);
 });
 
 test('환율: 실시간이 있으면 대체 환율을 쓰지 않는다', async () => {
   fx.setFallbackUsdKrwRate(() => ({ rate: 1350, exportedAt: EXPORTED_AT }));
-  assert.deepEqual(await fx.loadUsdKrwRates(), { manual: null, live: 1400, liveFallbackAt: null });
+  assert.deepEqual(await fx.loadUsdKrwRates(), { manual: null, live: 1400, liveFallback: null });
 });
 
 test('대시보드 저장소: PC 기준 행이 합계에 들어가고 안내가 생기며, 그날 순자산은 기록하지 않는다', async () => {
@@ -356,4 +356,21 @@ test('probeLiveRecovery — PC 행을 보이는 중 실시간 복귀 판단: 쿨
     }),
     'live',
   );
+});
+
+test('환율: 마지막 조회 환율(source: last-live)이면 출처가 결과까지 그대로 온다 — PC 기준·실시간으로 보이지 않게, 그날 순자산도 기록하지 않는다', async () => {
+  const store = await import('../src/pages/overview/overviewStore');
+  store.resetOverviewStore();
+  routes['/accounts'] = ok([{ id: 'samsung', configured: true }]);
+  routes['/holdings-store'] = ok([{ ...sheetRow('123-45-678901', '000010', 10), broker: 'samsung', currency: 'USD' }]);
+  for (const p of ['/dividends', '/trades-store', '/account-labels', '/portfolio-snapshots']) routes[p] = ok([]);
+  routes['/market-info/exchange-rate/usd-krw'] = ok({ rate: null });
+  fx.setFallbackUsdKrwRate(() => ({ rate: 1350, exportedAt: EXPORTED_AT, source: 'last-live' }));
+  posted.length = 0;
+  await store.reloadOverview();
+  const s = store.getOverviewState();
+  assert.equal(s.totalMarketKrw, 13500);
+  assert.deepEqual(s.fxFallback, { at: EXPORTED_AT, source: 'last-live' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(posted, []);
 });

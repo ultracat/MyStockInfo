@@ -1,6 +1,7 @@
 import { api } from '../../api';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
 import { holdingsFailureMessage, holdingsFallbackLines, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
+import type { FxFallback } from '../../fxLoader';
 import { localToday } from '../../format';
 import type { AccountLabel, BrokerId, DividendRecord, SnapshotRecord, StoredTrade } from '../../types';
 import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overview';
@@ -14,6 +15,8 @@ import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overvie
  * 규칙:
  * - `reload()`는 진행 중인 받기가 있으면 그걸 같이 기다린다(두 화면이 동시에 다시 보여도 한 번만). `maxAgeMs` 안에 받았으면 다시 안 받는다.
  * - `forceRefresh`(새로고침 버튼)는 백엔드 30초 캐시를 건너뛴다 — 진행 중인 일반 받기가 있으면 끝난 뒤 한 번 더 받는다.
+ * - `afterInflight`(시트·파일을 반영한 뒤, 숨은 동안 데이터가 바뀐 화면)는 진행 중인 받기에 합류하지 않는다 — 그 받기는 바뀌기 전 저장소를
+ *   이미 읽었을 수 있다. 끝난 뒤 한 번 더 받고, 여러 번 불러도 그 한 번으로 묶인다. 증권사 캐시는 건너뛰지 않는다(새로고침이 아니다).
  * - 월별 종가·월평균 환율은 화면을 막지 않게 뒤에서 채운다(늦게 온 옛 응답은 버림 — 요청 번호). 순자산 기록은 받을 때마다 오늘 날짜로 덮어쓴다.
  * - 실패해도 이전 값을 지운 채 비우지 않는다(`error`만 채움).
  */
@@ -41,8 +44,8 @@ export interface OverviewState {
   fallbackBrokers: Partial<Record<BrokerId, string>>;
   /** 마지막 조회 값(휴대폰 — 기기에 남겨 둔 실시간 행)으로 채운 증권사 → 그 조회 시각. 데스크톱은 늘 빈 객체(allHoldings.ts). */
   lastLiveBrokers: Partial<Record<BrokerId, string>>;
-  /** 실시간 환율 대신 PC 기준 환율을 썼으면 그 내보낸 시각. */
-  fxFallbackAt: string | null;
+  /** 실시간 환율 대신 대체 환율(PC 기준 또는 마지막 조회)을 썼으면 그 시각·출처. */
+  fxFallback: FxFallback | null;
   /** PC 기준으로 채운 증권사 안내(holdingsFallbackMessage) — 없으면 null. */
   fallbackNotice: string | null;
   /** 같은 안내를 증권사마다 한 줄씩(holdingsFallbackLines — 휴대폰 대시보드용, 데스크톱은 쓰지 않음). */
@@ -70,7 +73,7 @@ const INITIAL: OverviewState = {
   indexCloses: {},
   fallbackBrokers: {},
   lastLiveBrokers: {},
-  fxFallbackAt: null,
+  fxFallback: null,
   fallbackNotice: null,
   fallbackNoticeLines: [],
 };
@@ -189,13 +192,13 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     error: partialError,
     fallbackBrokers: all.fallbackBrokers,
     lastLiveBrokers: all.lastLiveBrokers,
-    fxFallbackAt: all.fxFallbackAt,
+    fxFallback: all.fxFallback,
     fallbackNotice: holdingsFallbackMessage(all),
     fallbackNoticeLines: holdingsFallbackLines(all),
   });
   // PC 기준 값(휴대폰 대체 보유·환율)이나 마지막 조회 값이 섞인 합계는 오늘 순자산이 아니다
   const usedPcBasis =
-    Object.keys(all.fallbackBrokers).length > 0 || Object.keys(all.lastLiveBrokers).length > 0 || all.fxFallbackAt !== null;
+    Object.keys(all.fallbackBrokers).length > 0 || Object.keys(all.lastLiveBrokers).length > 0 || all.fxFallback !== null;
 
   const heldSymbols = new Set(flat.filter((h) => h.quantity > 0).map((h) => h.symbol));
   void loadMonthlyClosePrices(heldSymbols, allTrades);
@@ -233,12 +236,15 @@ let inflight: { promise: Promise<void>; force: boolean } | null = null;
 
 /**
  * 받기 — 진행 중이면 같이 기다리고, `maxAgeMs` 안에 받은 적이 있으면 건너뛴다. 실패는 `error`에 담고 던지지 않는다.
- * `forceRefresh`면 진행 중인 일반 받기가 끝난 뒤 캐시를 건너뛰고 한 번 더 받는다.
+ * `forceRefresh`면 진행 중인 일반 받기가 끝난 뒤 캐시를 건너뛰고 한 번 더 받는다. `afterInflight`면 부를 때 진행 중이던 받기가 끝난 뒤
+ * 한 번 더 받는다(그 사이 다른 요청이 새로 시작한 받기가 있으면 그것에 합류).
  */
-export async function reloadOverview(opts: { forceRefresh?: boolean; maxAgeMs?: number } = {}): Promise<void> {
+export async function reloadOverview(opts: { forceRefresh?: boolean; maxAgeMs?: number; afterInflight?: boolean } = {}): Promise<void> {
   const force = !!opts.forceRefresh;
-  if (inflight) {
-    if (!force || inflight.force) return inflight.promise;
+  const atCall = inflight;
+  while (inflight) {
+    const freshEnough = !opts.afterInflight || inflight !== atCall;
+    if (freshEnough && (!force || inflight.force)) return inflight.promise;
     await inflight.promise.catch(() => {});
   }
   if (!force && opts.maxAgeMs !== undefined && state.lastLoadedAt && Date.now() - state.lastLoadedAt.getTime() < opts.maxAgeMs) return;

@@ -134,6 +134,8 @@ The `ApiBrokerId` type also includes `'kb'`, but KB Securities has no adapter, s
 
 Values to know:
 - Amounts are numbers (converted to numbers even for brokers that send strings). Amounts in `HoldingPosition` are in that stock's currency (`currency`).
+- `previousClose` (previous close) and `dailyProfitLossAmount` (the day's P/L as the broker reports it) are optional — filled only for brokers whose holdings response carries the value
+  (Toss: daily P/L; KIS domestic: previous close). Otherwise they are `undefined`/`null`; don't fill them by guessing.
 - `profitLossRate` is a ratio — `0.1077` = 10.77%.
 - **If `failedMarkets` is present, the result is partial** (e.g. domestic succeeded, overseas holdings failed → `['US']`). If you store results, do not delete existing records for that market —
   it must not be read as "all US stocks were sold".

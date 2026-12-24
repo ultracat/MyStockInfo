@@ -105,6 +105,7 @@ test('키움 국내 잔고(공식 예시 kt00018): 같은 종목 여러 줄을 �
   assert.equal(p[0].profitLossAmount, sum('evltv_prft'));
   assert.ok(Math.abs(p[0].averagePurchasePrice - sum('pur_amt') / sum('rmnd_qty')) < 1e-9);
   assert.ok(p[0].lastPrice > 0, '현재가는 절댓값');
+  assert.equal(p[0].previousClose, undefined, '전일 종가는 채우지 않는다(실키 검증 전)');
 });
 
 test('키움 미국 잔고(공식 예시 ust21070): 외화 필드, 퍼센트 수익률을 소수로', () => {

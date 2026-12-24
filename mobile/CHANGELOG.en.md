@@ -24,16 +24,13 @@ The first preview version (Android 8.0 or later). It only views data.
 - **Seeing PC data** — connect the "MyStock (휴대폰용)" (phone) sheet that the PC exports automatically to Google Sheets (read-only permission) to match the PC for CSV accounts'
   holdings and trades, dividends, account aliases, monthly net worth, and monthly average rates for dollar dividends. Brokerages that have no key on the phone or can't be queried
   at all right now show the PC's values instead, marked "PC basis · <export time>".
-<<<<<<< HEAD
 - **Last fetched values kept** — holdings fetched from a brokerage are kept on the phone and shown, marked "last fetched 14:05 (3 hours ago)" ("마지막 조회 14:05 (3시간 전)"),
   when that brokerage can't be queried at all (Toss Securities outside the allowed IP, no network, in use on another device — even after restarting the app). No Google Sheets needed.
   Live values are always used when the query works; otherwise only the more recent of the last-fetched values and PC basis is used (never counted twice), and only when every account of that brokerage has been fetched. Changing or deleting that
   brokerage's key, or **Reset this device's data (keep keys)**, erases the kept values.
-=======
 - **Accuracy of PC-basis values** — when a brokerage such as Toss Securities is shown on "PC basis", P&L "including dividends" still counts that account's dividends and account aliases still attach (before, that brokerage's dividends were dropped entirely).
   Upcoming (expected) dividends now include holdings of PC-basis brokerages and leave out old holdings of a brokerage whose key you deleted. A KB Securities account number entered on the phone that differs from the PC's only in notation (with or without hyphens)
   is matched to the same account when the sheet is imported, so it is no longer counted twice. Automatic import no longer rewrites stored records when the PC hasn't exported anything new.
->>>>>>> origin/main
 - **Holdings refresh failure** — if a refresh fails while you're viewing live values, the last values stay with a short notice and "Last live fetch · <time>" (the original error is under "More").
 - **Recovery exits** — a damaged stored file (for example, power lost while saving) no longer locks that data for good: only that file is cleared, the app starts, and a notice at the
   top says what was cleared (before, the only way out was uninstalling the app). If the app cannot start, a screen offers **Retry** and **Reset records only (keep keys)**.

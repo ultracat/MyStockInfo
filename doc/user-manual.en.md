@@ -771,13 +771,14 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 
 Set these in the **App behavior** ("앱 동작") card in Settings.
 
-- **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"; on by default on Windows and macOS, off by default on Linux): after you close the window the app stays in the tray (the menu bar on macOS), so [notifications](#notifications) keep arriving.
+- **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"; on by default on Windows, off by default on macOS and Linux): after you close the window the app stays in the tray (the menu bar on macOS), so [notifications](#notifications) keep arriving.
   From the tray icon's menu, **Open** ("열기") reopens the window (on Windows and Linux clicking the icon also opens it), **Refresh now** ("지금 새로 고침") reloads the screen, and **Quit** ("종료") exits the app. Clicking a notification opens the window too.
   - On Windows and Linux, the first time the app stays in the tray after you close the window, a one-time "still running" notification appears. With the setting off, closing the window quits the app.
-  - On macOS the app already stays in the Dock after you close the window and quits with `⌘Q` — that stays the same whatever this setting is; the setting only decides whether a menu bar icon is shown. Clicking the Dock icon reopens the window.
+  - On macOS the app already stays in the Dock after you close the window and quits with `⌘Q` — that stays the same whatever this setting is; the setting only decides whether a menu bar icon is shown (which is why it's off by default). Clicking the Dock icon reopens the window.
   - While the window is closed, the screen's auto-refresh (brokerage queries) doesn't run; only the checks notifications need run at their set intervals.
   - On Linux the tray may not be visible depending on the desktop environment (GNOME needs the AppIndicator extension). If the tray icon can't be created, closing the window quits the app even with the setting on.
-    If you can't see the icon but the app is still running, launch MyStock again — the running app's window opens.
+    If you can't see the icon but the app is still running, launch MyStock again — the running app's window opens. To quit, turn this setting off in that window's Settings and then close the window.
+  - The settings in this card belong to this computer: they aren't included in data backups and a restore doesn't change them.
 - **Start at login** ("로그인할 때 자동 실행"; off by default, installed builds on macOS and Windows): opens MyStock when you log in to your computer. On Windows, if "keep running in the tray" is on, it starts in the tray without a window.
   On macOS you can also turn it off under **Login Items** in System Settings, and if the OS doesn't accept the registration the checkbox clears itself again. On Linux the app can't set this for you; add MyStock to your desktop environment's startup applications yourself.
 

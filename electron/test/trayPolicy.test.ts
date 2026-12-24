@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoStartAvailable, HIDDEN_ARG, loginItemSettings, shouldQuitWhenAllWindowsClosed, shouldStartHidden, trayIconFile } from '../src/trayPolicy';
+import { autoStartAvailable, HIDDEN_ARG, loginItemSettings, relaunchArgs, shouldQuitWhenAllWindowsClosed, shouldStartHidden, trayIconFile } from '../src/trayPolicy';
 
 test('창이 전부 닫혔을 때: macOS는 설정과 무관하게 끝내지 않는다', () => {
   for (const closeToTray of [true, false]) {
@@ -25,6 +25,14 @@ test('창 없이 시작: 로그인 항목 인자 + 트레이 상주 + 아이콘�
   assert.equal(shouldStartHidden({ argv: ['MyStock.exe'], closeToTray: true, trayReady: true }), false);
   assert.equal(shouldStartHidden({ argv, closeToTray: false, trayReady: true }), false);
   assert.equal(shouldStartHidden({ argv, closeToTray: true, trayReady: false }), false);
+});
+
+test('다시 띄울 때: 실행 파일과 --hidden을 빼고 나머지 인자는 그대로 — 다시 뜬 앱은 창을 연다', () => {
+  assert.deepEqual(relaunchArgs(['MyStock.exe', HIDDEN_ARG]), []);
+  assert.deepEqual(relaunchArgs(['MyStock.exe', '--user-data-dir=x', HIDDEN_ARG, '--foo']), ['--user-data-dir=x', '--foo']);
+  assert.deepEqual(relaunchArgs(['MyStock.exe']), []);
+  const args = relaunchArgs(['MyStock.exe', HIDDEN_ARG]);
+  assert.equal(shouldStartHidden({ argv: ['MyStock.exe', ...args], closeToTray: true, trayReady: true }), false);
 });
 
 test('자동 실행 설정: 배포본의 macOS·Windows만', () => {

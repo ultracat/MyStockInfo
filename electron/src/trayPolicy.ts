@@ -21,6 +21,15 @@ export function shouldStartHidden(input: { argv: readonly string[]; closeToTray:
 }
 
 /**
+ * 앱이 스스로 다시 뜰 때(백업 복원 직후) 넘길 인자 — 지금 인자에서 실행 파일(argv[0])과 `--hidden`을 뺀다.
+ * `app.relaunch()`는 인자를 안 주면 지금 인자를 그대로 물려줘서, 로그인 항목으로 떠 있던 앱이 복원 뒤 창 없이 트레이로만 다시 떴다
+ * (사용자에겐 복원하다 앱이 사라진 것처럼 보인다).
+ */
+export function relaunchArgs(argv: readonly string[]): string[] {
+  return argv.slice(1).filter((a) => a !== HIDDEN_ARG);
+}
+
+/**
  * "로그인할 때 자동 실행"을 앱이 설정할 수 있는가. Electron의 로그인 항목 API는 macOS·Windows만 지원하고,
  * 개발 실행은 등록 대상이 MyStock이 아니라 개발용 Electron 실행 파일이라 막는다.
  */

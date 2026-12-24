@@ -2,7 +2,8 @@
 // Electron 메인(electron/src/main.ts)은 이 모듈을 직접 읽는다(같은 프로세스).
 //
 // - "로그인할 때 자동 실행"은 여기 저장하지 않는다 — 진짜 상태는 OS의 로그인 항목이라 메인이 그때그때 읽고 쓴다(DesktopShell).
-// - 파일은 데이터 폴더의 `desktop-settings.json`. 데이터 백업에 함께 들어가도 문제없는 값뿐이다(다른 PC에 복원하면 그 PC의 설정이 된다).
+// - 파일은 데이터 폴더의 `desktop-settings.json`. **이 PC의 설정이라 데이터 백업에 넣지 않고 복원으로 덮어쓰지도 않는다**(backup.ts) —
+//   Windows에서 켠 트레이 상주가 Linux로 건너가면 "Linux 기본 끔"이 무력해진다.
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { listConfiguredBrokers } from './credentials';
@@ -31,17 +32,20 @@ export interface DesktopShell {
   showWindow(): void;
 }
 
+export const DESKTOP_SETTINGS_FILE = 'desktop-settings.json';
+
 function store() {
   // 손상되면 기본값으로 — 잃어도 되는 설정이다(jsonStore.ts).
-  return new JsonStore<StoredDesktopSettings>('desktop-settings.json', getDataDir(), {}, { onCorrupt: 'reset' });
+  return new JsonStore<StoredDesktopSettings>(DESKTOP_SETTINGS_FILE, getDataDir(), {}, { onCorrupt: 'reset' });
 }
 
 /**
- * 트레이 상주 기본값: Windows·macOS는 켬, Linux는 끔 — Linux는 데스크톱 환경에 따라 트레이가 아예 안 보여서(GNOME 기본 등),
- * 기본으로 켜면 창을 닫은 뒤 앱이 보이지 않는 채로 남는다.
+ * 트레이 상주 기본값: **Windows만 켬.**
+ * - macOS는 끔 — 원래 창을 닫아도 앱이 Dock에 남아 알림이 오므로, 묻지 않고 메뉴 막대 아이콘을 늘릴 이유가 없다.
+ * - Linux는 끔 — 데스크톱 환경에 따라 트레이가 아예 안 보여서(GNOME 기본 등), 기본으로 켜면 창을 닫은 뒤 앱이 보이지 않는 채로 남는다.
  */
 export function effectiveCloseToTray(stored: boolean | undefined, platform: string): boolean {
-  return stored ?? platform !== 'linux';
+  return stored ?? platform === 'win32';
 }
 
 export function getStoredDesktopSettings(): StoredDesktopSettings {

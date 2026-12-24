@@ -54,9 +54,10 @@ function fakeShell(autoStartAvailable = true) {
   return { shell, calls };
 }
 
-test('트레이 상주 기본값: Windows·macOS는 켬, Linux는 끔 — 한 번 정하면 그 값', () => {
+test('트레이 상주 기본값: Windows만 켬, macOS·Linux는 끔 — 한 번 정하면 그 값', () => {
   assert.equal(effectiveCloseToTray(undefined, 'win32'), true);
-  assert.equal(effectiveCloseToTray(undefined, 'darwin'), true);
+  assert.equal(effectiveCloseToTray(undefined, 'darwin'), false);
+  assert.equal(effectiveCloseToTray(true, 'darwin'), true);
   assert.equal(effectiveCloseToTray(undefined, 'linux'), false);
   assert.equal(effectiveCloseToTray(true, 'linux'), true);
   assert.equal(effectiveCloseToTray(false, 'win32'), false);

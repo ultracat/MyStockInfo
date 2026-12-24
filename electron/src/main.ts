@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { claimTrayHint, getCloseToTray, startServer, type DesktopShell } from '@mystock/backend';
 import { setupFileLogging } from './logging';
-import { autoStartAvailable, loginItemSettings, shouldQuitWhenAllWindowsClosed, shouldStartHidden, trayIconFile } from './trayPolicy';
+import { autoStartAvailable, loginItemSettings, relaunchArgs, shouldQuitWhenAllWindowsClosed, shouldStartHidden, trayIconFile } from './trayPolicy';
 
 // 백엔드는 4317을 먼저 시도하고, 다른 프로그램이 쓰고 있으면 그 위의 빈 포트로 옮긴다
 // (findFreeBackendPort). 실제 포트는 렌더러에 URL 해시(`port=`)로 넘긴다 —
@@ -322,7 +322,14 @@ function removeTray() {
 /** 백엔드(설정 화면의 "앱 동작" 카드, 알림 클릭)가 OS 쪽 일을 시킬 때 쓰는 손잡이 — preload/IPC 없이 같은 프로세스에서 넘긴다. */
 const desktopShell: DesktopShell = {
   autoStartAvailable: autoStartAvailable({ platform: process.platform, isPackaged: app.isPackaged }),
-  getOpenAtLogin: () => app.getLoginItemSettings(loginItemSettings(process.platform, true)).openAtLogin,
+  getOpenAtLogin: () => {
+    try {
+      return app.getLoginItemSettings(loginItemSettings(process.platform, true)).openAtLogin;
+    } catch (err) {
+      console.error('[electron] 로그인 항목 읽기 실패:', err);
+      return false;
+    }
+  },
   setOpenAtLogin: (on) => {
     try {
       app.setLoginItemSettings(loginItemSettings(process.platform, on));
@@ -399,7 +406,8 @@ async function startApp() {
   // Electron 종료를 보고 Vite까지 내려버려서 넘기지 않는다 — 사용자가 직접 다시 시작한다.
   const requestRestart = app.isPackaged
     ? () => {
-        app.relaunch();
+        // 인자를 직접 준다 — 안 주면 로그인 항목의 `--hidden`까지 물려받아 창 없이 트레이로만 다시 뜬다(trayPolicy.ts).
+        app.relaunch({ args: relaunchArgs(process.argv) });
         app.exit(0);
       }
     : undefined;
@@ -446,9 +454,12 @@ app.on('window-all-closed', () => {
   }
   // Windows·Linux에서 처음 트레이로 남을 때 한 번 알려 준다 — 창을 닫았는데 앱이 살아 있는 것을 모르면 끝낼 방법도 모른다.
   if (process.platform !== 'darwin' && Notification.isSupported() && claimTrayHint()) {
-    new Notification({
+    const hint = new Notification({
       title: 'MyStock이 계속 실행 중입니다',
       body: '알림을 받을 수 있게 트레이에 남아 있습니다. 끝내려면 트레이 아이콘 메뉴에서 "종료"를 누르세요. 설정에서 끌 수 있습니다.',
-    }).show();
+    });
+    // 다른 알림처럼 누르면 창이 열린다.
+    hint.on('click', showMainWindow);
+    hint.show();
   }
 });

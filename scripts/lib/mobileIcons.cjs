@@ -33,9 +33,10 @@ const square = (cx, cy, size) => [cx - size / 2, cy - size / 2, size, size];
 /**
  * 렌더러 안에서 도는 함수(문자열로 넘긴다): SVG를 고쳐 size×size 캔버스에 그린다.
  * box = viewBox, fill = 바탕이 box를 모서리 없이 채움, drop = 'background' | 'mark', circle = 원(반지름/size)으로 자름.
+ * monochrome = Android 13+ 테마 아이콘용 — 바탕·그리드를 빼고 남은 마크(M·기준선·점)를 불투명한 한 색으로.
  * canvas = 그보다 큰 캔버스의 바탕색 가운데에 얹는다. raw면 PNG 대신 RGBA 바이트(base64).
  */
-async function drawInPage(source, { box, size, fill, drop, circle, canvas: outer, color, raw }) {
+async function drawInPage(source, { box, size, fill, drop, circle, canvas: outer, color, raw, monochrome }) {
   const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
   const [x, y, width, height] = box;
   svg.setAttribute('viewBox', box.join(' '));
@@ -50,6 +51,17 @@ async function drawInPage(source, { box, size, fill, drop, circle, canvas: outer
   }
   if (drop === 'background') background.forEach((el) => el.remove());
   if (drop === 'mark') svg.querySelectorAll('line, path, circle').forEach((el) => el.remove());
+  if (monochrome) {
+    // 테마 아이콘은 알파만 쓴다 — 옅은 그리드는 뿌연 줄로 남으니 빼고, 반투명 기준선도 마크와 같은 진하기로.
+    const grid = svg.querySelectorAll('g[clip-path] line');
+    if (grid.length === 0) throw new Error('icon.svg의 그리드 선을 찾지 못했다');
+    grid.forEach((el) => el.remove());
+    for (const el of svg.querySelectorAll('line, path, circle')) {
+      el.removeAttribute('stroke-opacity');
+      if (el.getAttribute('stroke')) el.setAttribute('stroke', '#ffffff');
+      if (el.getAttribute('fill') && el.getAttribute('fill') !== 'none') el.setAttribute('fill', '#ffffff');
+    }
+  }
 
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
@@ -149,6 +161,10 @@ async function generateMobileIcons(win) {
     );
     write(path.join(dir, 'ic_launcher_foreground.png'), await draw({ box: adaptive, size: 108 * scale, drop: 'background' }));
     write(path.join(dir, 'ic_launcher_background.png'), await draw({ box: adaptive, size: 108 * scale, fill: true, drop: 'mark' }));
+    write(
+      path.join(dir, 'ic_launcher_monochrome.png'),
+      await draw({ box: adaptive, size: 108 * scale, drop: 'background', monochrome: true }),
+    );
   }
   write(path.join(ANDROID_RES, 'drawable-xxhdpi/splash_icon.png'), await draw({ box: square(512, 512, SPLASH_UNITS), size: 288 * 3 }));
 

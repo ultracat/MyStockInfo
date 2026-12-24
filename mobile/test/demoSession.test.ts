@@ -82,6 +82,16 @@ test('clear()는 표시만 지운다(다시 불러오지 않음)', () => {
   assert.equal(reloads, 1); // enter의 한 번뿐
 });
 
+test('예시 표시를 못 켜면 "안내를 봤다"도 적지 않는다 — 다음 실행에 안내가 다시 나온다', () => {
+  const local = memory();
+  let reloads = 0;
+  const demo = createDemoSession({ session: () => broken, local: () => local, reload: () => void reloads++ });
+  assert.equal(demo.enter(), false);
+  assert.equal(demo.onboardingSeen(), false);
+  assert.deepEqual([...local.items.keys()], []);
+  assert.equal(reloads, 0);
+});
+
 const FRESH: OnboardingInput = { statusKnown: true, configured: 0, shownBrokers: 0, records: 0, sheetConnected: false, seen: false, demo: false };
 
 test('첫 실행 안내 — 키·가져온 데이터·연결한 시트가 없고 본 적이 없을 때만', () => {

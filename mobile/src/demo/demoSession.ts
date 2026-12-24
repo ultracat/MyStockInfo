@@ -17,11 +17,11 @@ export interface DemoSessionDeps {
 }
 
 export interface DemoSession {
-  /** 지금 실행이 예시 모드인지. */
+  /** 예시 표시가 켜져 있는지(저장소 값) — **시작 함수만** 읽는다. 화면은 `isDemoRun()`을 쓴다. */
   isDemo(): boolean;
   onboardingSeen(): boolean;
   markOnboardingSeen(): void;
-  /** 예시 시작 — 안내를 본 것으로 적고, 표시를 켜고, 화면을 다시 불러온다. 표시를 못 켜면 false(아무 일도 없다). */
+  /** 예시 시작 — 표시를 켜고, 안내를 본 것으로 적고, 화면을 다시 불러온다. 표시를 못 켜면 false(아무 일도 없다 — 안내 표시도 적지 않는다). */
   enter(): boolean;
   /** 예시 끝 — 표시를 지우고 화면을 다시 불러온다(실제 저장소로 다시 시작). */
   exit(): void;
@@ -53,8 +53,9 @@ export function createDemoSession(deps: DemoSessionDeps): DemoSession {
     onboardingSeen: () => read(deps.local, ONBOARDING_SEEN_KEY),
     markOnboardingSeen: () => void write(deps.local, ONBOARDING_SEEN_KEY, true),
     enter() {
-      write(deps.local, ONBOARDING_SEEN_KEY, true);
+      // 예시 표시를 켠 뒤에만 "안내를 봤다"를 적는다 — 못 켰는데 안내만 사라지면 다음 실행에 안내도 예시도 없다.
       if (!write(deps.session, DEMO_FLAG_KEY, true)) return false;
+      write(deps.local, ONBOARDING_SEEN_KEY, true);
       deps.reload();
       return true;
     },
@@ -72,3 +73,19 @@ export const demoSession: DemoSession = createDemoSession({
   local: () => window.localStorage,
   reload: () => window.location.reload(),
 });
+
+// ---- 이번 실행이 예시인지 — 시작 때 한 번 정하고 바꾸지 않는다 ----
+// 전송(예시 전송 / 실제 전송)은 시작(boot) 때 정해진다. 화면이 저장소 표시를 그릴 때마다 다시 읽으면, 켜고 끄는 순간(표시는 바뀌었고 다시 불러오기는 아직)에
+// "실제 데이터 + 예시 띠"나 "예시 데이터 + 실제 설정 화면"이 한순간 그려질 수 있다. 그래서 화면은 시작이 정한 이 값만 본다(demoBoot.ts bootOrDemo가 적는다).
+
+let demoRun = false;
+
+/** 이번 실행이 예시로 시작했는지 — 띠·설정 분기·첫 실행 안내가 읽는다. */
+export function isDemoRun(): boolean {
+  return demoRun;
+}
+
+/** 시작 함수(bootOrDemo)만 부른다. */
+export function setDemoRun(value: boolean): void {
+  demoRun = value;
+}

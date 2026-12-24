@@ -790,8 +790,9 @@ Use this in a café, while sharing your screen, or when you want to show someone
 - **Still visible**: stock names, **ratios** such as return, weight and dividend yield, the sign (+/−) and color of P&L, chart shapes, counts and dates. **Public market data** anyone can look up — current prices, exchange rates, watchlist quotes — also stays visible.
 - **Input fields**: fields for amounts and quantities show dots, and show the text when you click them to edit.
 - Turning it on or off does not query your brokerages again — it only changes the text on screen, using the values already fetched.
-- **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values. OS notifications are controlled separately by **Hide stocks and amounts in notifications** in Settings.
+- **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values.
   **Save as PDF** on the [Report](#11-report) screen captures the screen as it is, so saving while amounts are hidden produces a PDF with `•••••` — turn it off first if you need a report with amounts.
+- **OS notifications**: while hiding is on, computer notifications (dividend deposit, target price, weekly summary) also leave out amounts, quantities and prices and show only the type and the stock — the last state still applies after you close the window and the app stays in the tray. To hide the stock as well, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") in Settings.
 - It only hides text on screen. It does not encrypt stored data or lock the app.
 
 ### Notifications
@@ -803,7 +804,7 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 - **Watchlist target prices**: when a price set in the [Watchlist](#12-watchlist) detail is reached. Checked only at times when that market is likely to be open (domestic on weekday daytime, US on weekday night to early morning).
 - **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day), dividends received, dividends scheduled next week, and plans with contributions still left this month.
 - **Purchase cautions on holdings**: when a new caution such as an investment warning is attached to one of your holdings (Toss Securities key required, checked every 2 hours). Cautions already attached when you first turn it on aren't notified.
-- Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown).
+- Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown). While **Hide amounts** is on, notifications leave out amounts, quantities and prices and show only the type and the stock even if this setting is off.
 - The same dividend is notified only once (no repeat notification if the brokerage corrects the tax or amount).
 
 
@@ -945,7 +946,7 @@ You can see what the screens look like before you get any brokerage keys. Tap **
 - **Everything is made up** — a portfolio of well-known public stocks with fake quantities, prices and account numbers fills the **Dashboard**, **Holdings** and **Dividends** (received and upcoming).
 - **A bar stays at the top** — "예시 데이터 — 실제 계좌가 아닙니다" (sample data — not a real account) with an **끝내기** (End) button, on every tab, so sample and real data can't be confused.
 - **No network, nothing saved** — while the sample is on, the app doesn't connect to brokerages or Google and doesn't read or write the phone's storage. Keys and records you already have stay as they are
-  (they are just not shown during the sample).
+  (they are just not shown during the sample). The one exception is a display setting such as **Hide amounts**: if you change it during the sample, it stays that way afterwards.
 - **Settings is locked** — during the sample, the **Settings** tab has only an **예시 끝내고 설정하기** (end the sample and set up) button instead of key entry, Google Sheets, file import and data reset. Reading (such as refresh) works; anything that changes data does not.
 - **Ending it** — tap **끝내기** on the bar (or **예시 끝내고 설정하기** in Settings) and the sample disappears and the app returns to where it was. Fully closing and reopening the app also ends it.
 
@@ -954,6 +955,21 @@ You can see what the screens look like before you get any brokerage keys. Tap **
 Tap **Hide amounts** ("금액 가리기", the eye icon) at the top right of the screen to replace amounts and quantities held with `•••••`; tap again to show them. Stock names, returns and weights stay visible.
 The setting is kept when you close and reopen the app. Turning it on or off does not query your brokerages again. What is hidden is the same as in the PC app —
 [Hide amounts (⌘⇧H)](#hide-amounts-h).
+
+### App lock and screen hiding
+
+**설정 → 화면 보호** (Settings → Screen protection) has two options. Both are stored only on that phone.
+
+- **앱 잠금** (app lock, off by default) — when on, the app asks for device authentication before showing anything when it starts, and when you return from another app after
+  the chosen time (**즉시** immediately, **30초 뒤** after 30 seconds, **5분 뒤** after 5 minutes; 30 seconds by default). Device authentication is whatever unlocks your phone
+  (fingerprint or face, or the PIN, pattern or password). No fingerprint or face data reaches the app — it only learns whether authentication succeeded. While locked you see
+  only "잠겨 있습니다" (locked) and the **잠금 해제** (unlock) button, and no brokerage is queried.
+  - Turning it on requires one successful authentication. It cannot be turned on if the phone has no screen lock (PIN, pattern or password) — set one in the phone's settings first.
+  - If you closed the authentication prompt, tap **잠금 해제** to bring it back. After unlocking, the app reloads from its first screen.
+  - If you remove the phone's screen lock after turning the app lock on, there is nothing left to check against, so the app simply opens.
+  - Time spent behind another screen, such as the Google consent screen, also counts as time away (with **즉시**, you are asked once more when you come back from connecting a sheet).
+- **화면 캡처·최근 앱 미리보기 막기** (block screenshots and the recent-apps preview, on by default) — hides the preview in the recent-apps list and keeps the app's contents out of
+  screenshots, screen recordings and screen sharing. Turn it off for a moment when you need a screenshot (it applies immediately).
 
 ### Removing (uninstalling and your data)
 

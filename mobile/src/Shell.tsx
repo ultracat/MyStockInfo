@@ -8,13 +8,14 @@ import { toggleHideAmounts, useHideAmounts } from '@frontend/hideAmounts';
 import { PageActivity } from '@frontend/pageActivity';
 import { DemoBanner } from './demo/DemoBanner';
 import { DemoSettings } from './demo/DemoSettings';
-import { demoSession } from './demo/demoSession';
+import { isDemoRun } from './demo/demoSession';
 import { Dividends } from './pages/Dividends';
 import { Holdings } from './pages/Holdings';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
 import { sheetsSync } from './sheets/useSheetsSync';
 import { StoreRecoveryNotice } from './StoreRecoveryNotice';
+import { appLock } from './useAppLock';
 import {
   backAction,
   centerScrollDelta,
@@ -30,7 +31,7 @@ import {
 // 데스크톱 App.tsx처럼 한 번 연 화면은 지우지 않고 숨겨 두고(PageActivity로 보이는 화면만 활성 — 숨은 화면은 폴링을 멈추고
 // 다시 보일 때 useResumeRefresh가 갱신), 스크롤 위치는 화면마다 적어 두었다가 돌아오면 되돌린다.
 //
-// 앱이 다시 앞으로 오면(Capacitor `resume`) 데스크톱 창 focus와 같은 일을 한다: 밀려난 증권사가 있으면 reconnectRevoked() —
+// 앱이 다시 앞으로 오면(Capacitor `resume` → 앱 잠금 `onResumed`) 데스크톱 창 focus와 같은 일을 한다: 밀려난 증권사가 있으면 reconnectRevoked() —
 // 성공하면 brokerSession의 reconnected 신호로 보이는 화면이 다시 받고, 숨은 화면은 markDataChanged로 다음에 보일 때 받는다.
 // 보이는 화면의 간격 갱신은 WebView의 visibilitychange → PageActivity → useResumeRefresh가 따로 한다(여기서 할 일 없음).
 
@@ -115,13 +116,14 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
   );
 
   // 다른 기기에 밀려난 증권사 다시 연결 — 배너 버튼과 이 경로뿐(저절로 주기적으로 부르면 다른 기기와 서로 밀어낸다). 데스크톱 App.tsx focus와 같다.
-  useCapacitorListener(
+  // Capacitor `resume`을 직접 듣지 않고 앱 잠금을 거친다(appLock.ts onResumed) — 잠긴 채 돌아왔으면 부르지 않는다(잠긴 동안 증권사 호출 없음).
+  useEffect(
     () =>
-      CapacitorApp.addListener('resume', () => {
+      appLock().onResumed(() => {
         if (revokedBrokers().length > 0) void reconnectRevoked();
         autoSyncSheets();
       }),
-    'resume',
+    [],
   );
 
   // 앱 시작 때 시트 한 번(권한 창 없이) — 재개는 위 resume 리스너.
@@ -160,7 +162,7 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
         <StoreRecoveryNotice />
         {visited.map((id) => (
           <TabSlot key={id} active={id === tab}>
-            {id === 'settings' && demoSession.isDemo() ? (
+            {id === 'settings' && isDemoRun() ? (
               <DemoSettings />
             ) : id === 'settings' ? (
               <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />

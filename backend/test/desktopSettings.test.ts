@@ -8,8 +8,10 @@ import {
   dismissWelcome,
   effectiveCloseToTray,
   getCloseToTray,
+  getHideAmounts,
   getStoredDesktopSettings,
   setCloseToTray,
+  setHideAmounts,
   shouldShowWelcome,
   welcomeStatus,
   type DesktopShell,
@@ -154,4 +156,54 @@ test('라우트: 첫 실행 안내 조회·닫기', async () => {
   assert.deepEqual((await call('GET', '/api/desktop-settings/welcome', undefined)).body, { show: true });
   assert.deepEqual((await call('POST', '/api/desktop-settings/welcome/dismiss', undefined)).body, { show: false });
   assert.deepEqual((await call('GET', '/api/desktop-settings/welcome', undefined)).body, { show: false });
+});
+
+test('금액 가리기 상태: 기본은 꺼짐, 알려 온 마지막 값이 파일에 남는다', () => {
+  assert.equal(getHideAmounts(), false);
+  setHideAmounts(true);
+  assert.equal(getHideAmounts(), true);
+  assert.equal(getStoredDesktopSettings().hideAmounts, true);
+  // 다른 설정을 바꿔도 그대로
+  setCloseToTray(true);
+  assert.equal(getHideAmounts(), true);
+  setHideAmounts(false);
+  assert.equal(getHideAmounts(), false);
+});
+
+test('라우트: 화면이 금액 가리기 상태를 알리면 저장한다 — shell 없이도, 메인에는 알리지 않는다', async () => {
+  assert.equal((await call('GET', '/api/desktop-settings', undefined)).body.hideAmounts, false);
+  const on = await call('PUT', '/api/desktop-settings', { hideAmounts: true });
+  assert.equal(on.status, 200);
+  assert.equal(on.body.hideAmounts, true);
+  assert.equal(getHideAmounts(), true);
+  const { shell, calls } = fakeShell();
+  const off = await call('PUT', '/api/desktop-settings', { hideAmounts: false }, shell);
+  assert.equal(off.body.hideAmounts, false);
+  assert.equal(getHideAmounts(), false);
+  assert.deepEqual(calls, []);
+  // 트레이 상주 값은 건드리지 않는다
+  assert.equal(getStoredDesktopSettings().closeToTray, undefined);
+});
+
+test('라우트: hideAmounts가 true/false가 아니면 거절하고 저장하지 않는다', async () => {
+  const r = await call('PUT', '/api/desktop-settings', { hideAmounts: '1' });
+  assert.equal(r.status, 400);
+  assert.equal(getHideAmounts(), false);
+});
+
+test('라우트: 토큰 없이는 금액 가리기 상태를 바꿀 수 없다', async () => {
+  const server = createApp({ apiToken: TOKEN }).listen(0, '127.0.0.1');
+  try {
+    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/desktop-settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hideAmounts: true }),
+    });
+    assert.equal(res.status, 401);
+    assert.equal(getHideAmounts(), false);
+  } finally {
+    server.close();
+  }
 });

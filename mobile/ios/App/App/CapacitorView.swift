@@ -19,6 +19,7 @@ final class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MyStockKeychainPlugin())
         bridge?.registerPluginInstance(MyStockGoogleAuthPlugin())
         bridge?.registerPluginInstance(MyStockTextScalePlugin())
+        bridge?.registerPluginInstance(MyStockAppLockPlugin())
     }
 }
 

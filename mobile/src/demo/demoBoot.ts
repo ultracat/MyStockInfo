@@ -2,7 +2,7 @@ import { boot, realWiring, type BootDeps, type BootWiring } from '../boot';
 import { applySheetSnapshot } from '../sheets/sheetImport';
 import { setSheetReadOverride } from '../sheets/useSheetsSync';
 import { demoSnapshot } from './demoData';
-import { demoSession, type DemoSession } from './demoSession';
+import { demoSession, setDemoRun, type DemoSession } from './demoSession';
 import { createDemoTransport } from './demoTransport';
 import { memoryFiles, memorySecureStorage } from './memoryDeps';
 
@@ -43,9 +43,12 @@ export async function demoBoot(deps: BootDeps = demoDeps(), wiring: BootWiring =
  * 예시 시작이 실패하면 표시를 지우고 실제 시작으로 넘어간다(예시 때문에 앱이 막히지 않게).
  */
 export async function bootOrDemo(session: DemoSession = demoSession, real: () => Promise<void> = boot, demo: () => Promise<void> = demoBoot): Promise<void> {
+  // 화면이 보는 값(isDemoRun)은 여기서만 정한다 — 예시 시작이 끝난 뒤에 켜고, 그 밖에는 늘 끈다(전송과 화면이 어긋나지 않게).
+  setDemoRun(false);
   if (!session.isDemo()) return real();
   try {
     await demo();
+    setDemoRun(true);
   } catch (err) {
     console.error('[mobile] 예시 데이터 시작 실패:', err instanceof Error ? err.name : typeof err);
     session.clear();

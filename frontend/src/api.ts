@@ -414,7 +414,7 @@ export const api = {
 
   // 앱 동작(트레이 상주·로그인할 때 자동 실행)과 첫 실행 안내 — 백엔드 routes/desktopSettings.ts.
   getDesktopSettings: () => request<DesktopSettings>('/desktop-settings'),
-  updateDesktopSettings: (patch: { closeToTray?: boolean; openAtLogin?: boolean }) =>
+  updateDesktopSettings: (patch: { closeToTray?: boolean; openAtLogin?: boolean; hideAmounts?: boolean }) =>
     request<DesktopSettings>('/desktop-settings', { method: 'PUT', body: JSON.stringify(patch) }),
   getWelcomeStatus: () => request<{ show: boolean }>('/desktop-settings/welcome'),
   dismissWelcome: () => request<{ show: boolean }>('/desktop-settings/welcome/dismiss', { method: 'POST' }),

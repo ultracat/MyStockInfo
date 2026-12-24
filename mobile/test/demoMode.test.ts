@@ -6,8 +6,8 @@ import { loadAllHoldings, resetAllHoldingsCache } from '@frontend/allHoldings';
 import type { BrokerId } from '@frontend/types';
 import { boot, bootStores, realWiring, type BootDeps } from '../src/boot';
 import { bootOrDemo, demoBlockedFetchCalls, demoBoot, demoDeps } from '../src/demo/demoBoot';
-import { DEMO_LIVE_BROKERS, demoSnapshot } from '../src/demo/demoData';
-import { createDemoSession } from '../src/demo/demoSession';
+import { DEMO_LIVE_BROKERS, demoSnapshot, demoUpcoming } from '../src/demo/demoData';
+import { createDemoSession, isDemoRun } from '../src/demo/demoSession';
 import { createDemoTransport, DEMO_READ_ONLY_MESSAGE } from '../src/demo/demoTransport';
 import type { FileBackend } from '../src/platform/fileStore';
 import type { SecureStorage } from '../src/platform/secureCredentials';
@@ -216,6 +216,11 @@ test('예시를 켜고 끄는 동안 기기 저장소(파일·보안 저장소)�
   };
   await bootOrDemo(session, realBoot, startDemo);
   assert.equal(realBoots, 0);
+  assert.equal(isDemoRun(), true);
+  // 끝내기를 눌러 표시가 지워져도, 다시 불러오기 전까지 화면이 보는 값은 그대로다(전송도 아직 예시 전송)
+  session.clear();
+  assert.equal(isDemoRun(), true);
+  session.enter();
 
   assert.ok((await api.listDividends()).length > 0);
   await loadAllHoldings();
@@ -230,10 +235,11 @@ test('예시를 켜고 끄는 동안 기기 저장소(파일·보안 저장소)�
 
   // 끝내기 → 다시 불러와 실제 시작
   session.exit();
-  assert.equal(reloads, 2);
+  assert.equal(reloads, 3);
   resetAllHoldingsCache();
   await bootOrDemo(session, realBoot, startDemo);
   assert.equal(realBoots, 1);
+  assert.equal(isDemoRun(), false);
   await bootStores()!.flush();
 
   assert.deepEqual(await api.listHoldingsStore(), [REAL_HOLDING]);
@@ -272,6 +278,7 @@ test('예시 시작이 실패하면 표시를 지우고 실제로 시작한다(�
   }
   assert.deepEqual(order, ['demo', 'real']);
   assert.equal(session.isDemo(), false);
+  assert.equal(isDemoRun(), false);
 });
 
 test('예시가 아니면 실제 시작만 부른다', async () => {
@@ -280,6 +287,7 @@ test('예시가 아니면 실제 시작만 부른다', async () => {
   const order: string[] = [];
   await bootOrDemo(session, async () => void order.push('real'), async () => void order.push('demo'));
   assert.deepEqual(order, ['real']);
+  assert.equal(isDemoRun(), false);
 });
 
 test('예시 데이터: 계좌번호는 가짜 꼴이고 시트 스냅숏이 실제 가져오기 규칙을 통과한다', async () => {
@@ -289,4 +297,36 @@ test('예시 데이터: 계좌번호는 가짜 꼴이고 시트 스냅숏이 실
   // 실제 가져오기 경로로 넣었을 때 건너뛴 탭이 없다(demoBoot가 같은 함수를 쓴다)
   await startDemo();
   assert.equal(bootStores()!.recovered().length, 0);
+});
+
+/** 스냅숏의 받은 배당 지급일 목록. */
+function paidDates(now: Date): string[] {
+  const rows = demoSnapshot(now).tabs.dividends!;
+  const col = rows[0].indexOf('paidDate');
+  return rows.slice(1).map((r) => r[col]);
+}
+
+for (const [label, now, minThisYear] of [
+  ['1월 1일', new Date(2027, 0, 1, 9), 1],
+  ['1월 15일', new Date(2027, 0, 15, 9), 2],
+  ['2월 10일', new Date(2027, 1, 10, 9), 4],
+] as const) {
+  test(`예시 데이터: 연초(${label})에 열어도 배당 화면이 비지 않는다 — 올해 기록이 있고 지난해는 달마다 채워져 있다`, () => {
+    const dates = paidDates(now);
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    assert.deepEqual(dates.filter((d) => d > today), [], '오늘 뒤 날짜');
+    assert.ok(dates.filter((d) => d.startsWith('2027-')).length >= minThisYear, `올해 ${dates.filter((d) => d.startsWith('2027-')).length}건`);
+    const lastYear = dates.filter((d) => d.startsWith('2026-'));
+    assert.ok(lastYear.length >= 25, `지난해 ${lastYear.length}건`);
+    for (let m = 1; m <= 12; m++) assert.ok(lastYear.some((d) => d.startsWith(`2026-${String(m).padStart(2, '0')}-`)), `지난해 ${m}월`);
+    // 다가오는 배당도 채워져 있다(대시보드·배당 탭의 나머지 절반)
+    assert.ok(demoUpcoming(now).length >= 5);
+  });
+}
+
+test('예시 데이터: 한 해의 어느 날에 열어도 올해 받은 배당이 한 건 이상이다', () => {
+  for (let day = 0; day < 366; day++) {
+    const now = new Date(2027, 0, 1 + day, 9);
+    assert.ok(paidDates(now).some((d) => d.startsWith(`${now.getFullYear()}-`)), now.toDateString());
+  }
 });

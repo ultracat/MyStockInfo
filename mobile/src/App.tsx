@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '@frontend/api';
-import { demoSession } from './demo/demoSession';
+import { demoSession, isDemoRun } from './demo/demoSession';
 import { Onboarding } from './pages/Onboarding';
 import { sheetsSync } from './sheets/useSheetsSync';
 import { Shell } from './Shell';
@@ -37,7 +37,7 @@ export function App() {
           ...sheet,
           sheetConnected: sheetsSync().getState().spreadsheetId !== null,
           seen: demoSession.onboardingSeen(),
-          demo: demoSession.isDemo(),
+          demo: isDemoRun(),
         }),
       );
       setFirst(initialTab(configured, sheet));

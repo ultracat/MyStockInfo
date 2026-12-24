@@ -95,7 +95,9 @@ CSV로 관리하는 계좌·배당·계좌 별칭을 PC와 맞춥니다. 휴대�
 
 ## 권한
 
-`mobile/android/app/src/main/AndroidManifest.xml`이 선언하는 권한은 **`android.permission.INTERNET` 하나**다(2026-12-22 확인).
+`mobile/android/app/src/main/AndroidManifest.xml`이 선언하는 권한은 **`android.permission.INTERNET`과 `android.permission.USE_BIOMETRIC` 둘**이다(2026-12-24 확인).
+`USE_BIOMETRIC`은 앱 잠금(설정에서 켰을 때)의 기기 인증 창을 띄우는 데 쓰는 일반 권한이다 — 설치할 때 묻지 않고, 지문·얼굴 정보는 앱에 오지 않는다(성공·실패만).
+스토어 스크린숏을 찍을 때는 설정 → 화면 보호의 "화면 캡처·최근 앱 미리보기 막기"를 꺼야 한다(기본 켜짐 — 켜져 있으면 캡처가 검게 나온다).
 Capacitor 플러그인(`@capacitor/app`·`@capacitor/filesystem`·`capacitor-secure-storage-plugin`)의 매니페스트에는 권한 선언이 없다.
 AndroidX가 자동으로 넣는 앱 내부용 `io.github.ultracat.mystock.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`(서명 수준, 사용자에게 묻지 않음)이 합쳐진 매니페스트에
 보일 수 있다. 출시 APK에서 최종 목록을 `aapt dump permissions mystock-<버전>.apk`(또는 Play 콘솔 "앱 번들 탐색기")로 한 번 확인한다.

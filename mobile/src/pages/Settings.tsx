@@ -7,6 +7,7 @@ import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@fronte
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 import { brokerStatusRows, mobileHint } from '../view/settings';
 import { DemoEntryCard } from '../demo/DemoEntryCard';
+import { AppLockCard } from './AppLockCard';
 import { DeviceDataCard } from './DeviceDataCard';
 import { GoogleSheetsCard } from './GoogleSheetsCard';
 import { PhoneFileCard } from './PhoneFileCard';
@@ -141,6 +142,7 @@ export function Settings({
           )}
           <GoogleSheetsCard />
           <PhoneFileCard />
+          <AppLockCard />
           <DeviceDataCard />
           <DemoEntryCard />
           <h2 className="m-section-title">앱 정보</h2>

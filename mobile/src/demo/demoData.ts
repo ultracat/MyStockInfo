@@ -14,7 +14,7 @@ import type { SheetSnapshot } from '../sheets/sheetsClient';
 // **전부 가짜**: 계좌번호는 123-45-678901 꼴, 종목은 잘 알려진 공개 종목에 지어낸 수량·가격. 실제 사용자 데이터를 여기에 넣지 않는다.
 // 모양은 PC가 내보낸 "휴대폰용 시트" 스냅숏 — 실제 가져오기 경로(sheetImport)로 메모리 저장소에 넣는다(배당·순자산·계좌 별칭·CSV 전용 증권사 보유).
 // 증권사 구성: 토스·한국투자증권(예시 모드에선 demoTransport.ts가 "키 있음 + 실시간 조회"처럼 답한다 / 개발용 데모에선 PC 기준 대체),
-// KB·삼성증권(CSV 전용 — 로컬 보유). 배당은 올해 달마다(달러 포함), FxMonthly는 한 달을 일부러 빼서 개발용 데모에서 "현재 환율로 환산" 표시도 보인다.
+// KB·삼성증권(CSV 전용 — 로컬 보유). 배당은 최근 14개월 달마다(달러 포함), FxMonthly는 한 달을 일부러 빼서 개발용 데모에서 "현재 환율로 환산" 표시도 보인다.
 
 interface DemoHolding {
   broker: string;
@@ -66,6 +66,9 @@ function wave(i: number): number {
   return Math.sin(i * 0.21) * 0.6 + Math.sin(i * 0.047) * 1.4 + Math.sin(i * 1.3) * 0.25;
 }
 
+/** 받은 배당을 만드는 달 수(이번 달 포함). */
+export const DEMO_DIVIDEND_MONTHS = 14;
+
 export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
   const year = now.getFullYear();
   const thisMonth = now.getMonth() + 1;
@@ -104,14 +107,17 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
     id: `demo-t${i}`,
   }));
 
-  // 올해 1월 ~ 이번 달 — 달마다 원화 배당 몇 건 + 분기마다 달러 배당(세후, 세금 함께).
+  // 최근 14개월(13개월 전 ~ 이번 달) — 달마다 원화 배당 몇 건 + 분기마다 달러 배당(세후, 세금 함께).
+  // 달력 연도가 아니라 "최근"으로 만든다: 연초에 열어도 지난해가 달마다 채워져 있고, 이번 달 1일 지급분이 있어 1월 1일에도 "올해 배당"이 0이 아니다.
   const dividends: Array<Record<string, string>> = [];
   const usdMonths: string[] = [];
-  for (let m = 1; m <= thisMonth; m++) {
-    const month = `${year}-${pad(m)}`;
-    dividends.push({ broker: 'kb', accountId: KB, symbol: '069500', currency: 'KRW', amount: String(18_000 + m * 1_250), paidDate: `${month}-02`, tax: '2900' });
+  for (let back = DEMO_DIVIDEND_MONTHS - 1; back >= 0; back--) {
+    const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    const m = first.getMonth() + 1;
+    const month = `${first.getFullYear()}-${pad(m)}`;
+    dividends.push({ broker: 'kb', accountId: KB, symbol: '069500', currency: 'KRW', amount: String(18_000 + m * 1_250), paidDate: `${month}-01`, tax: '2900' });
     if (m % 3 === 1)
-      dividends.push({ broker: 'toss', accountId: TOSS, symbol: '005930', currency: 'KRW', amount: String(30_000 + m * 400), paidDate: `${month}-20`, tax: '4600' });
+      dividends.push({ broker: 'toss', accountId: TOSS, symbol: '005930', currency: 'KRW', amount: String(30_000 + m * 400), paidDate: `${month}-10`, tax: '4600' });
     if (m % 2 === 0)
       dividends.push({ broker: 'kb', accountId: KB, symbol: '360750', currency: 'KRW', amount: String(9_500 + m * 300), paidDate: `${month}-05`, tax: '1450' });
     if (m % 3 === 0) {
@@ -123,12 +129,9 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
   // 아직 오지 않은 날짜의 배당은 뺀다(이번 달 뒤쪽 날짜).
   const today = ymd(now);
   for (let i = dividends.length - 1; i >= 0; i--) if (dividends[i].paidDate > today) dividends.splice(i, 1);
-  // 지난해 기록도 조금(연도 선택이 보이게)
-  dividends.push({ broker: 'kb', accountId: KB, symbol: '069500', currency: 'KRW', amount: '21000', paidDate: `${year - 1}-11-02`, tax: '3200' });
-  dividends.push({ broker: 'toss', accountId: TOSS, symbol: 'SPY', currency: 'USD', amount: '12.9', paidDate: `${year - 1}-12-28`, tax: '2.28' });
 
   // 월평균 환율 — 마지막 달러 달 하나는 일부러 뺀다("일부 달러 배당은 현재 환율로 환산").
-  const fxMonths = [`${year - 1}-12`, ...usdMonths.slice(0, -1)];
+  const fxMonths = usdMonths.slice(0, -1);
   const fxMonthly = fxMonths.map((month, i) => ({ month, usdKrwRate: String(1350 + i * 11.5) }));
 
   // 순자산 — 오늘까지 하루 하나, 420일.

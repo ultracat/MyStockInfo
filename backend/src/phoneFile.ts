@@ -21,8 +21,8 @@ export const PHONE_FILE_ITERATIONS = 600_000;
 export const PHONE_FILE_MIN_ITERATIONS = 310_000;
 /** 받는 쪽 상한 — 파일은 밖에서 오므로, 조작된 값으로 폰이 몇 분씩 멈추지 않게 키를 만들기 전에 거른다. */
 export const PHONE_FILE_MAX_ITERATIONS = 5_000_000;
-/** 읽는 파일 크기 상한(글자 수) — 이보다 크면 우리 파일이 아니다(폰 메모리 보호). */
-export const PHONE_FILE_MAX_LENGTH = 64 * 1024 * 1024;
+/** 읽는 파일 크기 상한(글자 수) — 이보다 크면 우리 파일이 아니다. 인증 전에 글자 → JSON → base64 → 바이트로 여러 벌이 메모리에 올라가므로 폰에 맞춰 낮게 잡는다(실제 파일은 수 MB 이하). */
+export const PHONE_FILE_MAX_LENGTH = 16 * 1024 * 1024;
 
 const SALT_BYTES = 16;
 const IV_BYTES = 12;

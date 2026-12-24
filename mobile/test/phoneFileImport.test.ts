@@ -194,6 +194,78 @@ test('오류 문구에 내부 오류 내용을 싣지 않는다 — 저장 실�
   assert.doesNotMatch((unknown as { error: string }).error, /secret|123-45/);
 });
 
+test('상태 파일을 못 써도 화면 갱신·시트 표시 지우기(onApplied)는 한다 — 저장소는 이미 바뀌었다', async () => {
+  const base = createMemoryPlatform();
+  setPlatform({
+    ...base,
+    store: ((name: string, ...rest: unknown[]) => {
+      const s = (base.store as (...a: unknown[]) => { write: (v: unknown) => void })(name, ...rest);
+      if (name !== 'phoneFile.json') return s;
+      return Object.assign(Object.create(s), {
+        write: () => {
+          throw new Error('disk full');
+        },
+      });
+    }) as typeof base.store,
+  });
+  const { calls, deps: d } = deps();
+  const r = await importPhoneFile(await seal(content()), PASS, d);
+  assert.deepEqual(r, { ok: false, error: STORE_WRITE_MESSAGE });
+  assert.equal(calls.applied, 1);
+  assert.equal(listHoldings({ broker: 'kb' })[0].symbol, '000001');
+});
+
+test('자동 시트 가져오기는 더 새 파일 값을 더 옛 시트 내보내기로 덮지 않는다 — 수동은 반영, 더 새 시트는 반영', async () => {
+  const { createSheetsSync } = await import('../src/sheets/sheetsSync');
+  let t = Date.parse('2026-12-24T04:00:00.000Z');
+  const d = { ...deps().deps, now: () => t };
+  const sheetMeta = (at: string) => [['key', 'value'], ['schemaVersion', '1'], ['exportedAt', at], ['usdKrwRate', '1300']];
+  const sheetTabs = (at: string) => ({
+    tabs: { ...content().tabs, meta: sheetMeta(at), holdings: tab(PHONE_HOLDINGS_SHEET_HEADER, [holding('kb', '123-45-678901', '000007', '시트가짜')]) },
+  });
+  let sheetAt = '2026-12-24T00:00:00.000Z'; // 파일(03:05)보다 옛 내보내기
+  let applied = 0;
+  const sync = createSheetsSync({
+    read: () => Promise.resolve(sheetTabs(sheetAt)),
+    apply: applySheetSnapshot,
+    fileImport: readPhoneFileState,
+    signOut: () => Promise.resolve(),
+    onApplied: () => applied++,
+    now: () => t,
+  });
+  sync.setSpreadsheet('FAKE_sheet-id_0123456789abcdefABCDEF');
+  assert.equal((await importPhoneFile(await seal(content()), PASS, d)).ok, true);
+  const kbSymbol = () => listHoldings({ broker: 'kb' })[0].symbol;
+
+  t += 10 * 60_000;
+  await sync.syncAuto();
+  assert.equal(kbSymbol(), '000001', '파일 값 그대로');
+  assert.equal(applied, 0);
+  assert.equal(sync.getState().lastImportAt, null, '가져온 것으로 치지 않는다');
+  assert.equal(sync.getState().error, null);
+  assert.equal(currentPcSource(sync.getState(), readPhoneFileState()).spreadsheetId, FILE_SOURCE_ID);
+
+  // 더 새 시트 내보내기는 자동으로도 반영한다
+  sheetAt = '2026-12-24T03:30:00.000Z';
+  t += 10 * 60_000;
+  await sync.syncAuto();
+  assert.equal(kbSymbol(), '000007');
+  assert.equal(applied, 1);
+
+  // 다시 파일을 가져온 뒤 — 사용자가 누른 [지금 가져오기]는 옛 시트여도 반영한다
+  assert.equal((await importPhoneFile(await seal(content()), PASS, d)).ok, true);
+  assert.equal(kbSymbol(), '000001');
+  sheetAt = '2026-12-24T00:00:00.000Z';
+  t += 60_000;
+  await sync.syncNow({ interactive: true });
+  assert.equal(kbSymbol(), '000007');
+  // 그 뒤 자동 가져오기 — 지금 출처가 시트라 파일과 견주지 않는다(같은 내보내기라 그대로)
+  t += 10 * 60_000;
+  await sync.syncAuto();
+  assert.equal(kbSymbol(), '000007');
+  assert.ok(sync.getState().lastImportAt);
+});
+
 test('가져온 파일의 PC 행·환율·월평균이 "PC 기준" 공급자에 쓰인다(시트 연결 없이)', async () => {
   await importPhoneFile(await seal(content()), PASS, deps().deps);
   const noSheet = { spreadsheetId: null, lastImportAt: null, exportedAt: null, usdKrwRate: null };
@@ -233,8 +305,10 @@ test('currentPcSource: 시트와 파일 중 나중에 반영한 쪽', () => {
   // 파일이 더 나중 → 파일, 시트가 더 나중 → 시트
   assert.deepEqual(currentPcSource(sheet('2026-12-24T03:00:00.000Z'), file), { spreadsheetId: FILE_SOURCE_ID, exportedAt: EXPORTED_AT, usdKrwRate: 1400.5 });
   assert.equal(currentPcSource(sheet('2026-12-24T05:00:00.000Z'), file).spreadsheetId, 'fake-sheet-id-0123456789');
-  // 연결 해제한 시트는 나중이어도 쓰지 않는다
-  assert.equal(currentPcSource(sheet('2026-12-24T05:00:00.000Z', null), file).spreadsheetId, FILE_SOURCE_ID);
+  // 파일보다 나중에 시트를 가져온 뒤 연결을 해제 — 저장소는 시트 값이라 옛 파일로 돌아가지 않는다(출처 없음)
+  assert.deepEqual(currentPcSource(sheet('2026-12-24T05:00:00.000Z', null), file), none);
+  // 파일이 나중이면 해제한 시트와 상관없이 파일
+  assert.equal(currentPcSource(sheet('2026-12-24T03:00:00.000Z', null), file).spreadsheetId, FILE_SOURCE_ID);
 });
 
 test('화면 문구: "파일 기준 YYYY-MM-DD HH:mm", 시트가 나중이면 안내', () => {
@@ -243,7 +317,7 @@ test('화면 문구: "파일 기준 YYYY-MM-DD HH:mm", 시트가 나중이면 �
   assert.equal(phoneFileBasisText('nope'), '파일 기준 · 시각 모름');
   const file = { importedAt: '2026-12-24T04:00:00.000Z' };
   assert.equal(phoneFileSupersededText(null, { spreadsheetId: 'x', lastImportAt: '2026-12-25T00:00:00.000Z' }), null);
-  assert.equal(phoneFileSupersededText(file, { spreadsheetId: null, lastImportAt: '2026-12-25T00:00:00.000Z' }), null);
+  assert.match(phoneFileSupersededText(file, { spreadsheetId: null, lastImportAt: '2026-12-25T00:00:00.000Z' }) ?? '', /시트 기준/);
   assert.equal(phoneFileSupersededText(file, { spreadsheetId: 'x', lastImportAt: '2026-12-24T03:00:00.000Z' }), null);
   assert.match(phoneFileSupersededText(file, { spreadsheetId: 'x', lastImportAt: '2026-12-25T00:00:00.000Z' }) ?? '', /시트 기준/);
 });
@@ -251,7 +325,8 @@ test('화면 문구: "파일 기준 YYYY-MM-DD HH:mm", 시트가 나중이면 �
 test('파일 크기·파일 입력칸 형식', () => {
   assert.equal(phoneFileSizeOk(0), false);
   assert.equal(phoneFileSizeOk(1024), true);
-  assert.equal(phoneFileSizeOk(65 * 1024 * 1024), false);
+  assert.equal(phoneFileSizeOk(16 * 1024 * 1024), true);
+  assert.equal(phoneFileSizeOk(16 * 1024 * 1024 + 1), false);
   // iOS: 이미지·동영상 형식이 없어야 카메라 메뉴가 나오지 않는다. Android: 걸러내지 않는다.
   assert.doesNotMatch(phoneFileAccept('ios') ?? '', /image|video|\*\/\*/);
   assert.ok(phoneFileAccept('ios'));

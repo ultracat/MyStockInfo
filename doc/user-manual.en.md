@@ -989,7 +989,8 @@ A way to move PC data to the phone without using a Google account. Create the [p
   Holdings of API brokerages are kept aside and used as **PC basis** when the phone has no key or can't query. The "PC basis · … exported" time on screens is when the file was exported.
 - **With a wrong passphrase** you see "The passphrase is wrong or the file is damaged" ("암호가 맞지 않거나 파일이 손상되었습니다") and **nothing changes.** Just enter it again. The passphrase is not stored on the phone.
 - **No automatic updates.** The file holds the values at export time. Export again on the PC and import again to replace everything with the new values.
-- **If a Google sheet is also connected**, whichever was applied later is shown — after a file import, the next successful sheet import switches back to the sheet's values, and the card says so.
+- **If a Google sheet is also connected**, whichever was applied later is shown — after a file import, once the PC exports something **newer** to the sheet the phone switches to the sheet's values automatically, and the card says so.
+  If the sheet's export time is older than the file's, automatic import does not overwrite the file's values (tapping **Import now** ("지금 가져오기") yourself does switch to the sheet).
 - **Delete the file from the phone when you're done.** It contains your holdings and account numbers (encrypted, but it stays in the downloads folder).
   Data the app imported is removed with **Settings → Reset this device's data (keep keys)** ("이 기기 데이터 초기화(키 유지)").
 

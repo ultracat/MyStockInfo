@@ -43,8 +43,8 @@ export interface PcSource {
 /**
  * 지금 "PC 기준" 값의 출처 — 연결된 시트와 가져온 파일 중 **나중에 반영한 쪽**(둘 다 같은 저장소를 통째로 바꾸므로 마지막에 쓴 쪽이 지금 값이다).
  * 대체 보유·월평균 환율은 이 출처에서 받은 것만 쓴다(fallbackProvider.ts·fxMonthlyRoute.ts의 ID 비교).
- * 시트를 연결만 하고 아직 못 가져왔으면(7일 만료 등) 파일이 그대로 쓰인다. 시트 연결을 해제하면 파일로 돌아가지만,
- * 그때 대체 보유 파일이 시트 것이면 ID가 달라 쓰이지 않는다(파일을 다시 가져오면 된다).
+ * 시트를 연결만 하고 아직 못 가져왔으면(7일 만료 등) 파일이 그대로 쓰인다. 파일보다 나중에 시트를 가져온 뒤 연결을 해제하면 출처가 없다
+ * (저장소는 시트 값이라 옛 파일로 돌아가지 않는다 — 파일을 다시 가져오면 된다).
  */
 export function currentPcSource(
   sheet: { spreadsheetId: string | null; lastImportAt: string | null; exportedAt: string | null; usdKrwRate: number | null },
@@ -54,10 +54,14 @@ export function currentPcSource(
     ? { spreadsheetId: sheet.spreadsheetId, exportedAt: sheet.exportedAt, usdKrwRate: sheet.usdKrwRate }
     : null;
   const fileSource: PcSource | null = file ? { spreadsheetId: FILE_SOURCE_ID, exportedAt: file.exportedAt, usdKrwRate: file.usdKrwRate } : null;
-  if (!sheetSource || !fileSource || !file) return sheetSource ?? fileSource ?? { spreadsheetId: null, exportedAt: null, usdKrwRate: null };
+  const none: PcSource = { spreadsheetId: null, exportedAt: null, usdKrwRate: null };
+  if (!fileSource || !file) return sheetSource ?? none;
   const sheetAt = sheet.lastImportAt ? Date.parse(sheet.lastImportAt) : Number.NEGATIVE_INFINITY;
   const fileAt = Date.parse(file.importedAt);
-  return Number.isFinite(sheetAt) && !(fileAt >= sheetAt) ? sheetSource : fileSource;
+  const sheetIsLater = Number.isFinite(sheetAt) && !(fileAt >= sheetAt);
+  // 시트가 나중인데 연결을 해제했으면 저장소는 시트 값이다 — 옛 파일(과 그 환율)로 되돌아가지 않는다(해제하면 PC 기준 값을 쓰지 않는 기존 규칙).
+  if (sheetIsLater) return sheetSource ?? none;
+  return fileSource;
 }
 
 export const FILE_TOO_LARGE_MESSAGE = 'MyStock 휴대폰용 파일이 아닙니다(너무 큽니다).';
@@ -105,6 +109,8 @@ export async function importPhoneFile(text: string, passphrase: string, deps: Ph
     return { ok: false, error: STORE_WRITE_MESSAGE };
   }
   if (!result.ok) return { ok: false, error: META_INVALID_FILE_MESSAGE };
+  // 저장소는 이미 바뀌었다 — 상태 쓰기가 실패해도 화면 갱신·시트 표시 지우기(onApplied)는 꼭 한다.
+  let stateWritten = true;
   try {
     stateFile().write({
       importedAt: new Date((deps.now ?? Date.now)()).toISOString(),
@@ -113,8 +119,9 @@ export async function importPhoneFile(text: string, passphrase: string, deps: Ph
       skipped: result.skipped,
     });
   } catch {
-    return { ok: false, error: STORE_WRITE_MESSAGE };
+    stateWritten = false;
   }
   deps.onApplied();
+  if (!stateWritten) return { ok: false, error: STORE_WRITE_MESSAGE };
   return { ok: true, exportedAt: result.exportedAt, skipped: result.skipped };
 }

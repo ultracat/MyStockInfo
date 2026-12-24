@@ -99,7 +99,15 @@ export interface TabSkip {
 
 export type ApplyResult =
   /** `unchanged`: 지난번에 다 반영한 것과 같은 내보내기라 저장소를 건드리지 않았다(`ApplyOptions.unchangedIf`). */
-  | { ok: true; exportedAt: string; usdKrwRate: number | null; skipped: TabSkip[]; unchanged?: true }
+  | {
+      ok: true;
+      exportedAt: string;
+      usdKrwRate: number | null;
+      skipped: TabSkip[];
+      unchanged?: true;
+      /** `unchanged`인 이유가 "이미 반영한 더 새 값(파일)보다 오래된 내보내기"다(`ApplyOptions.skipIfOlderThan`) — 부른 쪽은 가져온 것으로 치지 않는다. */
+      older?: true;
+    }
   | { ok: false; reason: 'meta' };
 
 export interface ApplyOptions {
@@ -110,6 +118,11 @@ export interface ApplyOptions {
   kbAccountId?: string | null;
   /** Meta `exportedAt`이 이 값과 같으면 아무것도 쓰지 않고 `unchanged`로 끝낸다 — 자동 가져오기가 같은 내보내기를 다시 쓰지 않게(sheetsSync.ts가 정한다). */
   unchangedIf?: string | null;
+  /**
+   * Meta `exportedAt`이 이 시각보다 이르면 아무것도 쓰지 않고 `unchanged`·`older`로 끝낸다 — 자동 시트 가져오기가 사용자가 방금 파일로 넣은
+   * 더 새 값을 더 옛 시트 내보내기로 덮지 않게(sheetsSync.ts가 정한다. 사용자가 누른 가져오기에는 주지 않는다).
+   */
+  skipIfOlderThan?: string | null;
 }
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -175,6 +188,9 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
   if (!meta) return { ok: false, reason: 'meta' };
   // PC는 내보낼 때마다 Meta 시각을 새로 쓴다 — 시각이 같으면 내용도 같다.
   // 대체 보유·월평균 환율 파일은 손상되면 말없이 비워지는 캐시라(onCorrupt 'reset') 여기서 같은 내보내기의 것이 남아 있는지 본다 — 없으면 다시 반영해 채운다.
+  if (opts.skipIfOlderThan && Date.parse(meta.exportedAt) < Date.parse(opts.skipIfOlderThan)) {
+    return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped: [], unchanged: true, older: true };
+  }
   if (
     opts.unchangedIf &&
     opts.unchangedIf === meta.exportedAt &&

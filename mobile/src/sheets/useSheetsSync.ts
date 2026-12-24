@@ -7,6 +7,7 @@ import { bootStores } from '../boot';
 import { disconnectGoogle, getSheetsAccessToken, invalidateSheetsToken } from '../platform/googleAuth';
 import { createNativeFetch } from '../platform/nativeFetch';
 import { emitSheetApplied } from './sheetEvents';
+import { readPhoneFileState } from './phoneFileImport';
 import { applySheetSnapshot } from './sheetImport';
 import { readSheet } from './sheetsClient';
 import { createSheetsSync, type SheetsSync, type SheetsSyncDeps, type SheetsSyncState } from './sheetsSync';
@@ -45,6 +46,7 @@ export function sheetsSync(): SheetsSync {
       apply: applySheetSnapshot,
       kbAccountId: deviceKbAccountId,
       recoveredCount: () => bootStores()?.recovered().length ?? 0,
+      fileImport: readPhoneFileState,
       signOut: disconnectGoogle,
       // 숨은 화면은 markDataChanged로 다음에 보일 때, 보이는 화면은 emitSheetApplied로 바로(useSheetApplied.ts). PC 행이 바뀌었으니 보유 캐시도 비운다.
       onApplied: notifyPcDataApplied,

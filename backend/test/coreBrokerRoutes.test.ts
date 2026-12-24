@@ -6,6 +6,7 @@ import { matchRoute, parseQuery, type CoreReply } from '../src/core/http';
 import { platform, setPlatform } from '../src/core/platform';
 import { createMemoryPlatform } from '../src/core/memoryPlatform';
 import { brokerRoutes } from '../src/core/routes/brokers';
+import { knownAccountIds } from '../src/knownAccounts';
 
 // 모바일 5단계 Task 6 — 증권사 라우트를 Express 없이(matchRoute + 핸들러) 메모리 Platform + 가짜 토스 fetch로 부른다.
 // 응답 모양은 phase1Routes.test.ts(데스크톱 특성 테스트)와 같아야 한다. 계좌·종목·금액은 가짜 값.
@@ -14,12 +15,13 @@ const ACCOUNT_NO = '123-45-678901';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const price = (krw: string) => ({ krw, usd: null });
 
+let tossAccounts: () => Response | Promise<Response> = () => json({ result: [{ accountSeq: 1, accountNo: ACCOUNT_NO, accountType: 'GENERAL' }] });
 let tossHoldings: () => Response = () => json({ error: 'no handler' }, 404);
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: string | URL) => {
   const u = new URL(String(url));
   if (u.pathname === '/oauth2/token') return json({ access_token: 'tok', token_type: 'Bearer', expires_in: 86400 });
-  if (u.pathname === '/api/v1/accounts') return json({ result: [{ accountSeq: 1, accountNo: ACCOUNT_NO, accountType: 'GENERAL' }] });
+  if (u.pathname === '/api/v1/accounts') return tossAccounts();
   if (u.pathname === '/api/v1/holdings') return tossHoldings();
   if (u.pathname === '/api/v1/buying-power') return json({ result: { cashBuyingPower: '1000', currency: u.searchParams.get('currency') } });
   return json({ error: `no handler ${u.pathname}` }, 404);
@@ -112,4 +114,46 @@ test('GET /accounts·/accounts/toss, POST reconnect — 메모리 자격증명�
   });
   assert.deepEqual(await call('POST', '/accounts/toss/reconnect'), { status: 204 });
   assert.deepEqual(await call('POST', '/accounts/samsung/reconnect'), { status: 400, json: { error: 'API 연동이 없는 증권사입니다: samsung' } });
+});
+
+test('계좌 목록 기억(knownAccounts): 성공한 목록만, 실패·빈 목록은 "모름", 키를 바꾸거나 지우면 잊는다', async () => {
+  const normal = tossAccounts;
+  const key = (id: string) => ({ clientId: id, clientSecret: 'fake-secret' });
+  try {
+    await platform().credentials.clear('toss');
+    await platform().credentials.set('toss', key('a'));
+    assert.equal(knownAccountIds('toss'), null);
+    tossAccounts = () => json({ error: 'boom' }, 400);
+    assert.notEqual((await call('GET', '/accounts/toss?refresh=true')).status, 200);
+    assert.equal(knownAccountIds('toss'), null);
+    tossAccounts = () => json({ result: [] });
+    assert.equal((await call('GET', '/accounts/toss?refresh=true')).status, 200);
+    assert.equal(knownAccountIds('toss'), null, '빈 목록으로는 아무것도 빼지 않는다');
+    tossAccounts = normal;
+    await call('GET', '/accounts/toss?refresh=true');
+    assert.deepEqual([...(knownAccountIds('toss') ?? [])], ['1']);
+    // 목록을 알던 중 조회가 실패해도 알던 것은 그대로(같은 키다)
+    tossAccounts = () => json({ error: 'boom' }, 400);
+    await call('GET', '/accounts/toss?refresh=true');
+    assert.deepEqual([...(knownAccountIds('toss') ?? [])], ['1']);
+    await platform().credentials.set('toss', key('b'));
+    assert.equal(knownAccountIds('toss'), null);
+
+    // 옛 키로 시작한 조회가 키를 바꾼 뒤에 끝나면 기억하지 않는다
+    let started = () => {};
+    const reached = new Promise<void>((r) => (started = r));
+    let release = (_: Response) => {};
+    tossAccounts = () => {
+      started();
+      return new Promise<Response>((r) => (release = r));
+    };
+    const late = call('GET', '/accounts/toss?refresh=true');
+    await reached;
+    await platform().credentials.set('toss', key('c'));
+    release(normal() as Response);
+    await late;
+    assert.equal(knownAccountIds('toss'), null);
+  } finally {
+    tossAccounts = normal;
+  }
 });

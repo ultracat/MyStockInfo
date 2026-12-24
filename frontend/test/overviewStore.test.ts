@@ -190,3 +190,48 @@ test('다 받았으면 순자산을 기록한다', async () => {
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(count('POST /portfolio-snapshots'), 1);
 });
+
+test('afterInflight: 진행 중인 받기에 합류하지 않고 끝난 뒤 한 번 더 — 여러 번 불러도 한 번으로 묶고, 증권사 캐시는 건너뛰지 않는다', async () => {
+  delayMs = 20;
+  const first = reloadOverview({ maxAgeMs: 5000 });
+  await Promise.all([first, reloadOverview({ afterInflight: true }), reloadOverview({ afterInflight: true }), reloadOverview({ afterInflight: true })]);
+  assert.equal(count('GET /holdings-store'), 2);
+  assert.ok(!calls.some((c) => c.endsWith('?refresh')));
+  assert.equal(getOverviewState().refreshing, false);
+  // 진행 중인 것이 없으면 바로 한 번
+  await reloadOverview({ afterInflight: true });
+  assert.equal(count('GET /holdings-store'), 3);
+});
+
+test('afterInflight: 두 번째 받기가 도는 중에 또 오면 그 뒤에 한 번 더(그 사이 데이터가 또 바뀌었다)', async () => {
+  delayMs = 20;
+  const first = reloadOverview();
+  const second = reloadOverview({ afterInflight: true });
+  await first;
+  const third = reloadOverview({ afterInflight: true });
+  await Promise.all([second, third]);
+  assert.equal(count('GET /holdings-store'), 3);
+});
+
+test('afterInflight와 새로고침이 함께 기다려도 동시에 두 벌이 돌지 않는다', async () => {
+  delayMs = 20;
+  let running = 0;
+  let most = 0;
+  const inner = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const tracked = String(input).includes('/api/dividends');
+    if (tracked) most = Math.max(most, ++running);
+    try {
+      return await inner(input, init);
+    } finally {
+      if (tracked) running--;
+    }
+  }) as typeof fetch;
+  try {
+    await Promise.all([reloadOverview(), reloadOverview({ afterInflight: true }), reloadOverview({ forceRefresh: true }), reloadOverview({ forceRefresh: true })]);
+  } finally {
+    globalThis.fetch = inner;
+  }
+  assert.equal(most, 1);
+  assert.ok(calls.some((c) => c === 'GET /market-info/exchange-rate/usd-krw?refresh'), '새로고침은 여전히 캐시를 건너뛴다');
+});

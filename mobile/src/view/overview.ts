@@ -42,10 +42,10 @@ export interface SummaryTile {
  * 배당 기록이 하나도 없을 때(모바일은 Sheets로 PC 기록을 받기 전엔 보통 비어 있다) — 배당 화면(`view/dividends.ts` `recordsEmptyText`)과 같은 문구.
  * "0원"으로 보이면 받은 배당이 없는 것처럼 읽히므로 값 대신 "-"와 이 문구를 보인다.
  */
-export const DIVIDENDS_EMPTY_TEXT = '배당 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 배당 기록을 받아 옵니다.';
+export const DIVIDENDS_EMPTY_TEXT = '배당 기록이 없습니다. 설정에서 Google Sheets를 연결하거나 파일에서 가져오면 PC의 배당 기록이 보입니다.';
 
-/** 순자산 흐름 카드가 빌 때 — 스냅숏은 폰에서 쓰지 않고 시트(Snapshots 탭)에서만 받는다. */
-export const NET_WORTH_EMPTY_TEXT = '순자산 기록이 없습니다. 설정 → Google Sheets를 연결하면 PC의 월별 기록을 받아 옵니다.';
+/** 순자산 흐름 카드가 빌 때 — 스냅숏은 폰에서 쓰지 않고 시트(Snapshots 탭)·파일에서만 받는다. */
+export const NET_WORTH_EMPTY_TEXT = '순자산 기록이 없습니다. 설정에서 Google Sheets를 연결하거나 파일에서 가져오면 PC의 월별 기록이 보입니다.';
 
 /**
  * 달러 배당의 환율 기준 — PC는 한국수출입은행 **지급월 평균 환율**로 바꾼다. 폰에는 그 키가 없어(`mobilePlatform` secrets = null) PC가 시트

@@ -377,7 +377,8 @@ Hover over a bar to see received, expected, and the total including expected sep
   the key alone shows holdings from other brokerages too.
   - **Confirmed** ("확정"): scheduled dividends allocated to your KIS account (tax included exactly). "Quantity × per share" is the per-share dividend derived from the quantity held on the record date and the allocated amount.
   - **Expected** ("예상"): the per-share dividend from the Korea Securities Depository (KSD) dividend schedule × the quantity you hold now — this **also includes domestic holdings at other brokerages** such as Toss and KB.
-    Old holdings records of an API brokerage whose key you deleted (Toss, NH, etc.) are not counted.
+    Old holdings records of an API brokerage whose key you deleted (Toss, NH, etc.) are not counted. After you change a key to another account, the previous account's records aren't counted either
+    (except for Korea Investment & Securities, once the account list has been fetched with the new key).
     You must hold the stock through the record date to receive it; if the payment date isn't set yet, it shows "TBD" ("미정").
   - **Estimated** ("추정"): for stocks that pay regularly (weekly, monthly, quarterly), the next dividend is estimated from the past year's schedule even before KSD posts the next one (monthly-distribution ETFs are posted only a few days before the record date).
     The per-share amount is the **median** of the last 3 payments (a one-off spike is filtered out, and if the distribution goes up or down, it follows the new amount from the second payment after the change).
@@ -722,8 +723,9 @@ as last time). The setting is per PC; turn it on only on the one PC that has all
   without an API in the "MyStock" sheet and bringing them in with **Import from Google Sheets** keeps working with automatic export on. The imported
   data is a change to the app's data, so it reaches the phone sheet 30 seconds later.
 - The PC keeps overwriting the phone sheet, so **don't edit it by hand.**
+- Old holdings records of a brokerage with no API key on this PC (including one whose key you deleted; CSV-managed brokerages and KB Securities excepted) are not written to the phone sheet (so totals match the PC's screens). The "MyStock" sheet you edit by hand and CSV exports still contain them.
 
-- On a new PC, fill in the data first (**Import from Google Sheets** or restore a backup) before turning it on.
+- On a new PC, before turning it on, first enter the keys of all your brokerages in **Settings → Register API key**, then fill in the data (**Import from Google Sheets** or restore a backup) — holdings of a brokerage without a key are left out of the phone sheet.
 - The card shows the last automatic export time, or the error if it failed. A failed run is retried once after 5 minutes. Automatic export never opens a sign-in window, so if your sign-in
   has expired, click **Disconnect** ("연결 해제") and connect again. A run is skipped if the Toss Securities account list can't be fetched.
 
@@ -737,7 +739,7 @@ and **Open** ("열기"). Click **Copy** and paste it into the phone app's **Sett
 ### Phone file (send to your phone without Google)
 
 A way to see this PC's data in the phone app without a Google account or an OAuth client. It exports **the same content** as the phone sheet (holdings with stock names, trades,
-dividends, account nicknames, monthly net-worth records, exchange rates) as **one passphrase-encrypted file**, and the phone app opens that file. No Google connection is needed.
+dividends, account nicknames, monthly net-worth records, exchange rates — without old holdings of brokerages that have no API key on this PC; CSV-managed brokerages and KB Securities are included) as **one passphrase-encrypted file**, and the phone app opens that file. No Google connection is needed.
 
 1. On the **Phone file** ("휴대폰용 파일") card in Settings, enter a **file passphrase** ("파일 암호", 8 characters or more) and **confirm** it. A passphrase is required — there is no unencrypted export.
 2. Click **Export phone file** ("휴대폰용 파일로 내보내기") and choose where to save. The file name carries the date, like `mystock-phone-20261224.mystock`.
@@ -786,7 +788,7 @@ Use this in a café, while sharing your screen, or when you want to show someone
 **⌘⇧H** (**Ctrl+Shift+H** on Windows and Linux) to turn it on; do it again to turn it off. The setting is kept when you quit and reopen the app (it starts hidden next time).
 
 - **Hidden**: market value, purchase amount, P&L amounts, dividend amounts, totals, cash and invested principal, the amount axes and tooltips of charts, and **quantities held** — all shown as `•••••`.
-  Quantities are hidden too because quantity × price gives the amount away. Your average purchase price is hidden as well.
+  Quantities are hidden too because quantity × price gives the amount away. Your average purchase price and your trade prices in the watchlist detail are hidden as well, and the **My average buy price** line isn't drawn on the daily chart (the axis would give the price away). Buy/sell markers (▲▼) sit at that day's close instead of your trade price.
 - **Still visible**: stock names, **ratios** such as return, weight and dividend yield, the sign (+/−) and color of P&L, chart shapes, counts and dates. **Public market data** anyone can look up — current prices, exchange rates, watchlist quotes — also stays visible.
 - **Input fields**: fields for amounts and quantities show dots, and show the text when you click them to edit.
 - Turning it on or off does not query your brokerages again — it only changes the text on screen, using the values already fetched.
@@ -802,9 +804,11 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 - **Dividend deposits**: when dividend sync creates new dividend records (paid in the last 7 days). While the app is running, dividends are synced in the background every 4 hours between 9:00 and 21:00 Korea time
   (NH fetches a new token when it has expired, which may trigger a security notification — the same as when you open the Dividends screen).
 - **Watchlist target prices**: when a price set in the [Watchlist](#12-watchlist) detail is reached. Checked only at times when that market is likely to be open (domestic on weekday daytime, US on weekday night to early morning).
-- **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day), dividends received, dividends scheduled next week, and plans with contributions still left this month.
+- **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day; left out if there is no record in the last 7 days or none from 1–2 weeks ago to compare with), dividends received, dividends scheduled next week, and plans with contributions still left this month.
 - **Purchase cautions on holdings**: when a new caution such as an investment warning is attached to one of your holdings (Toss Securities key required, checked every 2 hours). Cautions already attached when you first turn it on aren't notified.
 - Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown). While **Hide amounts** is on, notifications leave out amounts, quantities and prices and show only the type and the stock even if this setting is off.
+- **When Toss Securities gets disconnected**: if another device such as your phone connects with the same key and this PC is cut off (["In use on another device"](#when-in-use-on-another-device-appears-toss-securities)), you get one **Disconnected** ("연결 끊김") notification at the next check, even with the window closed.
+  The app doesn't reconnect by itself (so the two sides don't keep cutting each other off): until you open the window and **Reconnect**, notifications for Toss Securities dividend deposits, purchase cautions and overseas target prices don't arrive. Target prices for domestic stocks (6-digit codes) keep being checked with Korea Investment & Securities quotes if you have that key.
 - The same dividend is notified only once (no repeat notification if the brokerage corrects the tax or amount).
 
 
@@ -812,7 +816,7 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 
 Set these in the **App behavior** ("앱 동작") card in Settings.
 
-- **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"; on by default on Windows, off by default on macOS and Linux): after you close the window the app stays in the tray (the menu bar on macOS), so [notifications](#notifications) keep arriving.
+- **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"; on by default on Windows, off by default on macOS and Linux): after you close the window the app stays in the tray (the menu bar on macOS) and keeps running the checks for [notifications](#notifications) (if another device cuts off Toss Securities, it tells you once, and notifications that need Toss Securities pause until you reconnect).
   From the tray icon's menu, **Open** ("열기") reopens the window (on Windows and Linux clicking the icon also opens it), **Refresh now** ("지금 새로 고침") reloads the screen, and **Quit** ("종료") exits the app. Clicking a notification opens the window too.
   - On Windows and Linux, the first time the app stays in the tray after you close the window, a one-time "still running" notification appears. With the setting off, closing the window quits the app.
   - On macOS the app already stays in the Dock after you close the window and quits with `⌘Q` — that stays the same whatever this setting is; the setting only decides whether a menu bar icon is shown (which is why it's off by default). Clicking the Dock icon reopens the window.
@@ -1009,8 +1013,9 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   allowed IP, in use on another device, network error), is shown from the holdings the PC exported to the sheet (or file) and counted in the totals. That brokerage gets
   the PC's export time, like "Toss Securities — PC basis · Dec 22, 3:05 PM exported" ("토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄"), and the dashboard says
   "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
-  the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"). A single failed account is not replaced (so no account is counted twice).
+  the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"), unless the rate the phone itself last got is more recent (see **Last fetched** below). A single failed account is not replaced (so no account is counted twice).
   After you disconnect the sheet, PC-basis values from the sheet are no longer used.
+  If an import skipped the holdings tab ("this tab keeps its previous data" ("이 탭은 이전 데이터를 그대로 둡니다")), the PC-basis holdings imported earlier stay, with their own export time.
   A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
 - **Last fetched** ("마지막 조회") — every time the phone gets holdings from a brokerage it keeps them on the phone (no Google Sheets needed). Later, when that
   brokerage can't be queried at all (Toss Securities outside the allowed IP, no network, in use on another device — even after restarting the app), the kept values
@@ -1021,9 +1026,11 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   with no key on the phone uses PC basis only. Kept values are used only when **every account** of that brokerage has been fetched (if any account was never fetched
   they aren't used, so totals are never built from some of the accounts). Changing or deleting that brokerage's key erases its kept values, and so does **Reset this device's data (keep keys)**
   ("이 기기 데이터 초기화(키 유지)"). Paper-trading accounts are not kept.
+  The **dollar exchange rate** is kept too, every time it is received. If the live rate is unavailable, the more recent of the last rate received and the PC's exported rate is used, labelled like
+  "Rate: last fetched 14:05 (3 hours ago)" ("환율: 마지막 조회 14:05 (3시간 전)"). It is separate from a manual rate and isn't account data, so deleting a key keeps it; **Reset this device's data (keep keys)** erases it.
 - **Dashboard** ("대시보드") — the summary card at the top shows total assets in large type, then unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year
   (against invested amount). Today's P&L is the same calculation as the PC [Dashboard](#3-dashboard) — only holdings **queried live on the phone** from brokerages that provide a previous close
-  (Toss Securities, Korea Investment & Securities domestic) are included; holdings shown as "PC 기준" (PC-based) and other brokerages show "—" and are left out of the total
+  (Toss Securities, Korea Investment & Securities domestic) are included; holdings shown as "PC 기준" (PC basis) or "마지막 조회" (last fetched) and other brokerages show "—" and are left out of the total
   ("일부 제외 — N종목은 전일 종가 없음", partly excluded). Each top-holding row also shows "오늘 +amount (%)" for that stock. Below it are the **top holdings by weight** (5, expand with "show top 10" ("상위 10개까지 보기") — tap a row to open Holdings), **weight by brokerage**
   (one stacked bar plus a list), **monthly dividends** (this year's after-tax KRW bars for January–December with the monthly average — tap a bar for that month; the total equals dividends this year),
   and **net worth over time** (1M, 3M, 1Y, All). Pull down from the top of the screen and release to reload, the same as the **Refresh** ("새로고침") button.

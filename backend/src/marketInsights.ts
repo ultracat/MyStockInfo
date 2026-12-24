@@ -1,5 +1,6 @@
 import { fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockWarnings, isTossConfigured, fetchKisEtfComponents, isKisConfigured } from '@ultracat/korea-broker-api';
 import { kstToday } from '@ultracat/korea-broker-api/util';
+import { notifyIfTokenRevoked } from './core/errors';
 import { appStore } from './core/platform';
 
 // 토스 시장 정보(계좌 무관)로 만드는 보조 기능 — 장 운영 상태, 보유 종목 경고, 지수 월말 종가, 섹터 분류.
@@ -113,22 +114,25 @@ export async function getActiveWarnings(symbols: string[]): Promise<Record<strin
   return (await getActiveWarningsDetailed(symbols)).active;
 }
 
-/** 위와 같되 조회에 실패한 종목도 돌려준다 — 알림(alerts.ts)이 "실패 = 경고 없음"으로 오해해 다음에 같은 경고를 또 알리지 않게. */
-export async function getActiveWarningsDetailed(symbols: string[]): Promise<{ active: Record<string, ActiveWarning[]>; failed: string[] }> {
-  if (!isTossConfigured()) return { active: {}, failed: [] };
+/** 위와 같되 조회에 성공한 종목 수(`checked`)와 실패한 종목도 돌려준다 — 알림(alerts.ts)이 "실패 = 경고 없음"으로 오해해 다음에 같은 경고를 또 알리지 않게. */
+export async function getActiveWarningsDetailed(symbols: string[]): Promise<{ active: Record<string, ActiveWarning[]>; failed: string[]; checked: number }> {
+  if (!isTossConfigured()) return { active: {}, failed: [], checked: 0 };
   const today = kstToday();
   const active: Record<string, ActiveWarning[]> = {};
   const failed: string[] = [];
   const unique = [...new Set(symbols.filter((s) => SYMBOL_RE.test(s)))];
   await Promise.all(
     unique.map(async (s) => {
-      const list = await fetchTossStockWarnings(s).catch(() => null);
+      const list = await fetchTossStockWarnings(s).catch((err: unknown) => {
+        notifyIfTokenRevoked(err); // 백그라운드 확인(alerts.ts)에서도 "연결 끊김"을 알린다
+        return null;
+      });
       if (list === null) return void failed.push(s);
       const act = activeWarnings(list, today);
       if (act.length > 0) active[s] = act;
     })
   );
-  return { active, failed };
+  return { active, failed, checked: unique.length - failed.length };
 }
 
 // ---------------------------------------------------------------- 지수 월말 종가

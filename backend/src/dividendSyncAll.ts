@@ -10,6 +10,7 @@ import { syncLsDividends } from './dividendSync/ls';
 import { syncDbDividends } from './dividendSync/db';
 import type { DividendSyncResult } from './dividendSyncTypes';
 import type { BrokerId } from './brokerIds';
+import { notifyIfTokenRevoked } from './core/errors';
 import { userErrorMessage } from './userErrorMessage';
 import { listDividends, type DividendRecord } from './db/dividends';
 import { redactText } from '@ultracat/korea-broker-api/util';
@@ -45,7 +46,16 @@ export function syncAllDividends(): Promise<DividendSyncAllResult> {
     if (isKiwoomConfigured()) jobs.push({ broker: 'kiwoom', run: syncKiwoomDividends });
     if (isLsConfigured()) jobs.push({ broker: 'ls', run: syncLsDividends });
     if (isDbConfigured()) jobs.push({ broker: 'db', run: syncDbDividends });
-    const settled = await Promise.allSettled(jobs.map((j) => j.run()));
+    // "연결 끊김"은 그 증권사가 실패한 **순간** 알린다 — 전부 끝난 뒤 알리면 그사이 사용자가 다시 연결했을 때 뒤늦은 알림이 뜨고,
+    // "이미 알림" 기록까지 다시 남아 다음 진짜 끊김이 조용해진다. 아래에서 오류가 문자열로 바뀌므로 여기서 해야 한다.
+    const settled = await Promise.allSettled(
+      jobs.map((j) =>
+        j.run().catch((err: unknown) => {
+          notifyIfTokenRevoked(err);
+          throw err;
+        })
+      )
+    );
     const results: DividendSyncResult[] = [];
     const errors: Array<{ broker: BrokerId; error: string }> = [];
     settled.forEach((s, i) => {

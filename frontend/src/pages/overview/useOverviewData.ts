@@ -22,9 +22,9 @@ export function useOverviewData() {
   }, []);
 
   // 메뉴를 옮겼다 돌아오면 지금 화면을 그대로 둔 채 뒤에서 다시 받는다(pageActivity.tsx). 다른 화면이 방금 받았으면 건너뛴다.
-  // 숨겨진 동안 데이터가 바뀌었으면(매매·배당 수정 등) 방금 받았어도 다시 받는다.
+  // 숨겨진 동안 데이터가 바뀌었으면(매매·배당 수정 등) 방금 받았어도(받는 중이면 끝난 뒤) 다시 받는다.
   const markRefreshed = useResumeRefresh(
-    ({ dataChanged }) => reloadOverview(dataChanged ? {} : { maxAgeMs: SHARED_FRESH_MS }),
+    ({ dataChanged }) => reloadOverview(dataChanged ? { afterInflight: true } : { maxAgeMs: SHARED_FRESH_MS }),
     RESUME_REFRESH_MS
   );
   const whenActive = useWhenActive();
@@ -75,7 +75,7 @@ export function useOverviewData() {
     indexCloses: s.indexCloses,
     fallbackBrokers: s.fallbackBrokers,
     lastLiveBrokers: s.lastLiveBrokers,
-    fxFallbackAt: s.fxFallbackAt,
+    fxFallback: s.fxFallback,
     fallbackNotice: s.fallbackNotice,
     fallbackNoticeLines: s.fallbackNoticeLines,
     toKrw,

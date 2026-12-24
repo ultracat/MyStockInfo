@@ -6,7 +6,9 @@ import type { SheetFallback } from './sheetImport';
 
 // "PC 기준" 공급자(4단계 계획 작업 5) — 시트에서 받아 둔 API 증권사 보유(sheetFallback.json)와 PC 환율(googleSheets.json의 Meta usdKrwRate)을
 // 화면 공용 코드(@frontend/allHoldings·fxLoader)에 주입한다(boot.ts). 언제 부를지(키 없음·증권사 전체 실패)는 공용 코드가 정한다.
-// 시트 연결을 해제했으면(ID 없음) 둘 다 쓰지 않고, PC 행은 지금 연결된 시트에서 받은 것만 쓴다 — 파일은 남겨 두고 무시만 한다(다시 연결하면 다음 가져오기가 덮어쓴다).
+// PC 행은 **그 행 자신의 출처**(지금 연결된 시트 또는 가져온 파일 — phoneFileImport.ts `isPcSourceValid`)가 아직 유효할 때만 쓴다. 연결을 해제했거나 다른
+// 시트로 바꿨으면 파일은 남겨 두고 무시만 한다. 마지막에 반영한 출처(`currentPcSource`)와 비교하지 않는 까닭: 그 회차에 보유 탭을 건너뛰면 행은 이전
+// 출처의 것인 채로 남고 화면도 "이전 데이터를 그대로 둡니다"라고 알린다(2026-12-25 — 전에는 보유가 통째로 사라졌다). PC 환율은 Meta 값이라 늘 마지막 출처의 것.
 // PC 행의 계좌 id는 시트의 표시용 계좌번호(토스 "123-45-678901")인데 배당 기록·계좌 별칭·세금 유형은 내부 id(토스 accountSeq "1")로 붙는다 —
 // 그대로 넘기면 "배당 포함 손익"에서 그 증권사 배당이 통째로 빠지고 별칭도 안 붙는다(2026-12-24). 그래서 넘길 때 별칭(`accountNumber` → `accountId`)으로
 // 내부 id로 되돌린다(`toInternalAccountIds` — 배당 기록의 `resolveDividendAccountId`와 같은 규칙). 같은 행을 다가오는 배당(코어 `upcoming`)에도 준다.
@@ -17,15 +19,20 @@ import type { SheetFallback } from './sheetImport';
 //  - 시트가 연결돼 있지 않아도 마지막 조회 값은 쓴다(이 기능의 주된 쓰임 — Sheets 없이 밖에서 토스를 볼 때).
 //  - 둘 중 하나만 돌려주므로 한 증권사의 마지막 조회 행과 PC 행이 합계에 같이 들어가지 않는다.
 //  - 마지막 조회 값이 더 새롭고 그때 보유가 없었으면(빈 행) PC 행으로 내려가지 않는다 — 더 옛 값을 보이는 것이라서(공용 코드가 "없음"으로 본다).
+// 환율도 같은 규칙 — 마지막 조회 환율(lastLive/lastLiveRate.ts)과 PC 환율 중 새로운 쪽. 시트가 없어도 마지막 조회 환율은 쓴다.
 // 노트: mobile/notes/모바일-골격.md "PC 기준 대체"·"마지막 조회 값 보관"
 
 export interface FallbackSources {
   /** sheetFallback.json(없으면 null). */
   readFallback(): SheetFallback | null;
-  /** 시트 연결 상태 — ID와 마지막 가져오기의 Meta. */
+  /** 대체 보유에 적힌 출처(시트 ID 또는 `'file'`)를 지금 써도 되는지. */
+  isValidSource(sourceId: string | undefined): boolean;
+  /** 지금 PC 값의 출처와 마지막 가져오기의 Meta — 환율에 쓴다. */
   readState(): { spreadsheetId: string | null; exportedAt: string | null; usdKrwRate: number | null };
   /** 그 증권사의 마지막 조회 값(없으면 null) — 주지 않으면 PC 기준만 쓴다. */
   readLastLive?(broker: BrokerId): { fetchedAt: string; rows: StoredHolding[] } | null;
+  /** 이 기기가 마지막으로 받은 실시간 환율(없으면 null) — 주지 않으면 PC 환율만 쓴다. */
+  readLastRate?(): { rate: number; fetchedAt: string } | null;
   /** 계좌 별칭(시트 AccountLabels에서 받은 것 — 토스 표시 번호 → accountSeq의 유일한 출처). */
   readLabels(): AccountLabel[];
 }
@@ -48,11 +55,9 @@ export function createFallbackProviders(src: FallbackSources): {
   upcoming: UpcomingHoldingsFallback;
 } {
   const pcRows = (broker: string): { exportedAt: string; rows: SheetFallback['holdings'] } | null => {
-    const id = src.readState().spreadsheetId;
-    if (!id) return null;
     const fb = src.readFallback();
-    // 지금 연결된 시트에서 받은 행만 — 다른 시트로 바꿨거나 ID가 없는 옛 파일이면 다음 가져오기가 덮어쓸 때까지 쓰지 않는다.
-    if (!fb?.exportedAt || !Array.isArray(fb.holdings) || fb.spreadsheetId !== id) return null;
+    // 출처가 유효한 행만 — 다른 시트로 바꿨거나 출처가 없는 옛 파일이면 다음 가져오기가 덮어쓸 때까지 쓰지 않는다.
+    if (!fb?.exportedAt || !Array.isArray(fb.holdings) || !src.isValidSource(fb.spreadsheetId)) return null;
     const rows = fb.holdings.filter((h) => h.broker === broker);
     return rows.length > 0 ? { exportedAt: fb.exportedAt, rows: toInternalAccountIds(rows, src.readLabels()) } : null;
   };
@@ -74,9 +79,12 @@ export function createFallbackProviders(src: FallbackSources): {
     },
     usdKrwRate: () => {
       const s = src.readState();
-      if (!s.spreadsheetId || !s.exportedAt) return null;
       const rate = s.usdKrwRate;
-      return typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? { rate, exportedAt: s.exportedAt } : null;
+      const pc =
+        s.spreadsheetId && s.exportedAt && typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? { rate, exportedAt: s.exportedAt } : null;
+      const last = src.readLastRate?.() ?? null;
+      if (!last || (pc && Date.parse(pc.exportedAt) >= Date.parse(last.fetchedAt))) return pc;
+      return { rate: last.rate, exportedAt: last.fetchedAt, source: 'last-live' };
     },
   };
 }

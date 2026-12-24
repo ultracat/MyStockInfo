@@ -24,6 +24,7 @@ import { createFallbackProviders } from '../src/sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from '../src/sheets/fxMonthlyRoute';
 import {
   currentPcSource,
+  isPcSourceValid,
   FILE_SOURCE_ID,
   importPhoneFile,
   META_INVALID_FILE_MESSAGE,
@@ -270,13 +271,13 @@ test('가져온 파일의 PC 행·환율·월평균이 "PC 기준" 공급자에 
   await importPhoneFile(await seal(content()), PASS, deps().deps);
   const noSheet = { spreadsheetId: null, lastImportAt: null, exportedAt: null, usdKrwRate: null };
   const source = () => currentPcSource(noSheet, readPhoneFileState());
-  const p = createFallbackProviders({ readFallback: readSheetFallback, readState: source, readLabels: listAccountLabels });
+  const p = createFallbackProviders({ readFallback: readSheetFallback, readState: source, isValidSource: (id) => isPcSourceValid(id, noSheet, readPhoneFileState()), readLabels: listAccountLabels });
   const toss = p.holdings('toss', 'no-key');
   assert.equal(toss?.exportedAt, EXPORTED_AT);
   assert.deepEqual(toss?.rows.map((r) => r.accountId), ['1']); // 별칭으로 내부 계좌 id(시트와 같은 규칙)
   assert.deepEqual(p.usdKrwRate(), { rate: 1400.5, exportedAt: EXPORTED_AT });
 
-  const route = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, spreadsheetId: () => source().spreadsheetId });
+  const route = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, isValidSource: (id) => isPcSourceValid(id, noSheet, readPhoneFileState()) });
   const res = await route.handler({ method: 'GET', path: route.path, params: {}, query: { months: '2026-03,2026-04' }, body: undefined } as never);
   assert.deepEqual(res.json, { '2026-03': { rate: 1450.25, sampleCount: 0 }, '2026-04': null });
 });
@@ -331,4 +332,71 @@ test('파일 크기·파일 입력칸 형식', () => {
   assert.doesNotMatch(phoneFileAccept('ios') ?? '', /image|video|\*\/\*/);
   assert.ok(phoneFileAccept('ios'));
   assert.equal(phoneFileAccept('android'), undefined);
+});
+
+// ---- 출처가 바뀐 회차에 보유·월평균 환율 탭을 건너뛰었을 때 — "이 탭은 이전 데이터를 그대로 둡니다"가 PC 기준 값에도 맞아야 한다
+const SHEET_A = 'FAKE_sheet-id_A_0123456789';
+const SHEET_B = 'FAKE_sheet-id_B_0123456789';
+const SHEET_AT = '2026-12-24T05:00:00.000Z';
+const BAD_HOLDINGS = tab(PHONE_HOLDINGS_SHEET_HEADER, [{ ...holding('toss', '111-22-333333', '000002', '가짜화학'), quantity: 'abc' }]);
+const metaAt = (at: string) => [['key', 'value'], ['schemaVersion', '1'], ['exportedAt', at], ['usdKrwRate', '1300']];
+type SheetState = { spreadsheetId: string | null; lastImportAt: string | null; exportedAt: string | null; usdKrwRate: number | null };
+const NO_SHEET: SheetState = { spreadsheetId: null, lastImportAt: null, exportedAt: null, usdKrwRate: null };
+
+/** boot.ts처럼 엮은 공급자·월평균 라우트 — 시트 상태는 부를 때마다 본다. */
+function pcReaders(sheet: () => SheetState) {
+  const isValidSource = (id: string | undefined) => isPcSourceValid(id, sheet(), readPhoneFileState());
+  const p = createFallbackProviders({ readFallback: readSheetFallback, readState: () => currentPcSource(sheet(), readPhoneFileState()), isValidSource, readLabels: listAccountLabels });
+  const route = createSheetMonthlyAvgRoute({ read: readSheetFxMonthly, isValidSource });
+  return {
+    toss: () => p.holdings('toss', 'no-key')?.exportedAt ?? null,
+    rate: () => p.usdKrwRate(),
+    monthly: async () => {
+      const res = await route.handler({ params: {}, query: { months: '2026-03' }, body: undefined });
+      return (res.json as Record<string, { rate: number } | null>)['2026-03']?.rate ?? null;
+    },
+  };
+}
+
+test('파일 → 시트로 출처가 바뀐 회차에 보유·월평균 탭을 건너뛰면 파일의 PC 값이 남는다 — 시트를 해제해도(파일 값이므로)', async () => {
+  let sheet = NO_SHEET;
+  const pc = pcReaders(() => sheet);
+  await importPhoneFile(await seal(content()), PASS, deps().deps);
+  const r = applySheetSnapshot({ tabs: content({ meta: metaAt(SHEET_AT), holdings: BAD_HOLDINGS, fxMonthly: undefined }).tabs }, SHEET_A);
+  assert.ok(r.ok && r.skipped.map((s) => s.tab).sort().join() === 'fxMonthly,holdings');
+  sheet = { spreadsheetId: SHEET_A, lastImportAt: '2026-12-24T05:01:00.000Z', exportedAt: SHEET_AT, usdKrwRate: 1300 };
+  assert.equal(pc.toss(), EXPORTED_AT, '값의 시각은 그 값을 내보낸 시각(파일) 그대로');
+  assert.equal(await pc.monthly(), 1450.25);
+  assert.deepEqual(pc.rate(), { rate: 1300, exportedAt: SHEET_AT }, '환율은 Meta 값이라 지금 출처의 것');
+  sheet = { ...sheet, spreadsheetId: null };
+  assert.equal(pc.toss(), EXPORTED_AT);
+  // 다음 가져오기에서 보유 탭이 온전하면 시트 값으로
+  sheet = { ...sheet, spreadsheetId: SHEET_A };
+  applySheetSnapshot({ tabs: content({ meta: metaAt(SHEET_AT) }).tabs }, SHEET_A);
+  assert.equal(pc.toss(), SHEET_AT);
+});
+
+test('시트 → 파일로 바뀐 회차에 건너뛰면 시트 값이 남되, 그 시트를 해제하거나 다른 시트로 바꾸면 쓰지 않는다', async () => {
+  let sheet: SheetState = { spreadsheetId: SHEET_A, lastImportAt: '2026-12-24T03:00:00.000Z', exportedAt: '2026-12-24T02:00:00.000Z', usdKrwRate: 1300 };
+  const pc = pcReaders(() => sheet);
+  applySheetSnapshot({ tabs: content({ meta: metaAt('2026-12-24T02:00:00.000Z') }).tabs }, SHEET_A);
+  const r = await importPhoneFile(await seal(content({ holdings: BAD_HOLDINGS, fxMonthly: undefined })), PASS, deps().deps);
+  assert.ok(r.ok && r.skipped.length === 2);
+  assert.equal(pc.toss(), '2026-12-24T02:00:00.000Z');
+  assert.equal(await pc.monthly(), 1450.25);
+  for (const spreadsheetId of [null, SHEET_B]) {
+    sheet = { ...sheet, spreadsheetId };
+    assert.equal(pc.toss(), null);
+    assert.equal(await pc.monthly(), null);
+  }
+});
+
+test('isPcSourceValid: 연결된 시트 자신, 또는 가져온 파일이 있을 때의 파일 — 출처를 모르는 옛 값은 아니다', () => {
+  const file: PhoneFilePersisted = { importedAt: '2026-12-24T04:00:00.000Z', exportedAt: EXPORTED_AT, usdKrwRate: null, skipped: [] };
+  assert.equal(isPcSourceValid(SHEET_A, { spreadsheetId: SHEET_A }, null), true);
+  assert.equal(isPcSourceValid(SHEET_A, { spreadsheetId: SHEET_B }, file), false);
+  assert.equal(isPcSourceValid(SHEET_A, { spreadsheetId: null }, file), false);
+  assert.equal(isPcSourceValid(FILE_SOURCE_ID, { spreadsheetId: SHEET_A }, file), true);
+  assert.equal(isPcSourceValid(FILE_SOURCE_ID, { spreadsheetId: SHEET_A }, null), false);
+  assert.equal(isPcSourceValid(undefined, { spreadsheetId: null }, file), false);
 });

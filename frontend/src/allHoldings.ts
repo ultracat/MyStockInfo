@@ -1,6 +1,6 @@
 import { api } from './api';
 import { API_BROKER_IDS, BROKER_LABELS } from './brokers';
-import { fxFallbackAtOf, loadUsdKrwRates } from './fxLoader';
+import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
 import { pcBasisText } from './format';
@@ -60,8 +60,8 @@ export interface AllHoldings {
    * `fallbackBrokers`(PC 기준)와 겹치지 않는다 — 한 증권사는 실시간·마지막 조회·PC 기준 중 하나만 합계에 들어간다. 데스크톱은 늘 빈 객체.
    */
   lastLiveBrokers: Partial<Record<BrokerId, string>>;
-  /** `fxRate`가 대체 환율(PC 기준)이면 그 내보낸 시각, 아니면 null. */
-  fxFallbackAt: string | null;
+  /** `fxRate`가 대체 환율(PC 기준 또는 마지막 조회)이면 그 시각·출처, 아니면 null. */
+  fxFallback: FxFallback | null;
 }
 
 /** 대체 보유를 부르는 이유 — 이 기기에 키가 없음, 또는 이번 조회에서 그 증권사 **전체**가 실패(허용 IP 막힘·밀려남·네트워크 등). */
@@ -359,6 +359,6 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
     partialAccounts,
     fallbackBrokers,
     lastLiveBrokers,
-    fxFallbackAt: fxFallbackAtOf(rates),
+    fxFallback: fxFallbackOf(rates),
   };
 }

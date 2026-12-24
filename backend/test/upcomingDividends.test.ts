@@ -338,6 +338,33 @@ test('upcomingHoldings: 휴대폰 — 키 없는 증권사는 PC 기준 행으�
   );
 });
 
+test('upcomingHoldings: 키를 다른 계좌로 바꾸면 옛 계좌 행은 뺀다 — 계좌 목록을 확실히 알 때만, CSV 전용·KB는 그대로', () => {
+  const rows = [
+    stored('kis', '12345678-01', '000010', 3, '2026-12-01T00:00:00.000Z'), // 예전 키의 계좌
+    stored('kis', '87654321-01', '000010', 4, '2026-12-22T00:00:00.000Z'),
+    stored('toss', '1', '000050', 1, '2026-12-01T00:00:00.000Z'),
+    stored('toss', '2', '000050', 2, '2026-12-01T00:00:00.000Z'),
+    stored('kb', '123-45-678902', '000030', 7, '2026-12-01T00:00:00.000Z'),
+    stored('samsung', '123-45-678903', '000040', 9, '2026-12-01T00:00:00.000Z'),
+  ];
+  // KB·CSV는 목록을 준다고 해도 보지 않는다. 토스는 목록을 모른다(조회 실패) → 그대로 센다.
+  const known = (b: BrokerId) => (b === 'toss' ? null : new Set(['87654321-01']));
+  assert.deepEqual(keyOf(upcomingHoldings(rows, () => true, null, known)), [
+    'kb:123-45-678902:000030:7',
+    'kis:87654321-01:000010:4',
+    'samsung:123-45-678903:000040:9',
+    'toss:1:000050:1',
+    'toss:2:000050:2',
+  ]);
+});
+
+test('upcomingHoldings: 새 계좌를 아직 못 받았으면 PC 기준 행과 견줄 때 옛 계좌 행의 시각을 보지 않는다', () => {
+  const rows = [stored('toss', '9', '000050', 1, '2026-12-23T00:00:00.000Z')]; // 옛 계좌, PC 값보다 새롭다
+  const pc = [stored('toss', '1', '000060', 2, '2026-12-21T00:00:00.000Z')];
+  const fallback = (b: BrokerId) => (b === 'toss' ? { asOf: '2026-12-21T06:00:00.000Z', rows: pc } : null);
+  assert.deepEqual(keyOf(upcomingHoldings(rows, (b) => b === 'toss', fallback, () => new Set(['1']))), ['toss:1:000060:2']);
+});
+
 test('upcomingHoldings → itemsFromSnapshot: PC 기준 행의 수량으로 예상 배당이 나온다', () => {
   const rows = upcomingHoldings([], () => false, (b) => (b === 'toss' ? { asOf: '2026-12-21T06:00:00.000Z', rows: [stored('toss', '1', '000050', 10, '2026-12-21T00:00:00.000Z')] } : null));
   const items = itemsFromSnapshot({ confirmed: [], krCalendar: {}, kr: { '000050': monthly }, us: {} }, rows, '2026-11-10', '12345678-01');

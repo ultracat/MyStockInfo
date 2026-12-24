@@ -7,6 +7,8 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Unreleased
 
+- **OS notifications leave out amounts while Hide amounts is on**: with Hide amounts (`⌘⇧H` / `Ctrl+Shift+H`) on, dividend-deposit, target-price and weekly-summary notifications show only the type and the stock — no amounts, quantities or prices.
+  The last state still applies after you close the window and the app stays in the tray. **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기"), which hides the stock too, works as before.
 - **Export phone file (send to your phone without Google)**: on the new **Phone file** ("휴대폰용 파일") card in Settings, set a passphrase (8 characters or more) and export; the same content as the phone sheet (holdings with stock names, trades, dividends, account nicknames, monthly net worth, exchange rates)
   is saved as one passphrase-encrypted file (`mystock-phone-<date>.mystock`). Open it with **Import from file** ("파일에서 가져오기") in the phone app's Settings — no Google account or OAuth client needed.
   The file is always encrypted (AES-256-GCM, PBKDF2-SHA256 with 600,000 iterations). ⚠ The file contains your holdings and account numbers, so choose a good passphrase and don't keep the file and the passphrase in the same place. The passphrase is not stored, API keys are not in the file, and there are no automatic updates.

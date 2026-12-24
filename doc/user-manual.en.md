@@ -790,8 +790,9 @@ Use this in a café, while sharing your screen, or when you want to show someone
 - **Still visible**: stock names, **ratios** such as return, weight and dividend yield, the sign (+/−) and color of P&L, chart shapes, counts and dates. **Public market data** anyone can look up — current prices, exchange rates, watchlist quotes — also stays visible.
 - **Input fields**: fields for amounts and quantities show dots, and show the text when you click them to edit.
 - Turning it on or off does not query your brokerages again — it only changes the text on screen, using the values already fetched.
-- **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values. OS notifications are controlled separately by **Hide stocks and amounts in notifications** in Settings.
+- **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values.
   **Save as PDF** on the [Report](#11-report) screen captures the screen as it is, so saving while amounts are hidden produces a PDF with `•••••` — turn it off first if you need a report with amounts.
+- **OS notifications**: while hiding is on, computer notifications (dividend deposit, target price, weekly summary) also leave out amounts, quantities and prices and show only the type and the stock — the last state still applies after you close the window and the app stays in the tray. To hide the stock as well, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") in Settings.
 - It only hides text on screen. It does not encrypt stored data or lock the app.
 
 ### Notifications
@@ -803,7 +804,7 @@ Turn them on and off in the **Notifications** ("알림") card in Settings. They 
 - **Watchlist target prices**: when a price set in the [Watchlist](#12-watchlist) detail is reached. Checked only at times when that market is likely to be open (domestic on weekday daytime, US on weekday night to early morning).
 - **Weekly summary**: once on Friday evening (after 18:00), it tells you this week's change in assets (based on the net worth recorded once a day), dividends received, dividends scheduled next week, and plans with contributions still left this month.
 - **Purchase cautions on holdings**: when a new caution such as an investment warning is attached to one of your holdings (Toss Securities key required, checked every 2 hours). Cautions already attached when you first turn it on aren't notified.
-- Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown).
+- Notifications show stocks and amounts, but they appear only on this computer and aren't sent anywhere. If you don't want them visible on the lock screen or during screen sharing, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") (only the type is shown). While **Hide amounts** is on, notifications leave out amounts, quantities and prices and show only the type and the stock even if this setting is off.
 - The same dividend is notified only once (no repeat notification if the brokerage corrects the tax or amount).
 
 

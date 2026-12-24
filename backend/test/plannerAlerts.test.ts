@@ -3,7 +3,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_TAX_LIMITS, getPlanner, PlannerValidationError, updatePlanner } from '../src/db/planner';
 import { marketMaybeOpen, maybeBackgroundDividendSync, maybeWeeklySummary, notifyDividends, setNotifier, weeklySummaryText } from '../src/alerts';
-import { listDividends, replaceSyncedDividends, type DividendRecord } from '../src/db/dividends';
+import { addDividend, listDividends, replaceSyncedDividends, type DividendRecord } from '../src/db/dividends';
+import { setHideAmounts } from '../src/desktopSettings';
 
 // 계획·목표 저장소(db/planner.ts)와 알림(alerts.ts) — 값은 지어낸 것.
 beforeEach(() => resetDataDir());
@@ -59,6 +60,37 @@ test('배당 알림: 최근 7일 지급분만, 4건 이상이면 한 번에, 끄
   assert.deepEqual(got, ['배당 입금|MyStock에서 확인하세요.']);
   updatePlanner({ alerts: { dividendReceived: false } });
   assert.equal(notifyDividends([div({ symbol: 'Z9' })], '2026-11-17'), 0);
+});
+
+test('금액 가리기 중: 배당 알림은 종류·종목만 — 금액이 나오지 않는다. 끄면 다시 나온다', () => {
+  const got: string[] = [];
+  setNotifier((title, body) => void got.push(`${title}|${body}`));
+  setHideAmounts(true);
+  notifyDividends([div({})], '2026-11-17');
+  assert.deepEqual(got, ['배당 입금 — 가짜리츠|MyStock에서 확인하세요.']);
+  got.length = 0;
+  notifyDividends([div({ symbol: 'A1' }), div({ symbol: 'A2' }), div({ symbol: 'A3' }), div({ symbol: 'U1', currency: 'USD', amount: 1.5 })], '2026-11-17');
+  assert.deepEqual(got, ['배당 입금 4건|MyStock에서 확인하세요.']);
+  // "알림에 종목·금액 숨기기"가 먼저다 — 종류만
+  got.length = 0;
+  updatePlanner({ alerts: { hideDetails: true } });
+  notifyDividends([div({ symbol: 'H1' })], '2026-11-17');
+  assert.deepEqual(got, ['배당 입금|MyStock에서 확인하세요.']);
+  // 둘 다 끄면 금액이 다시 보인다
+  got.length = 0;
+  updatePlanner({ alerts: { hideDetails: false } });
+  setHideAmounts(false);
+  notifyDividends([div({ symbol: 'B1' })], '2026-11-17');
+  assert.match(got[0], /배당 입금 — 가짜리츠\|10,000원/);
+});
+
+test('금액 가리기 중: 주간 요약 알림 본문에 금액이 없다', async () => {
+  const got: string[] = [];
+  setNotifier((title, body) => void got.push(`${title}|${body}`));
+  addDividend({ broker: 'samsung', symbol: '005930', name: '삼성전자', paidDate: '2026-11-18', amount: 12345, currency: 'KRW' });
+  setHideAmounts(true);
+  assert.equal(await maybeWeeklySummary(Date.parse('2026-11-20T09:30:00Z')), true); // 금 18시 30분(KST)
+  assert.deepEqual(got, ['이번 주 요약|MyStock에서 확인하세요.']);
 });
 
 test('목표가 확인 시간: 국내는 평일 장중, 미국은 평일 밤~다음 날 아침(KST)', () => {

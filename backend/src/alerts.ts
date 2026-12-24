@@ -9,6 +9,7 @@
 //   지급일이 7일보다 오래된 기록(처음 동기화·과거 보정)은 알리지 않는다.
 // - 주간 요약: 금요일(KST) 18시 이후 한 번 — 이번 주 자산 변화(순자산 기록), 받은 배당, 다음 주 배당 예정, 이번 달 적립이 남은 계획.
 // - 개인 정보: 알림은 이 PC의 OS 알림 센터에만 뜬다(종목·금액 포함). 외부로 보내지 않는다.
+//   "알림에 종목·금액 숨기기"면 종류만, 화면의 금액 가리기가 켜져 있으면(desktop-settings.json의 마지막 상태) 종류·종목만 — 아래 `notify`.
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { getPlanner } from './db/planner';
@@ -24,6 +25,7 @@ import { listTrades } from './db/tradesStore';
 import { resolveUsdKrwRate } from './exchangeRateResolver';
 import { getUpcomingDividends } from './upcomingDividends';
 import type { SavingsPlan } from './db/planner';
+import { getHideAmounts } from './desktopSettings';
 
 interface AlertState {
   /** `${symbol}:above|below` → 마지막으로 알린 날(KST). */
@@ -101,9 +103,18 @@ export function sendNotification(title: string, body: string): void {
   notifyImpl(title, body);
 }
 
-/** 모든 알림의 출구 — "알림에 종목·금액 숨기기"(planner.alerts.hideDetails)면 종류만 보여 준다(잠금 화면·화면 공유에 보유가 드러나지 않게). */
-function notify(title: string, body: string): void {
-  if (getPlanner().alerts.hideDetails) notifyImpl(categoryOf(title).replace(/ \d+건$/, ''), 'MyStock에서 확인하세요.');
+const OPEN_APP_BODY = 'MyStock에서 확인하세요.';
+
+/**
+ * 모든 알림의 출구 — 잠금 화면·화면 공유에 보유가 드러나지 않게 두 단계로 가린다.
+ * - "알림에 종목·금액 숨기기"(planner.alerts.hideDetails): 종류만.
+ * - 화면의 금액 가리기가 켜져 있음(desktopSettings의 마지막 상태 — 창이 닫혀 있어도 따른다): 제목(종류·종목)은 그대로, 본문은 금액·수량·가격이
+ *   없는 `bodyWithoutAmounts`로. 부르는 쪽이 안 주면 "MyStock에서 확인하세요." — **새 알림을 만들 때 본문에 숫자가 있으면 그대로 두면 된다**(기본이 가림).
+ *   제목에는 금액·수량을 넣지 않는다(건수는 괜찮다).
+ */
+function notify(title: string, body: string, bodyWithoutAmounts: string = OPEN_APP_BODY): void {
+  if (getPlanner().alerts.hideDetails) notifyImpl(categoryOf(title).replace(/ \d+건$/, ''), OPEN_APP_BODY);
+  else if (getHideAmounts()) notifyImpl(title, bodyWithoutAmounts);
   else notifyImpl(title, body);
 }
 
@@ -149,7 +160,8 @@ export async function checkTargetPrices(now = Date.now()): Promise<number> {
       count++;
       notify(
         `목표가 도달 — ${w.symbol}`,
-        `현재가 ${price.toLocaleString('ko-KR')}이(가) ${dir === 'above' ? '목표 이상' : '목표 이하'}(${target.toLocaleString('ko-KR')})입니다.`
+        `현재가 ${price.toLocaleString('ko-KR')}이(가) ${dir === 'above' ? '목표 이상' : '목표 이하'}(${target.toLocaleString('ko-KR')})입니다.`,
+        `현재가가 ${dir === 'above' ? '목표 이상' : '목표 이하'}입니다.`
       );
     }
   }
@@ -179,7 +191,9 @@ export async function checkNewWarnings(): Promise<number> {
     for (const w of list) {
       if (before.has(w.type)) continue;
       count++;
-      notify(`매수 유의사항 — ${names.get(symbol) ?? symbol}`, `${w.label}이(가) 새로 붙었습니다(보유 종목 ${symbol}).`);
+      // 본문에 금액·수량이 없다 — 금액 가리기 중에도 그대로.
+      const body = `${w.label}이(가) 새로 붙었습니다(보유 종목 ${symbol}).`;
+      notify(`매수 유의사항 — ${names.get(symbol) ?? symbol}`, body, body);
     }
   }
   store.write({ ...state, warningsSeen: seen, warningsInitialized: true });

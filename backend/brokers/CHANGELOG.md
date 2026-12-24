@@ -4,6 +4,14 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 미출시
+
+- 추가: `HoldingPosition.previousClose`(전일 종가, 주당·실제 거래 가격)와 `HoldingPosition.dailyProfitLossAmount`(증권사가 알려 주는 일간 손익) — 둘 다 선택 항목이며
+  **증권사 잔고 응답에 있는 값만** 채운다. 토스: `dailyProfitLoss.amount` → `dailyProfitLossAmount` / KIS 국내(`TTTC8434R`): 현재가 `prpr` − 전일대비증감 `bfdy_cprs_icdc` →
+  `previousClose`(같은 줄의 등락율 `fltt_rt`와 맞지 않으면 `null`).
+  그 밖의 증권사는 채우지 않는다(잔고 응답에 해당 필드가 없거나, 실키로 검증하지 못했다)
+- 바뀜: `TossHoldingsItem.dailyProfitLoss`의 타입이 `unknown`(선택)에서 `{ amount: number; rate: number } | null`로 — 숫자로 바꿔 주며, 값이 없거나 숫자가 아니면 `null`
+
 ## 0.4.0 — 2026-12-22
 
 대표 진입점을 번들러·WebView(브라우저 계열 런타임)에서도 쓸 수 있게 했다 — **호환 깨짐**: 파일 저장소가 하위 경로로 옮겨졌다.

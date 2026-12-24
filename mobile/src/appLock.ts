@@ -102,10 +102,16 @@ export function createAppLock(native: AppLockNative | null): AppLock {
     }
   }
 
-  /** 잠금을 풀었다. 숨겨 둔 셸에는 재개로 알린다 — 처음 뜨는 셸은 스스로 시작 읽기를 하고, 아직 가려져 있으면(인증 화면) 곧 올 재개가 알린다. */
+  /** 잠금을 풀었다. 숨겨 둔 셸에는 재개로 알린다 — 처음 뜨는 셸은 스스로 시작 읽기를 하고, 재개가 정한 뒤 알린다.
+   * 앱이 뒤에 있거나 가려져 있으면 아직 열지 않고 `away`로 두어 재개 때 정한다 — 인증에 성공한 순간 나갔다가 한참 뒤 돌아오면 다시 묻게.
+   * 인증 창 자체 때문에 생긴 pause면 뒤로 간 시간이 없어 그 재개에서 바로 열린다. */
   function unlocked(): void {
     const wasShown = state.shown;
     carried = null;
+    if (paused && state.settings.lockEnabled) {
+      set({ phase: 'away', busy: false, message: null });
+      return;
+    }
     open();
     if (wasShown && !paused) emitResumed();
   }
@@ -211,6 +217,7 @@ export function createAppLock(native: AppLockNative | null): AppLock {
       if (outcome === 'ok') {
         carried = null;
         setSettings({ lockEnabled: true });
+        if (paused && state.phase === 'unlocked') set({ phase: 'away' }); // 켜자마자 나갔다 — 재개 때 정한다
       }
       return outcome;
     },

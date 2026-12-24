@@ -155,16 +155,27 @@ test('앱 잠금: 뒤로 간 시각은 가장 이른 것을 두고, 꺼내기와
   assert.match(java, /void handleOnStop\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = true;\s*if \(!authenticating && awayStart < 0\) awayStart = SystemClock\.elapsedRealtime\(\);/);
   assert.match(java, /void handleOnStart\(\) \{\s*synchronized \(awayLock\) \{\s*stopped = false;/);
   assert.match(java, /start = awayStart;\s*if \(!stopped\) awayStart = -1;/);
-  assert.equal([...java.matchAll(/awayStart = -1;/g)].length, 3, '선언·꺼내기·인증 성공');
+  assert.equal([...java.matchAll(/awayStart = -1;/g)].length, 2, '선언·꺼내기');
+  // 성공 답이 뒤에서 왔으면 지금부터 센다 — 인증 창이 다른 액티비티인 Android 10 이하는 늘 뒤에서 오므로 뺀다("즉시"가 고리가 된다).
+  assert.match(java, /awayStart = stopped && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R \? SystemClock\.elapsedRealtime\(\) : -1;/);
   assert.equal([...java.matchAll(/authSucceeded\(onSuccess\);/g)].length, 2, '두 인증 길 모두');
 
   const swift = stripLineComments(read(`${IOS_APP}/AppLockPlugin.swift`));
-  assert.match(swift, /func didEnterBackground\(\) \{\s*inBackground = true\s*if !authenticating && awayStart == nil \{ awayStart = clock_gettime_nsec_np\(CLOCK_MONOTONIC_RAW\) \}/);
+  assert.match(swift, /func didEnterBackground\(\) \{\s*inBackground = true\s*if authenticating \{ leftDuringAuth = true \}\s*if !authenticating && awayStart == nil \{ awayStart = clock_gettime_nsec_np\(CLOCK_MONOTONIC_RAW\) \}/);
   assert.match(swift, /func willEnterForeground\(\) \{\s*inBackground = false/);
   assert.match(swift, /selector: #selector\(willEnterForeground\), name: UIApplication\.willEnterForegroundNotification/);
   assert.match(swift, /let start = self\.awayStart\s*if !self\.inBackground \{ self\.awayStart = nil \}/);
-  assert.match(swift, /if success \{\s*self\.awayStart = nil\s*onSuccess\(\)/);
-  assert.equal([...swift.matchAll(/awayStart = nil/g)].length, 2, '꺼내기·인증 성공');
+  assert.match(swift, /self\.awayStart = self\.inBackground \? clock_gettime_nsec_np\(CLOCK_MONOTONIC_RAW\) : nil\s*onSuccess\(\)/);
+  assert.equal([...swift.matchAll(/awayStart = nil/g)].length, 1, '꺼내기');
+  // 인증하다 나갔다 온 뒤에야 도착한 성공은 받지 않는다(iOS 인증 창은 앱을 뒤로 보내지 않는다).
+  assert.match(swift, /if self\.leftDuringAuth && !self\.inBackground \{\s*call\.reject\("[^"]+", "CANCELED"\)\s*return/);
+  assert.match(swift, /self\.whenActive \{\s*self\.leftDuringAuth = false/);
+});
+
+test('숨은 채로는 증권사를 조회하는 화면을 처음 띄우지 않는다 — 준비된 뒤 한 번 보여야 띄운다(셸, 탭 안쪽)', () => {
+  assert.match(read('src/useShownOnce.ts'), /if \(active && ready\) shown\.current = true;/);
+  assert.match(read('src/App.tsx'), /const loading = !useShownOnce\(first !== null\)/);
+  assert.match(read('src/KeyStatusGate.tsx'), /useShownOnce\(known\)/);
 });
 
 test('Android 뒤로 가기: 리스너는 useBackButton.ts와 LockGate뿐 — 잠긴 동안 숨어 있는 화면은 반응하지 않는다. 안내·시작 실패 화면은 앱을 내린다', () => {

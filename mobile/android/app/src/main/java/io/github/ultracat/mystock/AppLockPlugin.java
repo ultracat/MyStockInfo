@@ -96,10 +96,14 @@ public class AppLockPlugin extends Plugin {
         }
     }
 
-    /** 인증에 성공했다 — 그 전의 외출은 끝난 일이다(방금 켠 잠금이나 "즉시"가 옛 시각으로 다시 잠그지 않게). */
+    /**
+     * 인증에 성공했다 — 그 전의 외출은 끝난 일이다(방금 켠 잠금이나 "즉시"가 옛 시각으로 다시 잠그지 않게).
+     * 성공한 순간 나갔으면(인증 중의 stop은 세지 않았다) 지금부터 센다 — 안 그러면 한참 뒤에 돌아와도 묻지 않는다.
+     * Android 10(API 29) 이하는 빼 둔다: 기기 암호 화면이 다른 액티비티라 우리 앱이 멈춘 채 성공이 올 수 있어, 세면 "즉시"가 끝없이 다시 묻는다.
+     */
     private void authSucceeded(Runnable onSuccess) {
         synchronized (awayLock) {
-            awayStart = -1;
+            awayStart = stopped && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? SystemClock.elapsedRealtime() : -1;
         }
         onSuccess.run();
     }

@@ -432,6 +432,8 @@ export interface DesktopSettings {
   /** 로그인 항목을 앱이 바꿀 수 있는가 — 설치본의 macOS·Windows만. */
   autoStartAvailable: boolean;
   openAtLogin: boolean;
+  /** 백엔드가 마지막으로 들은 금액 가리기 상태 — OS 알림용(App.tsx가 알린다). 화면은 localStorage가 기준이라 이 값을 읽지 않는다. */
+  hideAmounts: boolean;
 }
 
 export interface AppInfo {

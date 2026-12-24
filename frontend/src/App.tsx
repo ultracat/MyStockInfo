@@ -403,6 +403,11 @@ export default function App() {
   const toggleAmounts = useCallback(() => {
     toggleHideAmounts();
   }, []);
+  // OS 알림은 백엔드(메인 프로세스)가 띄운다 — 시작할 때와 켜고 끌 때마다 상태를 알려, 가리는 동안 알림에서도 금액을 뺀다(alerts.ts).
+  // 백엔드가 파일에 적어 두므로 창을 닫은 뒤(트레이 상주)에도 마지막 상태를 따른다. 로컬 설정 쓰기일 뿐 증권사 호출은 없다. 실패하면 이전 상태 그대로.
+  useEffect(() => {
+    api.updateDesktopSettings({ hideAmounts: hidingAmounts }).catch(() => {});
+  }, [hidingAmounts]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isHideAmountsShortcut(e)) {

@@ -2,6 +2,6 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_background"/>
     <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
-    <!-- Android 13+ 테마 아이콘: 앞층의 알파만 쓴다 -->
-    <monochrome android:drawable="@mipmap/ic_launcher_foreground"/>
+    <!-- Android 13+ 테마 아이콘: 그리드를 뺀 단색 마크(알파만 쓰인다) -->
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
 </adaptive-icon>

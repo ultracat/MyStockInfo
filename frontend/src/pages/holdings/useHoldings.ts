@@ -3,7 +3,7 @@ import { api } from '../../api';
 import { effectiveRate } from '../../fx';
 import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from '../../fxLoader';
 import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallback, type HoldingsFallbackReason } from '../../allHoldings';
-import { fallbackView, refreshedFallback, stillFallbackNotice, type ActiveFallback } from '../../calc/holdingsFallback';
+import { fallbackChanged, fallbackView, refreshedFallback, stillFallbackNotice, type ActiveFallback } from '../../calc/holdingsFallback';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
@@ -256,7 +256,7 @@ export function useHoldings() {
       // 아직 실패 — PC 행을 그대로 쓴다
     }
     const fresh = holdingsFallbackFor(fb.broker, fb.reason);
-    if (fresh && fallbackRef.current === fb && (fresh.exportedAt !== fb.exportedAt || fresh.source !== fb.source)) {
+    if (fresh && fallbackRef.current === fb && fallbackChanged(fb, fresh)) {
       setFallback(refreshedFallback(fb, fresh));
       return { live: false, source: fresh.source };
     }

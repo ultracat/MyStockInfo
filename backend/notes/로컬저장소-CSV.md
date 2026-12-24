@@ -33,6 +33,9 @@
 객체끼리의 비교라 `JSON.stringify` 비교로 충분하다 — 혹시 순서가 달라지는 입력이
 들어와도 "달라졌다"고 오판해 다시 쓰는 쪽으로만 안전하게 어긋난다.
 
+따라서 **`updatedAt`은 "마지막으로 받은 시각"이 아니라 "마지막으로 바뀐 시각"**이다. 받은 시각이 필요하면 `holdingFetchTimes()`를 쓴다
+(값이 그대로인 조회를 `holdings-fetched.json`에 10분에 한 번까지 적는다 — notes/Google-Sheets.md "holdingsFetchedAt").
+
 **모의투자 계좌(NH 계좌구분 03)는 write-through하지 않는다**(`adapter.isPaperAccount?.(accountId)`) — 로컬 저장소는
 다가오는 배당 예상·실현손익·세금 계산·CSV 내보내기가 "실제 보유·체결"로 읽는다. "NH투자증권(나무)" 절(notes/키움-NH-LS-DB.md).
 

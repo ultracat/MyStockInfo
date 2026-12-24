@@ -5,6 +5,7 @@ import {
   DIVIDENDS_SHEET_HEADER,
   FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
+  META_HOLDINGS_FETCHED_PREFIX,
   SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
 } from '@mystock/backend/core';
@@ -73,6 +74,7 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
   const year = now.getFullYear();
   const thisMonth = now.getMonth() + 1;
   const exportedAt = new Date(now.getTime() - 2 * 3600_000).toISOString();
+  const fetchedAt = new Date(now.getTime() - 2 * 3600_000 - 60_000).toISOString();
 
   const holdings = HOLDINGS.map((h) => {
     const purchase = h.quantity * h.avg;
@@ -164,6 +166,8 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
         ['exportedAt', exportedAt],
         ['usdKrwRate', String(DEMO_USD_KRW)],
         ['appVersion', '0.0.0-demo'],
+        // 진짜 PC처럼 API 증권사(예시: 토스·한국투자증권)의 조회 시각도 — 내보내기 조금 전.
+        ...DEMO_LIVE_BROKERS.map((b) => [`${META_HOLDINGS_FETCHED_PREFIX}${b}`, fetchedAt]),
       ],
       holdings: tab(HOLDINGS_SHEET_HEADER, holdings),
       trades: tab(TRADES_SHEET_HEADER, trades),

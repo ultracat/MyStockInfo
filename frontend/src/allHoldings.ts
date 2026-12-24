@@ -4,7 +4,7 @@ import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
 import { pcBasisText } from './format';
-import { lastLiveText } from './lastLive';
+import { lastLiveText, type FallbackSource } from './lastLive';
 import type { BrokerId, StoredHolding } from './types';
 import { ipNotAllowedHint, isIpNotAllowed, objectParticle } from './brokerErrors';
 
@@ -55,6 +55,8 @@ export interface AllHoldings {
    * (합계에 들어가 있다). 실패 원인은 `failedReasons`에 남는다(허용 IP 안내용).
    */
   fallbackBrokers: Partial<Record<BrokerId, string>>;
+  /** `fallbackBrokers`의 시각이 내보낸 시각이 아니라 PC가 증권사에서 받은 시각인 증권사(표시가 "조회"/"내보냄"으로 다르다). */
+  pcFetchedBrokers: BrokerId[];
   /**
    * 대체 보유 중 "마지막 조회 값"(휴대폰 — 그 증권사에서 마지막으로 직접 받아 기기에 남겨 둔 실시간 행)으로 채운 증권사와 그 조회 시각.
    * `fallbackBrokers`(PC 기준)와 겹치지 않는다 — 한 증권사는 실시간·마지막 조회·PC 기준 중 하나만 합계에 들어간다. 데스크톱은 늘 빈 객체.
@@ -70,12 +72,12 @@ export type HoldingsFallbackReason = 'no-key' | 'failed';
 /**
  * 증권사 하나의 대체 보유 — PC가 내보낸 시각과 그때의 보유 행(계좌 id는 시트 그대로 — 토스는 표시용 계좌번호).
  * `source: 'last-live'`면 PC 행이 아니라 이 기기가 그 증권사에서 마지막으로 직접 받은 행이고 `exportedAt`은 그 조회 시각이다
- * ("PC 기준"이 아니라 "마지막 조회"로 표시 — lastLive.ts). 무엇을 줄지(우선순위)는 공급자가 정한다.
+ * ("PC 기준"이 아니라 "마지막 조회"로 표시 — lastLive.ts). `'pc-fetched'`면 PC 행이고 `exportedAt`은 PC가 증권사에서 받은 시각이다. 무엇을 줄지(우선순위)는 공급자가 정한다.
  */
 export interface HoldingsFallback {
   exportedAt: string;
   rows: StoredHolding[];
-  source?: 'last-live';
+  source?: FallbackSource;
 }
 
 export type HoldingsFallbackProvider = (broker: BrokerId, reason: HoldingsFallbackReason) => HoldingsFallback | null;
@@ -156,11 +158,11 @@ export async function probeLiveRecovery(o: {
 }
 
 /**
- * PC 기준으로 채운 증권사 안내 — "토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄", 그 증권사가 허용 IP 막힘으로 실패했으면 IP 안내를 덧붙인다.
+ * PC 기준으로 채운 증권사 안내 — "토스증권 — PC 기준 · 12월 22일 오후 3:05 조회"(PC의 조회 시각을 모르면 "내보냄"), 그 증권사가 허용 IP 막힘으로 실패했으면 IP 안내를 덧붙인다.
  * 없으면 null(데스크톱은 늘 null).
  */
 export function holdingsFallbackMessage(
-  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons' | 'lastLiveBrokers'>>,
+  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons' | 'lastLiveBrokers' | 'pcFetchedBrokers'>>,
   now: number = Date.now()
 ): string | null {
   const lines = holdingsFallbackLines(all, now);
@@ -172,12 +174,12 @@ export function holdingsFallbackMessage(
  * 마지막 조회 값으로 채운 증권사는 "토스증권 — 마지막 조회 14:05 (3시간 전)"(PC 기준 줄 뒤에).
  */
 export function holdingsFallbackLines(
-  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons' | 'lastLiveBrokers'>>,
+  all: Pick<AllHoldings, 'fallbackBrokers'> & Partial<Pick<AllHoldings, 'failedReasons' | 'lastLiveBrokers' | 'pcFetchedBrokers'>>,
   now: number = Date.now()
 ): string[] {
   const hintOf = (b: BrokerId) => (isIpNotAllowed(all.failedReasons?.[b]) ? ` ${ipNotAllowedHint(b)}` : '');
   return [
-    ...(Object.entries(all.fallbackBrokers) as [BrokerId, string][]).map(([b, at]) => `${BROKER_LABELS[b]} — ${pcBasisText(at, now)}${hintOf(b)}`),
+    ...(Object.entries(all.fallbackBrokers) as [BrokerId, string][]).map(([b, at]) => `${BROKER_LABELS[b]} — ${pcBasisText(at, now, all.pcFetchedBrokers?.includes(b) ? 'fetched' : 'exported')}${hintOf(b)}`),
     ...(Object.entries(all.lastLiveBrokers ?? {}) as [BrokerId, string][]).map(([b, at]) => `${BROKER_LABELS[b]} — ${lastLiveText(at, now)}${hintOf(b)}`),
   ];
 }
@@ -252,6 +254,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   const failedBrokers: BrokerId[] = [];
   const failedReasons: Partial<Record<BrokerId, string>> = {};
   const fallbackBrokers: Partial<Record<BrokerId, string>> = {};
+  const pcFetchedBrokers: BrokerId[] = [];
   const lastLiveBrokers: Partial<Record<BrokerId, string>> = {};
   const noteReason = (b: BrokerId, e: unknown) => {
     if (!failedReasons[b]) failedReasons[b] = (e as Error)?.message ?? String(e);
@@ -298,7 +301,10 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
     if (!fb) return null;
     // 마지막 조회 값과 PC 기준은 따로 적는다(표시 문구가 다르다) — 한 증권사는 둘 중 하나에만 들어간다.
     if (fb.source === 'last-live') lastLiveBrokers[b] = fb.exportedAt;
-    else fallbackBrokers[b] = fb.exportedAt;
+    else {
+      fallbackBrokers[b] = fb.exportedAt;
+      if (fb.source === 'pc-fetched') pcFetchedBrokers.push(b);
+    }
     return fb.rows;
   };
 
@@ -358,6 +364,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
     failedAccounts,
     partialAccounts,
     fallbackBrokers,
+    pcFetchedBrokers,
     lastLiveBrokers,
     fxFallback: fxFallbackOf(rates),
   };

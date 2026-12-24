@@ -1011,18 +1011,19 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   (steps in ["Importing from a file without Google"](#importing-from-a-file-without-google) below).
 - **PC basis** ("PC 기준") — with Google Sheets connected, or after importing a file, a brokerage that has no key on the phone, or that can't be queried at all right now (outside the
   allowed IP, in use on another device, network error), is shown from the holdings the PC exported to the sheet (or file) and counted in the totals. That brokerage gets
-  the PC's export time, like "Toss Securities — PC basis · Dec 22, 3:05 PM exported" ("토스증권 — PC 기준 · 12월 22일 오후 3:05 내보냄"), and the dashboard says
+  the time **the PC last got the values from that brokerage**, like "Toss Securities — PC basis · fetched Dec 22, 3:05 PM" ("토스증권 — PC 기준 · 12월 22일 오후 3:05 조회") — the oldest one if it has several accounts; exporting again later
+  doesn't make it newer, and sheets or files from an older PC app without this time show the export time ("… 내보냄") instead — and the dashboard says
   "Totals include PC-basis values" ("합계에 PC 기준 값이 들어 있습니다"). After 7 days it adds "(stale)" ("(오래됨)"). If the live exchange rate is unavailable,
   the PC's exported rate is used and labelled "Rate: PC basis · …" ("환율: PC 기준 · …"), unless the rate the phone itself last got is more recent (see **Last fetched** below). A single failed account is not replaced (so no account is counted twice).
   After you disconnect the sheet, PC-basis values from the sheet are no longer used.
-  If an import skipped the holdings tab ("this tab keeps its previous data" ("이 탭은 이전 데이터를 그대로 둡니다")), the PC-basis holdings imported earlier stay, with their own export time.
+  If an import skipped the holdings tab ("this tab keeps its previous data" ("이 탭은 이전 데이터를 그대로 둡니다")), the PC-basis holdings imported earlier stay, with their own time.
   A brokerage shown on PC basis still has its accounts' dividends counted in P&L "including dividends", gets its account aliases, and its holdings count toward upcoming (expected) dividends.
 - **Last fetched** ("마지막 조회") — every time the phone gets holdings from a brokerage it keeps them on the phone (no Google Sheets needed). Later, when that
   brokerage can't be queried at all (Toss Securities outside the allowed IP, no network, in use on another device — even after restarting the app), the kept values
   are shown instead and counted in the totals. They carry the fetch time and age, like "Toss Securities — last fetched 14:05 (3 hours ago)"
   ("토스증권 — 마지막 조회 14:05 (3시간 전)"; the date is added when it isn't today, and "stale" ("오래됨") after 7 days), and the dashboard says
   "Totals include last-fetched values" ("합계에 마지막 조회 값이 들어 있습니다"). The order is **live values → last fetched → PC basis**: when the query works, live
-  values are always used; when it doesn't, only the **more recent** of the last-fetched values and the PC's export is used (never mixed or counted twice). A brokerage
+  values are always used; when it doesn't, only one of the phone's last-fetched values and the PC's exported values is used — whichever was **got from the brokerage more recently** (never mixed or counted twice). A brokerage
   with no key on the phone uses PC basis only. Kept values are used only when **every account** of that brokerage has been fetched (if any account was never fetched
   they aren't used, so totals are never built from some of the accounts). Changing or deleting that brokerage's key erases its kept values, and so does **Reset this device's data (keep keys)**
   ("이 기기 데이터 초기화(키 유지)"). Paper-trading accounts are not kept.
@@ -1050,7 +1051,7 @@ A way to move PC data to the phone without using a Google account. Create the [p
 4. **Phone** — enter the **file passphrase** ("파일 암호") and tap **Import** ("가져오기"). When the card shows the PC's export time, like "File basis 2026-12-24 15:05" ("파일 기준 …"), you're done.
 
 - **What comes over** — the same as the phone sheet: holdings and trades of CSV accounts, dividend records, account nicknames, monthly net-worth records, and monthly-average rates for dollar dividends.
-  Holdings of API brokerages are kept aside and used as **PC basis** when the phone has no key or can't query. The "PC basis · … exported" time on screens is when the file was exported.
+  Holdings of API brokerages are kept aside and used as **PC basis** when the phone has no key or can't query. The "PC basis · fetched …" ("PC 기준 · … 조회") time on screens is when the PC got the values from the brokerage, not when the file was exported.
 - **With a wrong passphrase** you see "The passphrase is wrong or the file is damaged" ("암호가 맞지 않거나 파일이 손상되었습니다") and **nothing changes.** Just enter it again. The passphrase is not stored on the phone.
 - **No automatic updates.** The file holds the values at export time. Export again on the PC and import again to replace everything with the new values.
 - **If a Google sheet is also connected**, whichever was applied later is shown — after a file import, once the PC exports something **newer** to the sheet the phone switches to the sheet's values automatically, and the card says so.
@@ -1080,8 +1081,8 @@ brokerage or can't query it right now ("PC basis" above). Brokerages that have a
 (**at most once every 5 minutes**); tap **Import now** ("지금 가져오기") to read it right away. So a change on the PC reaches the sheet about 30 seconds later
 and shows on the phone at its next read. If the PC is off, the phone keeps showing what was last exported.
 
-**What "PC basis" means** — the number isn't what the phone just got from the brokerage but **what the PC last exported to the sheet**. The PC's export
-time is shown next to it, and "(stale)" ("(오래됨)") is added after 7 days. **"Last fetched"** ("마지막 조회") is not from the PC: it is **what this phone itself
+**What "PC basis" means** — the number isn't what the phone just got from the brokerage but **what the PC last exported to the sheet**. Holdings show
+the time the PC got them from the brokerage ("… 조회"), the exchange rate shows the PC's export time ("… 내보냄"), and "(stale)" ("(오래됨)") is added after 7 days. **"Last fetched"** ("마지막 조회") is not from the PC: it is **what this phone itself
 last got from that brokerage** (shown with the fetch time and age).
 
 **Good to know**
@@ -1105,8 +1106,8 @@ On the phone, tap **Reconnect** ("다시 연결") in the banner or open the app 
 registered**, and Toss Securities can't be queried while you're out (even if it was already connected). Connect to Wi-Fi whose IP you registered, such as
 at home or work. When it's blocked, the dashboard and holdings screens show the reason. Other brokerages (KIS and so on) have no such limit and work on
 mobile data; Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way. While you're out the phone shows the Toss Securities
-holdings it last fetched on Wi-Fi, marked like **last fetched 14:05 (3 hours ago)** ("마지막 조회 14:05 (3시간 전)"); with Google Sheets connected, if your PC
-exported later than that, it shows the PC's export marked **PC basis** instead ("Last fetched" and "PC basis" above).
+holdings it last fetched on Wi-Fi, marked like **last fetched 14:05 (3 hours ago)** ("마지막 조회 14:05 (3시간 전)"); with Google Sheets connected, if the sheet has
+values your PC got from Toss Securities later than that, it shows those marked **PC basis** instead ("Last fetched" and "PC basis" above).
 
 **What doesn't work yet**
 

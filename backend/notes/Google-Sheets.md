@@ -153,11 +153,28 @@ accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움.
 accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `FxMonthly`(month·usdKrwRate — 아래),
 `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 이 순서로 쓴다(Meta는 맨 끝).
 휴대폰용 시트의 `Holdings` 탭만 맨 뒤에 `name` 컬럼이 있다(`PHONE_HOLDINGS_SHEET_HEADER`, 2026-12-23) — 매매 행이 없는 보유가 폰에서 코드만 보였다. 기본 시트·CSV 헤더는 그대로이고, 컬럼을 이름으로 찾으므로 `schemaVersion`은 1 그대로다.
-**키가 없는 API 증권사의 보유 행은 휴대폰용(시트·파일)에서 뺀다**(2026-12-25, `sheetsSync.ts` `phoneHoldings` — `upcomingHoldings`와 같은 규칙, CSV 전용·KB는 그대로). 넣으면 폰 합계가 PC보다 컸다.
+**키가 없는 API 증권사의 보유 행은 휴대폰용(시트·파일)에서 뺀다**(2026-12-25, `sheetsSync.ts` `phoneHoldings`, CSV 전용·KB는 그대로). 넣으면 폰 합계가 PC보다 컸다.
+`upcomingHoldings`를 부르지만 계좌 목록은 주지 않아 **다가오는 배당과 규칙이 같지는 않다** — 키를 다른 계좌로 바꾼 뒤 남은 옛 계좌 행은 그대로 나간다.
 키 저장 파일을 못 읽거나 손상돼 비워졌으면(`credentialsResetNotice`) "키 없음"으로 보지 않고 전부 둔다 — 손상된 경우는 **키를 하나라도 다시 넣기 전까지만**이다(그 뒤로는 아직 키를 안 넣은 증권사의 행이 빠진다). 기본 "MyStock" 시트·CSV는 저장소 그대로.
 Meta는 처음에 `exportedAt` 빈칸(내보내는 중)으로 쓰고 **맨 마지막**에 시각을 채워 `exportedAt`이 "다 쓴 내보내기"의 시각이 되게 한다. `usdKrwRate`는 설정의 수동 환율 → 실시간 중간값 순, 없으면 빈칸.
 새 탭 셋은 **PC 가져오기 대상이 아니다**(`SheetDataType`·가져오기 라우트는 3종 그대로). `buildExportPayload()`는 `exportedAt`을 뺀 탭별 값을
 돌려줘 내용이 바뀌었는지 비교할 수 있다.
+
+**Meta `holdingsFetchedAt.<증권사>`**(2026-12-25) — 내보낸 API 증권사 보유를 PC가 **증권사에서 마지막으로 받은 시각**. `exportedAt`은 다른 데이터(배당·다른 증권사)만 바뀌거나
+파일로 다시 내보내도 새로워진다: PC의 토스 연결이 며칠 전 끊겼는데 토스 행이 "방금 것"이 되어, 폰이 몇 시간 전에 직접 받은 값을 밀어냈다. 폰은 이 시각으로 견주고 표시한다
+(`mobile/notes/모바일-골격.md` "PC 기준 대체").
+- **`updatedAt`만으로는 안 된다** — `replaceSnapshot`은 내용이 같으면 쓰지 않으므로 `updatedAt`은 "마지막으로 **바뀐** 조회"다(휴장일에 막 받아도 금요일). 그래서 온전히 받았는데
+  그대로였던 조회만 `holdings-fetched.json`(`db/holdingsStore.ts` `markUnchangedFetch`, 계좌마다 `fetchedAt` + 그때 행들의 `updatedAt` 목록, 10분에 한 번까지)에 적는다. 행의 시각 = `updatedAt`과
+  표시 중 늦은 쪽(`holdingFetchTimes`), 단 표시는 목록에 있는 `updatedAt`을 가진 행에만 맞는다 — 백업에서 옛 보유만 복원해도 옛 행에 새 시각이 붙지 않는다.
+  일부 시장이 실패해 옛 행을 남긴 조회는 적지 않는다. 앞날의 시각은 모르는 것으로 본다.
+- **증권사 값은 가장 오래된 행의 시각**(계좌 하나만 새로 받았어도 과장하지 않게). 지금 계좌 목록을 알면(KIS는 키, 나머지는 `knownAccounts.ts`) 거기 없는 옛 계좌 행은 이 계산에서만 뺀다 —
+  다시 받을 일이 없어 증권사 전체가 늘 오래된 것이 된다. 목록을 모르면 넣는다(더 오래된 쪽 = 안전한 쪽). 모르는 행이 있으면 줄을 만들지 않는다.
+- **자동 내보내기는 이 시각 때문에 돌지 않는다**: 파일이 `WATCHED_FILES`에 없고, Meta는 내용 해시에 없다. 그래서 값이 그대로인 조회가 이어지면 시트의 시각은 마지막 내보내기 때 것으로 남는다 —
+  실제보다 **이를 수만 있고 늦지는 않다**. 그동안 폰이 직접 받은 값이 있으면 그것이 이기는데, PC 값이 그대로였으므로 잃는 것이 없다.
+- **호환**: 줄을 더했을 뿐이라 `schemaVersion` 1 그대로. 옛 폰은 Meta를 키로 찾아 모르는 줄을 무시하고, 새 폰은 줄이 없거나 값이 틀리거나 `exportedAt`보다 늦으면 `exportedAt`을 쓴다.
+  CSV 전용·KB는 줄이 없다(폰이 견주지 않고 시트 행을 그대로 받는다 — 손으로 고친 KB 행도 예전 그대로).
+- 테스트: `test/holdingFetchTime.test.ts`, `test/googleAutoExport.test.ts`(시각만 바뀌면 내보내지 않음), `mobile/test/sheetImport.test.ts`·`fallbackProvider.test.ts`.
+
 ⚠ 폰은 Meta의 `exportedAt`이 비어 있는 시트를 적용하면 안 된다(내보내는 중이거나 중간에 실패한 상태).
 
 **`FxMonthly` 탭(2026-12-22)** — 달러 배당이 있는 달(`listDividends()`의 USD `paidDate` 달, 대시보드 `overviewStore`가 묻는 달 목록과 같음)마다
@@ -182,7 +199,7 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
 - **실패하면 5분 뒤 한 번** 다시(Toss 건너뜀 포함). 재시도가 또 실패하면 다음 쓰기를 기다린다. 끄거나 해제하면 취소.
 - 시작은 `startServer()`에서만(`startAutoExport`) — 테스트의 `createApp()`에는 걸리지 않는다.
 - **첫 쓰기 30초 뒤 한 번**(쓰기가 더 와도 미루지 않는다 — 1분 자동 새로고침이 계속 밀어내지 않게).
-- **같으면 건너뜀**: 데이터 탭 + `schemaVersion`의 해시. Meta의 `usdKrwRate`·`exportedAt`·`appVersion`은 뺀다. 행은 정렬해서 비교한다
+- **같으면 건너뜀**: 데이터 탭 + `schemaVersion`의 해시. Meta의 `usdKrwRate`·`exportedAt`·`appVersion`·`holdingsFetchedAt.*`은 뺀다. 행은 정렬해서 비교한다
   (write-through가 계좌를 조회한 순서대로 다시 붙여 행 순서가 바뀐다). 해시는 내보내기를 **시작할 때 지우고 성공하면 저장** —
   중간에 실패한 시트를 "같다"고 넘기지 않는다.
 - **데이터 탭이 전부 비었으면 쓰지 않는다**(새로 설치한 PC를 연결하자마자 시트를 비우지 않게). 일부만 빈 PC까지는 막지 못한다.

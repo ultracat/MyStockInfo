@@ -328,3 +328,22 @@ test('unchangedIf: 같은 내보내기(Meta 시각)면 저장소를 쓰지 않�
   assert.ok(writes > 0);
   assert.notDeepEqual(listDividends().map((d) => d.id), ids); // 반영하면 통째 교체(새 id)
 });
+
+test('PC 조회 시각(Meta holdingsFetchedAt.*): 증권사별로 저장, 틀린 값·내보낸 시각보다 늦은 값·모르는 증권사는 버리고 가져오기는 그대로 된다', () => {
+  const r = applySheetSnapshot(
+    fullSheet({
+      meta: meta({
+        'holdingsFetchedAt.toss': '2026-12-19T01:00:00.000Z',
+        'holdingsFetchedAt.kis': '어제',
+        'holdingsFetchedAt.nh': '2026-12-22T06:05:00.001Z',
+        'holdingsFetchedAt.kb': '2026-12-19T01:00:00.000Z', // PC가 쓰지 않는다 — KB는 견주지 않는다
+        'holdingsFetchedAt.unknown': '2026-12-19T01:00:00.000Z',
+      }),
+    }),
+  );
+  assert.deepEqual(r, { ok: true, exportedAt: EXPORTED_AT, usdKrwRate: 1400.5, skipped: [] });
+  assert.deepEqual(readSheetFallback()?.fetchedAt, { toss: '2026-12-19T01:00:00.000Z' });
+  assert.equal(readSheetFallback()?.exportedAt, EXPORTED_AT);
+  applySheetSnapshot(fullSheet()); // 옛 PC의 시트
+  assert.deepEqual(readSheetFallback()?.fetchedAt, {});
+});

@@ -68,6 +68,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - Inside Electron without safe encryption (incl. `basic_text` on Linux without a keyring), **saving is refused** (409). Plaintext storage only outside Electron.
 
 **Stores**
+- A holding's `updatedAt` = last **content change**, not last fetch (unchanged fetches skip the write) — for age use `holdingFetchTimes()` ([Google Sheets](notes/Google-Sheets.md)).
 - `JsonStore.read()` returns an object shared with the cache — **never mutate in place**; `write`/`update` with a new array/object.
 - Corrupt files are quarantined and block reads·writes (default `onCorrupt: 'block'`). **If a new store is a cache, use `{ onCorrupt: 'reset' }`**.
 - Data folder 0700, `JsonStore` files 0600 (2026-11-16).

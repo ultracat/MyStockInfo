@@ -3,7 +3,7 @@ import { HOLDINGS_SHEET_HEADER } from '../src/google/sheetSchemas';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getAdapter } from '@ultracat/korea-broker-api';
-import { replaceAllHoldings } from '../src/db/holdingsStore';
+import { listHoldings, replaceAllHoldings } from '../src/db/holdingsStore';
 import { upsertAccountLabel } from '../src/db/accountLabels';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
 import { setUsdKrwRate } from '../src/db/settings';
@@ -104,6 +104,7 @@ afterEach(() => {
 test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
   mock.method(getAdapter('toss'), 'isConfigured', () => true); // 키가 없으면 토스 행은 휴대폰용에서 빠진다
   mock.method(getAdapter('toss'), 'listAccounts', async () => []);
+  const fetchedAt = listHoldings()[0].updatedAt; // 토스 행을 받은 시각
   const result = await exportAll();
   assert.equal(result.spreadsheetId, PHONE_ID);
   assert.match(result.spreadsheetUrl, /fake-phone-sheet-id/);
@@ -117,6 +118,7 @@ test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 M
     ['exportedAt', ''],
     ['usdKrwRate', '1000'],
     ['appVersion', APP_VERSION],
+    ['holdingsFetchedAt.toss', fetchedAt],
   ]);
 
   const rows = Object.fromEntries(writes.map((w) => [w.tab, w.values]));
@@ -134,6 +136,7 @@ test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 M
     ['exportedAt', result.exportedAt],
     ['usdKrwRate', '1000'],
     ['appVersion', APP_VERSION],
+    ['holdingsFetchedAt.toss', fetchedAt],
   ]);
   assert.equal(new Date(result.exportedAt).toISOString(), result.exportedAt);
   // 기존 탭의 토스 계좌번호 바꿔치기는 그대로.

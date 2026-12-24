@@ -164,6 +164,14 @@ test('실시간이 되면 공급자를 부르지 않는다 — 마지막 조회 
   assert.deepEqual(all.lines.map((l) => l.marketValue).sort(), [300, 400]);
 });
 
+test('PC가 증권사에서 받은 시각이면 pcFetchedBrokers에 적고 문구는 "조회"', async () => {
+  routes['/accounts/toss'] = fail(502, '네트워크 오류');
+  m.setHoldingsFallback((broker) => (broker === 'toss' ? { ...FALLBACK, source: 'pc-fetched' } : null));
+  const all = await m.loadAllHoldings({ skipCache: true });
+  assert.deepEqual([all.fallbackBrokers, all.pcFetchedBrokers, all.lastLiveBrokers], [{ toss: FALLBACK.exportedAt }, ['toss'], {}]);
+  assert.match(m.holdingsFallbackLines(all)[0], /PC 기준 · .+ 조회/);
+});
+
 test('holdingsFallbackLines: 증권사마다 한 줄, 한 줄로 이으면 holdingsFallbackMessage', () => {
   const all = { fallbackBrokers: { toss: EXPORTED_AT, kis: EXPORTED_AT } };
   const lines = m.holdingsFallbackLines(all);

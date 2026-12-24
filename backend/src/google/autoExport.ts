@@ -23,6 +23,7 @@ const WATCHED_FILES = new Set([
   'dividends.json',
   'accountLabels.json',
   'portfolio-snapshots.json',
+  // 'holdings-fetched.json'(값이 그대로인 조회의 시각, db/holdingsStore.ts)은 넣지 않는다 — 시각만 바뀌었다고 다시 내보내지 않는다.
   // 키를 지운 증권사의 보유 행은 휴대폰용에서 빠진다(sheetsSync.ts phoneHoldings) — 지운 것만으로도 다시 내보내게.
   'credentials.json',
 ]);

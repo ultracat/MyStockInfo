@@ -17,7 +17,7 @@ export const AUTO_SYNC_MIN_INTERVAL_MS = 5 * 60_000;
  * 시트 반영 규칙(sheetImport.ts — 무엇을 어떻게 저장하는가)의 버전. `appliedKey`에 들어가므로, 올리면 앱 업데이트 뒤 첫 자동 가져오기가
  * PC가 새로 내보내지 않았어도 한 번 다시 반영한다. **반영 결과가 달라지는 변경을 하면 올린다.**
  */
-export const IMPORT_RULES_VERSION = 1;
+export const IMPORT_RULES_VERSION = 2; // 2: Meta의 PC 조회 시각(holdingsFetchedAt.*)을 함께 저장
 
 export const META_INVALID_MESSAGE = 'PC에서 내보내는 중이거나 시트 형식이 맞지 않습니다. 이전 데이터를 그대로 둡니다.';
 export const INVALID_ID_MESSAGE = 'Google 시트 주소나 ID를 알아볼 수 없습니다. 주소 전체를 붙여 넣어 보세요.';

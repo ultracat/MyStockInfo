@@ -1,13 +1,15 @@
-import { listHoldings, type StoredHolding } from '../db/holdingsStore';
+import { holdingFetchTimes, listHoldings, type StoredHolding } from '../db/holdingsStore';
 import { listTrades } from '../db/tradesStore';
 import { listDividends } from '../db/dividends';
 import { importHoldingsRecords } from '../routes/holdingsStore';
 import { importTradesRecords } from '../routes/tradesStore';
 import { importDividendsRecords } from '../routes/dividends';
 import type { ImportResult } from '../routes/importResult';
-import { getAdapter } from '@ultracat/korea-broker-api';
+import { getAdapter, getKisAccountId, isKisConfigured } from '@ultracat/korea-broker-api';
 import { getBrokerAdapter, type BrokerId } from '../brokerIds';
 import { credentialsResetNotice } from '../credentials';
+import { knownAccountIds } from '../knownAccounts';
+import { KNOWN_BROKERS } from '../knownBrokers';
 import { upcomingHoldings } from '../upcomingDividends';
 import { listAccountLabels } from '../db/accountLabels';
 import { listSnapshots } from '../db/portfolioSnapshots';
@@ -25,6 +27,7 @@ import {
   FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
   PHONE_HOLDINGS_SHEET_HEADER,
+  META_HOLDINGS_FETCHED_PREFIX,
   META_SHEET_HEADER,
   SHEET_DATA_TYPES,
   SHEET_SCHEMA_VERSION,
@@ -357,8 +360,9 @@ async function fxMonthlyToRows(): Promise<string[][]> {
 }
 
 /**
- * 휴대폰용에 넣는 보유 — PC 대시보드·다가오는 배당과 같은 기준(`upcomingHoldings`): 키를 지운 API 증권사가 남긴 옛 행은 뺀다(넣으면 폰
- * 합계가 PC보다 커진다). CSV 전용·KB증권은 그대로. 기본 "MyStock" 시트와 CSV는 저장소 그대로 내보낸다.
+ * 휴대폰용에 넣는 보유 — 키를 지운 API 증권사가 남긴 옛 행만 뺀다(넣으면 폰 합계가 PC보다 커진다). CSV 전용·KB증권은 그대로. 기본 "MyStock"
+ * 시트와 CSV는 저장소 그대로 내보낸다. `upcomingHoldings`를 쓰지만 **계좌 목록은 주지 않으므로** 다가오는 배당과 규칙이 같지는 않다 —
+ * 키를 다른 계좌로 바꾼 뒤 남은 옛 계좌 행은 여기서는 그대로 나간다.
  * ⚠ 키 저장 파일을 **못 읽었거나 손상돼 비워진** 것은 "키 없음"이 아니다 — 행이 폰에서 사라지지 않게 그때는 전부 둔다
  * (손상된 경우는 키를 하나라도 다시 넣기 전까지 — 그 뒤로는 키가 없는 증권사의 행이 빠진다).
  */
@@ -381,10 +385,37 @@ function phoneHoldings(): StoredHolding[] {
   }
 }
 
-/** 휴대폰용 Holdings 탭 — `holdingsToRows`와 같은 행에 종목명을 붙인다(같은 `phoneHoldings()` 순서). */
-function phoneHoldingsValues(tossMap: Map<string, string>): string[][] {
-  const holdings = phoneHoldings();
+/** 휴대폰용 Holdings 탭 — `holdingsToRows`와 같은 행에 종목명을 붙인다. */
+function phoneHoldingsValues(tossMap: Map<string, string>, holdings: StoredHolding[]): string[][] {
   return [PHONE_HOLDINGS_SHEET_HEADER, ...holdingsToRows(tossMap, holdings).map((row, i) => [...row, holdings[i].name ?? ''])];
+}
+
+/** 한국투자증권은 키에 계좌번호가 들어 있다. 키가 없거나 키 저장 파일을 못 읽으면 null(모름) — 내보내기를 막지 않는다. */
+async function currentKisAccountId(): Promise<string | null> {
+  try {
+    return isKisConfigured() ? await getKisAccountId() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Meta의 `holdingsFetchedAt.<증권사>` 줄 — 내보내는 API 증권사 행을 증권사에서 마지막으로 받은 시각(가장 오래된 행). 폰은 이 시각으로 자기가 받아 둔
+ * 값과 견주고 "PC 기준" 옆에 적는다(`exportedAt`은 다른 데이터만 바뀌어도 새로워진다). CSV 전용·KB증권은 폰이 견주지 않으므로 적지 않는다.
+ * - 지금 계좌 목록을 알면 거기 없는 옛 계좌의 행은 보지 않는다 — 다시는 받지 않는 행이라 증권사 전체가 늘 오래된 것으로 보인다.
+ * - 시각을 모르는 행이 있으면 그 증권사는 적지 않는다(폰이 내보낸 시각으로 본다).
+ * Meta라서 자동 내보내기의 내용 비교에 들어가지 않는다: 값이 그대로인 조회만으로는 다시 내보내지 않고, 시트의 시각은 실제보다 이를 수만 있다.
+ */
+function holdingsFetchedRows(holdings: StoredHolding[], kisAccountId: string | null): string[][] {
+  const fetchedAt = holdingFetchTimes();
+  return KNOWN_BROKERS.filter((b) => b.hasApiIntegration).flatMap((b) => {
+    const rows = holdings.filter((h) => h.broker === b.id);
+    const known = b.id === 'kis' && kisAccountId ? new Set([kisAccountId]) : knownAccountIds(b.id);
+    const current = known ? rows.filter((h) => known.has(h.accountId)) : rows;
+    const times = (current.length > 0 ? current : rows).map(fetchedAt);
+    if (times.length === 0 || times.includes(null)) return [];
+    return [[`${META_HOLDINGS_FETCHED_PREFIX}${b.id}`, new Date(Math.min(...(times as number[]))).toISOString()]];
+  });
 }
 
 /** 전체 내보내기의 탭별 값(헤더 포함). Meta의 `exportedAt`은 넣지 않는다 — 쓸 때 붙이므로 내용끼리 비교할 수 있다. */
@@ -395,8 +426,12 @@ export async function buildExportPayload(): Promise<Record<SheetTab, string[][]>
 /** `tossMapComplete`: 토스가 설정돼 있는데 계좌 목록을 못 받았으면 false — 토스 행의 accountId가 accountSeq로 남는다. */
 async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; tossMapComplete: boolean }> {
   const { map: tossMap, complete: tossMapComplete } = await buildTossAccountNumbers();
+  const kisAccountId = await currentKisAccountId();
+  // 보유 행과 그 조회 시각은 사이에 await 없이 함께 읽는다 — 그사이 조회가 끝나면 옛 행에 새 시각이 붙는다.
+  const phoneRows = phoneHoldings();
+  const fetchedRows = holdingsFetchedRows(phoneRows, kisAccountId);
   const payload: Record<SheetTab, string[][]> = {
-    holdings: phoneHoldingsValues(tossMap),
+    holdings: phoneHoldingsValues(tossMap, phoneRows),
     trades: tabValues('trades', tossMap),
     dividends: tabValues('dividends', tossMap),
     accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
@@ -407,6 +442,7 @@ async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; 
       ['schemaVersion', String(SHEET_SCHEMA_VERSION)],
       ['usdKrwRate', await exportUsdKrwRate()],
       ['appVersion', APP_VERSION],
+      ...fetchedRows,
     ],
   };
   return { payload, tossMapComplete };

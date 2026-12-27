@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 모바일 출시 버전 검사 — .github/workflows/mobile-release.yml이 빌드 전에 부른다(로컬: `node scripts/mobile-version-check.cjs`).
-// - mobile/package.json `version` = android/app/build.gradle `versionName`, 태그 빌드면 태그 = `mobile-v<version>`.
+// - mobile/package.json `version` = android/app/build.gradle `versionName` = iOS project.pbxproj `MARKETING_VERSION`, 태그 빌드면 태그 = `mobile-v<version>`.
 // - **직전 `mobile-v*` 태그보다 올라갔는지**: Play는 `versionCode`(정수)가 지난 업로드보다 커야 받는다. 올리는 것을 잊으면 서명·빌드가
 //   다 끝난 뒤 Play 업로드에서야 알게 되므로 여기서 먼저 막는다. 직전 값은 그 태그의 build.gradle(`git show <tag>:…`)에서 읽는다.
 //   태그 빌드: versionCode·versionName 둘 다 커야 한다. 손으로 실행한 빌드(태그 아님): 버전이 직전 태그와 같으면 통과(같은 출시의 재빌드),
@@ -12,6 +12,7 @@ const { readFileSync, appendFileSync } = require('node:fs');
 const path = require('node:path');
 
 const GRADLE_PATH = 'mobile/android/app/build.gradle';
+const PBXPROJ_PATH = 'mobile/ios/App/App.xcodeproj/project.pbxproj';
 const TAG_PREFIX = 'mobile-v';
 
 /** "1.2.3" → [1, 2, 3]. 그 밖의 모양은 null(프리릴리스 꼬리표는 쓰지 않는다). */
@@ -33,6 +34,11 @@ function readGradleVersion(gradleText) {
   return { versionName: name ? name[1] : null, versionCode: code ? Number(code[1]) : null };
 }
 
+/** project.pbxproj의 `MARKETING_VERSION` 값들(Debug·Release 구성마다 하나씩). */
+function readIosVersions(pbxprojText) {
+  return [...pbxprojText.matchAll(/^\s*MARKETING_VERSION = "?([^";]+)"?;/gm)].map((m) => m[1]);
+}
+
 /** 태그 이름들 중 `current`를 뺀 가장 높은 `mobile-vX.Y.Z`. 없으면 null. */
 function latestPreviousTag(tags, current) {
   let best = null;
@@ -45,12 +51,12 @@ function latestPreviousTag(tags, current) {
 }
 
 /**
- * @param {{ pkgVersion: string, versionName: string | null, versionCode: number | null, refType: string, refName: string,
+ * @param {{ pkgVersion: string, versionName: string | null, versionCode: number | null, iosVersions: string[], refType: string, refName: string,
  *           previous: { tag: string, versionName: string | null, versionCode: number | null } | null }} input
  * @returns {{ errors: string[], notes: string[] }}
  */
 function checkMobileVersion(input) {
-  const { pkgVersion, versionName, versionCode, refType, refName, previous } = input;
+  const { pkgVersion, versionName, versionCode, iosVersions, refType, refName, previous } = input;
   const errors = [];
   const notes = [];
   const isTag = refType === 'tag';
@@ -59,6 +65,10 @@ function checkMobileVersion(input) {
   if (!current) errors.push(`mobile/package.json version(${pkgVersion})이 X.Y.Z 모양이 아닙니다`);
   if (versionName === null) errors.push('build.gradle에서 versionName을 찾지 못했습니다');
   else if (versionName !== pkgVersion) errors.push(`mobile/package.json version(${pkgVersion})과 build.gradle versionName(${versionName})이 다릅니다`);
+  if (iosVersions.length === 0) errors.push('project.pbxproj에서 MARKETING_VERSION을 찾지 못했습니다');
+  for (const ios of new Set(iosVersions)) {
+    if (ios !== pkgVersion) errors.push(`mobile/package.json version(${pkgVersion})과 iOS MARKETING_VERSION(${ios})이 다릅니다`);
+  }
   if (versionCode === null || !Number.isSafeInteger(versionCode) || versionCode < 1) {
     errors.push('build.gradle에서 versionCode(1 이상의 정수)를 찾지 못했습니다');
   }
@@ -104,6 +114,7 @@ function main() {
   const root = path.resolve(__dirname, '..');
   const pkgVersion = JSON.parse(readFileSync(path.join(root, 'mobile/package.json'), 'utf8')).version;
   const gradle = readGradleVersion(readFileSync(path.join(root, GRADLE_PATH), 'utf8'));
+  const iosVersions = readIosVersions(readFileSync(path.join(root, PBXPROJ_PATH), 'utf8'));
   const refType = process.env.REF_TYPE || '';
   const refName = process.env.REF_NAME || '';
 
@@ -120,8 +131,8 @@ function main() {
     previous = { tag: prevTag, ...prevGradle };
   }
 
-  const { errors, notes } = checkMobileVersion({ pkgVersion, ...gradle, refType, refName, previous });
-  console.log(`package.json=${pkgVersion} versionName=${gradle.versionName} versionCode=${gradle.versionCode}`);
+  const { errors, notes } = checkMobileVersion({ pkgVersion, ...gradle, iosVersions, refType, refName, previous });
+  console.log(`package.json=${pkgVersion} versionName=${gradle.versionName} versionCode=${gradle.versionCode} MARKETING_VERSION=${iosVersions.join(',')}`);
   for (const note of notes) console.log(note);
   if (errors.length > 0) {
     for (const error of errors) console.error(process.env.GITHUB_ACTIONS ? `::error::${error}` : `오류: ${error}`);
@@ -133,4 +144,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkMobileVersion, compareVersions, latestPreviousTag, parseVersion, readGradleVersion };
+module.exports = { checkMobileVersion, compareVersions, latestPreviousTag, parseVersion, readGradleVersion, readIosVersions };

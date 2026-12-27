@@ -26,3 +26,7 @@ backend/src/generated/
 
 # Per-machine Claude Code settings (not shared across machines)
 .claude/settings.local.json
+
+# Android 배포 서명 키 — 저장소에 두지 않는다(scripts/mobile-release-key.sh)
+*.p12
+*.jks

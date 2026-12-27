@@ -7,7 +7,8 @@
 # MyStock
 
 A desktop app (macOS · Windows · Linux) that shows the holdings, purchase prices, profit and loss, weights and dividends of accounts
-spread across several brokerages on one screen. There is no server — all data is stored only on your own computer.
+spread across several brokerages on one screen. There is also a [mobile app (Android and iOS)](#mobile-app-android-and-ios).
+There is no server — all data is stored only on your own devices.
 
 > The app's UI is in Korean only. Screen and button names below are given in English, with the Korean label in quotes the first time.
 
@@ -22,6 +23,23 @@ spread across several brokerages on one screen. There is no server — all data 
 | **KB Securities** | Automatic sync of holdings and trade history only for the one account connected through the Open API; other accounts and dividends via CSV or manual entry |
 | **Samsung Securities · Mirae Asset Securities** | No API integration — holdings and trade history managed by CSV, dividends entered by hand |
 
+## Mobile app (Android and iOS)
+
+A **read-only** app for seeing your portfolio on your phone (preview).
+
+- **Dashboard, Holdings, Dividends** — total assets and P&L, today's P&L, stock and brokerage weights, received and upcoming dividends. Editing, CSV import and the other screens stay in the PC app.
+- **Connecting data** — enter brokerage API keys on the phone, or bring in the PC app's data as a passphrase-encrypted file or through a Google sheet. You can also look around with sample data first.
+- **No server** — keys stay only in the phone's secure storage (Android Keystore · iOS Keychain) and are left out of device backups. There is an app lock (fingerprint, face or device passcode) and a hide-amounts button.
+
+| | File | Installing |
+|---|---|---|
+| **Android** 8.0 or later | `mystock-<version>.apk` | Download and open it on the phone, and allow installing from unknown sources |
+| **iPhone and iPad**, iOS 16 or later | `mystock-<version>-ios-unsigned.ipa` | It is not an App Store app, so you **sign it with your own Apple ID** to install it (AltStore, Sideloadly, etc.). A free Apple ID has to re-sign it **every 7 days** |
+
+On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app. The first mobile release is in preparation; until it is listed there is nothing to download.
+For installation steps and usage see ["Mobile App" in the manual](doc/user-manual.en.md#16-mobile-app-android-and-ios-preview); for changes per version, the [mobile changelog](mobile/CHANGELOG.en.md).
+Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
+
 ## Download and usage
 
 - **Installers**: download the file for your OS from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
@@ -32,7 +50,7 @@ spread across several brokerages on one screen. There is no server — all data 
 - **User manual**: [`doc/user-manual.en.md`](doc/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
 - **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.7.0). Your data and API keys stay when you install a new version over the old one
   (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).
-- **Mobile app (Android, preview)**: see [Mobile (Android)](#mobile-android) below.
+- **Mobile app (Android and iOS, preview)**: see [Mobile app](#mobile-app-android-and-ios) above.
 - ⚠ The installers are **not signed with OS code-signing certificates**, so macOS and Windows block them on first launch.
   For how to allow them on each OS (from macOS 15, right-click → Open no longer works), see
   ["Appendix. Running an unsigned app for the first time" in the manual](doc/user-manual.en.md#appendix-running-an-unsigned-app-for-the-first-time).
@@ -55,28 +73,6 @@ spread across several brokerages on one screen. There is no server — all data 
 - **Conveniences** — quick stock search (⌘K), hide amounts (⌘⇧H — amounts and quantities become •••••, weights and returns stay; OS notifications leave out amounts while it is on), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
 
 For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
-
-## Mobile (Android)
-
-A **read-only** Android app for your phone (preview, versioned separately from the desktop app — [mobile changelog](mobile/CHANGELOG.en.md)).
-
-- **What it does** — enter brokerage keys in the phone's Settings and view the **Dashboard** (total assets, P&L, today's P&L, dividends this year, top holdings and brokerage weights, monthly dividends, net worth — pull to refresh), **Holdings**
-  (stocks and P&L per brokerage and account) and **Dividends** (received and upcoming). Editing, CSV import, dividend sync and the other screens stay in the PC app.
-- **Look around before you have keys** — **예시 데이터로 둘러보기** (look around with sample data) in the first-run guide shows a made-up portfolio (no network, nothing saved, a "sample data" bar at the top).
-- **Keys stay on the phone** — like the PC app, there is no server. Keys are in secure storage encrypted with the Android Keystore, records in the app's folder, and both are
-  excluded from device backup and device transfer. The app connects directly only to the brokerages' official APIs and (when connected) Google Sheets.
-- **PC data via the phone sheet** — turn on Google Sheets automatic export in the PC's Settings and paste the "MyStock (휴대폰용)" (phone) sheet ID into the phone's Settings.
-  The phone only **reads** that sheet to match the PC for CSV accounts, dividends, account aliases and the monthly trend, and shows "PC basis" values for brokerages
-  it can't query right now (["Viewing your PC data on the phone" in the manual](doc/user-manual.en.md#viewing-your-pc-data-on-the-phone)).
-- **By file, without Google** — **Export phone file** ("휴대폰용 파일로 내보내기") in the PC's Settings writes the same content as one passphrase-encrypted file (`.mystock`), and
-  **Import from file** ("파일에서 가져오기") in the phone's Settings opens it. No Google account is needed and there are no automatic updates. The file contains your holdings, so choose
-  a good passphrase and delete the file when you're done (["Importing from a file without Google" in the manual](doc/user-manual.en.md#importing-from-a-file-without-google)).
-- **Toss Securities** can be queried only on Wi-Fi whose IP you registered (blocked on mobile data).
-- **Install** — once a **release whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked Pre-release — "Latest" is the PC app) is on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases),
-  download `mystock-<version>.apk` from it, **allow installing apps from unknown sources** on the phone, and install it (Android 8.0 or later). **The Google Play Store release is in preparation.**
-  Before the first mobile release there is no installer — to try it early, build from source or use the debug APK from the "Mobile Android" Actions run artifacts (see the manual).
-  For the steps, first run and removal, see ["Mobile app" in the manual](doc/user-manual.en.md#16-mobile-app-android-preview).
-- [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
 
 ## Notes per brokerage
 
@@ -107,6 +103,7 @@ backend/    Express server — brokerage API calls, encrypted credential storage
   brokers/  Brokerage Open API integrations — the public npm package @ultracat/korea-broker-api (MIT, synced with git subtree)
 frontend/   React + Vite UI (pages/ screens, pages/<screen>/ cards and hooks, calc/ calculations + test/)
 electron/   Electron main process — runs the backend in the same process
+mobile/     Mobile app (Capacitor, Android and iOS) — screen parts and the backend core bundled into the app, no server
 doc/        User manual and screenshots
 ```
 
@@ -149,7 +146,8 @@ npm run kis:verify       # KIS: compare official examples, recorded real respons
 - Local builds: `npm run package:mac` / `package:linux` / `package:win` → `release/`. An Apple Silicon Mac can't build for Windows or Linux, so official releases are built with GitHub Actions.
 - Release: bump the version in `version.json` + add a new section to `CHANGELOG.md` → push to main → `npm run release:tag` → `npm run release:build` (draft release) →
   after checking, `gh release edit vX.Y.Z --draft=false --latest`. The detailed procedure is in `electron/notes/릴리스.md` (Korean). Before `release:tag`, the brokerage package gate (`brokers:release-check`) runs and stops if `backend/brokers` differs from the library's main or the version published on npm.
-- No secrets are built in (keys for external services are entered by the user in Settings).
+- Mobile release: set the same version in three places (`mobile/package.json`, `build.gradle`, the Xcode project) and push a `mobile-v<version>` tag; the APK, AAB and an unsigned IPA are attached to a draft release. The procedure is in `mobile/notes/모바일-골격.md` (Korean).
+- No secrets are built in (keys for external services are entered by the user in Settings). The only developer key is the public iOS OAuth client ID, which is not a secret.
 - The logo has a single source, `build/icon.svg` — `npm run generate:icons` generates the icons for each OS.
   (The white **M** stands for My Stock and is also a rising and falling price line; the green dot is the **i** for information.)
 

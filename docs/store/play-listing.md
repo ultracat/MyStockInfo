@@ -106,15 +106,16 @@ AndroidX가 자동으로 넣는 앱 내부용 `io.github.ultracat.mystock.DYNAMI
 
 - [ ] **Play 개발자 계정**(개인) 만들기·신원 확인. 개인 계정의 출시 전 비공개 테스트 요건(테스터 수·기간)은 콘솔 안내대로.
 - [ ] **업로드 키 만들기**(로컬, 저장소 밖에 보관·백업):
-      `keytool -genkeypair -v -keystore mystock-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias <별칭>`
-- [ ] **GitHub 비밀값 4개**(저장소 Settings → Secrets and variables → Actions) — 이름은 `.github/workflows/mobile-release.yml`과 정확히 같게:
-  - `MYSTOCK_RELEASE_KEYSTORE_BASE64` — keystore 파일의 base64(`base64 -i mystock-upload.jks | pbcopy`)
+      `npm run mobile:release-key` — 암호를 물어보고 `~/MyStock-release-key/mystock-release.p12`를 만든 뒤 아래 비밀값 4개까지 등록하고 SHA-1을 보여 준다(Java 불필요).
+      GitHub APK도 이 키로 서명된다 — 잃으면 이미 설치한 사람에게 업데이트를 줄 수 없으니 키 파일과 암호를 꼭 백업한다.
+- [ ] **GitHub 비밀값 4개**(저장소 Settings → Secrets and variables → Actions) — 이름은 `.github/workflows/mobile-release.yml`과 정확히 같게(위 명령이 등록한다 — 손으로 할 때만):
+  - `MYSTOCK_RELEASE_KEYSTORE_BASE64` — keystore 파일의 base64(`base64 -i mystock-release.p12 | pbcopy`)
   - `MYSTOCK_RELEASE_STORE_PASSWORD`
   - `MYSTOCK_RELEASE_KEY_ALIAS`
   - `MYSTOCK_RELEASE_KEY_PASSWORD`
-- [ ] **버전 맞추기**: 태그 `mobile-v<버전>` = `mobile/package.json` `version` = `build.gradle` `versionName`(워크플로가 다르면 실패시킨다). 두 번째 출시부터 `versionCode`도 올린다.
+- [ ] **버전 맞추기**: 태그 `mobile-v<버전>` = `mobile/package.json` `version` = `build.gradle` `versionName` = Xcode `MARKETING_VERSION`(워크플로가 다르면 실패시킨다). 두 번째 출시부터 `versionCode`도 올린다.
 - [ ] **태그 올리기** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → Actions "Mobile Release"가 서명 빌드 후 `mobile-v0.1.0` **초안 릴리스**를
-      만든다(사전 릴리스·latest 아님, `mystock-0.1.0.apk`·`.aab` 첨부, 노트는 `mobile/CHANGELOG.md`의 "## 모바일 0.1.0" 절 — 절이 없으면 실패).
+      만든다(사전 릴리스·latest 아님, `mystock-0.1.0.apk`·`.aab`·`mystock-0.1.0-ios-unsigned.ipa`·`SHA256SUMS.txt` 첨부, 노트는 `mobile/CHANGELOG.md`의 "## 모바일 0.1.0" 절 — 절이 없으면 실패).
       AAB·APK는 실행 결과물(30일)에도 있다.
 - [ ] **초안 확인 후 공개**: 릴리스 페이지에서 노트·첨부를 확인하고 `gh release edit mobile-v0.1.0 --draft=false --latest=false`
       (또는 웹에서 **Pre-release는 켠 채**, "Set as the latest release"는 끈 채 Publish). 모바일 릴리스가 latest가 되면 옛 데스크톱 설치본(1.7.0 이하)은
@@ -122,7 +123,7 @@ AndroidX가 자동으로 넣는 앱 내부용 `io.github.ultracat.mystock.DYNAMI
 - [ ] **Play 콘솔에 AAB 업로드**(내부 테스트 트랙부터, 손으로). Play 앱 서명은 기본(Google 관리 앱 서명 키) 그대로.
 - [ ] **Google Cloud OAuth — Android 클라이언트 추가**(시트 연결용, 클라이언트 비밀 없음, 빌드에 넣는 값 없음). 패키지 `io.github.ultracat.mystock` +:
   - Play 콘솔 → 앱 무결성 → 앱 서명의 **앱 서명 키 SHA-1** → Play에서 받은 앱용 클라이언트
-  - **업로드 키 SHA-1**(`keytool -list -v -keystore mystock-upload.jks`) → GitHub APK용 클라이언트(GitHub APK는 업로드 키로 서명돼 SHA-1이 다르다)
+  - **업로드 키 SHA-1**(키를 만들 때 보여 준 값. 다시 보기: `openssl pkcs12 -in mystock-release.p12 -nokeys | openssl x509 -noout -fingerprint -sha1`) → GitHub APK용 클라이언트(GitHub APK는 업로드 키로 서명돼 SHA-1이 다르다)
   - 지금 쓰는 디버그 키 클라이언트는 개발용으로 그대로 둔다.
 - [ ] **OAuth 동의 화면** — `spreadsheets.readonly`는 **민감 범위**:
   - 테스트 모드: 테스트 사용자(최대 100명)만, 동의 7일 만료(매뉴얼의 "7일마다 Google 다시 연결").

@@ -33,6 +33,7 @@
     "check:kis": "npm run build:backend && electron scripts/kis-live-check.cjs",
     "check:toss": "npm run build:backend && electron scripts/toss-live-check.cjs",
     "release:tag": "node scripts/release.cjs tag",
+    "mobile:release-key": "bash scripts/mobile-release-key.sh",
     "release:build": "node scripts/release.cjs build",
     "brokers:sync-status": "node scripts/brokers-sync.cjs status",
     "brokers:push": "node scripts/brokers-sync.cjs push",

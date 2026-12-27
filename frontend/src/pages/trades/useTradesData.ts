@@ -5,6 +5,7 @@ import { loadUsdKrwRates } from '../../fxLoader';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, StoredTrade, TradeRecord } from '../../types';
 import { mapStoredTrade, type DisplayTrade } from '../../calc/trades';
+import { accountAfterAdd, accountAfterImport, forcedLinkedAccount } from '../../calc/accountSelection';
 import { API_BROKER_IDS } from '../../brokers';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { currentYear, localToday } from '../../format';
@@ -206,7 +207,8 @@ export function useTradesData(year: number) {
     if (selectedBroker !== 'kb' || !kbLink.linkedAccountId) return;
     const linkedId = kbLink.linkedAccountId;
     setAccounts((prev) => (prev.some((a) => a.id === linkedId) ? prev : [...prev, { id: linkedId }]));
-    if (!userPickedAccountRef.current) setAccountId(linkedId);
+    const forced = forcedLinkedAccount(linkedId, userPickedAccountRef.current);
+    if (forced) setAccountId(forced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBroker, kbLink.linkedAccountId, accounts]);
 
@@ -313,6 +315,8 @@ export function useTradesData(year: number) {
       }
   }
 
+  const linkedIdOf = (broker: BrokerId) => (broker === 'kb' ? kbLink.linkedAccountId : null);
+
   // CSV 가져오기/Google Sheets 가져오기 공통 — "전체" 모드 데이터를 다시 받고,
   // 지금 보고 있는 브로커가 CSV 전용이면 브로커 재선택 없이 방금 가져온 데이터가
   // 바로 보이도록 계좌 목록/매매내역도 다시 읽는다.
@@ -320,9 +324,10 @@ export function useTradesData(year: number) {
     await refreshAllTrades();
     if (selectedBroker && selectedBroker !== 'ALL' && !API_BROKER_IDS.includes(selectedBroker)) {
       const stored = await api.listTradesStore({ broker: selectedBroker });
+      if (selectionRef.current.broker !== selectedBroker) return; // 읽는 사이 다른 증권사로 옮겼다
       const ids = Array.from(new Set(stored.map((t) => t.accountId)));
       setAccounts(ids.map((id) => ({ id })));
-      const nextAccountId = accountId && ids.includes(accountId) ? accountId : (ids[0] ?? null);
+      const nextAccountId = accountAfterImport(ids, selectionRef.current.accountId, linkedIdOf(selectedBroker));
       setAccountId(nextAccountId);
       if (nextAccountId) {
         setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
@@ -333,14 +338,17 @@ export function useTradesData(year: number) {
   }
 
   // 수동 추가 뒤 — 지금 보고 있는 화면이 방금 추가한 브로커와 같으면 계좌 목록/매매내역을 바로 다시 읽어서 화면 전환 없이
-  // 반영한다(CSV 가져오기와 같은 패턴).
+  // 반영한다. 가져오기와 달리 추가한 계좌로 옮겨 가고, 사용자가 고른 선택으로 친다(calc/accountSelection.ts).
   async function refreshAfterAdd(addBroker: BrokerId, accountIdTrimmed: string) {
     await refreshAllTrades();
       if (selectedBroker === addBroker) {
         const stored = await api.listTradesStore({ broker: addBroker });
+        if (selectionRef.current.broker !== addBroker) return; // 읽는 사이 다른 증권사로 옮겼다
         const ids = Array.from(new Set(stored.map((t) => t.accountId)));
         setAccounts(ids.map((id) => ({ id })));
-        const nextAccountId = ids.includes(accountIdTrimmed) ? accountIdTrimmed : (accountId ?? ids[0] ?? null);
+        const next = accountAfterAdd(ids, accountIdTrimmed, selectionRef.current.accountId, linkedIdOf(addBroker), userPickedAccountRef.current);
+        const nextAccountId = next.accountId;
+        userPickedAccountRef.current = next.userPicked;
         setAccountId(nextAccountId);
         if (nextAccountId) {
           setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));

@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JsonStore } from '../src/jsonStore';
 import { getDataDir } from '../src/paths';
-import { listTrades, upsertFromImport, upsertTrades } from '../src/db/tradesStore';
+import { listTrades, replaceAllTrades, upsertFromImport, upsertTrades } from '../src/db/tradesStore';
 import type { StoredTrade } from '../src/db/tradesStore';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
@@ -64,4 +64,23 @@ test('upsertTrades(실시간 조회): 같은 체결의 가져오기 UUID 사본�
 
   const keys = listTrades().map((t) => `${t.broker}/${t.id}`).sort();
   assert.deepEqual(keys, [`samsung/${UUID_B}`, 'toss/ORDER-1']); // 다른 계좌의 UUID 행은 그대로
+});
+
+// "매매내역 추가" 폼은 id를 새로 만들어 보낸다 — 같은 날 같은 수량·단가의 두 번째 체결이 첫 번째를 덮어쓰지 않게.
+test('직접 추가: id가 다르면 내용이 같아도 두 건으로 남고, 수정·다시 가져오기·Sheets 교체 뒤에도 두 건이다', () => {
+  const manual = { broker: 'kb' as const, accountId: '123-45-678901', executedAt: '2026-12-01' };
+  upsertFromImport([trade(UUID_A, manual)]);
+  upsertFromImport([trade(UUID_B, manual)]);
+  assert.deepEqual(listTrades().map((t) => t.id), [UUID_A, UUID_B]);
+
+  const exported = listTrades();
+  upsertFromImport(exported); // 내보낸 CSV(id 있음)를 그대로 다시 가져오기
+  upsertFromImport(exported.map(({ id: _id, ...row }) => row)); // id 없는 옛 CSV
+  assert.deepEqual(listTrades().map((t) => t.id), [UUID_A, UUID_B]);
+
+  replaceAllTrades(exported, () => false); // Sheets 가져오기
+  assert.deepEqual(listTrades().map((t) => t.id), [UUID_A, UUID_B]);
+
+  upsertFromImport([trade(UUID_B, { ...manual, quantity: 3 })]); // 인라인 수정
+  assert.deepEqual(listTrades().map((t) => [t.id, t.quantity]), [[UUID_A, 10], [UUID_B, 3]]);
 });

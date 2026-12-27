@@ -4,6 +4,7 @@ import { effectiveRate } from '../../fx';
 import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from '../../fxLoader';
 import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallback, type HoldingsFallbackReason } from '../../allHoldings';
 import { fallbackChanged, fallbackView, refreshedFallback, stillFallbackNotice, type ActiveFallback } from '../../calc/holdingsFallback';
+import { accountAfterImport, forcedLinkedAccount } from '../../calc/accountSelection';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
@@ -285,7 +286,8 @@ export function useHoldings() {
     if (selectedBroker !== 'kb' || !kbLink.linkedAccountId) return;
     const linkedId = kbLink.linkedAccountId;
     setAccounts((prev) => (prev.some((a) => a.id === linkedId) ? prev : [...prev, { id: linkedId }]));
-    if (!userPickedAccountRef.current) setAccountId(linkedId);
+    const forced = forcedLinkedAccount(linkedId, userPickedAccountRef.current);
+    if (forced) setAccountId(forced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBroker, kbLink.linkedAccountId, accounts]);
 
@@ -668,13 +670,15 @@ export function useHoldings() {
   async function refreshAfterStoreImport() {
     if (selectedBroker && !API_BROKER_IDS.includes(selectedBroker)) {
       const rows = await api.listHoldingsStore({ broker: selectedBroker });
+      if (selectionRef.current.broker !== selectedBroker) return; // 읽는 사이 다른 증권사로 옮겼다
+      const current = selectionRef.current.accountId;
       const ids = Array.from(new Set(rows.map((r) => r.accountId)));
       setAccounts(ids.map((id) => ({ id })));
-      if (accountId === ALL_ACCOUNTS) {
+      if (current === ALL_ACCOUNTS) {
         if (ids.length > 0) await loadStoredPortfolioAll(selectedBroker);
         else setPortfolio(null);
       } else {
-        const nextAccountId = accountId && ids.includes(accountId) ? accountId : (ids[0] ?? null);
+        const nextAccountId = accountAfterImport(ids, current, selectedBroker === 'kb' ? kbLink.linkedAccountId : null);
         setAccountId(nextAccountId);
         if (nextAccountId) await loadStoredPortfolio(selectedBroker, nextAccountId);
         else setPortfolio(null);

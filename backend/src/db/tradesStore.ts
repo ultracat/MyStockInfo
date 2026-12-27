@@ -205,8 +205,8 @@ export function upsertTrades(broker: BrokerId, accountId: string, records: Trade
   });
 }
 
-/** CSV 가져오기용 — `id`가 있으면 그 id로 upsert. 없으면(수동 입력, `id` 컬럼이
- *  없던 예전 CSV) 내용이 같은 기존 행의 id를 이어받아 덮어쓰고, 그런 행도
+/** CSV 가져오기용 — `id`가 있으면 그 id로 upsert. 없으면(`id` 컬럼이 없던
+ *  예전 CSV — 화면의 직접 추가는 새 id를 보낸다) 내용이 같은 기존 행의 id를 이어받아 덮어쓰고, 그런 행도
  *  없을 때만 새로 발급한다. */
 export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
   const inserted: StoredTrade[] = [];

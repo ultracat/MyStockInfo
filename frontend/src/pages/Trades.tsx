@@ -205,7 +205,13 @@ export default function Trades() {
       </div>
 
       <SavingsPlanCard allTrades={allTrades} fxRate={effectiveFxRate} />
-      <TradeAddCard onAdded={data.refreshAfterAdd} />
+      <TradeAddCard
+        allTrades={allTrades}
+        accountLabels={accountLabels}
+        kbLinkedAccountId={data.kbLinkedAccountId}
+        view={{ broker: selectedBroker, accountId, year, month: viewMode === 'month' ? month : null, years: recentYears() }}
+        onAdded={data.refreshAfterAdd}
+      />
       <TradeListCard
         sortedTrades={sortedTrades}
         fxRate={effectiveFxRate}

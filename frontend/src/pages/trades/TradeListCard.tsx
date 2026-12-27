@@ -27,6 +27,7 @@ export function TradeListCard({
   periodKey,
   periodLabel,
   kbLinkedAccountId,
+  loading,
   fxRate,
   onEdited,
   onDeleted,
@@ -39,6 +40,8 @@ export function TradeListCard({
   periodLabel: string;
   /** KB 연동 계좌(설정됐을 때만) — CSV 전용 브로커여도 동기화가 주인이라 수정 불가. */
   kbLinkedAccountId: string | null;
+  /** 아직 받는 중 — 빈 목록을 "내역이 없습니다"로 보이지 않게. */
+  loading: boolean;
   /** 체결금액 정렬용 — 달러 거래를 원화로 환산해 비교한다. */
   fxRate: number | null;
   onEdited: (t: DisplayTrade) => Promise<void>;
@@ -280,7 +283,7 @@ export function TradeListCard({
             {sortedTrades.length === 0 ? (
               <tr>
                 <td colSpan={isAllMode ? 7 : 6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                  {periodLabel} 거래 내역이 없습니다.
+                  {loading ? '불러오는 중...' : `${periodLabel} 거래 내역이 없습니다.`}
                 </td>
               </tr>
             ) : (

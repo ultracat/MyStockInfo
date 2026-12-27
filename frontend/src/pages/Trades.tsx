@@ -69,13 +69,15 @@ export default function Trades() {
     return effectiveFxRate ? `${krw.format(Math.round(total))}원` : '환율 미적용';
   }
 
-  if (loading && trades.length === 0 && !error) return <p>불러오는 중...</p>;
-  if (error)
-    return (
-      <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
-        {error}
-      </p>
-    );
+  const errorNotice = error && (
+    <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
+      {error}
+    </p>
+  );
+  // 화면 전체를 "불러오는 중"·오류로 바꾸는 건 첫 증권사를 고르기 전뿐이다 — 그 뒤엔 데이터 자리만 바꾼다. 예전엔 증권사를 바꿀 때마다
+  // 화면이 통째로 내려가 추가 폼에 적던 값과 "이렇게 고르면 보입니다" 안내가 첫 단계에서 사라졌다(2026-12-27).
+  if (!selectedBroker) return errorNotice || <p>불러오는 중...</p>;
+  const loadingTrades = loading && !isAllMode && trades.length === 0;
 
   return (
     <div>
@@ -171,22 +173,25 @@ export default function Trades() {
         )}
       </div>
 
+      {errorNotice}
+      {!error && (
+      <>
       <div className="summary-row">
         <div className="stat-tile">
           <div className="label">총 매수금액</div>
-          <div className="value">{amountTileValue(totals.buyKrw, totals.buyUsd)}</div>
+          <div className="value">{loadingTrades ? '-' : amountTileValue(totals.buyKrw, totals.buyUsd)}</div>
         </div>
         <div className="stat-tile">
           <div className="label">총 매도금액</div>
-          <div className="value">{amountTileValue(totals.sellKrw, totals.sellUsd)}</div>
+          <div className="value">{loadingTrades ? '-' : amountTileValue(totals.sellKrw, totals.sellUsd)}</div>
         </div>
         <div className="stat-tile">
           <div className="label">매수 건수</div>
-          <div className="value">{totals.buyCount}건</div>
+          <div className="value">{loadingTrades ? '-' : `${totals.buyCount}건`}</div>
         </div>
         <div className="stat-tile">
           <div className="label">매도 건수</div>
-          <div className="value">{totals.sellCount}건</div>
+          <div className="value">{loadingTrades ? '-' : `${totals.sellCount}건`}</div>
         </div>
       </div>
 
@@ -199,10 +204,12 @@ export default function Trades() {
         </div>
         {!chartCollapsed && (
           <div style={{ marginTop: 12 }}>
-            <TradesChart rows={chartRows} />
+            {loadingTrades ? <p>불러오는 중...</p> : <TradesChart rows={chartRows} />}
           </div>
         )}
       </div>
+      </>
+      )}
 
       <SavingsPlanCard allTrades={allTrades} fxRate={effectiveFxRate} />
       <TradeAddCard
@@ -212,7 +219,9 @@ export default function Trades() {
         view={{ broker: selectedBroker, accountId, year, month: viewMode === 'month' ? month : null, years: recentYears() }}
         onAdded={data.refreshAfterAdd}
       />
+      {!error && (
       <TradeListCard
+        loading={loadingTrades}
         sortedTrades={sortedTrades}
         fxRate={effectiveFxRate}
         isAllMode={isAllMode}
@@ -223,6 +232,7 @@ export default function Trades() {
         onEdited={data.refreshAfterEdit}
         onDeleted={data.refreshAfterDelete}
       />
+      )}
     </div>
   );
 }

@@ -1,8 +1,11 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api';
 import { BROKER_LABELS, CSV_ONLY_BROKER_IDS } from '../../brokers';
 import { computeAmount, formatTradeAmount as formatAmount, netTradeAmount } from '../../calc/trades';
-import { addedTradeNotice, knownAccountIds, resolveAccountId, type TradesView } from '../../calc/tradeAdd';
+import type { KnownAccount } from '../../calc/knownAccounts';
+import { getKbLinkStatus } from '../../kbSync';
+import { loadLocalAccounts } from '../../knownAccounts';
+import { addedTradeNotice, knownAccountIds, resolveAccountId, type AddedTrade, type TradesView } from '../../calc/tradeAdd';
 import { findAccountLabel, formatAccountOption } from '../../accountLabels';
 import { singleRowImportError } from '../../importResult';
 import type { AccountLabel, BrokerId, StoredTrade } from '../../types';
@@ -21,7 +24,7 @@ export function TradeAddCard({
   view,
   onAdded,
 }: {
-  /** 로컬 저장소 전체 — 이미 쓰는 계좌를 고르게 하는 데 쓴다. */
+  /** 로컬 저장소 전체 — 계좌 목록을 아직 못 받았을 때 대신 쓰고, 바뀌면 계좌 목록을 다시 받는다. */
   allTrades: StoredTrade[];
   accountLabels: AccountLabel[];
   kbLinkedAccountId: string | null;
@@ -42,13 +45,42 @@ export function TradeAddCard({
   const [addTax, setAddTax] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   // 문구가 아니라 추가한 행을 들고 있다 — 안내는 지금 화면의 선택에 맞춰 그린다.
-  const [added, setAdded] = useState<{ broker: BrokerId; accountId: string; executedAt: string } | null>(null);
+  const [added, setAdded] = useState<AddedTrade | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false); // 버튼이 잠기기 전에 들어온 두 번째 제출까지 막는다 — 이제 두 번 저장되면 두 건이 된다
   const accountListId = useId();
-  const accountIds = knownAccountIds(addBroker, allTrades, accountLabels, kbLinkedAccountId);
+  const [localAccounts, setLocalAccounts] = useState<KnownAccount[] | null>(null);
+  const accountIds = knownAccountIds(addBroker, localAccounts ?? [...allTrades, ...accountLabels], kbLinkedAccountId);
   // 기본은 접힘 — 대부분의 매매는 증권사 API로 들어와 입력 폼이 화면 한가운데를 차지할 이유가 없다(2026-11-18 UX 점검).
   const [open, setOpen] = useState(false);
+
+  // 계좌 칸에 권할 목록 — 폼을 열 때와 저장소를 다시 읽었을 때 받는다. 저장할 때는 아래 onAddTrade가 새로 받아 판단한다.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    loadLocalAccounts()
+      .then((r) => !cancelled && setLocalAccounts(r.accounts))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, allTrades]);
+
+  /** 저장할 계좌를 정한다. 목록을 못 읽으면 이미 아는 계좌와 똑같이 적은 것만 받는다 — 모르는 번호를 그대로 저장하면
+   *  같은 계좌가 표기만 다른 둘로 갈라질 수 있다. */
+  async function decideAccount(): Promise<{ accountId: string; isNewAccount: boolean }> {
+    try {
+      const [local, link] = await Promise.all([loadLocalAccounts(), addBroker === 'kb' ? getKbLinkStatus() : null]);
+      setLocalAccounts(local.accounts);
+      const ids = knownAccountIds(addBroker, local.accounts, link?.linkedAccountId ?? null);
+      const accountId = resolveAccountId(addAccountId, ids);
+      return { accountId, isNewAccount: !ids.includes(accountId) };
+    } catch (e) {
+      const accountId = addAccountId.trim();
+      if (accountIds.includes(accountId)) return { accountId, isNewAccount: false };
+      throw new Error(`기존 계좌 목록을 읽지 못해 추가하지 않았습니다. 잠시 뒤 다시 누르거나, 이미 쓰는 계좌를 목록에서 골라 주세요. (${(e as Error).message})`);
+    }
+  }
 
   // CSV 가져오기와 같은 백엔드 엔드포인트(POST /trades-store/import)를 행 1개짜리
   // 배열로 호출한다. id를 여기서 새로 만들어 보내야 항상 새 매매내역으로 추가된다 —
@@ -75,10 +107,11 @@ export function TradeAddCard({
       return;
     }
 
-    const target = { broker: addBroker, accountId: resolveAccountId(addAccountId, accountIds), executedAt: addExecutedAt };
     savingRef.current = true;
     setSaving(true);
     try {
+      const { accountId, isNewAccount } = await decideAccount();
+      const target = { broker: addBroker, accountId, executedAt: addExecutedAt };
       const result = await api.importTradesStore([
         {
           ...target,
@@ -112,7 +145,7 @@ export function TradeAddCard({
       } catch (e) {
         setAddError(`저장했지만 목록을 다시 읽지 못했습니다: ${(e as Error).message}`);
       }
-      setAdded(target);
+      setAdded({ ...target, isNewAccount });
     } catch (e) {
       setAddError((e as Error).message);
     } finally {

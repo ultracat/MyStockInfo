@@ -83,6 +83,8 @@ export function useTradesData(year: number) {
   // 이미 계좌를 직접 골랐으면(아래 계좌 select의 onChange) 건드리지 않는다 —
   // 브로커를 바꿀 때마다(아래 계좌 목록 조회 effect) false로 리셋된다.
   const userPickedAccountRef = useRef(false);
+  // 계좌 목록을 새로 만든 횟수 — 증권사를 바꿔 시작한 조회보다 나중에 만든 목록(직접 추가 뒤)이 있으면 그 조회 결과는 버린다.
+  const accountListVersion = useRef(0);
 
   useEffect(() => {
     getKbLinkStatus()
@@ -141,6 +143,7 @@ export function useTradesData(year: number) {
   useEffect(() => {
     if (!selectedBroker) return;
     let cancelled = false;
+    const version = accountListVersion.current;
     void (async () => {
       try {
         setLoading(true);
@@ -171,7 +174,7 @@ export function useTradesData(year: number) {
           : await api
               .listTradesStore({ broker: selectedBroker })
               .then((rows) => Array.from(new Set(rows.map((r) => r.accountId))).map((id) => ({ id })));
-        if (cancelled) return;
+        if (cancelled || accountListVersion.current !== version) return;
         setAccounts(accs);
         if (accs.length > 0) setAccountId(accs[0].id);
       } catch (e) {
@@ -341,19 +344,20 @@ export function useTradesData(year: number) {
   // 반영한다. 가져오기와 달리 추가한 계좌로 옮겨 가고, 사용자가 고른 선택으로 친다(calc/accountSelection.ts).
   async function refreshAfterAdd(addBroker: BrokerId, accountIdTrimmed: string) {
     await refreshAllTrades();
-      if (selectedBroker === addBroker) {
-        const stored = await api.listTradesStore({ broker: addBroker });
-        if (selectionRef.current.broker !== addBroker) return; // 읽는 사이 다른 증권사로 옮겼다
-        const ids = Array.from(new Set(stored.map((t) => t.accountId)));
-        setAccounts(ids.map((id) => ({ id })));
-        const next = accountAfterAdd(ids, accountIdTrimmed, selectionRef.current.accountId, linkedIdOf(addBroker), userPickedAccountRef.current);
-        const nextAccountId = next.accountId;
-        userPickedAccountRef.current = next.userPicked;
-        setAccountId(nextAccountId);
-        if (nextAccountId) {
-          setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
-        }
-      }
+    // 제출할 때가 아니라 지금 보고 있는 증권사로 판단한다 — 저장을 기다리는 사이 추가한 증권사로 옮겨 왔을 수 있다.
+    if (selectionRef.current.broker !== addBroker) return;
+    const stored = await api.listTradesStore({ broker: addBroker });
+    if (selectionRef.current.broker !== addBroker) return; // 읽는 사이 다른 증권사로 옮겼다
+    accountListVersion.current += 1; // 방금 옮겨 와 아직 받는 중인 계좌 목록 조회가 이 선택을 첫 계좌로 덮지 않게
+    const ids = Array.from(new Set(stored.map((t) => t.accountId)));
+    setAccounts(ids.map((id) => ({ id })));
+    const next = accountAfterAdd(ids, accountIdTrimmed, selectionRef.current.accountId, linkedIdOf(addBroker), userPickedAccountRef.current);
+    const nextAccountId = next.accountId;
+    userPickedAccountRef.current = next.userPicked;
+    setAccountId(nextAccountId);
+    if (nextAccountId) {
+      setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
+    }
   }
 
   // 인라인 수정 뒤 — 지금 보고 있는 화면(위쪽 차트/스탯 기준 브로커·계좌)이 이 행과 같으면 거기도 바로 반영한다.

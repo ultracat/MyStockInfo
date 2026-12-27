@@ -2,15 +2,11 @@
 import { findAccountLabel, formatAccountOption } from '../accountLabels';
 import { BROKER_LABELS } from '../brokers';
 import type { AccountLabel, BrokerId } from '../types';
+import type { KnownAccount } from './knownAccounts';
 
-/** 그 증권사에서 이미 쓰는 계좌 id — 저장된 매매내역 + 계좌 별칭 + KB 연동 계좌. */
-export function knownAccountIds(
-  broker: BrokerId,
-  trades: { broker: BrokerId; accountId: string }[],
-  labels: AccountLabel[],
-  kbLinkedAccountId: string | null
-): string[] {
-  const ids = [...trades, ...labels].filter((r) => r.broker === broker).map((r) => r.accountId);
+/** 그 증권사에서 이미 쓰는 계좌 id — 기록에 나온 계좌(src/knownAccounts.ts) + KB 연동 계좌. */
+export function knownAccountIds(broker: BrokerId, accounts: KnownAccount[], kbLinkedAccountId: string | null): string[] {
+  const ids = accounts.filter((a) => a.broker === broker).map((a) => a.accountId);
   if (broker === 'kb' && kbLinkedAccountId) ids.push(kbLinkedAccountId);
   return Array.from(new Set(ids));
 }
@@ -39,15 +35,23 @@ export interface TradesView {
   years: number[];
 }
 
+export interface AddedTrade {
+  broker: BrokerId;
+  accountId: string;
+  executedAt: string;
+  /** 기존 계좌와 하나도 안 맞아 새로 생긴 계좌인지 — 번호를 잘못 적은 것을 바로 알아채게 알린다. */
+  isNewAccount: boolean;
+}
+
 /** 추가 결과 안내 — 어디에 들어갔는지, 지금 목록에 안 보이면 무엇을 바꿔야 보이는지. */
 export function addedTradeNotice(
-  added: { broker: BrokerId; accountId: string; executedAt: string },
+  added: AddedTrade,
   view: TradesView,
   labels: AccountLabel[]
 ): string {
   const broker = BROKER_LABELS[added.broker];
   const account = formatAccountOption({ id: added.accountId }, findAccountLabel(labels, added.broker, added.accountId));
-  const saved = `${broker} ${account} 계좌에 ${added.executedAt} 매매내역을 추가했습니다.`;
+  const saved = `${broker} ${account} 계좌에 ${added.executedAt} 매매내역을 추가했습니다.${added.isNewAccount ? ' 이 증권사에서 처음 쓰는 계좌번호라 새 계좌로 저장했습니다.' : ''}`;
 
   const year = Number(added.executedAt.slice(0, 4));
   const month = Number(added.executedAt.slice(5, 7));

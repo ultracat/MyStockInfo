@@ -311,10 +311,12 @@ export function useTradesData(year: number) {
   // 후와 같은 패턴) — API 브로커는 다음 실시간 조회 때 이미 자동으로 채워지므로 여기서 더 손댈 게 없다.
   async function refreshAfterNames() {
     await refreshAllTrades();
-      if (selectedBroker && selectedBroker !== 'ALL' && !API_BROKER_IDS.includes(selectedBroker) && accountId) {
-        const stored = await api.listTradesStore({ broker: selectedBroker, accountId });
-        setTrades(stored.map(mapStoredTrade));
-      }
+    // 시작할 때가 아니라 지금 보고 있는 선택으로 읽고, 읽는 사이 또 옮겼으면 버린다(아래 경로들도 같은 규칙).
+    const { broker, accountId: accId } = selectionRef.current;
+    if (broker && broker !== 'ALL' && !API_BROKER_IDS.includes(broker) && accId) {
+      const stored = await api.listTradesStore({ broker, accountId: accId });
+      if (isSelected(broker, accId)) setTrades(stored.map(mapStoredTrade));
+    }
   }
 
   const linkedIdOf = (broker: BrokerId) => (broker === 'kb' ? kbLink.linkedAccountId : null);
@@ -324,13 +326,16 @@ export function useTradesData(year: number) {
   // 바로 보이도록 계좌 목록/매매내역도 다시 읽는다.
   async function refreshAfterStoreImport() {
     await refreshAllTrades();
-    if (selectedBroker && selectedBroker !== 'ALL' && !API_BROKER_IDS.includes(selectedBroker)) {
-      const stored = await api.listTradesStore({ broker: selectedBroker });
-      if (selectionRef.current.broker !== selectedBroker) return; // 읽는 사이 다른 증권사로 옮겼다
+    const broker = selectionRef.current.broker; // 가져오기를 기다리는 사이 옮겨 왔을 수 있다
+    if (broker && broker !== 'ALL' && !API_BROKER_IDS.includes(broker)) {
+      const stored = await api.listTradesStore({ broker });
+      if (selectionRef.current.broker !== broker) return; // 읽는 사이 다른 증권사로 옮겼다
+      accountListVersion.current += 1; // 가져오기 전에 보낸 계좌 목록 조회가 늦게 와서 덮지 않게
       const ids = Array.from(new Set(stored.map((t) => t.accountId)));
       setAccounts(ids.map((id) => ({ id })));
-      const nextAccountId = accountAfterImport(ids, selectionRef.current.accountId, linkedIdOf(selectedBroker));
+      const nextAccountId = accountAfterImport(ids, selectionRef.current.accountId, linkedIdOf(broker));
       setAccountId(nextAccountId);
+      setError(null); // 방금 다시 읽는 데 성공했다 — 앞선 조회 실패가 목록을 가리지 않게(refreshAfterAdd와 같음)
       if (nextAccountId) {
         setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
       } else {
@@ -363,15 +368,14 @@ export function useTradesData(year: number) {
   // 인라인 수정 뒤 — 지금 보고 있는 화면(위쪽 차트/스탯 기준 브로커·계좌)이 이 행과 같으면 거기도 바로 반영한다.
   async function refreshAfterEdit(t: DisplayTrade) {
     await refreshAllTrades();
-      if (selectedBroker === t.broker && accountId === t.accountId) {
-        const stored = await api.listTradesStore({ broker: t.broker, accountId: t.accountId });
-        setTrades(stored.map(mapStoredTrade));
-      }
+    if (!isSelected(t.broker, t.accountId)) return;
+    const stored = await api.listTradesStore({ broker: t.broker, accountId: t.accountId });
+    if (isSelected(t.broker, t.accountId)) setTrades(stored.map(mapStoredTrade));
   }
 
   async function refreshAfterDelete(t: DisplayTrade) {
     await refreshAllTrades();
-    if (selectedBroker === t.broker && accountId === t.accountId) {
+    if (isSelected(t.broker, t.accountId)) {
       setTrades((prev) => prev.filter((x) => x.id !== t.id));
     }
   }

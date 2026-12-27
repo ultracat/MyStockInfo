@@ -4,7 +4,7 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
-## Unreleased
+## 0.5.0 — 2026-12-28
 
 - Added: `HoldingPosition.previousClose` (previous trading day's close per share, actual traded price) and `HoldingPosition.dailyProfitLossAmount` (the day's P/L as the broker reports it) —
   both optional, filled **only from fields present in the broker's holdings response**. Toss: `dailyProfitLoss.amount` → `dailyProfitLossAmount` / KIS domestic (`TTTC8434R`): current price `prpr` −

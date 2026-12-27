@@ -4,7 +4,7 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
-## 미출시
+## 0.5.0 — 2026-12-28
 
 - 추가: `HoldingPosition.previousClose`(전일 종가, 주당·실제 거래 가격)와 `HoldingPosition.dailyProfitLossAmount`(증권사가 알려 주는 일간 손익) — 둘 다 선택 항목이며
   **증권사 잔고 응답에 있는 값만** 채운다. 토스: `dailyProfitLoss.amount` → `dailyProfitLossAmount` / KIS 국내(`TTTC8434R`): 현재가 `prpr` − 전일대비증감 `bfdy_cprs_icdc` →

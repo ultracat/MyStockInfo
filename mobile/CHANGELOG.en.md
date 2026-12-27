@@ -2,13 +2,13 @@
 
 [한국어](CHANGELOG.md) | English
 
-Changes in each version of the MyStock Android app (`mobile/`). It is versioned separately from the desktop app, whose changes are in the [root CHANGELOG](../CHANGELOG.en.md).
-APKs are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
-[section 16 of the user manual](../doc/user-manual.en.md#16-mobile-app-android-preview).
+Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). It is versioned separately from the desktop app, whose changes are in the [root CHANGELOG](../CHANGELOG.en.md).
+The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
+[section 16 of the user manual](../doc/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
 ## Mobile 0.1.0 — release in preparation
 
-The first preview version (Android 8.0 or later). It only views data.
+The first preview version (Android 8.0 or later, iOS 16 or later). It only views data.
 
 - **Screens** — Dashboard (total assets, P&L, dividends this year, brokerage weights, net-worth trend), Holdings (pick brokerage and account, market value and P&L per stock),
   Dividends (received by year, upcoming), Settings (enter or delete brokerage keys, connect a Google sheet). Move with the bottom tabs; Back returns to the Dashboard and then minimizes the app.
@@ -62,4 +62,4 @@ The first preview version (Android 8.0 or later). It only views data.
   Key and sheet-address fields are marked to skip autocomplete, autocorrect, auto-capitalization and spell check (whether a keyboard app honors these hints depends on the keyboard). The app can only ask Google for the Sheets read-only permission.
 - **App icon and splash screen** — the MyStock icon replaces the default artwork (Android and iOS). The splash screen shows a small icon on the app's background color (light or dark mode). Android 13+ themed icons (single-color icons that follow the wallpaper) are supported.
 - **License** — an AGPL-3.0 section 7 [additional permission](../LICENSE-EXCEPTION.en.md) covers the Google Play services library used for the Google consent screen.
-- **iOS (in development, not released)** — added an iOS project with the same screens. It cannot be downloaded yet. Google Sheets can be connected on iOS too by signing in (read-only; the refresh token stays in a this-device-only keychain). Disconnecting only deletes the token on this device (PC and Android stay connected); to remove access entirely, delete MyStock under your Google Account's connected apps, which disconnects the PC and Android too. Data is excluded from iCloud and computer backups, broker keys stay in a this-device-only keychain (not moved by backup or device transfer), and keys left over after deleting the app are erased on reinstall. It follows the iPhone text size setting (up to 1.5x), and while you type it hides the bottom tabs and moves the field above the keyboard.
+- **iPhone and iPad** — an iOS app with the same screens. Download `mystock-<version>-ios-unsigned.ipa` from the release and sign it with your own Apple ID to install it (a free Apple ID must renew every 7 days — [how to install](../doc/user-manual.en.md#installing-on-iphone-and-ipad)). Google Sheets can be connected on iOS too by signing in (read-only; the refresh token stays in a this-device-only keychain). Disconnecting only deletes the token on this device (PC and Android stay connected); to remove access entirely, delete MyStock under your Google Account's connected apps, which disconnects the PC and Android too. Data is excluded from iCloud and computer backups, broker keys stay in a this-device-only keychain (not moved by backup or device transfer), and keys left over after deleting the app are erased on reinstall. It follows the iPhone text size setting (up to 1.5x), and while you type it hides the bottom tabs and moves the field above the keyboard.

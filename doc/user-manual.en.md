@@ -29,7 +29,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 13. [Stock Links](#13-stock-links)
 14. [Data Backup, Restore, and Google Sheets](#14-data-backup-restore-and-google-sheets)
 15. [Convenience Features and Troubleshooting](#15-convenience-features-and-troubleshooting)
-16. [Mobile App (Android, Preview)](#16-mobile-app-android-preview)
+16. [Mobile App (Android and iOS, Preview)](#16-mobile-app-android-and-ios-preview)
 - [Appendix. Getting API Keys](#appendix-getting-api-keys)
   - [Brokerage API keys](#brokerage-api-keys)
   - [Setting up a Google API key (OAuth client)](#setting-up-a-google-api-key-oauth-client) — for the Google Sheets integration
@@ -796,7 +796,7 @@ Use this in a café, while sharing your screen, or when you want to show someone
 - **Input fields**: fields for amounts and quantities show dots, and show the text when you click them to edit.
 - Turning it on or off does not query your brokerages again — it only changes the text on screen, using the values already fetched.
 - **Not hidden**: CSV exports, Google Sheets exports and data backup files contain the real values.
-  **Save as PDF** on the [Report](#11-report) screen captures the screen as it is, so saving while amounts are hidden produces a PDF with `•••••` — turn it off first if you need a report with amounts.
+  **Save as PDF** on the [Report](#11-reports) screen captures the screen as it is, so saving while amounts are hidden produces a PDF with `•••••` — turn it off first if you need a report with amounts.
 - **OS notifications**: while hiding is on, computer notifications (dividend deposit, target price, weekly summary) also leave out amounts, quantities and prices and show only the type and the stock — the last state still applies after you close the window and the app stays in the tray. To hide the stock as well, turn on **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기") in Settings.
 - It only hides text on screen. It does not encrypt stored data or lock the app.
 
@@ -914,10 +914,11 @@ In **About** at the very bottom of the sidebar, you can see the app version, Ele
 
 ---
 
-## 16. Mobile App (Android, Preview)
+## 16. Mobile App (Android and iOS, Preview)
 
-We're building an app for viewing MyStock on Android phones. It is a **preview** for now: it has only some of the PC app's screens and hasn't yet
-been checked enough on real phones. To install it, see [Install and first run](#install-and-first-run) below (a Google Play Store release is in preparation).
+A **read-only** app for viewing MyStock on Android phones and iPhones. It is a **preview** for now: it has only some of the PC app's screens and has been checked on only a few phone models.
+You download a file and install it yourself, without a store — for Android see [Install and first run](#install-and-first-run), for iPhone and iPad see [Installing on iPhone and iPad](#installing-on-iphone-and-ipad).
+Screens and features are the same on both (differences are noted where they matter).
 
 Like the PC app, the phone app works without a server. Your API keys and data are stored only on that phone, and they aren't copied elsewhere by
 cloud backup or device transfer.
@@ -926,11 +927,15 @@ cloud backup or device transfer.
 
 The phone app is versioned separately from the PC app and, once released, appears on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked **Pre-release**).
 The "Latest" release at the top of the list is the PC app — look for `mobile-v…` in the list.
-A Google Play Store release is **in preparation**. Android 8.0 or later is required.
+Android 8.0 or later, or iOS 16 or later on iPhone and iPad, is required. A Google Play Store release is **in preparation**; the app is not on the App Store.
+You can check the downloaded file the same way as the PC app ([Checking the downloaded file](#checking-the-downloaded-file-optional)).
 
 **If there is no `mobile-v…` release yet** (before the first release), there is no installer. To try it early, install the **Mobile Android** Actions run artifact
 `mystock-debug-apk` (needs a GitHub login, kept 7 days, debug build — unzip it to get `app-debug.apk`) as in step 2 below, or build from source
 (`npm run build:mobile` → `cd mobile && npx cap sync android` → Android Studio). Connecting a Google sheet may not work in a debug build.
+A debug build and a release APK are signed differently and can't be installed over each other (uninstall first — the keys you entered are deleted too).
+
+Steps 1–3 below are for Android. On iPhone and iPad, install as described in [Installing on iPhone and iPad](#installing-on-iphone-and-ipad); from step 4 on it is the same.
 
 1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser and download
    `mystock-<version>.apk` (e.g. `mystock-0.1.0.apk`) from a `mobile-v…` release. Don't confuse it with the `v…` releases that carry the PC installers (`.dmg`, `.exe`, `.deb`, `.AppImage`).
@@ -945,6 +950,22 @@ A Google Play Store release is **in preparation**. Android 8.0 or later is requi
 5. **Toss Securities** — it can be queried only on Wi-Fi whose IP you registered (blocked on mobile data — see "Toss Securities works only on Wi-Fi whose IP you registered" below).
 6. **Seeing your PC data too (optional)** — to see CSV-managed accounts, dividends and account aliases, connect the PC's phone Google sheet — see
    [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone) below.
+
+### Installing on iPhone and iPad
+
+Apple only opens apps from outside the App Store when they are **signed with the Apple ID of the person installing them**. The IPA in the release is therefore unsigned, and you sign and install it with a tool on your computer. You don't need to build anything.
+
+1. **Get the IPA** — on your computer, open a `mobile-v…` release on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) and download `mystock-<version>-ios-unsigned.ipa`. Tapping this file on the iPhone does not install it.
+2. **Sign and install** — install a tool such as [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io) on your computer (macOS or Windows), connect the iPhone with a cable and give it the IPA.
+   The tool asks for your Apple ID. ⚠ These are third-party programs unrelated to MyStock — get them from their official sites, and if you are concerned, use a separate Apple ID for this.
+3. **Allow it on the iPhone** — turn on **Settings → Privacy & Security → Developer Mode** and restart, then tap your Apple ID under **Settings → General → VPN & Device Management** and choose **Trust**. Then open the app.
+4. **Renew every 7 days** — an app signed with a free Apple ID **stops opening after 7 days**. Your data is still there, so **don't delete the app**; install (refresh) it again with the same tool and the same Apple ID. With a paid Apple Developer account it lasts a year.
+   Update to a new version the same way, over the old one. If you change the tool or the Apple ID, it may be installed as a different app without your keys and data.
+
+If you have Xcode on a Mac, you can also install straight from the source without such a tool: `npm install` → `npm run build:mobile` → `cd mobile && npx cap sync ios` → open `ios/App/App.xcodeproj` in Xcode,
+choose your team under **Signing & Capabilities**, **change the Bundle Identifier to one of your own**, and run it (the 7-day limit is the same).
+
+⚠ Signing and installing this IPA with the tools above has not been tested by us yet (the same app installed on a real iPhone through Xcode has). If it doesn't work, please open an [issue](https://github.com/ultracat/MyStockInfo/issues).
 
 ### Looking around with sample data
 
@@ -975,6 +996,7 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   - If you closed the authentication prompt, tap **잠금 해제** to bring it back. If the app locked while you were using it (you left and came back), unlocking returns you to the screen you were on — a file you had picked or a key you were typing is still there.
   - If you remove the phone's screen lock after turning the app lock on, there is nothing left to check against, so the app simply opens.
   - Time spent behind another screen, such as the Google consent screen, also counts as time away (with **즉시**, you are asked once more when you come back from connecting a sheet).
+- On iPhone the item below is named **앱 전환 화면에서 내용 가리기** and only covers the app switcher (iOS cannot block screenshots).
 - **화면 캡처·최근 앱 미리보기 막기** (block screenshots and the recent-apps preview, on by default) — hides the preview in the recent-apps list and keeps the app's contents out of
   screenshots, screen recordings and screen sharing. Turn it off for a moment when you need a screenshot (it applies immediately).
 
@@ -987,6 +1009,7 @@ The setting is kept when you close and reopen the app. Turning it on or off does
   imported from the PC sheet or a file and the values fetched so far from the phone (it asks once more; this cannot be undone). Brokerage keys and the Google connection (including the sheet address)
   stay, so a connected sheet is imported again next time. Records imported from a file do not come back by themselves — import the file again. Use it too for data left behind after disconnecting the sheet.
 - **Delete everything** — uninstalling the app (Android Settings → Apps → MyStock → Uninstall, or long-press the icon and uninstall) deletes every key, token and record stored on the phone.
+  On iPhone, keys can remain in the device's keychain after the app is deleted (other apps can't read them, and MyStock erases them when it is reinstalled and opened). To remove them completely, delete the brokerage keys and disconnect Google in **Settings** before deleting the app.
   The phone app is excluded from device backup and device transfer, so no copy is left elsewhere. Google sheets the PC created live in your Google Drive — delete them there.
   See the [privacy policy](../PRIVACY.en.md) for details.
 
@@ -1097,7 +1120,7 @@ last got from that brokerage** (shown with the fetch time and age).
   the current rate" ("일부 달러 배당은 현재 환율로 환산") — then they can differ slightly from the PC.
 - **Reconnect Google every 7 days** — the phone app's Google sign-in is still in **testing mode** (before Google's app verification), so only accounts registered
   as test users can connect and the permission **expires every 7 days**. When it expires, automatic reads stop and the card shows **Reconnect Google**
-  ("Google 다시 연결") — tap it and allow again.
+  ("Google 다시 연결") — tap it and allow again. Accounts that aren't registered can't connect; use [Importing from a file without Google](#importing-from-a-file-without-google) instead.
 - The phone only **reads** the sheet. If the PC is in the middle of exporting or the format doesn't match, nothing changes. **Disconnect** keeps the data already imported.
 
 **Using the same key as your PC** — Toss Securities connects in only one place per key. If you put the same Toss Securities key on both the phone and

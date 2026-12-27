@@ -7,7 +7,7 @@
 # MyStock
 
 여러 증권사에 흩어진 계좌의 보유 종목, 매입가, 손익, 비중, 배당금을 한 화면에서 보는 데스크톱 앱입니다
-(macOS · Windows · Linux). 서버 없이 모든 데이터를 내 컴퓨터에만 저장합니다.
+(macOS · Windows · Linux). 휴대폰에서 보는 [모바일 앱(Android·iOS)](#모바일-앱-androidios)도 있습니다. 서버 없이 모든 데이터를 내 기기에만 저장합니다.
 
 | 증권사 | 연동 방식 |
 |---|---|
@@ -20,6 +20,23 @@
 | **KB증권** | Open API로 연동한 계좌 하나만 보유 종목·매매내역 자동 동기화, 나머지 계좌와 배당은 CSV·직접 입력 |
 | **삼성증권 · 미래에셋증권** | API 연동 없음 — CSV로 보유 종목·매매내역 관리, 배당은 직접 입력 |
 
+## 모바일 앱 (Android·iOS)
+
+PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다(미리보기).
+
+- **대시보드·보유·배당** — 총자산과 손익, 오늘 손익, 종목·증권사 비중, 받은 배당과 다가오는 배당을 봅니다. 편집·CSV 가져오기와 그 밖의 화면은 PC 앱에서 합니다.
+- **데이터 연결** — 증권사 API 키를 휴대폰에 넣거나, PC 앱의 데이터를 암호로 잠근 파일 또는 Google 시트로 가져옵니다. 연결 전에 **예시 데이터로 둘러보기**도 됩니다.
+- **서버 없음** — 키는 휴대폰의 보안 저장소(Android Keystore · iOS 키체인)에만 두고, 기기 백업에서도 뺍니다. 앱 잠금(지문·얼굴·기기 암호)과 금액 가리기가 있습니다.
+
+| | 받을 파일 | 설치 |
+|---|---|---|
+| **Android** 8.0 이상 | `mystock-<버전>.apk` | 휴대폰에서 받아 열고, "출처를 알 수 없는 앱"을 허용하면 바로 설치됩니다 |
+| **iPhone·iPad** iOS 16 이상 | `mystock-<버전>-ios-unsigned.ipa` | App Store 앱이 아니라서 **내 Apple ID로 서명해** 설치합니다(AltStore·Sideloadly 등). 무료 Apple ID는 **7일마다** 다시 서명해야 합니다 |
+
+[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다. 첫 모바일 릴리스는 준비 중이라, 목록에 아직 없으면 설치 파일도 없습니다.
+설치 순서와 사용법은 [매뉴얼의 "모바일 앱"](doc/user-manual.md#16-모바일-앱-androidios-미리보기), 버전별 변경은 [모바일 변경 내역](mobile/CHANGELOG.md)을 보세요.
+토스증권은 IP를 등록한 와이파이에서만 조회됩니다. [개인정보 처리방침](PRIVACY.md) · Google Play 서비스 라이브러리를 위한 [AGPL-3.0 추가 허가](LICENSE-EXCEPTION.md)
+
 ## 다운로드와 사용법
 
 - **설치 파일**: [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 OS에 맞는 파일을 받습니다.
@@ -30,7 +47,7 @@
 - **사용자 매뉴얼**: [`doc/user-manual.md`](doc/user-manual.md) — 화면별 사용법, API 키 발급 안내(증권사·Google·한국수출입은행), 백업/복원, 문제 해결.
 - **변경 내역**: [`CHANGELOG.md`](CHANGELOG.md) — 버전별 새 기능과 수정(최신 v1.7.0). 새 버전으로 바꿔 설치해도 데이터와 API 키는 그대로 남습니다
   ([매뉴얼의 "새 버전으로 업데이트"](doc/user-manual.md#새-버전으로-업데이트)).
-- **모바일 앱(Android, 미리보기)**: 아래 [모바일(Android)](#모바일android)을 보세요.
+- **모바일 앱(Android·iOS, 미리보기)**: 위 [모바일 앱](#모바일-앱-androidios)을 보세요.
 - ⚠ 설치 파일은 **OS별 코드 서명 인증서로 서명되어 있지 않아** 처음 실행할 때 macOS·Windows가 막습니다.
   OS별 허용 방법(macOS 15부터는 우클릭 → 열기가 통하지 않음)은
   [매뉴얼의 "부록. 서명하지 않은 앱 처음 실행하기"](doc/user-manual.md#부록-서명하지-않은-앱-처음-실행하기)를 보세요.
@@ -53,28 +70,6 @@
 - **편의** — 빠른 종목 검색(⌘K), 금액 가리기(⌘⇧H — 금액·수량을 •••••로, 비중·수익률은 그대로, 가리는 동안 OS 알림에서도 금액을 뺌), 보유 종목·종목별 수익 표 열 정렬, 화면 유지, 확대/축소, 긴 화면 바로가기·한 줄 설명(자세히), 새 버전 알림, 화면별 오류 격리, 로그 파일(개인정보 가림).
 
 화면별 자세한 사용법은 [사용자 매뉴얼](doc/user-manual.md)을 보세요.
-
-## 모바일(Android)
-
-휴대폰에서 보는 **조회 전용** Android 앱입니다(미리보기, 데스크톱과 따로 버전을 매김 — [모바일 변경 내역](mobile/CHANGELOG.md)).
-
-- **되는 것** — 증권사 키를 휴대폰 설정에 넣고 **대시보드**(총자산·평가손익·오늘 손익·올해 배당, 비중 상위 종목·증권사 비중, 월별 배당, 순자산 흐름 — 끌어서 새로고침)·**보유**(증권사·계좌별 종목과 손익)·**배당**(받은 배당·다가오는 배당)을 봅니다.
-  편집·CSV 가져오기·배당 동기화와 그 밖의 화면은 PC 앱에서 합니다.
-- **키 없이 먼저 둘러보기** — 첫 실행 안내의 **예시 데이터로 둘러보기**로 가짜 포트폴리오를 볼 수 있습니다(네트워크·저장 없음, 화면 위에 "예시 데이터" 띠).
-- **키는 휴대폰 안에만** — PC처럼 서버가 없습니다. 키는 Android Keystore로 암호화된 보안 저장소에, 기록은 앱 폴더에 두고, 기기 백업·기기 이전에서도 뺍니다.
-  앱은 증권사 공식 API와 (연결했을 때) Google Sheets에만 직접 연결합니다.
-- **PC 데이터는 휴대폰용 시트로** — PC 설정에서 Google Sheets 자동 내보내기를 켜고 "MyStock (휴대폰용)" 시트 ID를 휴대폰 설정에 붙여 넣으면,
-  휴대폰이 그 시트를 **읽기만** 해서 CSV 계좌·배당·계좌 별칭·월별 흐름을 PC와 맞추고, 휴대폰에서 조회가 안 되는 증권사는 "PC 기준" 값으로 대신 보여 줍니다
-  ([매뉴얼의 "PC 데이터를 휴대폰에서 보기"](doc/user-manual.md#pc-데이터를-휴대폰에서-보기)).
-- **Google 없이 파일로** — PC 설정의 **휴대폰용 파일로 내보내기**로 같은 내용을 암호로 잠근 파일(`.mystock`) 하나로 만들고, 휴대폰 설정의 **파일에서 가져오기**로 엽니다.
-  Google 계정이 필요 없고 자동 갱신은 없습니다. 파일에는 보유 내역이 들어 있으니 암호를 잘 정하고 다 쓴 파일은 지우세요
-  ([매뉴얼의 "Google 없이 파일로 가져오기"](doc/user-manual.md#google-없이-파일로-가져오기)).
-- **토스증권**은 IP를 등록한 와이파이에서만 조회됩니다(모바일 데이터에서는 막힘).
-- **설치** — **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, Pre-release 표시 — "Latest"는 PC 앱)가 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에 올라오면
-  거기서 `mystock-<버전>.apk`를 받아, 휴대폰에서 **출처를 알 수 없는 앱 설치를 허용**한 뒤 설치합니다(Android 8.0 이상). **Google Play 스토어는 준비 중**입니다.
-  첫 모바일 릴리스 전에는 설치 파일이 없습니다 — 미리 써 보려면 소스에서 빌드하거나 Actions "Mobile Android" 실행 결과물의 디버그 APK를 씁니다(매뉴얼 참고).
-  순서·첫 실행·삭제는 [매뉴얼의 "모바일 앱"](doc/user-manual.md#16-모바일-앱-android-미리보기)을 보세요.
-- [개인정보 처리방침](PRIVACY.md) · Google Play 서비스 라이브러리를 위한 [AGPL-3.0 추가 허가](LICENSE-EXCEPTION.md)
 
 ## 증권사별로 알아둘 점
 
@@ -105,6 +100,7 @@ backend/    Express 서버 — 증권사 API 호출, 자격증명 암호화 저�
   brokers/  증권사 Open API 연동 — 공개 npm 패키지 @ultracat/korea-broker-api(MIT, git subtree로 동기화)
 frontend/   React + Vite 화면 (pages/ 화면, pages/<화면>/ 카드·훅, calc/ 계산 + test/)
 electron/   Electron 메인 프로세스 — backend를 같은 프로세스에서 구동
+mobile/     모바일 앱(Capacitor, Android·iOS) — 화면 조각과 backend 코어를 앱 안에 넣어 서버 없이 구동
 doc/        사용자 매뉴얼과 스크린샷
 ```
 
@@ -147,7 +143,8 @@ npm run kis:verify       # 한국투자증권: 공식 예제·실제 응답 기�
 - 로컬 빌드: `npm run package:mac` / `package:linux` / `package:win` → `release/`. Apple Silicon 맥에선 Windows·Linux를 못 만들어 정식 배포는 GitHub Actions로 합니다.
 - 릴리스: `version.json` 버전 올리기 + `CHANGELOG.md` 새 절 → main push → `npm run release:tag` → `npm run release:build`(초안 릴리스) →
   확인 후 `gh release edit vX.Y.Z --draft=false --latest`. 자세한 절차는 `electron/notes/릴리스.md`. `release:tag` 전에 증권사 패키지 관문(`brokers:release-check`)이 돌아, `backend/brokers`가 라이브러리 main·npm 배포본과 다르면 멈춥니다.
-- 빌드에 넣는 비밀값은 없습니다(외부 서비스 키는 사용자가 설정에서 입력).
+- 모바일 릴리스: 버전 세 곳(`mobile/package.json`·`build.gradle`·Xcode 프로젝트)을 맞추고 `mobile-v<버전>` 태그를 올리면 APK·AAB와 서명 없는 IPA가 초안 릴리스로 올라옵니다. 절차는 `mobile/notes/모바일-골격.md`의 "출시용 빌드".
+- 빌드에 넣는 비밀값은 없습니다(외부 서비스 키는 사용자가 설정에서 입력). 유일한 개발자 키는 비밀이 아닌 iOS용 공개 OAuth 클라이언트 ID입니다.
 - 로고 원본은 `build/icon.svg` 하나 — `npm run generate:icons`로 OS별 아이콘을 만듭니다.
   (흰 **M**은 My Stock이자 오르내리는 주가 선, 초록 점은 정보를 뜻하는 **i**.)
 

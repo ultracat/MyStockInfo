@@ -1,6 +1,6 @@
 # mobile
 
-Capacitor 9 Android app, plus iOS phase 1 (`io.github.ultracat.mystock`, "MyStock"). A Vite + React web bundle that runs **inside the WebView with no server**:
+Capacitor 9 app for Android and iOS (`io.github.ultracat.mystock`, "MyStock"). A Vite + React web bundle that runs **inside the WebView with no server**:
 screens come from `frontend/src` (alias `@frontend`), and the backend core (`@mystock/backend/core`, built from source via the `@ultracat/source`
 condition) is bundled in and called directly through an in-app transport. Step 6 built the skeleton; step 7 added the four read-only screens
 (Settings, Overview, Holdings, Dividends) and the bottom tab bar.
@@ -46,6 +46,9 @@ pitfalls that span tasks; write new details and measurements in the note.
   `AppLockPlugin.swift` (same), `MainViewController` in `CapacitorView.swift` (registers in-app plugins), `MARKETING_VERSION` in `project.pbxproj`, `arm64` and `NSFaceIDUsageDescription` in `Info.plist`.
   `App/App/PrivacyInfo.xcprivacy` (privacy manifest, in the app target's Resources phase — it also declares what manifest-less plugins use, e.g. Filesystem's file timestamps) and `ITSAppUsesNonExemptEncryption` in `Info.plist`.
   CI: `.github/workflows/mobile-ios.yml` (ad-hoc signed simulator build, artifact `mystock-ios-simulator-app`; the workflow was disabled on GitHub for runner capacity 2026-12-22…24 and re-enabled 2026-12-25 — if it is off again, build locally). Platform differences: `src/view/platform.ts`.
+- Releases: tag `mobile-v<version>` → `.github/workflows/mobile-release.yml` → **draft pre-release** with a signed APK/AAB, an **unsigned** IPA (users re-sign with their own Apple ID), and checksums. The version must match in
+  `package.json`, `build.gradle` and `MARKETING_VERSION` (`scripts/mobile-version-check.cjs`). The signing key is created once by the owner (`npm run mobile:release-key`, asks for a password — never run it for them).
+  **Never attach a locally signed iOS build** — it carries the owner's team ID and device UDIDs. Details: note `출시용 빌드`.
 - iOS text size and keyboard: in-app plugin `MyStockTextScale` (`CapacitorView.swift`) → `platform/iosTextScale.ts` sets `--text-scale`; every `font-size` in `mobile.css` is `calc(Nrem * var(--text-scale, 1))`. While a text field has focus, `Shell.tsx` `useIosTextEntry` hides the tab bar (focus, not window height).
 - `src/App.tsx` → `src/Shell.tsx` — first tab: dashboard if any broker key or sheet-imported brokers to show, dividends if only records, else Settings (`view/shell.ts` `initialTab`); then shell: `RevokedBanner` + tabs kept mounted under `PageActivity` +
   bottom tab bar; Capacitor `resume` = desktop window focus (`reconnectRevoked`), `backButton` (always through `src/useBackButton.ts`, which ignores it while locked) via `view/shell.ts` `backAction`. `src/mobile.css` holds the desktop color variables (same names·values — keep in sync).
@@ -156,4 +159,4 @@ pitfalls that span tasks; write new details and measurements in the note.
 - **The phone has no Korea Eximbank key** (`mobilePlatform` secrets = null) — monthly-average USD rates come from the sheet's `FxMonthly` tab, served by
   `sheets/fxMonthlyRoute.ts` ahead of the core route (same source check, `isPcSourceValid`). Months not covered fall back to the current rate and are labelled (`USD_CURRENT_RATE_TEXT`).
 - Changes that only exist on a phone (header casing, form bodies, file rename semantics, Keystore) are on the **real-device checklist** in the note.
-  Android: most items were run on a real phone (2026-12-22, marked `[x]`/`[~]` there); the unchecked ones are still open. iOS: simulator only, a few items — no real device yet.
+  Android: most items were run on a real phone (2026-12-22, marked `[x]`/`[~]` there); the unchecked ones are still open. iOS: simulator, plus install, launch and Google Sheets import on a real iPhone (2026-12-27); most items are still open.

@@ -106,15 +106,16 @@ Check the final list once on the release APK with `aapt dump permissions mystock
 
 - [ ] **Play developer account** (personal) — create it and verify identity. Follow the Console's pre-release closed-testing requirements for personal accounts (number of testers, duration).
 - [ ] **Create the upload key** (locally; keep and back it up outside the repo):
-      `keytool -genkeypair -v -keystore mystock-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias <alias>`
-- [ ] **Four GitHub secrets** (repo Settings → Secrets and variables → Actions) — names exactly as in `.github/workflows/mobile-release.yml`:
-  - `MYSTOCK_RELEASE_KEYSTORE_BASE64` — the keystore file as base64 (`base64 -i mystock-upload.jks | pbcopy`)
+      `npm run mobile:release-key` — asks for a password, creates `~/MyStock-release-key/mystock-release.p12`, registers the four secrets below and prints the SHA-1 (no Java needed).
+      The GitHub APK is signed with this key too — if it is lost, people who already installed the app can't be updated, so back up the key file and the password.
+- [ ] **Four GitHub secrets** (repo Settings → Secrets and variables → Actions) — names exactly as in `.github/workflows/mobile-release.yml` (the command above registers them — only needed by hand otherwise):
+  - `MYSTOCK_RELEASE_KEYSTORE_BASE64` — the keystore file as base64 (`base64 -i mystock-release.p12 | pbcopy`)
   - `MYSTOCK_RELEASE_STORE_PASSWORD`
   - `MYSTOCK_RELEASE_KEY_ALIAS`
   - `MYSTOCK_RELEASE_KEY_PASSWORD`
-- [ ] **Matching versions**: tag `mobile-v<version>` = `mobile/package.json` `version` = `build.gradle` `versionName` (the workflow fails otherwise). From the second release on, raise `versionCode` too.
+- [ ] **Matching versions**: tag `mobile-v<version>` = `mobile/package.json` `version` = `build.gradle` `versionName` = Xcode `MARKETING_VERSION` (the workflow fails otherwise). From the second release on, raise `versionCode` too.
 - [ ] **Push the tag** `git tag mobile-v0.1.0 && git push origin mobile-v0.1.0` → after the signed build, "Mobile Release" creates a **draft release** for `mobile-v0.1.0`
-      (pre-release, not latest, `mystock-0.1.0.apk` and `.aab` attached, notes from the "## 모바일 0.1.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
+      (pre-release, not latest, `mystock-0.1.0.apk`, `.aab`, `mystock-0.1.0-ios-unsigned.ipa` and `SHA256SUMS.txt` attached, notes from the "## 모바일 0.1.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
       The AAB and APK are also in the run artifacts (30 days).
 - [ ] **Publish the draft after checking**: check the notes and files on the release page, then `gh release edit mobile-v0.1.0 --draft=false --latest=false`
       (or Publish on the web **with Pre-release still on** and "Set as the latest release" off). If a mobile release becomes latest, old desktop installs (1.7.0 and earlier)
@@ -122,7 +123,7 @@ Check the final list once on the release APK with `aapt dump permissions mystock
 - [ ] **Upload the AAB in the Play Console** (internal testing track first, by hand). Keep the default Play App Signing (Google-managed app signing key).
 - [ ] **Google Cloud OAuth — add Android clients** (for the sheet connection; no client secret, nothing goes into the build). Package `io.github.ultracat.mystock` +:
   - the **app signing key SHA-1** from Play Console → App integrity → App signing → client for the app installed from Play
-  - the **upload key SHA-1** (`keytool -list -v -keystore mystock-upload.jks`) → client for the GitHub APK (it's signed with the upload key, so its SHA-1 differs)
+  - the **upload key SHA-1** (printed when the key was created; to see it again: `openssl pkcs12 -in mystock-release.p12 -nokeys | openssl x509 -noout -fingerprint -sha1`) → client for the GitHub APK (it's signed with the upload key, so its SHA-1 differs)
   - keep the existing debug-key client for development.
 - [ ] **OAuth consent screen** — `spreadsheets.readonly` is a **sensitive scope**:
   - Testing mode: only test users (up to 100), consent expires after 7 days (the manual's "reconnect Google every 7 days").

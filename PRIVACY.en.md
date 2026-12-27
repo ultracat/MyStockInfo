@@ -2,9 +2,9 @@
 
 [한국어](PRIVACY.md)
 
-Effective date: 2026-12-22
+Effective date: 2026-12-28
 
-MyStock (the desktop app and the Android app) is an open-source app that gathers my holdings, trades and dividends from several
+MyStock (the desktop app and the Android and iOS apps) is an open-source app that gathers my holdings, trades and dividends from several
 Korean brokerages' Open APIs onto one screen. This document explains what information the app handles, where it keeps it, and where it sends it.
 The Korean version is the original; if the two differ, the Korean version applies.
 
@@ -19,12 +19,12 @@ The Korean version is the original; if the two differ, the Korean version applie
 
 | Information | Where it comes from | Where it is kept |
 |---|---|---|
-| Brokerage API keys (app key, secret etc.) and account numbers | Entered by me on the Settings screen | On the device. Desktop: encrypted with the OS keychain. Android: secure storage encrypted with the Android Keystore |
+| Brokerage API keys (app key, secret etc.) and account numbers | Entered by me on the Settings screen | On the device. Desktop: encrypted with the OS keychain. Android: secure storage encrypted with the Android Keystore. iOS: a this-device-only keychain (not synced to iCloud) |
 | Brokerage access tokens | Issued by the brokerage | On the device, encrypted the same way as the keys (the Toss Securities token is not stored at all — memory only while the app runs) |
 | Holdings, trades, dividends, account aliases, plans | Brokerage APIs, CSV files I import, my own entries | The app's data folder on the device |
 | Google account email (desktop, only when Google Sheets is connected) | Google sign-in | On the device, only to show the connected account on the Settings screen |
 
-The Android app excludes all of its data from device backup and device-to-device transfer, so keys and records are not uploaded to Google backup.
+The Android and iOS apps exclude their data from device backup, so keys and records are not uploaded to Google or iCloud backup.
 
 ## Where the app connects
 
@@ -36,6 +36,7 @@ The app connects to the servers below **directly**, never through a developer se
 | Export-Import Bank of Korea exchange-rate API (desktop) | When I entered an exchange-rate key | My key and the dates being looked up |
 | Google (sign-in, Sheets, Drive — desktop) | When I connect Google Sheets and export or import | The records I export. The app only touches spreadsheets it created (`drive.file`) |
 | Google (authorization, Sheets read — Android) | When I connect and read a Google sheet in the phone's Settings | The authorization request (Google Play services consent screen) and sheet read requests. The scope is **read-only** spreadsheets (`spreadsheets.readonly`), and the access token is kept only in memory while the app is running |
+| Google (sign-in, Sheets read — iOS) | When I connect and read a Google sheet in the phone's Settings | Sign-in (system authentication window) and sheet read requests. The scope is **read-only** spreadsheets (`spreadsheets.readonly`). The access token is kept only in memory; the refresh token, which avoids signing in again, is kept in a this-device-only keychain |
 | GitHub (desktop) | When checking for a new version | Only a request for public release information (none of my information) |
 
 Any server the app connects to can see my IP address. This is why some brokerages ask me to register allowed IP addresses.
@@ -43,6 +44,7 @@ Any server the app connects to can see my IP address. This is why some brokerage
 ## Deleting
 
 - **Android**: uninstalling the app deletes every key and record stored on the device. The Settings screen can also delete just a brokerage's keys.
+- **iOS**: uninstalling the app deletes the records. Because of how iOS works, keys and the Google refresh token can remain in the device's keychain (MyStock erases them once it is reinstalled and used); to remove them completely, delete the keys and disconnect Google on the Settings screen before uninstalling.
 - **Desktop**: keys can be deleted on the Settings screen, and deleting the app's data folder deletes every record (location: see the [user manual](doc/user-manual.en.md)).
 - Spreadsheets exported with Google Sheets are in my Google Drive; delete them there.
 - API keys issued by a brokerage are revoked or reissued on that brokerage's portal.

@@ -16,6 +16,7 @@ interface Input {
   pkgVersion: string;
   versionName: string | null;
   versionCode: number | null;
+  iosVersions: string[];
   refType: string;
   refName: string;
   previous: Previous | null;
@@ -23,17 +24,19 @@ interface Input {
 interface VersionCheck {
   checkMobileVersion(input: Input): { errors: string[]; notes: string[] };
   latestPreviousTag(tags: string[], current: string | null): string | null;
+  readIosVersions(text: string): string[];
   readGradleVersion(text: string): { versionName: string | null; versionCode: number | null };
 }
 
 const require = createRequire(import.meta.url);
-const { checkMobileVersion, latestPreviousTag, readGradleVersion } = require('../../scripts/mobile-version-check.cjs') as VersionCheck;
+const { checkMobileVersion, latestPreviousTag, readGradleVersion, readIosVersions } = require('../../scripts/mobile-version-check.cjs') as VersionCheck;
 
 const prev: Previous = { tag: 'mobile-v0.1.0', versionName: '0.1.0', versionCode: 1 };
 const tagBuild = (over: Partial<Input> = {}): Input => ({
   pkgVersion: '0.2.0',
   versionName: '0.2.0',
   versionCode: 2,
+  iosVersions: ['0.2.0', '0.2.0'],
   refType: 'tag',
   refName: 'mobile-v0.2.0',
   previous: prev,
@@ -58,7 +61,7 @@ test('태그 빌드: versionCode가 낮아졌거나 버전이 직전 태그보�
 
 test('버전 비교는 숫자로 한다(0.10.0 > 0.9.0)', () => {
   const r = checkMobileVersion(
-    tagBuild({ pkgVersion: '0.10.0', versionName: '0.10.0', refName: 'mobile-v0.10.0', versionCode: 10, previous: { tag: 'mobile-v0.9.0', versionName: '0.9.0', versionCode: 9 } }),
+    tagBuild({ pkgVersion: '0.10.0', versionName: '0.10.0', iosVersions: ['0.10.0'], refName: 'mobile-v0.10.0', versionCode: 10, previous: { tag: 'mobile-v0.9.0', versionName: '0.9.0', versionCode: 9 } }),
   );
   assert.deepEqual(r.errors, []);
 });
@@ -68,11 +71,31 @@ test('package.json·versionName·태그가 서로 다르면 실패(증가 검사
   assert.match(checkMobileVersion(tagBuild({ refName: 'mobile-v0.2.1' })).errors[0], /태그 mobile-v0\.2\.1 가 버전 mobile-v0\.2\.0 와 다릅니다/);
   assert.equal(checkMobileVersion(tagBuild({ versionCode: null })).errors.length, 1);
   assert.equal(checkMobileVersion(tagBuild({ versionName: null })).errors.length, 1);
-  assert.equal(checkMobileVersion(tagBuild({ pkgVersion: '0.2', versionName: '0.2', refName: 'mobile-v0.2' })).errors.length, 1);
+  assert.equal(checkMobileVersion(tagBuild({ pkgVersion: '0.2', versionName: '0.2', iosVersions: ['0.2'], refName: 'mobile-v0.2' })).errors.length, 1);
+});
+
+test('iOS MARKETING_VERSION이 다르거나(구성 하나만이라도) 없으면 실패', () => {
+  const one = checkMobileVersion(tagBuild({ iosVersions: ['0.2.0', '0.1.0'] })).errors;
+  assert.equal(one.length, 1);
+  assert.match(one[0], /iOS MARKETING_VERSION\(0\.1\.0\)이 다릅니다/);
+  assert.equal(checkMobileVersion(tagBuild({ iosVersions: [] })).errors.length, 1);
+});
+
+test('project.pbxproj 읽기: Debug·Release 둘 다 꺼내고, package.json 버전과 같다', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const pkg = JSON.parse(readFileSync(`${root}mobile/package.json`, 'utf8')) as { version: string };
+  assert.deepEqual(readIosVersions(readFileSync(`${root}mobile/ios/App/App.xcodeproj/project.pbxproj`, 'utf8')), [pkg.version, pkg.version]);
+});
+
+test('mobile-release.yml: iOS 빌드가 실패해도 Android 초안은 만들고, 릴리스는 태그 push에서만 만든다', () => {
+  const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/mobile-release.yml', import.meta.url)), 'utf8');
+  const publish = workflow.slice(workflow.indexOf('\n  publish:'));
+  assert.match(publish, /if: \$\{\{ !cancelled\(\) && needs\.bundle-release\.result == 'success' && github\.event_name == 'push' && github\.ref_type == 'tag' \}\}/);
+  assert.match(publish, /--draft --prerelease --latest=false/);
 });
 
 test('첫 출시(직전 태그 없음)는 증가 검사를 건너뛴다', () => {
-  const r = checkMobileVersion(tagBuild({ pkgVersion: '0.1.0', versionName: '0.1.0', versionCode: 1, refName: 'mobile-v0.1.0', previous: null }));
+  const r = checkMobileVersion(tagBuild({ pkgVersion: '0.1.0', versionName: '0.1.0', iosVersions: ['0.1.0'], versionCode: 1, refName: 'mobile-v0.1.0', previous: null }));
   assert.deepEqual(r.errors, []);
   assert.equal(r.notes.length, 1);
 });
@@ -83,7 +106,7 @@ test('직전 태그의 versionCode를 못 읽으면 통과시키지 않는다', 
 
 test('손으로 실행한 빌드: 직전 태그와 같은 버전은 통과(재빌드), versionName만 올렸으면 실패, 낮아졌으면 실패', () => {
   const manual = (over: Partial<Input>) => checkMobileVersion(tagBuild({ refType: 'branch', refName: 'main', ...over }));
-  assert.deepEqual(manual({ pkgVersion: '0.1.0', versionName: '0.1.0', versionCode: 1 }).errors, []);
+  assert.deepEqual(manual({ pkgVersion: '0.1.0', versionName: '0.1.0', iosVersions: ['0.1.0'], versionCode: 1 }).errors, []);
   assert.deepEqual(manual({}).errors, []);
   assert.match(manual({ versionCode: 1 }).errors[0], /versionCode가 직전 태그 mobile-v0\.1\.0와 같은 1입니다/);
   assert.equal(manual({ previous: { ...prev, versionCode: 3 } }).errors.length, 1);

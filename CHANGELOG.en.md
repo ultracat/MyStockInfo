@@ -5,15 +5,14 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
-## Unreleased
+## v1.8.0 — 2026-12-28
 
-- **Manually added trades that seemed not to be added**: when you added a trade to a KB Securities account other than the API-linked one (an IRP, for example), the list jumped back to the linked account and the new row wasn't shown — now the account you added to is shown.
-  Adding another trade with the same day, quantity and price also overwrote the earlier one; now both are saved. Trades overwritten before can't be recovered, so add them again.
-  After adding, a message says which account and date the trade went to and, if the current list doesn't show it, what to choose. The account field offers accounts you already use (a number that differs only in hyphens goes into the existing account, and you're told when a new account is created).
-  Switching brokerage on the Trade History screen no longer clears the add form or its message, and you can still choose another brokerage after a lookup fails.
-- **Importing trades and holdings**: importing a CSV or Google Sheets while viewing a KB Securities linked account with no saved records yet switched to another account; now the account you were viewing stays.
-- **OS notifications leave out amounts while Hide amounts is on**: with Hide amounts (`⌘⇧H` / `Ctrl+Shift+H`) on, dividend-deposit, target-price and weekly-summary notifications show only the type and the stock — no amounts, quantities or prices.
-  The last state still applies after you close the window and the app stays in the tray. **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기"), which hides the stock too, works as before.
+- **Today's P&L (vs. previous close)**: the Dashboard gains a today's P&L card at the top and a **Today's P&L — by stock** card. For each stock it adds up (current price − previous close) × quantity held in KRW and shows the % against the previous day's market value.
+  The previous close comes only from values the brokerage provides — Toss Securities (Toss's own daily P&L as is), and Korea Investment & Securities domestic. Other holdings (CSV brokerages, Korea Investment & Securities overseas,
+  NH, Kiwoom, LS, DB and KB Securities) show "—" and are left out of the total, and the card shows "일부 제외 — N종목은 전일 종가 없음" (partly excluded). US-dollar stocks are converted at the current exchange rate (rate moves excluded).
+- **Hide amounts**: the eye icon in the sidebar or **⌘⇧H** (Ctrl+Shift+H) hides amounts, P&L, dividends, totals and quantities held as `•••••`. Stock names, returns, weights and public market data (current prices, exchange rates) stay visible.
+  In the watchlist detail your trade prices are hidden too, and the daily chart doesn't draw your average buy price line, whose value could be read off the axis (buy/sell markers sit at that day's close).
+  The setting is kept for the next launch. CSV and Google Sheets exports and backups contain the real values; the report PDF captures the screen as it is, so saving while hidden produces a hidden PDF.
 - **Export phone file (send to your phone without Google)**: on the new **Phone file** ("휴대폰용 파일") card in Settings, set a passphrase (8 characters or more) and export; the same content as the phone sheet (holdings with stock names, trades, dividends, account nicknames, monthly net worth, exchange rates)
   is saved as one passphrase-encrypted file (`mystock-phone-<date>.mystock`). Open it with **Import from file** ("파일에서 가져오기") in the phone app's Settings — no Google account or OAuth client needed.
   The file is always encrypted (AES-256-GCM, PBKDF2-SHA256 with 600,000 iterations). ⚠ The file contains your holdings and account numbers, so choose a good passphrase and don't keep the file and the passphrase in the same place. The passphrase is not stored, API keys are not in the file, and there are no automatic updates.
@@ -22,20 +21,21 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
   Closing the window, `⌘Q` and the Dock behave as before on macOS.
   If another device (such as your phone) cuts off Toss Securities, you get one **Disconnected** ("연결 끊김") notification even without a window. The app doesn't reconnect by itself, and notifications that need Toss Securities pause until you reconnect — domestic target prices keep being checked with Korea Investment & Securities quotes if you have that key.
   App behavior settings belong to this computer and are not included in data backups.
+- **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
+- **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
+- **OS notifications leave out amounts while Hide amounts is on**: with Hide amounts (`⌘⇧H` / `Ctrl+Shift+H`) on, dividend-deposit, target-price and weekly-summary notifications show only the type and the stock — no amounts, quantities or prices.
+  The last state still applies after you close the window and the app stays in the tray. **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기"), which hides the stock too, works as before.
+- **Manually added trades that seemed not to be added**: when you added a trade to a KB Securities account other than the API-linked one (an IRP, for example), the list jumped back to the linked account and the new row wasn't shown — now the account you added to is shown.
+  Adding another trade with the same day, quantity and price also overwrote the earlier one; now both are saved. Trades overwritten before can't be recovered, so add them again.
+  After adding, a message says which account and date the trade went to and, if the current list doesn't show it, what to choose. The account field offers accounts you already use (a number that differs only in hyphens goes into the existing account, and you're told when a new account is created).
+  Switching brokerage on the Trade History screen no longer clears the add form or its message, and you can still choose another brokerage after a lookup fails.
+- **Trades and Holdings**: switching to another brokerage or account before an import, edit or delete finished could briefly mix the previous view's rows into the new one. Fixed.
+- **Importing trades and holdings**: importing a CSV or Google Sheets while viewing a KB Securities linked account with no saved records yet switched to another account; now the account you were viewing stays.
+- **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
+  Neither do records of the previous account after you change a key to another account (except for Korea Investment & Securities, once the account list has been fetched with the new key).
 - **Holdings in the phone sheet and phone file**: old holdings records left by a brokerage with no API key on this PC are no longer included — they made the phone's totals larger than the PC's. The main "MyStock" sheet and CSV exports are unchanged.
   They now also carry the time each brokerage's holdings were last fetched, so the phone doesn't take holdings fetched days ago for fresh ones when they are exported again (the phone app must be the new version too).
 - **Weekly summary notification**: when there is no net-worth record in the last 7 days, or none from 1–2 weeks ago to compare with, the assets line is left out instead of showing "자산 +0원" (assets +₩0).
-- **Start at login** (optional, off by default): on installed macOS and Windows builds, turn it on in the **App behavior** card in Settings. On Windows it starts in the tray without a window when tray residency is on.
-- **First-run guide**: with no brokerage connected and no records, a "Getting started" guide (add an API key → import a CSV → optional: Google Sheets and phone) appears instead of an empty dashboard. It never comes back once you close it or a key or record exists.
-- **Upcoming dividends**: old holdings records left by a brokerage whose API key you deleted no longer produce expected dividends (same as the Dashboard and Holdings).
-  Neither do records of the previous account after you change a key to another account (except for Korea Investment & Securities, once the account list has been fetched with the new key).
-- **Today's P&L (vs. previous close)**: the Dashboard gains a today's P&L card at the top and a **Today's P&L — by stock** card. For each stock it adds up (current price − previous close) × quantity held in KRW and shows the % against the previous day's market value.
-  The previous close comes only from values the brokerage provides — Toss Securities (Toss's own daily P&L as is), and Korea Investment & Securities domestic. Other holdings (CSV brokerages, Korea Investment & Securities overseas,
-  NH, Kiwoom, LS, DB and KB Securities) show "—" and are left out of the total, and the card shows "일부 제외 — N종목은 전일 종가 없음" (partly excluded). US-dollar stocks are converted at the current exchange rate (rate moves excluded).
-- **Hide amounts**: the eye icon in the sidebar or **⌘⇧H** (Ctrl+Shift+H) hides amounts, P&L, dividends, totals and quantities held as `•••••`. Stock names, returns, weights and public market data (current prices, exchange rates) stay visible.
-  In the watchlist detail your trade prices are hidden too, and the daily chart doesn't draw your average buy price line, whose value could be read off the axis (buy/sell markers sit at that day's close).
-  The setting is kept for the next launch. CSV and Google Sheets exports and backups contain the real values; the report PDF captures the screen as it is, so saving while hidden produces a hidden PDF.
-- **Trades and Holdings**: switching to another brokerage or account before an import, edit or delete finished could briefly mix the previous view's rows into the new one. Fixed.
 
 ## v1.7.0 — 2026-12-09
 

@@ -48,7 +48,7 @@ Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy p
     ["Checking the downloaded file" in the manual](doc/user-manual.en.md#checking-the-downloaded-file-optional).
     Since v1.6.2, every release file also comes with a GitHub build provenance attestation, so you can check with `gh attestation verify <file> --repo ultracat/MyStockInfo`.
 - **User manual**: [`doc/user-manual.en.md`](doc/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
-- **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.7.0). Your data and API keys stay when you install a new version over the old one
+- **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.8.0). Your data and API keys stay when you install a new version over the old one
   (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).
 - **Mobile app (Android and iOS, preview)**: see [Mobile app](#mobile-app-android-and-ios) above.
 - ⚠ The installers are **not signed with OS code-signing certificates**, so macOS and Windows block them on first launch.

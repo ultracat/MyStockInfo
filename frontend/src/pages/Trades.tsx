@@ -221,6 +221,7 @@ export default function Trades() {
       />
       {!error && (
       <TradeListCard
+        key={selectedBroker ?? ''} // 증권사를 바꾸면 쪽 번호·삭제 오류를 이어받지 않는다
         loading={loadingTrades}
         sortedTrades={sortedTrades}
         fxRate={effectiveFxRate}

@@ -158,14 +158,13 @@ export function useTradesData(year: number) {
         // 매매내역 조회 effect가 accountId===null이라 아예 안 돌아서, 이 reset이
         // 없으면 화면에 이전 브로커의 표가 그대로 남아있게 된다.
         setTrades([]);
+        // 계좌 목록도 같이 지운다 — 받는 중이거나 실패한 동안 이전 브로커의 계좌를 골라 새 브로커로 조회하지 않게.
+        setAccounts([]);
 
         // "전체"는 계좌 개념이 없다(여러 브로커/계좌를 한 화면에서 합쳐서 봄) —
         // 계좌 목록 조회 자체를 건너뛴다. 차트/목록은 allTrades(마운트 시 이미
         // 받아온 로컬 저장소 전체)를 그대로 쓴다.
-        if (selectedBroker === 'ALL') {
-          setAccounts([]);
-          return;
-        }
+        if (selectedBroker === 'ALL') return;
 
         // CSV 전용 브로커(KB/삼성/미래에셋)는 listAccounts API가 없다 — 로컬
         // 저장소(trades-store)에 실제로 CSV로 넣어둔 accountId를 계좌 목록처럼 쓴다.
@@ -355,6 +354,7 @@ export function useTradesData(year: number) {
     const nextAccountId = next.accountId;
     userPickedAccountRef.current = next.userPicked;
     setAccountId(nextAccountId);
+    setError(null); // 방금 다시 읽는 데 성공했다 — 앞선 조회 실패가 추가한 내역을 가리지 않게
     if (nextAccountId) {
       setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
     }

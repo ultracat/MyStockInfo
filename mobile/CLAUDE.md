@@ -132,7 +132,7 @@ pitfalls that span tasks; write new details and measurements in the note.
   ([App icon note](../electron/notes/앱-아이콘.md), mobile section).
 - **`npx cap sync` regenerates** `capacitor.settings.gradle`, `app/capacitor.build.gradle`, iOS `CapApp-SPM/Package.swift`, and the ignored assets/config JSON — don't hand-edit those.
   Adding a Capacitor plugin = `npm install` in this workspace + `npx cap sync android` and `ios` + commit the regenerated Gradle/SPM files.
-- **Versions are separate from desktop**: `package.json` `version` and Android `versionCode`/`versionName` in `android/app/build.gradle`.
+- **Versions are separate from desktop**: `package.json` `version` and Android `versionCode`/`versionName` in `android/app/build.gradle`, iOS `MARKETING_VERSION` in `project.pbxproj`.
   The release workflow fails before building if they disagree or did not increase over the last `mobile-v*` tag (`scripts/mobile-version-check.cjs`).
   Never touch the root `version.json` for mobile. Mobile changes go in `mobile/CHANGELOG.md` (+`.en.md`), never the root `CHANGELOG.md`
   (desktop `release.yml` cuts notes from one `## v` heading to the next). A `mobile-v*` tag push creates a draft pre-release (`--latest=false`)

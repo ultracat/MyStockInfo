@@ -955,11 +955,14 @@ Steps 1–3 below are for Android. On iPhone and iPad, install as described in [
 
 Apple only opens apps from outside the App Store when they are **signed with the Apple ID of the person installing them**. The IPA in the release is therefore unsigned, and you sign and install it with a tool on your computer. You don't need to build anything.
 
-1. **Get the IPA** — on your computer, open a `mobile-v…` release on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) and download `mystock-<version>-ios-unsigned.ipa`. Tapping this file on the iPhone does not install it.
-2. **Sign and install** — install a tool such as [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io) on your computer (macOS or Windows), connect the iPhone with a cable and give it the IPA.
-   The tool asks for your Apple ID. ⚠ These are third-party programs unrelated to MyStock — get them from their official sites, and if you are concerned, use a separate Apple ID for this.
-3. **Allow it on the iPhone** — turn on **Settings → Privacy & Security → Developer Mode** and restart, then tap your Apple ID under **Settings → General → VPN & Device Management** and choose **Trust**. Then open the app.
-4. **Renew every 7 days** — an app signed with a free Apple ID **stops opening after 7 days**. Your data is still there, so **don't delete the app**; install (refresh) it again with the same tool and the same Apple ID. With a paid Apple Developer account it lasts a year.
+1. **Get the IPA** — on your computer, open a `mobile-v…` release on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) and download `mystock-<version>-ios-unsigned.ipa` (with AltStore, download it on the iPhone). Just tapping this file on the iPhone does not install it.
+2. **Sign and install** — use one of these. Both need a computer (macOS or Windows) and ask for your Apple ID.
+   - [Sideloadly](https://sideloadly.io): install it on the computer, connect the iPhone with a cable, give it the IPA and start.
+   - [AltStore Classic](https://altstore.io): first use AltServer on the computer to install the AltStore app on the iPhone, and allow it as in step 3. Then pick the IPA in AltStore on the iPhone with **My Apps → +** (the computer running AltServer must be reachable).
+
+    ⚠ These are third-party programs unrelated to MyStock — get them from their official sites, and if you are concerned, use a separate Apple ID for this.
+3. **Allow it on the iPhone** — turn on **Settings → Privacy & Security → Developer Mode** and restart, then tap your Apple ID under **Settings → General → VPN & Device Management** and choose **Trust**. Then open the app. The Developer Mode menu may appear only after an app has been installed this way once.
+4. **Renew every 7 days** — an app signed with a free Apple ID **stops opening after 7 days**. Your data is still there, so **don't delete the app**; install (refresh) it again with the same tool and the same Apple ID. A free Apple ID can have only 3 such apps at a time. With a paid Apple Developer account it lasts a year.
    Update to a new version the same way, over the old one. If you change the tool or the Apple ID, it may be installed as a different app without your keys and data.
 
 If you have Xcode on a Mac, you can also install straight from the source without such a tool: `npm install` → `npm run build:mobile` → `cd mobile && npx cap sync ios` → open `ios/App/App.xcodeproj` in Xcode,

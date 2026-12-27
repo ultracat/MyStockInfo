@@ -945,11 +945,14 @@ Android 8.0 이상, iPhone·iPad는 iOS 16 이상이 필요합니다. Google Pla
 
 Apple은 App Store 밖의 앱을 **설치하는 사람의 Apple ID로 서명**해야만 열어 줍니다. 그래서 릴리스의 IPA는 서명하지 않은 파일이고, PC의 도구로 서명해 넣습니다. 직접 빌드할 필요는 없습니다.
 
-1. **IPA 받기** — PC에서 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v…` 릴리스를 열어 `mystock-<버전>-ios-unsigned.ipa`를 받습니다. iPhone에서 이 파일을 눌러서는 설치되지 않습니다.
-2. **서명해서 설치** — [AltStore](https://altstore.io)나 [Sideloadly](https://sideloadly.io) 같은 도구를 PC(macOS·Windows)에 설치하고, iPhone을 케이블로 연결해 그 IPA를 넣습니다.
-   도구가 Apple ID를 묻습니다. ⚠ 이 도구들은 MyStock과 관계없는 외부 프로그램입니다 — 공식 사이트에서 받고, 걱정되면 이 용도의 Apple ID를 따로 만들어 쓰세요.
-3. **iPhone에서 허용** — **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 재시작한 뒤, **설정 → 일반 → VPN 및 기기 관리**에서 내 Apple ID를 눌러 **신뢰**합니다. 그다음 앱을 엽니다.
-4. **7일마다 갱신** — 무료 Apple ID로 서명한 앱은 **7일 뒤 열리지 않습니다**. 데이터는 남아 있으니 **지우지 말고** 같은 도구·같은 Apple ID로 다시 설치(갱신)하세요. 유료 Apple Developer 계정으로 서명하면 1년입니다.
+1. **IPA 받기** — PC에서 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v…` 릴리스를 열어 `mystock-<버전>-ios-unsigned.ipa`를 받습니다(AltStore를 쓰면 iPhone에서 받습니다). 이 파일을 iPhone에서 그냥 눌러서는 설치되지 않습니다.
+2. **서명해서 설치** — 아래 중 하나를 씁니다. 둘 다 PC(macOS·Windows)가 필요하고, Apple ID를 묻습니다.
+   - [Sideloadly](https://sideloadly.io): PC에 설치하고 iPhone을 케이블로 연결한 뒤 IPA를 넣고 시작합니다.
+   - [AltStore Classic](https://altstore.io): PC의 AltServer로 iPhone에 AltStore 앱을 먼저 설치하고 아래 3번처럼 허용합니다. 그다음 iPhone의 AltStore에서 **My Apps → +**로 IPA를 고릅니다(AltServer가 켜진 PC와 연결돼 있어야 합니다).
+
+    ⚠ 이 도구들은 MyStock과 관계없는 외부 프로그램입니다 — 공식 사이트에서 받고, 걱정되면 이 용도의 Apple ID를 따로 만들어 쓰세요.
+3. **iPhone에서 허용** — **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 재시작한 뒤, **설정 → 일반 → VPN 및 기기 관리**에서 내 Apple ID를 눌러 **신뢰**합니다. 그다음 앱을 엽니다. 개발자 모드 메뉴는 앱을 한 번 설치한 뒤에야 보일 수 있습니다.
+4. **7일마다 갱신** — 무료 Apple ID로 서명한 앱은 **7일 뒤 열리지 않습니다**. 데이터는 남아 있으니 **지우지 말고** 같은 도구·같은 Apple ID로 다시 설치(갱신)하세요. 무료 Apple ID로는 이런 앱을 한 번에 3개까지만 둘 수 있습니다. 유료 Apple Developer 계정으로 서명하면 1년입니다.
    새 버전으로 바꿀 때도 같은 방법으로 덮어 설치합니다. 도구나 Apple ID를 바꾸면 다른 앱으로 설치되어 키와 데이터가 이어지지 않을 수 있습니다.
 
 Mac에 Xcode가 있으면 도구 없이 소스에서 바로 설치할 수도 있습니다: `npm install` → `npm run build:mobile` → `cd mobile && npx cap sync ios` → `ios/App/App.xcodeproj`를 Xcode로 열고

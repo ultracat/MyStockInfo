@@ -11,7 +11,9 @@ fail() { echo "오류: $1" >&2; exit 1; }
 [ -f "$app/public/index.html" ] || fail "웹 번들(public/index.html)이 없습니다 — cap sync ios를 먼저 돌리세요"
 [ -f "$app/PrivacyInfo.xcprivacy" ] || fail "개인정보 매니페스트가 없습니다"
 [ ! -e "$app/embedded.mobileprovision" ] || fail "프로비저닝 프로필이 들어 있습니다 — 서명 없이 다시 빌드하세요"
-if codesign -dv "$app" 2>&1 | grep -q '^TeamIdentifier=[A-Z0-9]\{10\}$'; then fail "개발자 팀으로 서명돼 있습니다"; fi
+# 먼저 변수에 받는다 — `codesign | grep -q`는 pipefail에서 grep이 먼저 끝나면 SIGPIPE로 "안 맞음"이 되기도 한다.
+sig="$(codesign -dv "$app" 2>&1 || true)"
+if grep -q '^TeamIdentifier=[A-Z0-9]\{10\}$' <<<"$sig"; then fail "개발자 팀으로 서명돼 있습니다"; fi
 [ "$(lipo -archs "$app/App")" = arm64 ] || fail "arm64 실기기 빌드가 아닙니다"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$app/Info.plist")" = iphoneos ] || fail "실기기용 빌드가 아닙니다"
 

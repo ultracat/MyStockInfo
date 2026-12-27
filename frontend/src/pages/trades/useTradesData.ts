@@ -335,6 +335,7 @@ export function useTradesData(year: number) {
       setAccounts(ids.map((id) => ({ id })));
       const nextAccountId = accountAfterImport(ids, selectionRef.current.accountId, linkedIdOf(broker));
       setAccountId(nextAccountId);
+      setError(null); // 방금 다시 읽는 데 성공했다 — 앞선 조회 실패가 목록을 가리지 않게(refreshAfterAdd와 같음)
       if (nextAccountId) {
         setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
       } else {

@@ -35,6 +35,7 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 - **Hide amounts**: the eye icon in the sidebar or **⌘⇧H** (Ctrl+Shift+H) hides amounts, P&L, dividends, totals and quantities held as `•••••`. Stock names, returns, weights and public market data (current prices, exchange rates) stay visible.
   In the watchlist detail your trade prices are hidden too, and the daily chart doesn't draw your average buy price line, whose value could be read off the axis (buy/sell markers sit at that day's close).
   The setting is kept for the next launch. CSV and Google Sheets exports and backups contain the real values; the report PDF captures the screen as it is, so saving while hidden produces a hidden PDF.
+- **Trades and Holdings**: switching to another brokerage or account before an import, edit or delete finished could briefly mix the previous view's rows into the new one. Fixed.
 
 ## v1.7.0 — 2026-12-09
 

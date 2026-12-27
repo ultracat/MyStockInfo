@@ -668,6 +668,7 @@ export function useHoldings() {
   // 포트폴리오를 다시 읽는다. "전체 계좌"를 보고 있었으면 그 선택을 유지한 채로
   // 다시 합쳐서 보여준다.
   async function refreshAfterStoreImport() {
+    const selectedBroker = selectionRef.current.broker; // 가져오기를 기다리는 사이 옮겨 왔을 수 있다
     if (selectedBroker && !API_BROKER_IDS.includes(selectedBroker)) {
       const rows = await api.listHoldingsStore({ broker: selectedBroker });
       if (selectionRef.current.broker !== selectedBroker) return; // 읽는 사이 다른 증권사로 옮겼다

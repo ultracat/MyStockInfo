@@ -1,13 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import { api } from '../../api';
 import { accountLabelKey } from '../../accountLabels';
-import { API_BROKER_IDS, BROKER_ORDER, CSV_ONLY_BROKER_IDS } from '../../brokers';
+import { API_BROKER_IDS, BROKER_ORDER } from '../../brokers';
+import type { KnownAccount } from '../../calc/knownAccounts';
+import { loadLocalAccounts } from '../../knownAccounts';
 import type { AccountTaxType, AccountTaxTypeEntry, BrokerAccount, BrokerId, CredentialStatus } from '../../types';
-
-export interface KnownAccount {
-  broker: BrokerId;
-  accountId: string;
-}
 
 /**
  * 설정 화면이 아는 계좌 목록 — "계좌 별칭 · 세금 유형" 카드와 "증권사 연동 상태"(NH 계좌 표시)가 함께 쓴다.
@@ -37,18 +34,8 @@ export function useSettingsAccounts() {
   const refreshAccounts = useCallback(async () => {
     setLoading(true);
     const credStatus = await api.getCredentialStatus().catch(() => ({}) as CredentialStatus);
-    const [labels, taxTypeEntries, allDividends, perBroker, perApiBroker] = await Promise.all([
-      api.listAccountLabels(),
-      api.listAccountTaxTypes(),
-      api.listDividends(),
-      Promise.all(
-        CSV_ONLY_BROKER_IDS.map((b) =>
-          Promise.all([api.listHoldingsStore({ broker: b }), api.listTradesStore({ broker: b })]).then(([holdings, trades]) => ({
-            broker: b,
-            accountIds: new Set([...holdings.map((h) => h.accountId), ...trades.map((t) => t.accountId)]),
-          }))
-        )
-      ),
+    const [{ labels, taxTypes: taxTypeEntries, accounts: localAccounts }, perApiBroker] = await Promise.all([
+      loadLocalAccounts(),
       Promise.all(
         API_BROKER_IDS.filter((b) => credStatus[b]).map((b) =>
           api
@@ -61,16 +48,10 @@ export function useSettingsAccounts() {
 
     setApiAccounts(Object.fromEntries(perApiBroker.map((p) => [p.broker, p.accounts])));
     const known = new Map<string, KnownAccount>();
-    for (const { broker: b, accountIds } of [...perBroker, ...perApiBroker]) {
+    for (const { broker: b, accountIds } of perApiBroker) {
       for (const accountId of accountIds) known.set(accountLabelKey(b, accountId), { broker: b, accountId });
     }
-    for (const d of allDividends) {
-      if (d.accountId && CSV_ONLY_BROKER_IDS.includes(d.broker)) {
-        known.set(accountLabelKey(d.broker, d.accountId), { broker: d.broker, accountId: d.accountId });
-      }
-    }
-    for (const l of labels) known.set(accountLabelKey(l.broker, l.accountId), { broker: l.broker, accountId: l.accountId });
-    for (const t of taxTypeEntries) known.set(accountLabelKey(t.broker, t.accountId), { broker: t.broker, accountId: t.accountId });
+    for (const a of localAccounts) known.set(accountLabelKey(a.broker, a.accountId), a);
 
     const list = Array.from(known.values()).sort(
       (a, b) => BROKER_ORDER.indexOf(a.broker) - BROKER_ORDER.indexOf(b.broker) || a.accountId.localeCompare(b.accountId)

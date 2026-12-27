@@ -7,6 +7,11 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 
 ## Unreleased
 
+- **Manually added trades that seemed not to be added**: when you added a trade to a KB Securities account other than the API-linked one (an IRP, for example), the list jumped back to the linked account and the new row wasn't shown — now the account you added to is shown.
+  Adding another trade with the same day, quantity and price also overwrote the earlier one; now both are saved. Trades overwritten before can't be recovered, so add them again.
+  After adding, a message says which account and date the trade went to and, if the current list doesn't show it, what to choose. The account field offers accounts you already use (a number that differs only in hyphens goes into the existing account, and you're told when a new account is created).
+  Switching brokerage on the Trade History screen no longer clears the add form or its message, and you can still choose another brokerage after a lookup fails.
+- **Importing trades and holdings**: importing a CSV or Google Sheets while viewing a KB Securities linked account with no saved records yet switched to another account; now the account you were viewing stays.
 - **OS notifications leave out amounts while Hide amounts is on**: with Hide amounts (`⌘⇧H` / `Ctrl+Shift+H`) on, dividend-deposit, target-price and weekly-summary notifications show only the type and the stock — no amounts, quantities or prices.
   The last state still applies after you close the window and the app stays in the tray. **Hide stocks and amounts in notifications** ("알림에 종목·금액 숨기기"), which hides the stock too, works as before.
 - **Export phone file (send to your phone without Google)**: on the new **Phone file** ("휴대폰용 파일") card in Settings, set a passphrase (8 characters or more) and export; the same content as the phone sheet (holdings with stock names, trades, dividends, account nicknames, monthly net worth, exchange rates)

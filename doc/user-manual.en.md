@@ -925,12 +925,12 @@ cloud backup or device transfer.
 
 ### Install and first run
 
-The phone app is versioned separately from the PC app and, once released, appears on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked **Pre-release**).
+The phone app is versioned separately from the PC app and appears on GitHub Releases as **releases whose tag starts with `mobile-v`** (e.g. `mobile-v0.1.0`, marked **Pre-release**).
 The "Latest" release at the top of the list is the PC app — look for `mobile-v…` in the list.
 Android 8.0 or later, or iOS 16 or later on iPhone and iPad, is required. A Google Play Store release is **in preparation**; the app is not on the App Store.
 You can check the downloaded file the same way as the PC app ([Checking the downloaded file](#checking-the-downloaded-file-optional)).
 
-**If there is no `mobile-v…` release yet** (before the first release), there is no installer. To try it early, install the **Mobile Android** Actions run artifact
+If no `mobile-v…` release is listed, it has not been published yet. **To try a development build before a release**, install the **Mobile Android** Actions run artifact
 `mystock-debug-apk` (needs a GitHub login, kept 7 days, debug build — unzip it to get `app-debug.apk`) as in step 2 below, or build from source
 (`npm run build:mobile` → `cd mobile && npx cap sync android` → Android Studio). Connecting a Google sheet may not work in a debug build.
 A debug build and a release APK are signed differently and can't be installed over each other (uninstall first — the keys you entered are deleted too).

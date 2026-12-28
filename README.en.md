@@ -36,7 +36,7 @@ A **read-only** app for seeing your portfolio on your phone (preview).
 | **Android** 8.0 or later | `mystock-<version>.apk` | Download and open it on the phone, and allow installing from unknown sources |
 | **iPhone and iPad**, iOS 16 or later | `mystock-<version>-ios-unsigned.ipa` | It is not an App Store app, so you **sign it with your own Apple ID** to install it (AltStore, Sideloadly, etc.). A free Apple ID has to re-sign it **every 7 days** |
 
-On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app. The first mobile release is in preparation; until it is listed there is nothing to download.
+On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app. If none is listed, it has not been published yet.
 For installation steps and usage see ["Mobile App" in the manual](doc/user-manual.en.md#16-mobile-app-android-and-ios-preview); for changes per version, the [mobile changelog](mobile/CHANGELOG.en.md).
 Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
 

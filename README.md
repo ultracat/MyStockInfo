@@ -33,7 +33,7 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 | **Android** 8.0 이상 | `mystock-<버전>.apk` | 휴대폰에서 받아 열고, "출처를 알 수 없는 앱"을 허용하면 바로 설치됩니다 |
 | **iPhone·iPad** iOS 16 이상 | `mystock-<버전>-ios-unsigned.ipa` | App Store 앱이 아니라서 **내 Apple ID로 서명해** 설치합니다(AltStore·Sideloadly 등). 무료 Apple ID는 **7일마다** 다시 서명해야 합니다 |
 
-[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다. 첫 모바일 릴리스는 준비 중이라, 목록에 아직 없으면 설치 파일도 없습니다.
+[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다. 목록에 없으면 아직 공개 전입니다.
 설치 순서와 사용법은 [매뉴얼의 "모바일 앱"](doc/user-manual.md#16-모바일-앱-androidios-미리보기), 버전별 변경은 [모바일 변경 내역](mobile/CHANGELOG.md)을 보세요.
 토스증권은 IP를 등록한 와이파이에서만 조회됩니다. [개인정보 처리방침](PRIVACY.md) · Google Play 서비스 라이브러리를 위한 [AGPL-3.0 추가 허가](LICENSE-EXCEPTION.md)
 

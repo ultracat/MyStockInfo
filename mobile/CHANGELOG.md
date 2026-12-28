@@ -4,7 +4,7 @@
 
 MyStock 모바일 앱(Android·iOS, `mobile/`)의 버전별 변경 사항입니다. 데스크톱 앱과 따로 버전을 매기며, 데스크톱 변경 내역은 [루트 CHANGELOG](../CHANGELOG.md)에 있습니다.
 설치 파일(Android APK, iOS용 서명 없는 IPA)은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v<버전>` 릴리스에 올라갑니다. 설치·첫 실행·삭제는
-[사용자 매뉴얼 16절](../doc/user-manual.md#16-모바일-앱-androidios-미리보기)을 보세요.
+[사용자 매뉴얼 16절](../docs/user-manual.md#16-모바일-앱-androidios-미리보기)을 보세요.
 
 ## 모바일 0.1.0 — 2026-12-28
 
@@ -58,4 +58,4 @@ MyStock 모바일 앱(Android·iOS, `mobile/`)의 버전별 변경 사항입니�
   키·시트 주소 입력칸은 자동 완성·자동 고침·자동 대문자·맞춤법 검사를 쓰지 않도록 표시합니다(키보드 앱이 이 표시를 따르는지는 키보드마다 다릅니다). Google에는 시트 읽기 권한 하나만 요청할 수 있습니다.
 - **앱 아이콘·시작 화면** — 기본 그림 대신 MyStock 아이콘을 씁니다(Android·iOS). 시작 화면은 앱 바탕색(밝은·다크 모드) 가운데에 작은 아이콘입니다. Android 13 이상의 테마 아이콘(배경화면 색에 맞춘 단색 아이콘)도 지원합니다.
 - **라이선스** — Google 권한 창에 쓰는 Google Play 서비스 라이브러리를 위해 AGPL-3.0 제7조 [추가 허가](../LICENSE-EXCEPTION.md)를 둡니다.
-- **iPhone·iPad** — 같은 화면의 iOS 앱입니다. 릴리스의 `mystock-<버전>-ios-unsigned.ipa`를 받아 내 Apple ID로 서명해 설치합니다(무료 Apple ID는 7일마다 갱신 — [설치 방법](../doc/user-manual.md#iphoneipad에-설치하기)). Google Sheets는 iOS에서도 로그인해 연결할 수 있고(읽기 전용, 리프레시 토큰은 이 기기 전용 키체인에만), 연결을 해제하면 이 기기의 토큰만 지웁니다(PC·Android 연결은 그대로). 허가를 완전히 없애려면 Google 계정의 연결된 앱에서 MyStock을 지우면 되고, 이때는 PC·Android도 끊깁니다. 데이터는 iCloud·컴퓨터 백업에서 빼고, 증권사 키는 이 기기 전용 키체인에 두며(백업·기기 이전으로 옮겨지지 않음), 앱을 지우고 다시 깔면 남은 키를 지웁니다. iPhone의 글자 크기 설정을 따르고(최대 1.5배), 글자를 입력하는 동안에는 하단 탭을 숨기고 입력칸을 키보드 위로 옮깁니다.
+- **iPhone·iPad** — 같은 화면의 iOS 앱입니다. 릴리스의 `mystock-<버전>-ios-unsigned.ipa`를 받아 내 Apple ID로 서명해 설치합니다(무료 Apple ID는 7일마다 갱신 — [설치 방법](../docs/user-manual.md#iphoneipad에-설치하기)). Google Sheets는 iOS에서도 로그인해 연결할 수 있고(읽기 전용, 리프레시 토큰은 이 기기 전용 키체인에만), 연결을 해제하면 이 기기의 토큰만 지웁니다(PC·Android 연결은 그대로). 허가를 완전히 없애려면 Google 계정의 연결된 앱에서 MyStock을 지우면 되고, 이때는 PC·Android도 끊깁니다. 데이터는 iCloud·컴퓨터 백업에서 빼고, 증권사 키는 이 기기 전용 키체인에 두며(백업·기기 이전으로 옮겨지지 않음), 앱을 지우고 다시 깔면 남은 키를 지웁니다. iPhone의 글자 크기 설정을 따르고(최대 1.5배), 글자를 입력하는 동안에는 하단 탭을 숨기고 입력칸을 키보드 위로 옮깁니다.

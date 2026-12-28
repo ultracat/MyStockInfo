@@ -36,7 +36,7 @@ distributed under both licenses, you must agree to the [CLA (CLA.md)](CLA.md) be
 
 ## Documentation languages
 
-- Public docs — `README.md`, `CHANGELOG.md`, `CLA.md` and `doc/user-manual.md` — are Korean originals, each with an English version
+- Public docs — `README.md`, `CHANGELOG.md`, `CLA.md` and `docs/user-manual.md` — are Korean originals, each with an English version
   next to it (`<name>.en.md`). If you change one, update its `.en.md` in the same PR.
 - `CONTRIBUTING.md` and the `CLAUDE.md` files are English only.
 - The `notes/` folders are Korean only.

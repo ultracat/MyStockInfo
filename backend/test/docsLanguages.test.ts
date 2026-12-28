@@ -9,7 +9,7 @@ import path from 'node:path';
 const ROOT = path.join(__dirname, '..', '..');
 const HANGUL = /[ㄱ-ㆎ가-힣]/;
 const KOREAN_DOCS = [
-  'README.md', 'CHANGELOG.md', 'CLA.md', 'PRIVACY.md', 'LICENSE-EXCEPTION.md', 'doc/user-manual.md',
+  'README.md', 'CHANGELOG.md', 'CLA.md', 'PRIVACY.md', 'LICENSE-EXCEPTION.md', 'docs/user-manual.md',
   'mobile/CHANGELOG.md', 'docs/store/play-listing.md',
 ];
 const ENGLISH_ONLY = ['CONTRIBUTING.md', 'CLAUDE.md', 'backend/CLAUDE.md', 'frontend/CLAUDE.md', 'electron/CLAUDE.md', 'mobile/CLAUDE.md'];
@@ -32,7 +32,7 @@ test('공개 문서마다 영문판(.en.md)이 있고, 서로 맨 위에서 링�
 
 test('영문판 매뉴얼은 원본과 같은 그림을 같은 개수만큼 쓴다', () => {
   const imgs = (f: string) => [...read(f).matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]);
-  assert.deepEqual(imgs('doc/user-manual.en.md'), imgs('doc/user-manual.md'));
+  assert.deepEqual(imgs('docs/user-manual.en.md'), imgs('docs/user-manual.md'));
 });
 
 test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md 5개)는 본문에 한글이 없다(링크 주소·코드 제외)', () => {

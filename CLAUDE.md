@@ -35,6 +35,9 @@ npm workspaces monorepo. Each folder's `CLAUDE.md` holds only **a map + pitfalls
   that no real data is readable** (in a separate instance launched on a copy of the user data, `--user-data-dir` + `--remote-debugging-port`, with the main app
   closed since Toss allows one token per account). Don't keep raw captures in the repo. Screens that show one stock large, like watchlist detail, may be shot after
   replacing the copy's watchlist·trade history with **public stocks the user doesn't hold and fake accounts** (2026-11-19 — pick them against the holdings list, still check with OCR).
+  Mobile screenshots (`docs/images/16-mobile-*.png`): the released APK's built-in sample data on an emulator started with `-read-only` (nothing is saved), after turning off the app's
+  capture blocking in Settings; crop the status bar, 540 px wide.
+- **Manual style**: one idea per sentence, action first, `name — explanation` bullets, tables for per-broker differences, each fact once (link instead of repeating). Headings are link targets (tested).
 
 ## Why the backend runs inside the Electron main process
 

@@ -24,6 +24,12 @@
 
 PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다(미리보기).
 
+| 대시보드 | 대시보드(맨 아래) | 보유 | 배당 |
+|---|---|---|---|
+| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="모바일 대시보드 — 총자산, 손익, 상위 종목"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="모바일 대시보드 — 월별 배당과 순자산 흐름"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="모바일 보유 — 증권사별 종목과 손익"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="모바일 배당 — 연도별 합계와 월별 그래프"> |
+
+<sub>앱에 들어 있는 예시 데이터로 찍은 화면입니다(실제 계좌가 아님).</sub>
+
 - **대시보드·보유·배당** — 총자산과 손익, 오늘 손익, 종목·증권사 비중, 받은 배당과 다가오는 배당을 봅니다. 편집·CSV 가져오기와 그 밖의 화면은 PC 앱에서 합니다.
 - **데이터 연결** — 증권사 API 키를 휴대폰에 넣거나, PC 앱의 데이터를 암호로 잠근 파일 또는 Google 시트로 가져옵니다. 연결 전에 **예시 데이터로 둘러보기**도 됩니다.
 - **서버 없음** — 키는 휴대폰의 보안 저장소(Android Keystore · iOS 키체인)에만 두고, 기기 백업에서도 뺍니다. 앱 잠금(지문·얼굴·기기 암호)과 금액 가리기가 있습니다.
@@ -33,7 +39,7 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 | **Android** 8.0 이상 | `mystock-<버전>.apk` | 휴대폰에서 받아 열고, "출처를 알 수 없는 앱"을 허용하면 바로 설치됩니다 |
 | **iPhone·iPad** iOS 16 이상 | `mystock-<버전>-ios-unsigned.ipa` | App Store 앱이 아니라서 **내 Apple ID로 서명해** 설치합니다(AltStore·Sideloadly 등). 무료 Apple ID는 **7일마다** 다시 서명해야 합니다 |
 
-[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다. 목록에 없으면 아직 공개 전입니다.
+[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다.
 설치 순서와 사용법은 [매뉴얼의 "모바일 앱"](docs/user-manual.md#16-모바일-앱-androidios-미리보기), 버전별 변경은 [모바일 변경 내역](mobile/CHANGELOG.md)을 보세요.
 토스증권은 IP를 등록한 와이파이에서만 조회됩니다. [개인정보 처리방침](PRIVACY.md) · Google Play 서비스 라이브러리를 위한 [AGPL-3.0 추가 허가](LICENSE-EXCEPTION.md)
 

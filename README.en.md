@@ -27,6 +27,12 @@ There is no server — all data is stored only on your own devices.
 
 A **read-only** app for seeing your portfolio on your phone (preview).
 
+| Dashboard | Dashboard (bottom) | Holdings | Dividends |
+|---|---|---|---|
+| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — total assets, P&amp;L, top holdings"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="Mobile Dividends — yearly total and monthly chart"> |
+
+<sub>Taken with the sample data built into the app (not a real account).</sub>
+
 - **Dashboard, Holdings, Dividends** — total assets and P&L, today's P&L, stock and brokerage weights, received and upcoming dividends. Editing, CSV import and the other screens stay in the PC app.
 - **Connecting data** — enter brokerage API keys on the phone, or bring in the PC app's data as a passphrase-encrypted file or through a Google sheet. You can also look around with sample data first.
 - **No server** — keys stay only in the phone's secure storage (Android Keystore · iOS Keychain) and are left out of device backups. There is an app lock (fingerprint, face or device passcode) and a hide-amounts button.
@@ -36,7 +42,7 @@ A **read-only** app for seeing your portfolio on your phone (preview).
 | **Android** 8.0 or later | `mystock-<version>.apk` | Download and open it on the phone, and allow installing from unknown sources |
 | **iPhone and iPad**, iOS 16 or later | `mystock-<version>-ios-unsigned.ipa` | It is not an App Store app, so you **sign it with your own Apple ID** to install it (AltStore, Sideloadly, etc.). A free Apple ID has to re-sign it **every 7 days** |
 
-On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app. If none is listed, it has not been published yet.
+On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app.
 For installation steps and usage see ["Mobile App" in the manual](docs/user-manual.en.md#16-mobile-app-android-and-ios-preview); for changes per version, the [mobile changelog](mobile/CHANGELOG.en.md).
 Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
 

@@ -31,8 +31,9 @@ test('공개 문서마다 영문판(.en.md)이 있고, 서로 맨 위에서 링�
 });
 
 test('영문판 매뉴얼은 원본과 같은 그림을 같은 개수만큼 쓴다', () => {
-  const imgs = (f: string) => [...read(f).matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]);
+  const imgs = (f: string) => [...read(f).matchAll(/!\[[^\]]*\]\(([^)]+)\)|<img src="([^"]+)"/g)].map((m) => m[1] ?? m[2]);
   assert.deepEqual(imgs('docs/user-manual.en.md'), imgs('docs/user-manual.md'));
+  assert.deepEqual(imgs('docs/user-manual.md').filter((p) => !fs.existsSync(path.join(ROOT, 'docs', p))), []);
 });
 
 test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md 5개)는 본문에 한글이 없다(링크 주소·코드 제외)', () => {
@@ -41,4 +42,28 @@ test('영어로만 관리하는 문서(CONTRIBUTING.md·CLAUDE.md 5개)는 본�
     const text = read(f).replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/\]\([^)]*\)/g, ']');
     assert.deepEqual(text.split('\n').filter((l) => HANGUL.test(l)), [], f);
   }
+});
+
+// 제목을 고치면 다른 문서의 `파일.md#제목` 링크가 조용히 깨진다 — GitHub 방식으로 앵커를 만들어 맞춰 본다.
+test('공개 문서의 저장소 안 링크는 있는 파일·있는 제목을 가리킨다', () => {
+  const anchors = (f: string) => {
+    const seen = new Map<string, number>();
+    return new Set(read(f).replace(/^```[\s\S]*?^```/gm, '').split('\n').filter((l) => /^#{1,6} /.test(l)).map((l) => {
+      const slug = l.replace(/^#+ /, '').trim().replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').toLowerCase().replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '').replace(/ /g, '-');
+      const n = seen.get(slug) ?? 0;
+      seen.set(slug, n + 1);
+      return n ? `${slug}-${n}` : slug;
+    }));
+  };
+  const broken: string[] = [];
+  for (const f of KOREAN_DOCS.flatMap((ko) => [ko, en(ko)])) {
+    for (const [, target] of read(f).replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^(https?|mailto):/.test(target)) continue;
+      const [file, hash] = target.split('#');
+      const to = file ? path.join(path.dirname(f), decodeURIComponent(file)) : f;
+      if (!fs.existsSync(path.join(ROOT, to))) broken.push(`${f} → ${target} (파일 없음)`);
+      else if (hash && to.endsWith('.md') && !anchors(to).has(decodeURIComponent(hash))) broken.push(`${f} → ${target} (제목 없음)`);
+    }
+  }
+  assert.deepEqual(broken, []);
 });

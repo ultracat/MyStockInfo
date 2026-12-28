@@ -915,12 +915,12 @@ MyStock을 Android 휴대폰과 iPhone에서 보는 **조회 전용** 앱입니�
 
 ### 설치와 처음 실행
 
-휴대폰 앱은 PC 앱과 따로 버전을 매기고, 출시하면 GitHub Releases에 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, **Pre-release** 표시가 붙음)로 올라옵니다.
+휴대폰 앱은 PC 앱과 따로 버전을 매기고, GitHub Releases에 **`mobile-v`로 시작하는 릴리스**(예: `mobile-v0.1.0`, **Pre-release** 표시가 붙음)로 올라옵니다.
 릴리스 목록 맨 위의 "Latest"는 PC 앱이니, 모바일은 목록에서 `mobile-v…`를 찾으세요.
 Android 8.0 이상, iPhone·iPad는 iOS 16 이상이 필요합니다. Google Play 스토어 출시는 **준비 중**이고, App Store에는 없습니다.
 받은 파일은 PC 앱과 같은 방법([받은 파일 확인하기](#받은-파일-확인하기-선택))으로 확인할 수 있습니다.
 
-**아직 `mobile-v…` 릴리스가 없으면**(첫 출시 전) 설치 파일이 없습니다. 미리 써 보려면 저장소 Actions의 **Mobile Android** 실행 결과물
+`mobile-v…` 릴리스가 목록에 없으면 아직 공개 전입니다. **릴리스 전의 개발용 빌드를 써 보려면** 저장소 Actions의 **Mobile Android** 실행 결과물
 `mystock-debug-apk`(GitHub 로그인 필요, 7일 보관, 디버그 빌드 — 압축을 풀면 `app-debug.apk`)를 아래 2번처럼 설치하거나, 소스에서 빌드합니다
 (`npm run build:mobile` → `cd mobile && npx cap sync android` → Android Studio). 디버그 빌드에서는 Google 시트 연결이 되지 않을 수 있습니다.
 디버그 빌드와 릴리스 APK는 서명이 달라 서로 덮어 설치되지 않습니다(지우고 새로 설치 — 넣어 둔 키도 지워집니다).

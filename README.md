@@ -24,6 +24,12 @@
 
 PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다(미리보기).
 
+| 대시보드 | 대시보드(맨 아래) | 보유 | 배당 |
+|---|---|---|---|
+| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="모바일 대시보드 — 총자산, 손익, 상위 종목"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="모바일 대시보드 — 월별 배당과 순자산 흐름"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="모바일 보유 — 증권사별 종목과 손익"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="모바일 배당 — 연도별 합계와 월별 그래프"> |
+
+<sub>앱에 들어 있는 예시 데이터로 찍은 화면입니다(실제 계좌가 아님).</sub>
+
 - **대시보드·보유·배당** — 총자산과 손익, 오늘 손익, 종목·증권사 비중, 받은 배당과 다가오는 배당을 봅니다. 편집·CSV 가져오기와 그 밖의 화면은 PC 앱에서 합니다.
 - **데이터 연결** — 증권사 API 키를 휴대폰에 넣거나, PC 앱의 데이터를 암호로 잠근 파일 또는 Google 시트로 가져옵니다. 연결 전에 **예시 데이터로 둘러보기**도 됩니다.
 - **서버 없음** — 키는 휴대폰의 보안 저장소(Android Keystore · iOS 키체인)에만 두고, 기기 백업에서도 뺍니다. 앱 잠금(지문·얼굴·기기 암호)과 금액 가리기가 있습니다.
@@ -33,8 +39,8 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 | **Android** 8.0 이상 | `mystock-<버전>.apk` | 휴대폰에서 받아 열고, "출처를 알 수 없는 앱"을 허용하면 바로 설치됩니다 |
 | **iPhone·iPad** iOS 16 이상 | `mystock-<버전>-ios-unsigned.ipa` | App Store 앱이 아니라서 **내 Apple ID로 서명해** 설치합니다(AltStore·Sideloadly 등). 무료 Apple ID는 **7일마다** 다시 서명해야 합니다 |
 
-[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다. 목록에 없으면 아직 공개 전입니다.
-설치 순서와 사용법은 [매뉴얼의 "모바일 앱"](doc/user-manual.md#16-모바일-앱-androidios-미리보기), 버전별 변경은 [모바일 변경 내역](mobile/CHANGELOG.md)을 보세요.
+[GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 **`mobile-v`로 시작하는 릴리스**(Pre-release 표시)를 찾으세요 — "Latest"는 PC 앱입니다.
+설치 순서와 사용법은 [매뉴얼의 "모바일 앱"](docs/user-manual.md#16-모바일-앱-androidios-미리보기), 버전별 변경은 [모바일 변경 내역](mobile/CHANGELOG.md)을 보세요.
 토스증권은 IP를 등록한 와이파이에서만 조회됩니다. [개인정보 처리방침](PRIVACY.md) · Google Play 서비스 라이브러리를 위한 [AGPL-3.0 추가 허가](LICENSE-EXCEPTION.md)
 
 ## 다운로드와 사용법
@@ -42,15 +48,15 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 - **설치 파일**: [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 OS에 맞는 파일을 받습니다.
   - macOS(Apple 칩, macOS 13 이상) `.dmg`, Windows `.exe`(64비트), Linux `.deb`(Ubuntu·Debian 계열, Ubuntu 23.10 이후는 이것) · `.AppImage`(x86_64)
   - 릴리스마다 `SHA256SUMS.txt`가 함께 올라갑니다 — 받은 파일이 진짜인지 확인하는 방법은
-    [매뉴얼의 "받은 파일 확인하기"](doc/user-manual.md#받은-파일-확인하기-선택)를 보세요.
+    [매뉴얼의 "받은 파일 확인하기"](docs/user-manual.md#받은-파일-확인하기-선택)를 보세요.
     v1.6.2부터는 릴리스 파일마다 GitHub 빌드 출처 증명도 붙어 있어 `gh attestation verify <파일> --repo ultracat/MyStockInfo`로 확인할 수 있습니다.
-- **사용자 매뉴얼**: [`doc/user-manual.md`](doc/user-manual.md) — 화면별 사용법, API 키 발급 안내(증권사·Google·한국수출입은행), 백업/복원, 문제 해결.
+- **사용자 매뉴얼**: [`docs/user-manual.md`](docs/user-manual.md) — 화면별 사용법, API 키 발급 안내(증권사·Google·한국수출입은행), 백업/복원, 문제 해결.
 - **변경 내역**: [`CHANGELOG.md`](CHANGELOG.md) — 버전별 새 기능과 수정(최신 v1.8.0). 새 버전으로 바꿔 설치해도 데이터와 API 키는 그대로 남습니다
-  ([매뉴얼의 "새 버전으로 업데이트"](doc/user-manual.md#새-버전으로-업데이트)).
+  ([매뉴얼의 "새 버전으로 업데이트"](docs/user-manual.md#새-버전으로-업데이트)).
 - **모바일 앱(Android·iOS, 미리보기)**: 위 [모바일 앱](#모바일-앱-androidios)을 보세요.
 - ⚠ 설치 파일은 **OS별 코드 서명 인증서로 서명되어 있지 않아** 처음 실행할 때 macOS·Windows가 막습니다.
   OS별 허용 방법(macOS 15부터는 우클릭 → 열기가 통하지 않음)은
-  [매뉴얼의 "부록. 서명하지 않은 앱 처음 실행하기"](doc/user-manual.md#부록-서명하지-않은-앱-처음-실행하기)를 보세요.
+  [매뉴얼의 "부록. 서명하지 않은 앱 처음 실행하기"](docs/user-manual.md#부록-서명하지-않은-앱-처음-실행하기)를 보세요.
 
 ## 주요 기능
 
@@ -69,11 +75,11 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 - **알림** — 배당 입금, 관심종목 목표가, 보유 종목 새 매수 유의사항, 금요일 주간 요약(컴퓨터 알림 센터, 앱이 켜져 있을 때 — 창을 닫아도 트레이에 남아 확인하고, 토스증권 연결이 다른 기기에 끊기면 한 번 알려 줍니다. 로그인할 때 자동 실행도 고를 수 있습니다).
 - **편의** — 빠른 종목 검색(⌘K), 금액 가리기(⌘⇧H — 금액·수량을 •••••로, 비중·수익률은 그대로, 가리는 동안 OS 알림에서도 금액을 뺌), 보유 종목·종목별 수익 표 열 정렬, 화면 유지, 확대/축소, 긴 화면 바로가기·한 줄 설명(자세히), 새 버전 알림, 화면별 오류 격리, 로그 파일(개인정보 가림).
 
-화면별 자세한 사용법은 [사용자 매뉴얼](doc/user-manual.md)을 보세요.
+화면별 자세한 사용법은 [사용자 매뉴얼](docs/user-manual.md)을 보세요.
 
 ## 증권사별로 알아둘 점
 
-키 발급과 등록 방법은 [매뉴얼 부록](doc/user-manual.md#부록-api-키-발급-안내)에 있습니다.
+키 발급과 등록 방법은 [매뉴얼 부록](docs/user-manual.md#부록-api-키-발급-안내)에 있습니다.
 
 | 증권사 | 알아둘 점 |
 |---|---|
@@ -89,7 +95,7 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 - API로 받는 배당(토스·한국투자·NH·키움·LS·DB)은 직접 고칠 수 없습니다(한국투자증권·LS증권 달러 배당만 예외).
 - 환율을 못 받으면 달러 금액을 억지로 합치지 않고 "환율 미적용"으로 표시합니다.
 - **보안**: 키·토큰은 OS 키체인으로 암호화해 내 컴퓨터에만 저장하고, 앱에 미리 넣은 키는 없습니다. 앱 화면은 외부 코드를 받지 않으며(CSP),
-  설치본은 실행 파일 변조·원격 디버깅을 막아 둡니다. 자세한 내용은 [매뉴얼 15장](doc/user-manual.md#15-편의-기능과-문제-해결).
+  설치본은 실행 파일 변조·원격 디버깅을 막아 둡니다. 자세한 내용은 [매뉴얼 15장](docs/user-manual.md#15-편의-기능과-문제-해결).
 
 ---
 
@@ -101,7 +107,7 @@ backend/    Express 서버 — 증권사 API 호출, 자격증명 암호화 저�
 frontend/   React + Vite 화면 (pages/ 화면, pages/<화면>/ 카드·훅, calc/ 계산 + test/)
 electron/   Electron 메인 프로세스 — backend를 같은 프로세스에서 구동
 mobile/     모바일 앱(Capacitor, Android·iOS) — 화면 조각과 backend 코어를 앱 안에 넣어 서버 없이 구동
-doc/        사용자 매뉴얼과 스크린샷
+docs/       사용자 매뉴얼과 스크린샷
 ```
 
 - 백엔드가 Electron 메인 프로세스 안에서 도는 이유: API 키 암호화(`safeStorage`)가 메인 프로세스에서만 동작해서입니다.

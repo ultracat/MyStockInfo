@@ -34,7 +34,7 @@ build/icon.ico
 build/icon.png
 electron/assets/icon.png
 # Manual screenshots (masked captures, not text)
-doc/images/
+docs/images/
 
 # Logs and OS clutter
 *.log

@@ -27,6 +27,12 @@ There is no server — all data is stored only on your own devices.
 
 A **read-only** app for seeing your portfolio on your phone (preview).
 
+| Dashboard | Dashboard (bottom) | Holdings | Dividends |
+|---|---|---|---|
+| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — total assets, P&amp;L, top holdings"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="Mobile Dividends — yearly total and monthly chart"> |
+
+<sub>Taken with the sample data built into the app (not a real account).</sub>
+
 - **Dashboard, Holdings, Dividends** — total assets and P&L, today's P&L, stock and brokerage weights, received and upcoming dividends. Editing, CSV import and the other screens stay in the PC app.
 - **Connecting data** — enter brokerage API keys on the phone, or bring in the PC app's data as a passphrase-encrypted file or through a Google sheet. You can also look around with sample data first.
 - **No server** — keys stay only in the phone's secure storage (Android Keystore · iOS Keychain) and are left out of device backups. There is an app lock (fingerprint, face or device passcode) and a hide-amounts button.
@@ -36,8 +42,8 @@ A **read-only** app for seeing your portfolio on your phone (preview).
 | **Android** 8.0 or later | `mystock-<version>.apk` | Download and open it on the phone, and allow installing from unknown sources |
 | **iPhone and iPad**, iOS 16 or later | `mystock-<version>-ios-unsigned.ipa` | It is not an App Store app, so you **sign it with your own Apple ID** to install it (AltStore, Sideloadly, etc.). A free Apple ID has to re-sign it **every 7 days** |
 
-On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app. If none is listed, it has not been published yet.
-For installation steps and usage see ["Mobile App" in the manual](doc/user-manual.en.md#16-mobile-app-android-and-ios-preview); for changes per version, the [mobile changelog](mobile/CHANGELOG.en.md).
+On [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases), look for a **release whose tag starts with `mobile-v`** (marked Pre-release) — "Latest" is the PC app.
+For installation steps and usage see ["Mobile App" in the manual](docs/user-manual.en.md#16-mobile-app-android-and-ios-preview); for changes per version, the [mobile changelog](mobile/CHANGELOG.en.md).
 Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy policy](PRIVACY.en.md) · [AGPL-3.0 additional permission](LICENSE-EXCEPTION.en.md) for the Google Play services library
 
 ## Download and usage
@@ -45,15 +51,15 @@ Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy p
 - **Installers**: download the file for your OS from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
   - macOS (Apple silicon, macOS 13 or later) `.dmg`, Windows `.exe` (64-bit), Linux `.deb` (Ubuntu/Debian family; use this one on Ubuntu 23.10 and later) · `.AppImage` (x86_64)
   - Every release ships a `SHA256SUMS.txt` — to check that the file you downloaded is genuine, see
-    ["Checking the downloaded file" in the manual](doc/user-manual.en.md#checking-the-downloaded-file-optional).
+    ["Checking the downloaded file" in the manual](docs/user-manual.en.md#checking-the-downloaded-file-optional).
     Since v1.6.2, every release file also comes with a GitHub build provenance attestation, so you can check with `gh attestation verify <file> --repo ultracat/MyStockInfo`.
-- **User manual**: [`doc/user-manual.en.md`](doc/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
+- **User manual**: [`docs/user-manual.en.md`](docs/user-manual.en.md) — how to use each screen, getting API keys (brokerages, Google, Korea Eximbank), backup/restore, troubleshooting.
 - **Changelog**: [`CHANGELOG.en.md`](CHANGELOG.en.md) — new features and fixes per version (latest v1.8.0). Your data and API keys stay when you install a new version over the old one
-  (["Updating to a new version" in the manual](doc/user-manual.en.md#updating-to-a-new-version)).
+  (["Updating to a new version" in the manual](docs/user-manual.en.md#updating-to-a-new-version)).
 - **Mobile app (Android and iOS, preview)**: see [Mobile app](#mobile-app-android-and-ios) above.
 - ⚠ The installers are **not signed with OS code-signing certificates**, so macOS and Windows block them on first launch.
   For how to allow them on each OS (from macOS 15, right-click → Open no longer works), see
-  ["Appendix. Running an unsigned app for the first time" in the manual](doc/user-manual.en.md#appendix-running-an-unsigned-app-for-the-first-time).
+  ["Appendix. Running an unsigned app for the first time" in the manual](docs/user-manual.en.md#appendix-running-an-unsigned-app-for-the-first-time).
 
 ## Features
 
@@ -72,11 +78,11 @@ Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy p
 - **Notifications** — dividend deposits, watchlist target prices, new trading caution notices on your holdings, and a weekly summary on Fridays (in the OS notification center, while the app is running — it can stay in the tray and keep checking after you close the window, tells you once if another device cuts off Toss Securities, and can optionally start at login).
 - **Conveniences** — quick stock search (⌘K), hide amounts (⌘⇧H — amounts and quantities become •••••, weights and returns stay; OS notifications leave out amounts while it is on), column sorting in the Holdings and Per-stock returns tables, screens kept as you left them, zoom in/out, jump links and one-line explanations (with details) on long screens, new-version notice, per-screen error isolation, log files (with personal data masked).
 
-For detailed usage of each screen, see the [user manual](doc/user-manual.en.md).
+For detailed usage of each screen, see the [user manual](docs/user-manual.en.md).
 
 ## Notes per brokerage
 
-How to get and register keys is in the [manual's appendix](doc/user-manual.en.md#appendix-getting-api-keys).
+How to get and register keys is in the [manual's appendix](docs/user-manual.en.md#appendix-getting-api-keys).
 
 | Brokerage | Notes |
 |---|---|
@@ -92,7 +98,7 @@ How to get and register keys is in the [manual's appendix](doc/user-manual.en.md
 - Dividends received through an API (Toss, KIS, NH, Kiwoom, LS, DB) cannot be edited by hand (except US-dollar dividends at KIS and LS Securities).
 - If the exchange rate can't be fetched, US-dollar amounts are not forced into the totals; they are shown as "exchange rate not applied" ("환율 미적용").
 - **Security**: keys and tokens are encrypted with the OS keychain and stored only on your computer, and no keys are built into the app. The app's screens load no external code (CSP),
-  and the installed app blocks tampering with the executable and remote debugging. For details, see [chapter 15 of the manual](doc/user-manual.en.md#15-convenience-features-and-troubleshooting).
+  and the installed app blocks tampering with the executable and remote debugging. For details, see [chapter 15 of the manual](docs/user-manual.en.md#15-convenience-features-and-troubleshooting).
 
 ---
 
@@ -104,7 +110,7 @@ backend/    Express server — brokerage API calls, encrypted credential storage
 frontend/   React + Vite UI (pages/ screens, pages/<screen>/ cards and hooks, calc/ calculations + test/)
 electron/   Electron main process — runs the backend in the same process
 mobile/     Mobile app (Capacitor, Android and iOS) — screen parts and the backend core bundled into the app, no server
-doc/        User manual and screenshots
+docs/       User manual and screenshots
 ```
 
 - Why the backend runs inside the Electron main process: API key encryption (`safeStorage`) works only in the main process.

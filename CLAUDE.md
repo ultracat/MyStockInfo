@@ -24,17 +24,20 @@ npm workspaces monorepo. Each folder's `CLAUDE.md` holds only **a map + pitfalls
 | `frontend/` | [frontend/CLAUDE.md](frontend/CLAUDE.md) | React + Vite renderer UI, screen zoom, shared components |
 | `electron/` | [electron/CLAUDE.md](electron/CLAUDE.md) | Main process — runs the backend in the same process, distribution builds·releases·security hardening |
 | `mobile/` | [mobile/CLAUDE.md](mobile/CLAUDE.md) | Capacitor app for Android and iOS (read-only) — core bundled into the WebView, in-app transport, file/secure storage, native HTTP; CI builds `mobile-android.yml`·`mobile-ios.yml`, releases by `mobile-v*` tag (`mobile-release.yml`: signed APK/AAB + unsigned IPA, always draft + pre-release) |
-| `doc/` | `doc/user-manual.md`, `doc/user-manual.en.md` | User manual (Korean original + English version) + screenshots (`images/`). Per-version changes are in the root `CHANGELOG.md`/`CHANGELOG.en.md` |
+| `docs/` | `docs/user-manual.md`, `docs/user-manual.en.md` | User manual (Korean original + English version) + screenshots (`images/`). Per-version changes are in the root `CHANGELOG.md`/`CHANGELOG.en.md` |
 
 - The `AGENTS.md` in each folder is a symlink to `CLAUDE.md` (so other agents read the same instructions) — **edit only `CLAUDE.md`.**
 - Build output·dependencies·local user data are listed in `.claudeignore` — don't read or search them (especially `backend/data/`, which is real data).
-- **Docs languages**: public docs (README, CHANGELOG, CLA, doc/user-manual) are Korean originals with `.en.md` English versions — change both in the same commit;
+- **Docs languages**: public docs (README, CHANGELOG, CLA, docs/user-manual) are Korean originals with `.en.md` English versions — change both in the same commit;
   CONTRIBUTING.md and every CLAUDE.md are English-only; `*/notes/` stay Korean-only. `backend/test/docsLanguages.test.ts` checks this.
-- **If you change user-visible behavior, update `doc/user-manual.md` and `README.md` — and their `.en.md` versions — in the same commit** (all are public user docs).
+- **If you change user-visible behavior, update `docs/user-manual.md` and `README.md` — and their `.en.md` versions — in the same commit** (all are public user docs).
   Manual screenshots: **before capturing amounts·stocks·accounts·emails, replace the DOM text with fake characters and overlay a blur, then confirm with OCR
   that no real data is readable** (in a separate instance launched on a copy of the user data, `--user-data-dir` + `--remote-debugging-port`, with the main app
   closed since Toss allows one token per account). Don't keep raw captures in the repo. Screens that show one stock large, like watchlist detail, may be shot after
   replacing the copy's watchlist·trade history with **public stocks the user doesn't hold and fake accounts** (2026-11-19 — pick them against the holdings list, still check with OCR).
+  Mobile screenshots (`docs/images/16-mobile-*.png`): the released APK's built-in sample data on an emulator started with `-read-only` (nothing is saved), after turning off the app's
+  capture blocking in Settings; crop the status bar, 540 px wide.
+- **Manual style**: one idea per sentence, action first, `name — explanation` bullets, tables for per-broker differences, each fact once (link instead of repeating). Headings are link targets (tested).
 
 ## Why the backend runs inside the Electron main process
 

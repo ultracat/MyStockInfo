@@ -3,7 +3,7 @@
 [한국어](CHANGELOG.md) | English
 
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
-For how to use each feature, see the [user manual](doc/user-manual.en.md).
+For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
 ## v1.8.0 — 2026-12-28
 
@@ -65,7 +65,7 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 ## v1.6.3 — 2026-12-01
 
 - **Linux `.deb` installer added**: on Ubuntu 23.10 and later (including 24.04) the AppImage quit right away with a sandbox error ("SUID sandbox helper ...") —
-  the `.deb` sets up the required AppArmor configuration during install, so it just runs. The `.deb` is recommended on Ubuntu and Debian-based systems ([manual](doc/user-manual.en.md#linux)).
+  the `.deb` sets up the required AppArmor configuration during install, so it just runs. The `.deb` is recommended on Ubuntu and Debian-based systems ([manual](docs/user-manual.en.md#linux)).
 - **App logo in the Linux dock and Alt+Tab**: on GNOME (Wayland) the MyStock window showed the default gear icon — now the logo appears once you install the `.deb`,
   or, when running from source, once `./start.sh` installs the icon in your user folder (the first time you may need to log out and back in).
 - **Running from source (`./start.sh`)**: on Linux systems that would hit the same error, it now warns you before launching and asks whether to run the one-time setup script `scripts/setup-linux-sandbox.sh`.
@@ -103,7 +103,7 @@ For how to use each feature, see the [user manual](doc/user-manual.en.md).
 - **Brokerage connection stability**: unresponsive servers are cut off after 15 seconds (previously all queries to that brokerage could hang for minutes), and when several requests hit token expiry at once
   the token is fetched only once (with Toss, they invalidated each other's tokens and caused errors). Changing or deleting an API key immediately discards tokens obtained with the old key.
 - **Protection against corrupted data files**: saves are flushed to disk before being swapped in, and if a file is still corrupted it's moved aside and not overwritten until you restore (automatic backup also pauses meanwhile) —
-  see [Automatic backup in the manual](doc/user-manual.en.md#automatic-backups-undoing-a-bad-import). Caches and access tokens that can simply be fetched again are re-fetched automatically.
+  see [Automatic backup in the manual](docs/user-manual.en.md#automatic-backups-undoing-a-bad-import). Caches and access tokens that can simply be fetched again are re-fetched automatically.
 - **Exchange rates**: fixed a month whose rate lookups partly failed keeping its monthly average until the app restarted (now recalculated after 10 minutes). Dates are computed in Korea time rather than the PC's time zone.
 - **CSV import hanging**: fixed it waiting forever with no response when the Toss stock-name lookup failed — it now falls back to KIS and KB lookups.
 - **Masking personal information**: error messages and log files now mask digit runs of 6 or more (including 6-digit amounts, decimal amounts, and stock codes) (previously only 7 or more).

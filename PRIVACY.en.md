@@ -45,7 +45,7 @@ Any server the app connects to can see my IP address. This is why some brokerage
 
 - **Android**: uninstalling the app deletes every key and record stored on the device. The Settings screen can also delete just a brokerage's keys.
 - **iOS**: uninstalling the app deletes the records. Because of how iOS works, keys and the Google refresh token can remain in the device's keychain (MyStock erases them once it is reinstalled and used); to remove them completely, delete the keys and disconnect Google on the Settings screen before uninstalling.
-- **Desktop**: keys can be deleted on the Settings screen, and deleting the app's data folder deletes every record (location: see the [user manual](doc/user-manual.en.md)).
+- **Desktop**: keys can be deleted on the Settings screen, and deleting the app's data folder deletes every record (location: see the [user manual](docs/user-manual.en.md)).
 - Spreadsheets exported with Google Sheets are in my Google Drive; delete them there.
 - API keys issued by a brokerage are revoked or reissued on that brokerage's portal.
 

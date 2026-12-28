@@ -87,7 +87,7 @@ You only need to allow it once. Detailed steps are in the [appendix](#appendix-r
 
 ### Updating to a new version
 
-Updates are not installed automatically. A **new version notice** appears at the bottom of the sidebar (you can turn it off in [About the app](#about-the-app)).
+Updates are not installed automatically. When a new version is out, a **new version notice** appears at the bottom of the sidebar (you can turn it off in [About the app](#about-the-app)).
 Check your current version under **About** ("정보") in the sidebar, and what changed in the [changelog](../CHANGELOG.en.md).
 
 1. Download the new installer from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
@@ -176,7 +176,7 @@ See [6. Dividends](#6-dividends) for how to record dividends.
 **Notes by brokerage**
 - **Kiwoom Securities** — You must **register the IP of the PC running MyStock** in the Kiwoom portal before queries work. If your internet IP changes, register it again.
 - **DB Securities** — Each account needs its own key, and you reissue it every year.
-- **NH** — The accounts it found appear in the **Brokerage connection status** table with their type (regular, trading agent, paper trading). The app gets a new access token every 24 hours, so NH's **security notification** arrives about once a day.
+- **NH** — The accounts it found appear in the **Brokerage connection status** table with their type (regular, trading agent, paper trading). NH sends a **security notification** whenever a new access token is issued. The app reuses each token for 24 hours, so it arrives about once a day.
 
 ### Exchange rate, Google Sheets and phone file settings
 
@@ -425,7 +425,7 @@ Expected amounts in the charts are **after-tax estimates** and need a KIS API ke
 
 ### Importing dividends by brokerage
 
-For brokerages with a registered API key, dividend records are **matched to what the API reports** each time you open this screen. To match them right away, click **Sync dividends** ("배당 동기화") above the list.
+For Toss, KIS, NH, Kiwoom, LS and DB Securities, once an API key is registered, dividend records are **matched to what the API reports** each time you open this screen. To match them right away, click **Sync dividends** ("배당 동기화") above the list.
 
 | Brokerage | Imported automatically | Notes |
 |---|---|---|
@@ -453,8 +453,8 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 | Type | Meaning | Shown |
 |---|---|---|
 | **Confirmed** ("확정") | Scheduled dividends allocated to your KIS account (tax included exactly). The per-share amount is derived from the allocated amount and the quantity held on the record date | Next 120 days |
-| **Expected** ("예상") | Announced per-share dividend × the quantity you hold now | Paid this month |
-| **Estimated** ("추정") | The next dividend of a regular payer, estimated from past schedules | Paid this month |
+| **Expected** ("예상") | Announced per-share dividend × the quantity you hold now | Payable this month |
+| **Estimated** ("추정") | The next dividend of a regular payer, estimated from past schedules | Payable this month |
 
 - **To receive it** — you must hold the stock through the record date. If the payment date isn't set yet, it shows "TBD" ("미정").
 - **Order** — by payment date, then brokerage → account within the same day. A **bold blue line** marks each change of payment date.
@@ -505,7 +505,7 @@ CSV import skips the rows that sync fills in.
 |---|---|---|
 | Toss, NH, Kiwoom, DB Securities with a registered API key | Skipped | Skipped |
 | KIS, LS Securities with a registered API key | Skipped | Imported |
-| Brokerages without a registered key | Imported | Imported |
+| KB, Samsung, Mirae Asset, and brokerages without a registered key | Imported | Imported |
 
 ---
 
@@ -525,13 +525,13 @@ In **Trade History** ("매매내역") in the sidebar, choose a **brokerage** (or
 - **List columns** — date, account (All view only, brokerage below), stock, type, quantity × price (price below) and executed amount.
 - **Executed amount** — quantity × price **plus fees and taxes**. The included fees and taxes are in small text below.
 - **Sorting** — click the date, stock or executed amount header. The default is most recent first.
-- **Edit/delete** — only for rows of CSV-only brokerages. Rows from API-linked brokerages and **KB Securities API-linked accounts** are synced, so they have no buttons. Deleting asks once more, and if it fails, the reason appears above the table (the same goes for dividend records).
+- **Edit/delete** — only for rows of CSV-managed accounts (KB, Samsung, Mirae Asset). Rows from API-linked brokerages and **KB Securities API-linked accounts** are synced, so they have no buttons. Deleting asks once more, and if it fails, the reason appears above the table (the same goes for dividend records).
 - **Import CSV** — columns are `broker, accountId, symbol, name, side, quantity, price, amount, currency, executedAt, commission, tax` (+ optional `id`). `id` prevents duplicates when you import the same trades again.
 
-**To add a trade for a CSV-only brokerage**, click **+ Add trade manually** ("+ 매매내역 직접 추가").
+**To add a trade for a CSV-managed account (KB, Samsung, Mirae Asset)**, click **+ Add trade manually** ("+ 매매내역 직접 추가").
 
 - **Executed amount** — calculated automatically from the quantity and price.
-- **Account** — choose an account you already use at that brokerage. Accounts that appear only in holdings, dividend records or account aliases are offered too.
+- **Account** — choose an account you already use at that brokerage. Accounts that appear only in holdings, dividend records or account nicknames are offered too.
 - **Typing an account number** — even without hyphens, if exactly one existing account has the same digits, the trade goes into it. Different digits are saved as a new account, and a message says so.
 - **After adding** — if you're viewing that brokerage, the list switches to the account you added to. A message below the form says where the trade went and, if the list doesn't show it, what to choose.
 - **Two identical executions** — if two trades had the same day, quantity and price, add it twice. They're saved as two trades.
@@ -901,10 +901,10 @@ This puts your PC data in a sheet for your phone. It is **off** by default.
 | Purpose | Edit by hand and import on each screen | View in the phone app |
 | Automatic export | Never reads or overwrites it | Keeps overwriting it. **Don't edit it by hand.** |
 | ID for the phone app | ❌ Don't use the **Spreadsheet ID** ("스프레드시트 ID") further up the card | ✅ The **phone sheet** ID |
-| Old holdings of brokerages without a key | Included (CSV too) | Left out, including brokerages whose key you deleted |
+| Old holdings of brokerages without a key | Included (in CSV exports too) | Left out, including brokerages whose key you deleted |
 
 - **When it exports** — about 30 seconds after your holdings, trades, dividends, account nicknames or net worth history change. It's skipped if the content is the same as last time.
-- **Holdings left out** — records of brokerages without a key are left out so totals match the PC's screens. CSV-managed brokerages and KB Securities stay in.
+- **Holdings left out** — old holdings of brokerages without a key are left out so totals match the PC's screens. CSV-managed brokerages and KB Securities stay in.
 - **Importing from the "MyStock" sheet** — this keeps working with automatic export on. The imported data reaches the phone sheet 30 seconds later.
 - **If it fails** — the card shows the last automatic export time or the error. A failed run is retried once after 5 minutes.
 - **If your sign-in expired** — automatic export never opens a sign-in window. Click **Disconnect** ("연결 해제") and connect again.
@@ -989,7 +989,7 @@ They work only while the app is running. After you close the window they still a
 | Notification | When | How often it's checked |
 |---|---|---|
 | **Dividend deposits** | Dividend sync creates a new dividend record (paid in the last 7 days) | Synced every 4 hours between 9:00 and 21:00 Korea time |
-| **Watchlist target prices** | A price set in the [Watchlist](#12-watchlist) detail is reached | Only when that market is likely open: domestic on weekday daytime, US on weekday night to early morning |
+| **Watchlist target prices** | A price set in the [Watchlist](#12-watchlist) detail is reached | Every 5 minutes, only when that market is likely open: domestic on weekday daytime, US on weekday night to early morning |
 | **Weekly summary** | Friday after 18:00 | Once a week |
 | **Purchase cautions on holdings** | A new caution such as an investment warning is attached to a holding. Needs a Toss Securities key. | Every 2 hours |
 
@@ -1199,9 +1199,9 @@ Steps 1–3 below are for Android. On iPhone and iPad, finish [Installing on iPh
    - **예시 데이터로 둘러보기** (look around with sample data) — see the screens with a made-up portfolio first. See [Looking around with sample data](#looking-around-with-sample-data).
    - **시작하기 (설정으로)** (start — go to Settings) — opens the **Settings** tab. Enter and save the API keys for each brokerage you use. It then shows up on the **Dashboard**, **Holdings** and **Dividends** tabs.
    - To get keys, see [Appendix. Getting API keys](#brokerage-api-keys). You can use the same keys as on the PC.
-   - After that, the app opens on the **Dashboard** if there are holdings to show, on **Dividends** if there are only dividend records, and on **Settings** if there is nothing yet.
+   - After that, the app opens on the **Dashboard** if you entered a brokerage key or there are holdings to show. With only dividend records it opens on **Dividends**, and with nothing yet on **Settings**.
 5. **Toss Securities** — can be queried only on Wi-Fi whose IP you registered. See [the details](#toss-securities-works-only-on-wi-fi-whose-ip-you-registered).
-6. **Seeing your PC data too (optional)** — to see CSV-managed accounts, dividends and account aliases, connect the PC's phone Google sheet. See [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone).
+6. **Seeing your PC data too (optional)** — to see CSV-managed accounts, dividends and account nicknames, connect the PC's phone Google sheet. See [Viewing your PC data on the phone](#viewing-your-pc-data-on-the-phone).
 
 ⚠ Apps with different signatures can't be installed over each other. To switch between the Play Store app, the GitHub release APK and a debug build, uninstall and reinstall. This also deletes the keys you entered, so enter them again.
 
@@ -1384,7 +1384,7 @@ This is how the value is chosen. Only one is used per brokerage, so values are n
 
 #### Good to know about PC-basis values
 
-- Those accounts' dividends count in P&L including dividends, and their aliases are shown. The holdings also count toward upcoming (expected) dividends.
+- Those accounts' dividends count in P&L including dividends, and their nicknames are shown. The holdings also count toward upcoming (expected) dividends.
 - After you disconnect the sheet, PC-basis values from the sheet are no longer used.
 - If an import skipped the holdings tab ("this tab keeps its previous data", "이 탭은 이전 데이터를 그대로 둡니다"), the holdings imported earlier stay, with their own time.
 
@@ -1419,7 +1419,7 @@ The phone app reads the data the PC app exported to Google Sheets. Set up [Googl
 
 #### What comes from the sheet
 
-- **Made the same as on the PC** — holdings and trades of accounts you manage yourself (CSV), dividend records, account aliases, monthly net worth records (net worth over time), and monthly average rates for dollar dividends.
+- **Made the same as on the PC** — holdings and trades of accounts you manage yourself (CSV), dividend records, account nicknames, monthly net worth records (net worth over time), and monthly average rates for dollar dividends.
 - **API brokerages' holdings** — kept aside and used only when the phone has no key or can't query. See [PC basis and last fetched](#pc-basis-and-last-fetched).
 
 #### How often it updates
@@ -1457,7 +1457,7 @@ The Toss Securities Open API accepts queries only from IPs registered in the WTS
 ### What doesn't work yet
 
 - **Automatic dividend sync** — the phone doesn't fetch dividend records from brokerages.
-- **Editing** — entering dividends or trades, CSV import, account aliases and other edits are done in the PC app.
+- **Editing** — entering dividends or trades, CSV import, account nicknames and other edits are done in the PC app.
 - **Other screens** — trade history, analysis, watchlist and others aren't there yet.
 
 ---

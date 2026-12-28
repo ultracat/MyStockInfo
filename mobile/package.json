@@ -10,23 +10,23 @@
     "test": "tsx --conditions=@ultracat/source --test \"test/*.test.ts\""
   },
   "dependencies": {
-    "@capacitor/android": "9.2.0",
-    "@capacitor/app": "9.0.2",
-    "@capacitor/core": "9.2.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
     "@capacitor/filesystem": "9.0.0",
-    "@capacitor/ios": "9.2.0",
+    "@capacitor/ios": "9.2.1",
     "@mystock/backend": "*",
     "capacitor-secure-storage-plugin": "0.15.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.2.0",
+    "@capacitor/cli": "9.2.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "typescript": "6.0.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }

@@ -1193,7 +1193,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 | "US balance of 1 KIS account" | Only that account's US stocks. Domestic is shown. |
 
 - **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
-- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0.
+- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 
 ### When "Exchange rate not applied" appears

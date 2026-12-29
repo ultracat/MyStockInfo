@@ -1,4 +1,4 @@
-import { clearRevoked, markRevoked, parseRevoked, revocationClock } from './brokerSession';
+import { credentialsChanged, markRevoked, parseRevoked, revocationClock } from './brokerSession';
 import { markDataChanged } from './pageActivity';
 import type {
   AccountLabel,
@@ -167,9 +167,9 @@ export const api = {
     request<void>(`/settings/credentials/${broker}`, {
       method: 'POST',
       body: JSON.stringify({ fields }),
-    }).then(() => clearRevoked(broker)),
+    }).then(() => credentialsChanged({ broker, configured: true })),
   clearCredential: (broker: BrokerId) =>
-    request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }).then(() => clearRevoked(broker)),
+    request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }).then(() => credentialsChanged({ broker, configured: false })),
   // "다른 기기에서 사용 중"을 풀고 다음 조회가 새로 발급하게 한다 — 버튼·창 포커스 때만(brokerReconnect.ts).
   reconnectBroker: (broker: BrokerId) => request<void>(`/accounts/${broker}/reconnect`, { method: 'POST' }),
 
@@ -530,6 +530,9 @@ export const api = {
     request<RestoreBackupResult>('/backup/restore', {
       method: 'POST',
       body: JSON.stringify({ zipBase64, password: password ?? '' }),
+    }).then((r) => {
+      credentialsChanged({ broker: null, configured: true });
+      return r;
     }),
 
   // ISA/연금저축/IRP 계좌 분류 — RealizedGains.tsx 전용(backend/notes/계좌-별칭-세금유형.md의

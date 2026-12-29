@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { holdingsFailureMessage, loadAllHoldings, type HoldingLine } from '../allHoldings';
+import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { CASH_TARGET_SYMBOL, currentWeights, rebalance } from '../calc/rebalance';
 import { cashNotes, summarizeCash, type CashSummary } from '../calc/totalAssets';
 import { krw, formatSignedKrw, maskAmount } from '../format';
@@ -35,12 +35,12 @@ export default function Rebalance() {
     setLoading(true);
     loadAllHoldings({ forceRefresh })
       .then((all) => {
-        const { lines: l, fxRate: r, cash: c, cashUnsupported } = all;
+        // 일부를 못 받았으면 알리고, 모두 못 받았으면 계산하지 않는다(lines null)
+        const { lines: l, error: e } = holdingsForCalc(all);
         setLines(l);
-        setCash(summarizeCash(c, cashUnsupported));
-        setFxRate(r);
-        // 일부를 못 받았으면 알린다 — 빠진 종목 없이 예수금만 맞추면 사고팔 금액이 틀린다
-        setError(holdingsFailureMessage(all));
+        setCash(summarizeCash(all.cash, all.cashUnsupported));
+        setFxRate(all.fxRate);
+        setError(e);
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));

@@ -84,6 +84,25 @@ export function useReconnectFailedBrokers(): BrokerId[] {
   return useSyncExternalStore(subscribeRevoked, reconnectFailedBrokers);
 }
 
+// ---- 키가 바뀜 ------------------------------------------------------------------------------------------------------------
+
+/** 키를 저장(`configured`)·삭제한 증권사. `broker: null`은 백업 복원 — 어느 증권사든 바뀌었을 수 있다. */
+export type CredentialChange = { broker: BrokerId | null; configured: boolean };
+const credentialListeners = new Set<(c: CredentialChange) => void>();
+
+/** 메모리에 든 그 증권사의 값(다른 계좌의 것일 수 있다)을 버릴 때 — allHoldings.ts의 캐시, overviewStore.ts의 앞서 받은 보유. */
+export function subscribeCredentialChange(fn: (c: CredentialChange) => void): () => void {
+  credentialListeners.add(fn);
+  return () => {
+    credentialListeners.delete(fn);
+  };
+}
+
+export function credentialsChanged(c: CredentialChange): void {
+  if (c.broker) clearRevoked(c.broker);
+  for (const l of credentialListeners) l(c);
+}
+
 // ---- 다시 연결 ------------------------------------------------------------------------------------------------------------
 
 const reconnectedListeners = new Set<(b: BrokerId) => void>();

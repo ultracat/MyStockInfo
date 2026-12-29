@@ -66,3 +66,15 @@ test('비운 뒤 새로 시작한 받기가 먼저 끝난 옛 받기에 밀려 �
   await Promise.all([fresh, joined]);
   assert.equal(holdingsCalls, 2, '세 번째 호출은 진행 중인 새 받기에 합류한다');
 });
+
+test('리밸런싱용 보유: 모두 실패하면 계산할 보유가 없고(null) 알리며, 일부 실패·보유 없음은 그대로 계산한다', async () => {
+  const { holdingsForCalc } = await import('../src/allHoldings');
+  const all = await loadAllHoldings();
+  assert.deepEqual(holdingsForCalc(all), { lines: all.lines, error: null });
+  const unknown = holdingsForCalc({ ...all, lines: [], holdingsUnknown: true, failedBrokers: ['toss'] });
+  assert.deepEqual(unknown, { lines: null, error: '토스증권을 불러오지 못해 계산하지 않았습니다.' });
+  const partial = holdingsForCalc({ ...all, failedBrokers: ['toss'] });
+  assert.equal(partial.lines, all.lines);
+  assert.match(partial.error ?? '', /합계에서 빠졌습니다/);
+  assert.deepEqual(holdingsForCalc({ ...all, lines: [] }), { lines: [], error: null });
+});

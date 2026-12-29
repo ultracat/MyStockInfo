@@ -6,6 +6,7 @@ import { marketLabel } from './calc/portfolio';
 import { resolveCash, type AccountCash } from './calc/totalAssets';
 import { pcBasisText } from './format';
 import { lastLiveText, type FallbackSource } from './lastLive';
+import { subscribeCredentialChange } from './brokerSession';
 import type { BrokerId, StoredHolding } from './types';
 import { ipNotAllowedHint, isIpNotAllowed, objectParticle } from './brokerErrors';
 
@@ -197,6 +198,13 @@ export function holdingsFallbackLines(
   ];
 }
 
+/** 사고팔 금액을 계산할 보유(리밸런싱) — 모두 실패해 보유를 모르면 null(빈 보유로 계산하면 예수금만으로 틀린 금액이 나온다). */
+export function holdingsForCalc(all: AllHoldings): { lines: HoldingLine[] | null; error: string | null } {
+  return all.holdingsUnknown
+    ? { lines: null, error: holdingsFailureMessage(all, '불러오지 못해 계산하지 않았습니다.') }
+    : { lines: all.lines, error: holdingsFailureMessage(all) };
+}
+
 /** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. `outcome`은 그래서 어떻게 했는지(문장 끝). */
 export function holdingsFailureMessage(
   all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons' | 'fallbackBrokers' | 'lastLiveBrokers'>>,
@@ -239,6 +247,8 @@ export function resetAllHoldingsCache(): void {
   pending = null;
   generation++;
 }
+// 키를 바꾸면 30초 안에도 옛 계좌의 보유를 다시 쓰지 않는다
+subscribeCredentialChange(resetAllHoldingsCache);
 
 /**
  * `forceRefresh`: 백엔드 캐시까지 건너뜀(새로고침 버튼). `skipCache`: 이 모듈의 30초 재사용만 건너뜀 — 데이터가 바뀐 뒤(CSV 가져오기 등)

@@ -152,8 +152,8 @@ test('overseasScheduleRows: ICE 날짜에 기간별권리 주당 금액을 붙�
     [right('20260930', '0.27150'), right('20261030', '0.27150'), right('20261030', '1', '02')]
   );
   assert.deepEqual(rows, [
-    { record_date: '2026-10-30', per_sto_divi_amt: '0.2715', divi_pay_dt: '20261113' },
-    { record_date: '2026-11-30', per_sto_divi_amt: '0', divi_pay_dt: '20261215' },
+    { record_date: '2026-10-30', per_sto_divi_amt: '0.2715', divi_pay_dt: '20261113', ex_date: '2026-10-30' },
+    { record_date: '2026-11-30', per_sto_divi_amt: '0', divi_pay_dt: '20261215', ex_date: '2026-11-30' },
     { record_date: '2026-09-30', per_sto_divi_amt: '0.2715', divi_pay_dt: '' },
   ]);
 });
@@ -174,7 +174,7 @@ test('미국 배당: 권리 금액이 있으면 예상, 발표만 된 건은 최
   );
   // 11-12 기준·11-13 지급분은 이미 지급돼(오늘 11-16 — 지급 다음 날 이후) 빠진다. 지급 전이면 예상(estimated)으로 나온다.
   const before = planSymbolDividends(rows, '2026-11-12', '2026-11-30');
-  assert.deepEqual(before[0], { status: 'estimated', source: 'ksd-schedule', recordDate: '2026-11-12', payDate: '2026-11-13', perShare: 0.0537 });
+  assert.deepEqual(before[0], { status: 'estimated', source: 'ksd-schedule', recordDate: '2026-11-12', payDate: '2026-11-13', perShare: 0.0537, announced: true, exDate: '2026-11-12' });
 });
 
 // ---- 저장된 일정 → 화면 줄(itemsFromSnapshot) ----

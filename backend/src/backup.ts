@@ -13,6 +13,7 @@ import type { GoogleAccountState } from './google/store';
 import { getSecureStorageState } from './secureStorage';
 import { BROKER_IDS } from './knownBrokers';
 import { clearEximbankAuthKey, EXIMBANK_KEY_FILE, getEximbankAuthKey, setEximbankAuthKey } from './fx/eximbankKey';
+import { clearDartKey, DART_KEY_FILE, getDartKey, setDartKey } from './dart/dartKey';
 import {
   clearGoogleClientCredentials,
   getGoogleClientCredentials,
@@ -31,7 +32,7 @@ export const SAFE_FILENAME_RE = /^[\w.-]+\.(json|sqlite)$/;
 // ─── 비밀 파일 다루기 ──────────────────────────────────────────────────────────
 // 데이터 폴더의 비밀 파일은 zip에 원본 그대로 넣지 않는다.
 // - 접속 토큰(`<브로커>-token.json`): 하루 안팎이면 만료되고 없으면 앱이 다시 받는다 — 아예 뺀다.
-// - API 키·Google 연결·환율 인증키·Google OAuth 클라이언트(credentials.json, google-account.json, eximbank-key.json,
+// - API 키·Google 연결·환율·OpenDART 인증키·Google OAuth 클라이언트(credentials.json, google-account.json, eximbank-key.json, dart-key.json,
 //   google-client.json): OS 키체인으로 잠겨 있어
 //   다른 PC에선 못 연다. 사용자가 백업 비밀번호를 주면 풀어서 그 비밀번호로 다시 잠근
 //   `secrets.enc.json` 하나로 넣는다(backupCrypto.ts). 비밀번호를 안 주면 넣지 않는다.
@@ -39,7 +40,7 @@ export const SAFE_FILENAME_RE = /^[\w.-]+\.(json|sqlite)$/;
 // 이름 규칙(`<브로커>-token.json`)으로 고른다 — 새 브로커 토큰 파일도 이 이름이면 자동으로 빠진다.
 const ACCESS_TOKEN_FILE_RE = /^[a-z0-9]+-token\.json$/;
 const isAccessTokenFile = (name: string) => ACCESS_TOKEN_FILE_RE.test(name);
-export const KEYCHAIN_FILES: ReadonlySet<string> = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, GOOGLE_CLIENT_FILE]);
+export const KEYCHAIN_FILES: ReadonlySet<string> = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, DART_KEY_FILE, GOOGLE_CLIENT_FILE]);
 const SECRETS_ENTRY = 'secrets.enc.json';
 
 interface SecretsPayload {
@@ -47,6 +48,8 @@ interface SecretsPayload {
   google: GoogleAccountState;
   /** 한국수출입은행 환율 인증키(사용자 입력). 이 필드가 생기기 전 백업엔 없다(undefined → 지금 키를 그대로 둔다). */
   eximbankKey?: string | null;
+  /** OpenDART 인증키(사용자 입력). 없던 시절 백업은 undefined → 지금 값을 그대로 둔다. */
+  dartKey?: string | null;
   /** Google OAuth 클라이언트(사용자 입력). 없던 시절 백업은 undefined → 지금 값을 그대로 둔다. */
   googleClient?: GoogleClientCredentials | null;
 }
@@ -77,6 +80,7 @@ async function collectSecrets(): Promise<SecretsPayload> {
     credentials,
     google: await googleStore.getState(),
     eximbankKey: await getEximbankAuthKey(),
+    dartKey: await getDartKey(),
     googleClient: await getGoogleClientCredentials(),
   };
 }
@@ -93,6 +97,7 @@ function parseSecretsPayload(json: string): SecretsPayload {
   }
   const eximbankKey =
     raw.eximbankKey === undefined ? undefined : typeof raw.eximbankKey === 'string' && raw.eximbankKey ? raw.eximbankKey : null;
+  const dartKey = raw.dartKey === undefined ? undefined : typeof raw.dartKey === 'string' && raw.dartKey ? raw.dartKey : null;
   const gc = raw.googleClient as Partial<GoogleClientCredentials> | null | undefined;
   const googleClient =
     gc === undefined
@@ -100,7 +105,7 @@ function parseSecretsPayload(json: string): SecretsPayload {
       : gc && typeof gc.clientId === 'string' && typeof gc.clientSecret === 'string' && gc.clientId && gc.clientSecret
         ? { clientId: gc.clientId, clientSecret: gc.clientSecret }
         : null;
-  return { credentials, google: (raw.google ?? {}) as GoogleAccountState, eximbankKey, googleClient };
+  return { credentials, google: (raw.google ?? {}) as GoogleAccountState, eximbankKey, dartKey, googleClient };
 }
 
 /** 데이터 폴더(`getDataDir()`)를 zip으로 묶는다 — 화이트리스트 없이 폴더에 실제로 있는
@@ -260,6 +265,8 @@ export async function restoreBackupZip(buf: Buffer, password?: string, options: 
   await googleStore.replaceState(payload.google);
   if (payload.eximbankKey === null) clearEximbankAuthKey();
   else if (payload.eximbankKey !== undefined) await setEximbankAuthKey(payload.eximbankKey);
+  if (payload.dartKey === null) clearDartKey();
+  else if (payload.dartKey !== undefined) await setDartKey(payload.dartKey);
   if (payload.googleClient === null) clearGoogleClientCredentials();
   else if (payload.googleClient !== undefined) await setGoogleClientCredentials(payload.googleClient);
   // 지금 PC에 남은 접속 토큰은 복원 전 키로 받은 것일 수 있다 — 지워서 새 키로 다시 받게 한다.

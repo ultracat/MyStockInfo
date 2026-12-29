@@ -24,7 +24,7 @@ This file holds only the map and pitfalls that span multiple tasks. `notes/X.md`
 | Exchange rates (Toss·Korea Eximbank·monthly average) | [Exchange rates](notes/환율.md) | `exchangeRateResolver.ts`, `fx/*` (auth key·cache·monthly average) |
 | Google Sheets integration | [Google Sheets](notes/Google-Sheets.md) | `src/google/*`, `routes/google.ts`, OAuth·re-login·full-replace import |
 | Backup/restore·automatic local backup | [Backup](notes/백업.md) | `backup.ts`·`backupCrypto.ts`·`autoBackup.ts`·`routes/backup.ts`, when adding a new data file or secret file |
-| Plans·alerts·report PDF·new-version notice·app info | [Plans, alerts, app info](notes/계획-알림-앱정보.md) | `db/planner.ts`·`alerts.ts`·`dividendSyncAll.ts`·`routes/report.ts`·`updateCheck.ts`·`routes/about.ts`·`generate-app-info.cjs` |
+| Plans·alerts·report PDF·new-version notice·app info | [Plans, alerts, app info](notes/계획-알림-앱정보.md) | `db/planner.ts`·`alerts.ts`·`lastBuyDay.ts`·`dividendChange.ts`·`dart/*`·`dividendSyncAll.ts`·`routes/report.ts`·`updateCheck.ts`·`routes/about.ts`·`generate-app-info.cjs` |
 | Verification·spec watch·automated tests (app side) | [Verification, spec watch, tests](notes/검증-명세감시-테스트.md) | MyStock's `check:*` wrappers (app-only checks), `test/`, CI |
 | Backend core split (mobile) | [Core split](notes/코어-분리.md) | `src/core/**` (routes·Platform·memory Platform·`index.ts` entry), moving a route into the core, `test/coreNeutral.test.ts` failures |
 
@@ -37,14 +37,14 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/server.ts` — `createApp({ apiToken })`: registers routers, `/api/*` Bearer token check, CORS, final error handler, `express.json` 20mb.
 - `src/secureStorage.ts` — single source of the keychain envelope (`sealJson`/`openJson`) and `getSecureStorageState`.
 - `src/credentials.ts` — brokerage keys (`hasCredential` doesn't throw / `getCredentialFields` decrypts).
-- `src/secretJsonStore.ts` — envelope store for brokerage access tokens (`<broker>-token.json`); `src/sealedValueStore.ts` — user-entered keys (exchange-rate key·Google client).
+- `src/secretJsonStore.ts` — envelope store for brokerage access tokens (`<broker>-token.json`); `src/sealedValueStore.ts` — user-entered keys (exchange-rate key·OpenDART key·Google client).
 - `src/jsonStore.ts` — `JsonStore<T>` (atomic write, corruption quarantine, memory cache). `src/paths.ts` — `getDataDir()`.
 - `src/routes/` — routes. `asyncRoute.ts`, `brokerApiError.ts` (`handleBrokerApiError`), `importResult.ts`.
 - `src/db/` — local stores (holdings·trades·dividends·aliases·tax types·links·watchlist·stock-name SQLite·snapshots·planner·monthly-close cache).
 - `src/rowOwnership.ts` — decides which API·sync rows imports must not touch.
 - `src/dividendSync/`, `src/dividendSyncAll.ts`, `src/upcomingDividends.ts`, `src/krMarketCalendar.ts`·`src/usMarketCalendar.ts` — dividends.
 - `src/stockNameResolver.ts`, `src/exchangeRateResolver.ts`, `src/fx/` — stock name·current price·exchange-rate fallbacks.
-- `src/google/` — Sheets integration. `src/phoneFile.ts`·`routes/phoneFile.ts` — passphrase-encrypted phone file (same content as the phone sheet; **WebCrypto only, core-neutral** — the phone opens it; [Google Sheets](notes/Google-Sheets.md)). `src/backup.ts`·`backupCrypto.ts`·`autoBackup.ts` — backup. `src/alerts.ts` — OS notifications. `src/updateCheck.ts` — new-version check.
+- `src/google/` — Sheets integration. `src/phoneFile.ts`·`routes/phoneFile.ts` — passphrase-encrypted phone file (same content as the phone sheet; **WebCrypto only, core-neutral** — the phone opens it; [Google Sheets](notes/Google-Sheets.md)). `src/backup.ts`·`backupCrypto.ts`·`autoBackup.ts` — backup. `src/alerts.ts` — OS notifications (pure parts: `lastBuyDay.ts`, `dividendChange.ts`). `src/dart/`·`routes/dart.ts` — OpenDART disclosures (desktop only; the key is in the request URL — never log URLs or raw fetch errors). `src/updateCheck.ts` — new-version check.
 - `src/desktopSettings.ts`·`routes/desktopSettings.ts` — desktop app behavior (`desktop-settings.json`: tray residency, first-run guide dismissed) + `DesktopShell`, the handle the Electron main passes to `startServer` for OS-side work
   (tray, login item, opening the window on notification click). Start-at-login is not stored — the OS login item is the truth.
 - `src/brokerSetup.ts` — `ensureBrokersConfigured()`: injects credentials·token store (`SecretJsonStore`)·cache into the package (`configureBrokers`). Safe to call repeatedly;

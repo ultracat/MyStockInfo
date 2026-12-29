@@ -87,7 +87,7 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
 
 - **For each brokerage API, check the actual official docs/repo and follow them** — don't guess field names·endpoints·error handling
   (Toss: developers.tossinvest.com/docs, KIS: github.com/koreainvestment/open-trading-api).
-- **Never commit API credentials. No secrets go into the build** — external service keys (Google OAuth client, Korea Eximbank exchange rates) are entered by the user
+- **Never commit API credentials. No secrets go into the build** — external service keys (Google OAuth client, Korea Eximbank exchange rates, OpenDART) are entered by the user
   in Settings. **The single exception is the public iOS OAuth client ID** (`mobile/ios/App/App/GoogleAuthPlugin.swift`; iOS clients have no secret — owner decision
   2026-12-23). Android needs no ID; desktop stays user-entered ([Exchange rates](backend/notes/환율.md)·[Google Sheets](backend/notes/Google-Sheets.md)).
   The real storage location is Electron userData (`app.getPath('userData')`); `backend/data/` is a fallback for standalone runs outside Electron (dev/tests) — excluded in `.gitignore`.

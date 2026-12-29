@@ -14,6 +14,7 @@ import {
 import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote } from '../calc/todayPnl';
 import { DividendCards } from './overview/DividendCards';
 import { TodayPnlCard } from './overview/TodayPnlCard';
+import { DisclosuresCard } from './overview/DisclosuresCard';
 import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
 import { useOverviewData } from './overview/useOverviewData';
@@ -180,6 +181,7 @@ export default function Overview() {
 
       <div id="ov-today" className="section-anchor" />
       <TodayPnlCard pnl={todayPnl} />
+      <DisclosuresCard />
       <div id="ov-holdings" className="section-anchor" />
       <HoldingsCards
         holdings={holdings}

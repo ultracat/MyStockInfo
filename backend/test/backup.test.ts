@@ -157,6 +157,20 @@ test('환율 인증키: 비밀번호 백업에만 암호화돼 들어가고, 복
   assert.equal(await getEximbankAuthKey(), 'EXIMKEY1234567890abcdef');
 });
 
+test('OpenDART 인증키: 비밀번호 백업에만 암호화돼 들어가고, 복원하면 되살아난다', async () => {
+  const { setDartKey, getDartKey, clearDartKey } = await import('../src/dart/dartKey');
+  const key = 'd'.repeat(40);
+  await setDartKey(key);
+  assert.ok(!entryNames((await createBackupZip()).buffer).includes('dart-key.json'));
+  const { buffer } = await createBackupZip(PASSWORD);
+  const all = new AdmZip(buffer).getEntries().map((e) => e.getData().toString('utf-8')).join('\n');
+  assert.ok(!all.includes(key));
+
+  clearDartKey();
+  await restoreBackupZip(buffer, PASSWORD);
+  assert.equal(await getDartKey(), key);
+});
+
 test('Google OAuth 클라이언트: 비밀번호 백업에만 암호화돼 들어가고, 복원하면 되살아난다', async () => {
   const gc = await import('../src/google/clientCredentials');
   await gc.setGoogleClientCredentials({ clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-testsecret123' });

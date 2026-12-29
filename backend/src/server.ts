@@ -27,6 +27,7 @@ import { plannerRouter } from './routes/planner';
 import { createDesktopSettingsRouter } from './routes/desktopSettings';
 import type { DesktopShell } from './desktopSettings';
 import { reportRouter } from './routes/report';
+import { dartRouter } from './routes/dart';
 import { expressErrorHandler, mountCoreRoutes } from './expressAdapter';
 import { phase1Routes } from './core';
 
@@ -87,6 +88,7 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/settings', settingsRouter);
   app.use('/api/planner', plannerRouter);
   app.use('/api/report', reportRouter);
+  app.use('/api/dart', dartRouter);
   app.use('/api/holdings-store', holdingsStoreRouter);
   app.use('/api/dividends', dividendsRouter);
   app.use('/api/market-info', marketInfoRouter);

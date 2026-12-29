@@ -17,7 +17,7 @@ const result: TwrResult = {
     { month: '2026-05', status: 'ok', r: 0.1, startKrw: 0, endKrw: 987654, buyKrw: 987654, sellKrw: 0, dividendKrw: 0, largeFlow: false },
     { month: '2026-06', status: 'blank', r: null, startKrw: null, endKrw: null, buyKrw: null, sellKrw: null, dividendKrw: null, largeFlow: false },
   ],
-  from: '2026-05-01', to: '2026-06-30', days: 61, cumulative: null, annualised: null, blankMonths: ['2026-06'], emptyMonths: [], largeFlowMonths: [], bigMoves: [],
+  from: '2026-05-01', to: '2026-06-30', days: 61, cumulative: null, annualised: null, blankMonths: ['2026-06'], emptyMonths: [], largeFlowMonths: [], bigMoves: [], freeShares: [],
   includedCount: 2, closedCount: 1, excluded: [{ unit, reason: 'quantity' }], heldCoverage: 0.9999, tradeCoverage: null, unknownFeeTrades: 3, skippedDividends: 0,
 };
 
@@ -104,4 +104,10 @@ test('누적 선은 값이 없는 달에서 끊는다', async () => {
   const pts = cumulativePoints([0.1, null, 0.5]);
   assert.equal(pts.length, 2);
   assert.ok(Math.abs(pts[1] - 0.1) < 1e-12);
+});
+
+test('단가 0으로 들어온 주식을 돈으로 센 종목은 이름을 적는다', async () => {
+  const { TwrResultView } = await load();
+  const html = renderToStaticMarkup(createElement(TwrResultView, { result: { ...result, freeShares: [unit] }, benches: [], accountLabels: [] }));
+  assert.match(html, /단가 0으로 들어온 주식.*가짜A/);
 });

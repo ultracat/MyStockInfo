@@ -428,3 +428,77 @@ test('지수: 달을 맞추고, 종가가 없는 달이 있으면 누적은 null
   near(benchmarkFor(list, ['2026-06'], (m) => (m === '2026-05' ? 1000 : 2000)).cumulative, 1.2);
   assert.equal(benchmarkFor(list, ['2026-06'], () => null).cumulative, null);
 });
+
+// ---- 배당을 넣는 날, 단가 0 매수, 말일 매매(재검토에서 틀렸던 것들) ----
+const flat = (from: string, n: number, price = 100) => series(from, Array<number>(n).fill(price));
+
+test('여러 번에 나눠 판 뒤의 배당은 그 배당을 낼 만큼 들고 있던 가장 가까운 날에 넣는다', () => {
+  const sells = [trade('BUY', '2026-01-02', 100, 100), trade('SELL', '2026-01-10', 98, 100), trade('SELL', '2026-03-10', 1, 100)];
+  const o = { trades: sells, holdings: [hold(1, 100)], closes: { A: flat('2026-01', 6) }, dividends: [div('2026-04-10', 200)] };
+  const left = run(o).result;
+  near(left.cumulative, 0.02);
+  near(left.months[0].r, 0.02);
+  near(run({ ...o, trades: [...sells, trade('SELL', '2026-03-20', 1, 100)], holdings: [] }).result.cumulative, 0.02);
+});
+
+test('10% 넘는 특별배당: 들고 있으면 받은 날, 다 팔았으면 가장 많이 들고 있던 날', () => {
+  const o = { trades: [trade('BUY', '2025-01-02', 1000, 100), trade('SELL', '2025-12-10', 1, 100)], holdings: [hold(999, 100)], closes: { A: flat('2025-01', 18) }, dividends: [div('2026-04-10', 999 * 12)] };
+  for (const period of ['all', 'ytd'] as const) {
+    const { result } = run({ ...o, period });
+    near(result.months.find((m) => m.month === '2026-04')!.r, 0.12);
+    near(result.cumulative, 0.12);
+    assert.equal(result.skippedDividends, 0);
+  }
+  const sold = run({ trades: [trade('BUY', '2026-01-02', 100, 100), trade('SELL', '2026-02-10', 90, 100), trade('SELL', '2026-03-10', 10, 100)], closes: { A: flat('2026-01', 6) }, dividends: [div('2026-04-10', 2000)] }).result;
+  near(sold.months.find((m) => m.month === '2026-02')!.r, 0.2);
+  near(sold.cumulative, 0.2);
+});
+
+test('기간 전에 거의 다 판 주식의 배당은 남은 보유로 나누지 않고 센다. 180일 넘게 지난 것도 센다', () => {
+  const o = { trades: [trade('BUY', '2025-01-02', 100, 100), trade('SELL', '2025-12-10', 99, 100)], holdings: [hold(1, 100)], closes: { A: flat('2025-01', 18) }, dividends: [div('2026-04-10', 200)] };
+  const ytd = run({ ...o, period: 'ytd' }).result;
+  near(ytd.cumulative, 0);
+  assert.equal(ytd.skippedDividends, 1);
+  near(run(o).result.months.find((m) => m.month === '2025-12')!.r, 0.02);
+  const old = run({ trades: [trade('BUY', '2025-01-02', 10, 100), trade('SELL', '2025-02-10', 10, 100)], closes: { A: flat('2025-01', 1) }, dividends: [div('2026-04-10', 20)] }).result;
+  near(old.cumulative, 0);
+  assert.equal(old.skippedDividends, 1);
+});
+
+test('큰돈을 넣은 날의 배당이 새로 들어온 돈으로 묽어지지 않는다', () => {
+  const { result } = run({ trades: [trade('BUY', '2026-05-01', 100, 100), trade('BUY', '2026-06-10', 1000, 100)], holdings: [hold(1100, 100)], closes: { A: flat('2026-05', 2) }, dividends: [div('2026-06-10', 200)] });
+  near(result.cumulative, 0.02);
+});
+
+test('갖고 있던 종목에 단가 0으로 들어온 주식: 가격이 그대로면 들어온 돈으로 세고 알린다', () => {
+  const o = { trades: [trade('BUY', '2026-05-01', 100, 100), trade('BUY', '2026-06-10', 100, 0)], closes: { A: flat('2026-05', 2) } };
+  const moved = run({ ...o, holdings: [hold(200, 100)] }).result;
+  near(moved.cumulative, 0);
+  near(moved.months[1].buyKrw, 10000);
+  assert.deepEqual(moved.freeShares.map((u) => u.symbol), ['A']);
+  const split = run({ ...o, holdings: [hold(200, 55)], closes: { A: series('2026-05', [100, 55]) } }).result;
+  near(split.cumulative, 0.1); // 2:1 분할 뒤 10% 오름
+  assert.deepEqual(split.freeShares, []);
+  // 두 번에 나눠 적힌 5:1 분할(10 → 20 → 50주)도 사이에 아는 가격이 없으면 묶어서 본다
+  const twice = run({ trades: [trade('BUY', '2026-05-01', 10, 1000), trade('BUY', '2026-06-10', 10, 0), trade('BUY', '2026-06-11', 30, 0)], holdings: [hold(50, 200)], closes: { A: series('2026-05', [1000, 200]) } }).result;
+  near(twice.cumulative, 0);
+  assert.deepEqual(twice.freeShares, []);
+});
+
+test('분할 증거는 매매 두 건 이상에서 나와야 한다', () => {
+  const { result } = run({
+    trades: [trade('BUY', '2025-10-01', 10, 100), trade('BUY', '2025-10-01', 1, 100, { symbol: 'B' }), trade('SELL', '2026-01-15', 10, 200)],
+    holdings: [hold(1, 100, { symbol: 'B' })],
+    closes: { A: flat('2025-10', 4), B: flat('2025-10', 9) },
+    period: 'ytd',
+  });
+  assert.equal(result.excluded.length, 0);
+  near(result.cumulative, 1000 / 1100);
+});
+
+test('말일에 일부를 팔면 판 주식은 그 뒤 종가까지의 등락을 겪지 않는다', () => {
+  const o = { holdings: [hold(50, 100)], closes: { A: flat('2026-05', 2) } };
+  near(run({ ...o, trades: [trade('BUY', '2026-05-01', 100, 100), trade('SELL', '2026-06-30', 50, 90)] }).result.cumulative, 0);
+  // 거의 다 팔아도 수수료는 판 금액 전체에 대한 비용이다
+  near(run({ holdings: [hold(1, 100)], closes: o.closes, trades: [trade('BUY', '2026-05-01', 100, 100), trade('SELL', '2026-06-30', 99, 100, { commission: 30 })] }).result.cumulative, -0.003);
+});

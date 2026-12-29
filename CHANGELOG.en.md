@@ -29,6 +29,7 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Time-weighted return (including stocks you've sold)**: a new card on the Analysis screen. It rebuilds quantities from your trade history, so stocks you've sold completely count too, and shows the return for 12 months, this year, 3 years or the whole history next to KOSPI and the S&P 500.
   It links daily returns using actual month-end closes and trade prices, that day's exchange rate, dividends (can be turned off) and recorded fees and taxes; prices on the days in between are estimated. Periods of a year or longer also show an annualized return.
   Stocks whose quantity doesn't match your current holdings (transfers in, stock splits, missing trades) or that have no close or exchange rate are left out rather than guessed; the card lists them with the reason and shows how much is covered.
+- **Fixed — missing month-end closes**: about nine months after a stock's month-end closes were first downloaded, the months in between went missing. Newly finalized months are now saved, and gaps that already exist are filled on the next lookup.
 
 ## v1.8.0 — 2026-12-28
 

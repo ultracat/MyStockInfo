@@ -252,6 +252,8 @@ export interface TwrResult {
   largeFlowMonths: string[];
   /** 체결가와 월말 종가가 크게 다르지만 분할 증거가 없어 실제 등락으로 보고 넣은 종목. */
   bigMoves: TwrUnit[];
+  /** 단가 0으로 들어온 주식을 그날 시세만큼 들어온 돈으로 센 종목(분할이면 앞뒤 가격이 맞물려 여기 없다). */
+  freeShares: TwrUnit[];
   includedCount: number;
   /** 그중 지금은 다 판 것. */
   closedCount: number;
@@ -272,27 +274,30 @@ const within = (a: number, b: number, times: number) => a <= b * times && b <= a
 
 /**
  * 다 판 **뒤에** 분할돼 종가만 분할 비율로 어긋난 증거가 있는가. 들고 있는 동안의 분할은 수량이 어긋나 이미 빠졌으므로 다 판 구간만 본다.
- * 그 구간 체결가와 앞뒤 월말 종가의 비율이 **모두** 같은 분할 비율 근처여야 한다 — 상장 첫날 급등처럼 일부만 어긋나면 실제 등락이다.
+ * 그 구간 체결가와 앞뒤 월말 종가의 비율이 **모두**(견준 매매가 두 건 이상) 같은 분할 비율 근처여야 한다 — 상장 첫날 급등처럼 일부만 어긋나면 실제 등락이다.
  */
 function looksSplit(u: TwrUnit, closeOf: (month: string) => number | null): boolean {
   let qty = 0;
   let ratios: number[] = [];
+  let compared = 0; // 종가와 견준 매매 수 — 한 건의 비율 둘은 그날만 튄 값일 수 있다
   let months = new Set<string>();
   for (const t of u.trades) {
     const month = dayOf(t).slice(0, 7);
     months.add(month);
-    if (t.price > 0)
-      for (const c of [closeOf(addMonths(month, -1)), closeOf(month)]) if (c !== null) ratios.push(t.price / c);
+    const near = t.price > 0 ? [closeOf(addMonths(month, -1)), closeOf(month)].filter((c): c is number => c !== null) : [];
+    if (near.length) compared++;
+    ratios.push(...near.map((c) => t.price / c));
     qty += t.side === 'BUY' ? t.quantity : -t.quantity;
     if (!sameQty(qty, 0)) continue;
     // 한 달 안에 사고판 구간은 월말 종가를 쓰지 않으니 상관없다
-    if (months.size > 1 && ratios.length >= 2) {
+    if (months.size > 1 && compared >= 2) {
       const mean = Math.exp(ratios.reduce((s, r) => s + Math.log(r), 0) / ratios.length);
       const k = Math.max(mean, 1 / mean);
       if (ratios.every((r) => within(r, mean, 1.35)) && SPLIT_FACTORS.some((f) => within(k, f, 1.2))) return true;
     }
     qty = 0;
     ratios = [];
+    compared = 0;
     months = new Set();
   }
   return false;
@@ -301,22 +306,25 @@ function looksSplit(u: TwrUnit, closeOf: (month: string) => number | null): bool
 /** unit 하나의 한 달 — 배열 첨자는 날짜(0 = 월초, 곧 전달 말). 금액은 원화. */
 interface UnitMonth {
   qty: number[];
-  /** 하루 끝 평가 / 어제 수량을 오늘 체결가(매매가 없으면 하루 끝 가격)로 평가한 값. */
+  /** 하루 끝 평가 / 어제 수량을 오늘 체결가(매매가 없으면 하루 끝 가격)로 평가한 값 / 매매 뒤 수량을 체결가로 평가한 값(말일은 종가와 다르다). */
   end: number[];
   mid: number[];
+  traded: number[];
   buy: number[];
   sell: number[];
   /** 판 돈 중 어제부터 갖고 있던 주식 몫 — 같은 날 산 돈에 쓰인 것으로 본다. */
   sellPrior: number[];
   /** 그날 체결가나 월말 종가가 있는가(없으면 추정 가격). */
   known: boolean[];
+  /** 단가 0 매수를 분할이 아니라 들어온 돈으로 셌는가. */
+  gift: boolean;
 }
 
 /** `p0`·`p1`은 월초·월말 원화 가격(안 들고 있으면 null), `rateOf`는 매매일 환율. 같은 날의 매매 순서는 결과에 영향을 주지 않는다. */
 function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: number | null, p1: number | null, rateOf: (t: StoredTrade) => number): UnitMonth {
   const zeros = () => new Array<number>(days + 1).fill(0);
-  const [qty, end, mid, buy, sell, sellPrior] = [zeros(), zeros(), zeros(), zeros(), zeros(), zeros()];
-  const free = zeros(); // 단가 0 매수(분할·무상증자로 늘어난 주식)
+  const [qty, end, mid, traded, buy, sell, sellPrior] = [zeros(), zeros(), zeros(), zeros(), zeros(), zeros(), zeros()];
+  const free = zeros(); // 단가 0 매수(분할·무상증자로 늘었거나, 입고·이벤트로 받은 주식)
   const bought = zeros();
   const sold = zeros();
   const soldPaid = zeros();
@@ -341,33 +349,44 @@ function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: num
       paidQty[d] += t.quantity;
     }
   }
-  // 분할: 그날 이후 기준으로 예전 가격을 나눠 이어 준다. after[d] = d일 뒤에 있을 분할 비율의 곱
-  const ratio = new Array<number>(days + 1).fill(1);
   qty[0] = q0;
   for (let d = 1; d <= days; d++) {
-    if (free[d] > 0 && qty[d - 1] > 0) ratio[d] = (qty[d - 1] + free[d]) / qty[d - 1];
     const q = qty[d - 1] + free[d] + bought[d] - sold[d];
     qty[d] = sameQty(q, 0) ? 0 : q;
+  }
+  // 그날의 체결 가격. 어제 없던 주식을 사서 그날 일부를 팔았으면 판 가격이 나중 가격이다(상장 첫날 급등). 그 밖에는 순서를 모르니 평균
+  const vwap = (d: number) => (paidQty[d] > 0 ? paid[d] / paidQty[d] : 0);
+  const lastTrade = (d: number) => (qty[d - 1] === 0 && bought[d] > 0 && soldPaid[d] > 0 ? soldPaid[d] / sold[d] : vwap(d));
+  const raw: Array<[number, number]> = [];
+  if (p0 !== null && p0 > 0) raw.push([0, p0]);
+  for (let d = 1; d <= days; d++) {
+    const p = d === days && p1 !== null ? p1 : lastTrade(d); // 말일에 매매가 있어도 하루 끝은 종가
+    if (p > 0) raw.push([d, p]);
+  }
+
+  // 단가 0 매수가 분할인가 — 앞뒤로 아는 가격이 그대로보다 수량 비율만큼 나눈 쪽에 가까울 때만. 사이에 아는 가격이 없는 것끼리는 묶어서 본다.
+  // 분할이면 그날 이후 기준으로 예전 가격을 나눠 이어 준다. after[d] = d일 뒤에 있을 분할 비율의 곱
+  const ratio = new Array<number>(days + 1).fill(1);
+  const groups = new Map<number, number[]>();
+  for (let d = 1; d <= days; d++) if (free[d] > 0 && qty[d - 1] > 0) {
+    ratio[d] = (qty[d - 1] + free[d]) / qty[d - 1];
+    const next = raw.findIndex(([m]) => m >= d);
+    groups.set(next, [...(groups.get(next) ?? []), d]);
+  }
+  for (const [next, ds] of groups) {
+    const factor = ds.reduce((f, d) => f * ratio[d], 1);
+    const move = next > 0 ? Math.log(raw[next][1] / raw[next - 1][1]) : 0;
+    if (Math.abs(move + Math.log(factor)) >= Math.abs(move)) for (const d of ds) ratio[d] = 1;
   }
   const after = new Array<number>(days + 1).fill(1);
   for (let d = days - 1; d >= 0; d--) after[d] = after[d + 1] * ratio[d + 1];
 
-  const marks: Array<[number, number]> = [];
+  const marks = raw.map(([d, p]): [number, number] => [d, p / after[d]]);
   const known = new Array<boolean>(days + 1).fill(false);
-  const mark = (d: number, price: number) => {
-    if (!(price > 0)) return;
-    marks.push([d, price / after[d]]);
-    known[d] = true;
-  };
-  if (p0 !== null) mark(0, p0);
-  for (let d = 1; d <= days; d++) {
-    if (d === days && p1 !== null) mark(d, p1); // 말일에 매매가 있어도 하루 끝은 종가
-    // 어제 없던 주식을 사서 그날 일부를 팔았으면 판 가격이 나중 가격이다(상장 첫날 급등). 그 밖에는 순서를 모르니 평균
-    else if (qty[d - 1] === 0 && bought[d] > 0 && soldPaid[d] > 0) mark(d, soldPaid[d] / sold[d]);
-    else if (paidQty[d] > 0) mark(d, paid[d] / paidQty[d]);
-  }
+  for (const [d] of raw) known[d] = true;
   let k = 0;
   const price = zeros();
+  let gift = false;
   for (let d = 0; d <= days && marks.length; d++) {
     while (k < marks.length - 1 && marks[k + 1][0] <= d) k++;
     const [a, pa] = marks[k];
@@ -377,17 +396,23 @@ function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: num
   for (let d = 0; d <= days; d++) {
     end[d] = qty[d] * price[d] * after[d];
     if (d === 0) continue;
-    const trade = paidQty[d] > 0 ? paid[d] / paidQty[d] / after[d] : price[d];
+    const trade = paidQty[d] > 0 ? vwap(d) / after[d] : price[d];
     mid[d] = qty[d - 1] * trade * after[d - 1];
-    if (free[d] > 0 && qty[d - 1] === 0) buy[d] += free[d] * trade * after[d]; // 처음부터 공짜로 받은 주식은 수익이 아니라 그 값만큼 들어온 돈
+    traded[d] = paidQty[d] > 0 ? qty[d] * lastTrade(d) : end[d];
+    if (free[d] > 0 && ratio[d] === 1) {
+      buy[d] += free[d] * trade * after[d]; // 분할이 아닌 공짜 주식은 수익이 아니라 그 값만큼 들어온 돈
+      gift = true;
+    }
     if (sold[d] > 0) sellPrior[d] = Math.max(0, sell[d]) * Math.min(1, (qty[d - 1] * ratio[d]) / sold[d]);
   }
-  return { qty, end, mid, buy, sell, sellPrior, known };
+  return { qty, end, mid, traded, buy, sell, sellPrior, known, gift };
 }
 
-/** 받은 날 들고 있던 값의 이 비율을 넘는 배당은 판 주식에서 나온 것으로 본다. */
+/** 받은 날 들고 있던 값의 이 비율을 넘는 배당은 그 전에 판 주식에서 나온 것일 수 있다 — 이 날수만큼 거슬러 올라가 본다. */
 const LATE_DIVIDEND_RATIO = 0.1;
 const LATE_DIVIDEND_DAYS = 180;
+/** 그날 배당을 받을 수 있던 주식의 값 — 어제부터 들고 있던 것, 없으면 그날 산 것. */
+const dayValue = (m: UnitMonth, d: number) => m.mid[d] || Math.max(m.end[d], m.buy[d]);
 
 export function computeTwr(
   { units, unmatchedDividends }: TwrUnits,
@@ -467,27 +492,57 @@ export function computeTwr(
     })
   );
 
-  // 배당은 받은 날의 수익. 단 그날 이미 팔았거나 거의 판 종목이면(배당이 남은 값의 10% 초과) 마지막으로 판 날로 옮긴다 —
-  // 배당은 판 주식에서 나왔는데 받은 날 남은 보유로 나누면 수익률이 부푼다. 그날이 기간 전이면 넣지 않고 센다.
-  const dividendOn = lastDays.map((n) => new Array<number>(n + 1).fill(0));
+  // 배당은 받은 날의 수익. 단 그날 들고 있던 값의 10%를 넘으면 그 전에 판 주식의 배당일 수 있어, 10% 이하가 되는 가장 가까운 앞날로 옮긴다.
+  // 그런 날이 없으면 아직 들고 있을 때는 받은 날(큰 특별배당), 다 팔았으면 가장 많이 들고 있던 날. 옮길 날이 기간 전이면 넣지 않고 센다.
+  // 어제부터 들고 있던 종목의 배당(early)은 그날 새로 들어온 돈으로 나누지 않는다.
+  const early = lastDays.map((n) => new Array<number>(n + 1).fill(0));
+  const late = lastDays.map((n) => new Array<number>(n + 1).fill(0));
+  const valued = blank.map((b) => !b); // 환율이 없는 달은 값을 모른다
+  /** 기간이 시작되기 전, 배당을 받은 `paid`에서 180일 안에 들고 있던 가장 큰 값 — 기간 전 종가는 받지 않으므로 기간 첫 가격(없으면 마지막 체결가)으로 어림한다. */
+  const heldBefore = (u: TwrUnit, paid: string, rate: number): number => {
+    let q = 0;
+    let max = 0;
+    let price = 0;
+    for (const t of u.trades) {
+      if (inMonths(dayOf(t), months) || dayOf(t) > months[0]) break;
+      if (dayCount(dayOf(t), paid) - 1 <= LATE_DIVIDEND_DAYS) max = Math.max(max, q);
+      q += t.side === 'BUY' ? t.quantity : -t.quantity;
+      if (t.price > 0) price = t.price;
+    }
+    return Math.max(max, q) * ((q > 0 && !sameQty(q, 0) ? priceOf(u, all[0]) : null) ?? price) * rate;
+  };
+  const placeDividend = (u: TwrUnit, list: Array<UnitMonth | null>, amount: number, paid: string): [number, number] | null => {
+    const paidMonth = months.indexOf(paid.slice(0, 7));
+    const paidDay = Number(paid.slice(8, 10));
+    let left = LATE_DIVIDEND_DAYS;
+    let best: [number, number] | null = null;
+    let most = 0;
+    for (let mi = paidMonth; mi >= 0 && left >= 0; mi--) {
+      const um = list[mi];
+      for (let d = mi === paidMonth ? paidDay : lastDays[mi]; d >= 1 && left >= 0; d--, left--) {
+        if (!um || !(um.qty[d] > 0 || um.qty[d - 1] > 0 || um.buy[d] > 0)) continue;
+        if (!valued[mi]) return [mi, d]; // 어차피 비우는 달이다
+        const value = dayValue(um, d);
+        if (amount <= value * LATE_DIVIDEND_RATIO) return [mi, d];
+        if (value > most) [best, most] = [[mi, d], value];
+      }
+    }
+    const now = list[paidMonth];
+    const held = !!now && (now.qty[paidDay] > 0 || now.qty[paidDay - 1] > 0);
+    if (left >= 0) {
+      const before = heldBefore(u, paid, rateOn(u.currency, paid) ?? rateOn(u.currency, valuationDate(all[0], today)) ?? 0);
+      if (before > 0 && (amount <= before * LATE_DIVIDEND_RATIO || (!held && before > most))) return null;
+    }
+    return held ? [paidMonth, paidDay] : best;
+  };
   if (includeDividends)
     included.forEach((u, ui) => {
       for (const d of u.dividends.filter(inPeriod)) {
-        const paidMonth = months.indexOf(d.paidDate.slice(0, 7));
         const paid = d.paidDate.slice(0, 10) > today ? today : d.paidDate.slice(0, 10);
-        const day = Math.min(lastDays[paidMonth], Number(paid.slice(8, 10)));
         const rate = d.currency === 'KRW' || d.currency === 'USD' ? rateOn(d.currency, paid) : undefined;
-        const um = byUnit[ui][paidMonth];
-        const held = !!um && (um.qty[day] > 0 || um.qty[day - 1] > 0);
-        const value = um ? Math.max(um.end[day], um.mid[day]) : 0;
-        const lastSell = [...u.trades].reverse().find((t) => t.side === 'SELL' && dayOf(t) <= paid);
-        let at: [number, number] | null = held ? [paidMonth, day] : null;
-        if (lastSell && (!held || (!blank[paidMonth] && d.amount * (rate ?? 0) > value * LATE_DIVIDEND_RATIO && dayCount(dayOf(lastSell), paid) <= LATE_DIVIDEND_DAYS))) {
-          const mi = months.indexOf(dayOf(lastSell).slice(0, 7));
-          at = mi < 0 ? null : [mi, Math.min(lastDays[mi], Number(dayOf(lastSell).slice(8, 10)))];
-        }
+        const at = rate === undefined ? null : placeDividend(u, byUnit[ui], d.amount * (rate ?? 0), paid);
         if (!at || rate === undefined) skippedDividends++;
-        else dividendOn[at[0]][at[1]] += d.amount * need(at[0], rate);
+        else (byUnit[ui][at[0]]!.qty[at[1] - 1] > 0 ? early : late)[at[0]][at[1]] += d.amount * need(at[0], rate);
       }
     });
 
@@ -504,16 +559,18 @@ export function computeTwr(
       buy += b;
       sell += s;
       if (parts.some((p) => p.qty[d - 1] > 0) || parts.some((p) => p.qty[d] > 0) || b > 0) active = true;
-      if (before > 0) growth *= mid / before;
+      if (before > 0) growth *= (mid + early[mi][d]) / before;
       const reused = Math.min(b, sum((p) => p.sellPrior[d])); // 판 돈으로 산 만큼은 새 돈이 아니다
       const base = mid + b - reused;
-      if (base > 0) growth *= (end + s + dividendOn[mi][d] - reused) / base;
+      const traded = sum((p) => p.traded[d]);
+      if (base > 0) growth *= (traded + s + late[mi][d] - reused) / base;
+      if (traded > 0) growth *= end / traded; // 말일: 매매 뒤 종가까지의 등락은 남은 주식만 겪는다
       const guessed = sum((p) => (p.known[d] ? 0 : p.mid[d]));
       const left = mid + b - s; // 매매 뒤 남은 돈 — 많이 팔고 조금 남겼으면 그 조금의 추정 오차가 크게 보인다
       if (mid > 0 && Math.abs(b - s) > mid / 2 && guessed > Math.min(mid, left) / 10) largeFlow = true;
     }
     if (blank[mi]) return { month, status: 'blank', r: null, startKrw: null, endKrw: null, buyKrw: null, sellKrw: null, dividendKrw: null, largeFlow: false };
-    const base = { month, startKrw: sum((p) => p.end[0]), endKrw: sum((p) => p.end[lastDays[mi]]), buyKrw: buy, sellKrw: sell, dividendKrw: dividendOn[mi].reduce((a, x) => a + x, 0) };
+    const base = { month, startKrw: sum((p) => p.end[0]), endKrw: sum((p) => p.end[lastDays[mi]]), buyKrw: buy, sellKrw: sell, dividendKrw: [...early[mi], ...late[mi]].reduce((a, x) => a + x, 0) };
     return active ? { ...base, status: 'ok', r: growth - 1, largeFlow } : { ...base, status: 'empty', r: 0, largeFlow: false };
   });
 
@@ -560,6 +617,7 @@ export function computeTwr(
     emptyMonths: rows.filter((r) => r.status === 'empty').map((r) => r.month),
     largeFlowMonths: rows.filter((r) => r.largeFlow).map((r) => r.month),
     bigMoves,
+    freeShares: included.filter((_, i) => byUnit[i].some((m) => m?.gift)),
     includedCount: included.length,
     closedCount: included.filter((u) => u.computedQty === 0).length,
     excluded: excluded.sort((a, b) => (b.unit.heldValueKrw ?? 0) - (a.unit.heldValueKrw ?? 0)),

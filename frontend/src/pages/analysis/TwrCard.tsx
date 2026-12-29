@@ -95,9 +95,10 @@ export function TwrResultView({
     r.emptyMonths.length > 0 && `보유가 없던 달은 0%로 이었습니다: ${monthList(r.emptyMonths)}.${r.annualised !== null ? ' 연환산의 기간에도 이 달들이 들어 있어 그만큼 낮게 나옵니다.' : ''}`,
     r.largeFlowMonths.length > 0 && `큰돈이 들고 난 날에 다른 종목의 가격을 추정한 달은 오차가 클 수 있습니다: ${monthList(r.largeFlowMonths)}.`,
     r.bigMoves.length > 0 && `체결가와 월말 종가가 크게 다른 종목을 실제 등락으로 보고 넣었습니다: ${monthList(r.bigMoves.map((u) => u.name))}. 액면분할이 있었는지 확인하세요.`,
+    r.freeShares.length > 0 && `단가 0으로 들어온 주식은 수익이 아니라 그날 시세만큼 들어온 돈으로 셌습니다: ${monthList(r.freeShares.map((u) => u.name))}. 가격이 수량 비율만큼 내려간 때만 액면분할·무상증자로 봅니다.`,
     r.from && !r.from.endsWith('-01') && benches.length > 0 && `첫 달은 내 수익률이 첫 매수일(${r.from})부터이고 지수는 그 달 전체입니다.`,
     r.unknownFeeTrades > 0 && `수수료·세금 기록이 없는 거래 ${r.unknownFeeTrades}건은 비용 없이 계산했습니다.`,
-    r.skippedDividends > 0 && `계좌·종목을 찾지 못했거나 기간 전에 판 종목의 배당 ${r.skippedDividends}건은 뺐습니다.`,
+    r.skippedDividends > 0 && `계좌·종목을 찾지 못했거나 기간 전에 판 주식의 배당 ${r.skippedDividends}건은 뺐습니다.`,
   ].filter((n): n is string => !!n);
 
   return (

@@ -262,10 +262,10 @@ function applyCredentialChange({ broker, configured }: CredentialChange): void {
     shownCash.rows.push({ broker, accountId: '', krw: null, usd: null, krwAsOf: null, usdAsOf: null });
   }
   // 버린 보유는 "0주"가 아니라 모르는 것이다(시간가중 수익률 calc/timeWeighted.ts)
-  const known = withoutBroker(state.holdingGaps, broker);
+  const known = state.holdingGaps;
   set({
     holdings,
-    holdingGaps: { ...known, failedBrokers: [...known.failedBrokers, broker] },
+    holdingGaps: known.failedBrokers.includes(broker) ? known : { ...known, failedBrokers: [...known.failedBrokers, broker] },
     ...totalsOf(holdings, effectiveRate(state.manualFxRate, state.liveFxRate)),
     cash: summarizeCash(shownCash.rows, shownCash.unsupported),
     error: holdingsFailureMessage(gaps),

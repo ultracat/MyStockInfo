@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { effectiveRate, monthlyRateOr, toKrw as fxToKrw } from '../fx';
-import { holdingsFailureMessage, loadAllHoldings } from '../allHoldings';
+import { decideShown, loadAllHoldings, type ShownHoldings } from '../allHoldings';
+import { subscribeCredentialChange } from '../brokerSession';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import type { BrokerId, DividendRecord } from '../types';
 import { useStockLinkResolver } from '../components/StockNameLink';
@@ -93,12 +94,41 @@ export default function StockReturns() {
     if (requestId === monthlyAvgFxRequestId.current) setMonthlyAvgFxRates(rates);
   }, []);
 
+  // 지금 표에 있는 보유(없으면 null = 모름, 0원이 아니다)와 키가 바뀐 횟수.
+  const shown = useRef<ShownHoldings | null>(null);
+  const keyEpoch = useRef(0);
+  // 키를 저장·삭제하면 표의 보유는 옛 계좌의 것일 수 있어 비운다 — 다음에 이 화면을 볼 때 새로 받는다(useResumeRefresh).
+  useEffect(
+    () =>
+      subscribeCredentialChange(() => {
+        keyEpoch.current++;
+        shown.current = null;
+        setHoldings([]);
+        setLastLoadedAt(null);
+        setPartialNotice(null);
+      }),
+    []
+  );
+
   // 보유·환율은 loadAllHoldings(진행 중 공유·30초 재사용 — `forceRefresh`는 백엔드 캐시까지, `skipCache`는 이 재사용만 건너뜀).
   const loadAll = useCallback(
     async (opts: { forceRefresh?: boolean; skipCache?: boolean } = {}) => {
       setError(null);
-      const [all, divs] = await Promise.all([loadAllHoldings(opts), api.listDividends()]);
+      let epoch: number;
+      let all: Awaited<ReturnType<typeof loadAllHoldings>>;
+      let divs: DividendRecord[];
+      do {
+        epoch = keyEpoch.current; // 받는 도중에 키가 바뀌었으면 옛 계좌가 섞였을 수 있다 — 다시 받는다
+        [all, divs] = await Promise.all([loadAllHoldings(opts), api.listDividends()]);
+      } while (epoch !== keyEpoch.current);
 
+      const decided = decideShown(all, shown.current);
+      setPartialNotice(decided.message);
+      setDividends(divs);
+      void loadMonthlyAvgFxRates(divs);
+      if (decided.state === 'kept') return; // 모두 실패 — 앞서 받은 보유와 그 시각을 그대로 둔다
+      const at = new Date();
+      shown.current = decided.state === 'unknown' ? null : { brokers: [...new Set(all.lines.map((l) => l.broker))], gaps: all, at };
       setHoldings(
         all.lines.map((r) => ({
           broker: r.broker,
@@ -110,13 +140,9 @@ export default function StockReturns() {
           marketValue: r.marketValue,
         }))
       );
-      setPartialNotice(holdingsFailureMessage(all));
-      setDividends(divs);
       setManualFxRate(all.manualFxRate);
       setLiveFxRate(all.liveFxRate);
-      setLastLoadedAt(new Date());
-
-      void loadMonthlyAvgFxRates(divs);
+      setLastLoadedAt(shown.current && at);
     },
     [loadMonthlyAvgFxRates]
   );
@@ -156,8 +182,8 @@ export default function StockReturns() {
     setRefreshing(true);
     try {
       await loadAll({ skipCache: dataChanged });
-    } catch {
-      // 이전 화면 유지
+    } catch (e) {
+      if (!shown.current) setError((e as Error).message); // 보이는 것이 있으면 이전 화면 유지
     } finally {
       setRefreshing(false);
     }
@@ -288,9 +314,10 @@ export default function StockReturns() {
         </div>
       </div>
       {error && <p className="text-critical">{error}</p>}
-      {partialNotice && <p className="text-critical">{partialNotice}</p>}
+      {partialNotice && <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>{partialNotice}</p>}
 
-      {loading ? (
+      {/* 보유를 모르면(모두 실패) 0원 표 대신 위의 오류만 */}
+      {!lastLoadedAt && (error || partialNotice) ? null : loading || !lastLoadedAt ? (
         <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
       ) : (
         <>

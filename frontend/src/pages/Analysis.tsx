@@ -105,8 +105,9 @@ export default function Analysis() {
           {data.refreshing ? '불러오는 중...' : '새로고침'}
         </button>
       </div>
-      {data.error && <p className="text-critical">{data.error}</p>}
-      {data.loading ? (
+      {data.error && <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>{data.error}</p>}
+      {/* 보유를 모르면(모두 실패) 오류와 새로고침만 — 0원으로 비중·시뮬레이션을 계산하지 않는다 */}
+      {data.error && !data.lastLoadedAt ? null : data.loading ? (
         <div className="card">
           <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
         </div>

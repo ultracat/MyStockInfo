@@ -78,3 +78,24 @@ test('리밸런싱용 보유: 모두 실패하면 계산할 보유가 없고(nul
   assert.match(partial.error ?? '', /합계에서 빠졌습니다/);
   assert.deepEqual(holdingsForCalc({ ...all, lines: [] }), { lines: [], error: null });
 });
+
+test('모두 실패한 결과는 재사용하지 않는다 — 다음에 부르면 바로 다시 받는다', async () => {
+  const realFetch = globalThis.fetch;
+  let accountCalls = 0;
+  globalThis.fetch = (async (input: string | URL) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path === '/accounts') return new Response(JSON.stringify([{ id: 'toss', configured: true }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (path === '/holdings-store') return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (path === '/accounts/toss') accountCalls++;
+    return new Response(JSON.stringify({ error: '가짜 실패' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  try {
+    assert.equal((await loadAllHoldings()).holdingsUnknown, true);
+    const first = accountCalls;
+    assert.ok(first > 0);
+    await loadAllHoldings();
+    assert.ok(accountCalls > first);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

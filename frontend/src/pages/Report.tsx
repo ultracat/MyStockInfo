@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
-import { loadAllHoldings, type HoldingLine } from '../allHoldings';
+import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { computeRealizedSales } from '../calc/realizedGains';
 import { buildReport } from '../calc/report';
 import { monthlyRateOr } from '../fx';
-import { formatRatePct, formatSignedKrw, isHidingAmounts, krw, localToday, ratioOf, usdFmt } from '../format';
-import { BROKER_LABELS } from '../brokers';
+import { formatSignedKrw, isHidingAmounts, krw, localToday, usdFmt } from '../format';
 import { accountLabelKey } from '../accountLabels';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import type { AccountTaxTypeEntry, DividendRecord, MonthlySummaryRow, SnapshotRecord, StoredTrade } from '../types';
 import DividendsChart from '../components/DividendsChart';
 import StockCell from '../components/StockCell';
+import { ReportHoldingsSection } from './report/ReportHoldingsSection';
 
 const won = (v: number) => `${krw.format(Math.round(v))}원`;
 // 부호 있는 원화는 앱 전체가 format.ts 하나로(2026-11-17 UI 점검 — 파일마다 기호가 달랐다)
 const signedWon = formatSignedKrw;
+
+const UNKNOWN_HOLDINGS = '불러오지 못해 보유 현황을 넣지 못했습니다.';
 
 function recentMonths(today: string, n: number): string[] {
   const out: string[] = [];
@@ -35,13 +37,22 @@ export default function Report() {
   const [trades, setTrades] = useState<StoredTrade[]>([]);
   const [snapshots, setSnapshots] = useState<SnapshotRecord[]>([]);
   const [taxTypes, setTaxTypes] = useState<AccountTaxTypeEntry[]>([]);
-  const [holdings, setHoldings] = useState<{ lines: HoldingLine[]; fxRate: number | null } | null>(null);
+  const [holdings, setHoldings] = useState<{ lines: HoldingLine[] | null; fxRate: number | null; error: string | null } | null>(null); // lines null = 보유를 모름(0원이 아니다)
   const [rates, setRates] = useState<Record<string, { rate: number } | null>>({});
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false); // 받기 전엔 "0원·없음" 대신 불러오는 중 — 그 상태로 PDF가 저장되지 않게
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
+  const loadHoldings = useCallback((forceRefresh = false) => {
+    loadAllHoldings({ forceRefresh })
+      .then((all) => setHoldings({ ...holdingsForCalc(all, UNKNOWN_HOLDINGS), fxRate: all.fxRate }))
+      .catch((e) => setHoldings((cur) => ({ lines: null, fxRate: cur?.fxRate ?? null, error: `보유를 ${UNKNOWN_HOLDINGS} ${(e as Error).message}` })));
+  }, []);
+  const retryHoldings = () => {
+    setHoldings((cur) => ({ lines: null, fxRate: cur?.fxRate ?? null, error: null })); // "불러오는 중"으로
+    loadHoldings(true);
+  };
   const load = useCallback(() => {
     Promise.all([api.listDividends(), api.listTradesStore(), api.listPortfolioSnapshots(), api.listAccountTaxTypes()])
       .then(([d, t, s, tt]) => {
@@ -53,10 +64,8 @@ export default function Report() {
         setLoaded(true);
       })
       .catch((e) => setError((e as Error).message));
-    loadAllHoldings()
-      .then(setHoldings)
-      .catch(() => setHoldings({ lines: [], fxRate: null }));
-  }, []);
+    loadHoldings();
+  }, [loadHoldings]);
   useEffect(() => load(), [load]);
   useResumeRefresh(load, RESUME_REFRESH_MS);
 
@@ -100,23 +109,6 @@ export default function Report() {
     return rows;
   }, [kind, period, dividends]);
 
-  const topHoldings = useMemo(() => {
-    if (!holdings) return null;
-    const by = new Map<string, { name: string; valueKrw: number; costKrw: number }>();
-    for (const h of holdings.lines) {
-      const r = h.currency === 'USD' ? holdings.fxRate : 1;
-      if (!r) continue;
-      const cur = by.get(h.symbol) ?? { name: h.name, valueKrw: 0, costKrw: 0 };
-      cur.valueKrw += h.marketValue * r;
-      cur.costKrw += h.purchaseAmount * r;
-      by.set(h.symbol, cur);
-    }
-    const all = [...by.entries()].map(([symbol, v]) => ({ symbol, ...v }));
-    const total = all.reduce((s, v) => s + v.valueKrw, 0);
-    const cost = all.reduce((s, v) => s + v.costKrw, 0);
-    return { total, cost, rows: all.sort((a, b) => b.valueKrw - a.valueKrw).slice(0, 10) };
-  }, [holdings]);
-
   const periodLabel = kind === 'year' ? `${period}년` : `${period.slice(0, 4)}년 ${Number(period.slice(5))}월`;
   const savePdf = async () => {
     setSaving(true);
@@ -154,7 +146,7 @@ export default function Report() {
             </option>
           ))}
         </select>
-        <button type="button" className="primary" onClick={() => void savePdf()} disabled={saving || !loaded || !holdings} title={!loaded || !holdings ? '자료를 받는 중입니다' : undefined}>
+        <button type="button" className="primary" onClick={() => void savePdf()} disabled={saving || !loaded || !holdings?.lines} title={loaded && holdings?.lines ? undefined : holdings?.error ? '보유를 불러오지 못해 저장할 수 없습니다' : '자료를 받는 중입니다'}>
           {saving ? 'PDF 만드는 중...' : 'PDF로 저장'}
         </button>
       </div>
@@ -298,45 +290,7 @@ export default function Report() {
         </p>
       </div>
 
-      <div className="card report-section">
-        <h3 style={{ marginTop: 0 }}>보유 상위 10 (작성 시점)</h3>
-        {!topHoldings ? (
-          <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
-        ) : (
-          <>
-            <p style={{ fontSize: 13, margin: '0 0 8px' }}>
-              총 평가금액 {won(topHoldings.total)} · 총 매입금액 {won(topHoldings.cost)} · 평가손익 {signedWon(topHoldings.total - topHoldings.cost)}
-            </p>
-            <table className="num2">
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left' }}>종목</th>
-                  <th>평가금액</th>
-                  <th>비중</th>
-                  <th>손익률</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topHoldings.rows.map((r) => (
-                  <tr key={r.symbol}>
-                    <td style={{ textAlign: 'left' }}>
-                      <StockCell symbol={r.symbol} name={r.name} url={null} />
-                    </td>
-                    <td>{won(r.valueKrw)}</td>
-                    <td>{topHoldings.total > 0 ? ((r.valueKrw / topHoldings.total) * 100).toFixed(1) : '0'}%</td>
-                    <td className={r.costKrw > 0 ? (r.valueKrw >= r.costKrw ? 'text-good' : 'text-critical') : undefined}>
-                      {formatRatePct(ratioOf(r.valueKrw - r.costKrw, r.costKrw))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              증권사: {[...new Set(holdings?.lines.map((l) => BROKER_LABELS[l.broker]) ?? [])].join(', ') || '-'}
-            </p>
-          </>
-        )}
-      </div>
+      <ReportHoldingsSection lines={holdings?.lines ?? null} fxRate={fxNow} error={holdings?.error ?? null} onRetry={retryHoldings} />
       </>)}
     </div>
   );

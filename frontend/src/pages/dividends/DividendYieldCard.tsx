@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { loadAllHoldings, type HoldingLine } from '../../allHoldings';
+import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../../allHoldings';
 import CollapseToggle from '../../components/CollapseToggle';
 import { dividendYields } from '../../calc/insights';
 import { krw, localToday } from '../../format';
@@ -18,16 +18,24 @@ export function DividendYieldCard({ records, rateFor }: { records: DividendRecor
   const [collapsed, setCollapsed] = useState(true);
   const [holdings, setHoldings] = useState<{ lines: HoldingLine[]; fxRate: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // 다 받았으면 다시 받지 않는다. 못 받은 증권사가 있으면 다시 펼치거나 "다시 시도"를 누를 때 또 받는다.
+  const complete = holdings !== null && error === null;
   useEffect(() => {
-    if (collapsed || holdings) return;
+    if (collapsed || complete) return;
     let alive = true;
-    loadAllHoldings()
-      .then((h) => alive && setHoldings(h))
+    loadAllHoldings({ forceRefresh: attempt > 0 })
+      .then((all) => {
+        if (!alive) return;
+        const { lines, error: e } = holdingsForCalc(all);
+        setHoldings(lines && { lines, fxRate: all.fxRate });
+        setError(e);
+      })
       .catch((e) => alive && setError((e as Error).message));
     return () => {
       alive = false;
     };
-  }, [collapsed, holdings]);
+  }, [collapsed, complete, attempt]);
   const rows = useMemo(() => {
     if (!holdings) return null;
     const conv = (v: number, currency: string | null) => (currency === 'USD' ? (holdings.fxRate ? v * holdings.fxRate : null) : v);
@@ -49,10 +57,24 @@ export function DividendYieldCard({ records, rateFor }: { records: DividendRecor
             최근 12개월 받은 배당(세전)을 <b>매입금액</b>으로 나눈 값이 YOC(내 원가 기준 수익률), <b>평가금액</b>으로 나눈 값이 지금 시가 기준 수익률입니다.
             증가율은 그 전 12개월 대비입니다(그 사이 수량을 늘렸다면 같이 커집니다). 모든 계좌를 합친 지금 보유 종목만, 달러 배당은 지급 달 평균 환율로 셉니다.
           </Hint>
-          {error ? (
-            <p className="text-critical">{error}</p>
-          ) : !rows ? (
-            <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
+          {error && (
+            <p className="text-critical">
+              {error}{' '}
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  setError(null);
+                  setHoldings(null);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                다시 시도
+              </button>
+            </p>
+          )}
+          {!rows ? (
+            !error && <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
           ) : rows.length === 0 ? (
             <p style={{ color: 'var(--text-muted)' }}>최근 2년 안에 배당을 받은 보유 종목이 없습니다.</p>
           ) : (

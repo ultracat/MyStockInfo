@@ -757,6 +757,7 @@ View a **monthly** or **yearly** report in **Reports** ("보고서") in the side
 - **Change in net worth** — based on the net worth the app records once a day.
 - **Top 10 holdings** — values **at the time the report is made**. Holdings at the end of last month aren't recalculated.
 - **Exchange rate** — dollars are converted at that month's average rate, or the rate on the report date if not available.
+- **When some brokerages fail** — the missing ones are named in the top 10 holdings, in the PDF too. Click **Try again** ("다시 시도") to fetch them again.
 - **PDF appearance** — only the report is saved, without the sidebar or buttons. It uses light colors even in dark mode.
 - ⚠ **Privacy** — the PDF contains your account amounts and stocks as they are. Be careful when sending it to others.
 
@@ -995,6 +996,7 @@ This puts your PC data in a sheet for your phone. It is **off** by default.
 
 - **When it exports** — about 30 seconds after your holdings, trades, dividends, account nicknames, net worth history, watchlist or target prices change. It's skipped if the content is the same as last time.
 - **Holdings left out** — old holdings of brokerages without a key are left out so totals match the PC's screens. CSV-managed brokerages and KB Securities stay in.
+- **Total assets** — only the daily recorded **sum** is included. The manual asset list and broker cash aren't.
 - **Importing from the "MyStock" sheet** — this keeps working with automatic export on. The imported data reaches the phone sheet 30 seconds later.
 - **If it fails** — the card shows the last automatic export time or the error. A failed run is retried once after 5 minutes.
 - **If your sign-in expired** — automatic export never opens a sign-in window. Click **Disconnect** ("연결 해제") and connect again.
@@ -1013,7 +1015,7 @@ Without a Google account or an OAuth client, export your data as **one passphras
 > - A short or obvious passphrase can be guessed. Use a long one that others can't guess.
 > - **Don't keep the file and the passphrase in the same place (the same chat or email).** Delete the file when you're done.
 
-- **Contents** — **the same** as the phone sheet: holdings with stock names, trades, dividends, account nicknames, monthly net worth records, exchange rates, and the watchlist with target prices. The holdings left out are also the same as for the [phone sheet](#automatic-export-viewing-on-your-phone).
+- **Contents** — **the same** as the phone sheet: holdings with stock names, trades, dividends, account nicknames, net worth records (total assets as a sum only), exchange rates, and the watchlist with target prices. The holdings left out are also the same as for the [phone sheet](#automatic-export-viewing-on-your-phone).
 - **API keys** — **not in the file.** To query live on the phone, enter keys in the phone's Settings separately.
 - **Passphrase** — **not stored anywhere**: not on the PC, in the file or on the phone. If you forget it the file can't be opened, so export again.
 - **Encryption** — AES-256-GCM. The key is derived from the passphrase by PBKDF2-SHA256 with 600,000 iterations.
@@ -1218,7 +1220,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 | "US balance of 1 KIS account" | Only that account's US stocks. Domestic is shown. |
 
 - **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
-- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice.
+- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 
 ### When "Exchange rate not applied" appears
@@ -1278,7 +1280,7 @@ Taken on an Android emulator with sample data. You can see the same screens in t
 
 | Dashboard | Dashboard (scrolled) | Dashboard (bottom) | Holdings |
 |---|---|---|---|
-| <img src="images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — total assets, P&amp;L, top holdings"> | <img src="images/16-mobile-dashboard-b.png" width="200" alt="Mobile Dashboard — weight by brokerage"> | <img src="images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> |
+| <img src="images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — stock market value (labelled '총자산' in this older image), P&amp;L, top holdings"> | <img src="images/16-mobile-dashboard-b.png" width="200" alt="Mobile Dashboard — weight by brokerage"> | <img src="images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> |
 
 | Dividends | Upcoming dividends | Settings | Amounts hidden |
 |---|---|---|---|

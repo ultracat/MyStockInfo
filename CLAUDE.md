@@ -107,7 +107,7 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
   (no manual edits·imports, **except KIS·LS USD dividends, which are manual**); other brokerages are entered manually — [Dividends](backend/notes/배당.md), amount/tax fields: `backend/CLAUDE.md`.
 - Account-independent **API extras** (market status·buy warnings·indices·sectors, upcoming dividends, KIS official realized P&L, stock info·ETF composition, Toss·NH·Kiwoom invested principal) and
   **KIS overseas stocks·NH (unverified with real data, paper trading excluded from totals)·Kiwoom (unverified with real keys)**: see the matching note in the `backend/CLAUDE.md` notes table.
-- **User plans·target values (monthly dividend goal·ISA/pension contributions and limits·target weights·alerts·target prices·retirement simulation·installment buying) live in one `planner.json`**;
+- **User plans·target values (monthly dividend goal·ISA/pension contributions and limits·high-dividend marks and other tax base·target weights incl. the `@CASH` cash target·manual assets·alerts·target prices·retirement simulation·installment buying) live in one `planner.json`**;
   OS notifications and report PDFs are produced by the backend in the main process — [Plans, alerts, app info](backend/notes/계획-알림-앱정보.md). Tax-law limit defaults follow the enacted law effective 2027-01-01.
 - **New screens·cards use the shared screen components** — list and rules in [frontend/CLAUDE.md](frontend/CLAUDE.md).
 - **Security hardening** (CSP·fuses·remote-debugging block) — bringing external resources into the renderer breaks **only in packaged builds** ([Security hardening](electron/notes/보안-하드닝.md)).

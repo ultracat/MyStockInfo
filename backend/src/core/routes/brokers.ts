@@ -20,6 +20,7 @@ import { clearBrokerRevokedNotice } from '../../brokerRevokedNotice';
 import { trackAccountList } from '../../knownAccounts';
 import { listHoldings, replaceSnapshot } from '../../db/holdingsStore';
 import { listAccountLabels } from '../../db/accountLabels';
+import { pruneCashBalances, recordCashBalance } from '../../db/cashBalances';
 import { resolveStockNames } from '../../stockNameResolver';
 import { getTossCashFlows } from '../../cashFlows/toss';
 import { getNhCashFlows } from '../../cashFlows/nh';
@@ -97,6 +98,11 @@ export const brokerRoutes: RouteDef[] = [
         const remember = trackAccountList(broker);
         const accounts = await adapter.listAccounts({ forceRefresh, includePaper });
         remember(accounts.map((a) => a.id));
+        try {
+          pruneCashBalances(adapter.id, accounts.map((a) => a.id));
+        } catch (storeErr) {
+          console.error('[cash-balances] 정리 실패:', storeErr);
+        }
         return ok(accounts);
       } catch (err) {
         return toErrorReply(err);
@@ -141,6 +147,7 @@ export const brokerRoutes: RouteDef[] = [
           // 해외 잔고처럼 일부 시장만 실패한 부분 결과면(failedMarkets) 그 시장의 저장 행은 지우지 않는다 — types.ts 참고.
           if (!(await adapter.isPaperAccount?.(accountId))) {
             replaceSnapshot(broker, accountId, portfolio.positions, { keepMarkets: portfolio.failedMarkets });
+            recordCashBalance(broker, accountId, portfolio);
           }
         } catch (storeErr) {
           console.error('[holdings-store] 로컬 저장 실패:', storeErr);

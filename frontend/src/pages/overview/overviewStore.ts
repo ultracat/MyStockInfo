@@ -3,7 +3,8 @@ import { effectiveRate, toKrw as fxToKrw } from '../../fx';
 import { holdingsFailureMessage, holdingsFallbackLines, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
 import type { FxFallback } from '../../fxLoader';
 import { localToday } from '../../format';
-import type { AccountLabel, BrokerId, DividendRecord, SnapshotRecord, StoredTrade } from '../../types';
+import { snapshotTotal, summarizeCash, totalAssets, type CashSummary } from '../../calc/totalAssets';
+import type { AccountLabel, BrokerId, DividendRecord, ManualAsset, SnapshotRecord, StoredTrade } from '../../types';
 import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overview';
 
 /**
@@ -30,6 +31,8 @@ export interface OverviewState {
   totalPurchaseKrw: number;
   totalMarketKrw: number;
   unconvertedUsdHoldings: boolean;
+  /** 증권사 예수금 합계와 빠진 곳(총자산용, calc/totalAssets.ts). */
+  cash: CashSummary;
   dividends: DividendRecord[];
   trades: StoredTrade[];
   accountLabels: AccountLabel[];
@@ -61,6 +64,7 @@ const INITIAL: OverviewState = {
   totalPurchaseKrw: 0,
   totalMarketKrw: 0,
   unconvertedUsdHoldings: false,
+  cash: summarizeCash([], []),
   dividends: [],
   trades: [],
   accountLabels: [],
@@ -102,6 +106,7 @@ export function resetOverviewStore(): void {
   resetAllHoldingsCache();
   closeRequestId = 0;
   fxRequestId = 0;
+  lastCapture = null;
   listeners.forEach((l) => l());
 }
 
@@ -130,6 +135,28 @@ async function loadMonthlyAvgFxRates(divs: DividendRecord[]) {
   }
   const rates = await api.getMonthlyAvgUsdKrwRates(months).catch(() => ({}));
   if (requestId === fxRequestId) set({ monthlyAvgFxRates: rates });
+}
+
+// ---- 순자산 기록 ----------------------------------------------------------------------------------------------------------
+
+/** 오늘 기록한 주식 합계와 그때의 예수금·환율 — 직접 입력 자산만 바뀌었을 때 증권사를 다시 부르지 않고 총자산을 고쳐 적는다. */
+let lastCapture: { stock: Pick<SnapshotRecord, 'date' | 'totalMarketValueKrw' | 'totalPurchaseAmountKrw' | 'totalProfitLossKrw'>; cash: CashSummary; fxRate: number | null } | null = null;
+
+/** `manualAssets`가 null(못 받음)이면 총자산은 모르는 것으로 두고 주식만 적는다. */
+async function capture(c: NonNullable<typeof lastCapture>, manualAssets: ManualAsset[] | null): Promise<void> {
+  const total = totalAssets({ stockKrw: c.stock.totalMarketValueKrw, cash: c.cash, manualAssets, fxRate: c.fxRate });
+  await api.capturePortfolioSnapshot({ ...c.stock, totalAssetsKrw: snapshotTotal(total, manualAssets?.length ?? 0) });
+}
+
+/** 직접 입력 자산을 저장한 뒤 — 오늘 이미 온전히 기록했으면 그 기록의 총자산만 새로 계산한다. 실패하면 다음 받기가 다시 적는다. */
+export async function recaptureTotalAssets(manualAssets: ManualAsset[]): Promise<void> {
+  if (!lastCapture || lastCapture.stock.date !== localToday()) return;
+  try {
+    await capture(lastCapture, manualAssets);
+    set({ netWorthSnapshots: await api.listPortfolioSnapshots() });
+  } catch {
+    // 화면의 총자산은 이미 새 값이다
+  }
 }
 
 // ---- 한 번 받기 -----------------------------------------------------------------------------------------------------------
@@ -175,6 +202,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     purchaseKrw += pv;
     marketKrw += mv;
   }
+  const cash = summarizeCash(all.cash, all.cashUnsupported);
   // 증권사나 계좌 하나가 실패해도 나머지는 보여 주고 알린다. 합계가 줄어든 값이라 그날 순자산 기록은 남기지 않는다.
   const partialError = holdingsFailureMessage(all);
 
@@ -183,6 +211,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     totalPurchaseKrw: purchaseKrw,
     totalMarketKrw: marketKrw,
     unconvertedUsdHoldings: unconverted,
+    cash,
     manualFxRate: manualRate,
     liveFxRate: resolvedLiveFxRate,
     dividends: divs,
@@ -209,18 +238,20 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     .then((r) => set({ indexCloses: r }))
     .catch(() => {});
   // 순자산 기록 — 오늘 날짜로 덮어쓴다(서버 upsert). 실패해도 이력 조회는 따로 한다.
+  lastCapture = null;
   void (async () => {
     try {
       if (partialError) throw new Error('일부 증권사·계좌 실패 — 기록 건너뜀');
       // 환율이 없어 달러 보유가 합계에서 빠졌으면(unconverted) 그 값도 줄어든 합계다 — 순자산 기록을 남기지 않는다.
       if (unconverted) throw new Error('환율 없음 — 기록 건너뜀');
       if (usedPcBasis) throw new Error('PC 기준 값 포함 — 기록 건너뜀');
-      await api.capturePortfolioSnapshot({
-        date: localToday(),
-        totalMarketValueKrw: marketKrw,
-        totalPurchaseAmountKrw: purchaseKrw,
-        totalProfitLossKrw: marketKrw - purchaseKrw,
-      });
+      lastCapture = {
+        stock: { date: localToday(), totalMarketValueKrw: marketKrw, totalPurchaseAmountKrw: purchaseKrw, totalProfitLossKrw: marketKrw - purchaseKrw },
+        cash,
+        fxRate: resolvedFxRate,
+      };
+      const planner = await api.getPlanner().catch(() => null);
+      await capture(lastCapture, planner?.manualAssets ?? null);
     } catch {
       // 기존 이력은 그대로 보여 준다
     }

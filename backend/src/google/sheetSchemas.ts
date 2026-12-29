@@ -49,6 +49,9 @@ export const DIVIDENDS_SHEET_HEADER = ['broker', 'accountId', 'symbol', 'currenc
 // ---- 내보내기 전용 탭(폰이 읽는다) — PC 가져오기 대상이 아니라 `SheetDataType`에 넣지 않는다.
 export const ACCOUNT_LABELS_SHEET_HEADER = ['broker', 'accountId', 'label', 'accountNumber'];
 export const SNAPSHOTS_SHEET_HEADER = ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw'];
+/** 휴대폰용 시트·파일의 Snapshots 탭 — 맨 뒤에 총자산(없는 날은 빈칸). 폰은 필수 컬럼을 `SNAPSHOTS_SHEET_HEADER`로만 보므로 옛 폰·옛 시트도
+ *  그대로 읽힌다(schemaVersion 1). */
+export const PHONE_SNAPSHOTS_SHEET_HEADER = [...SNAPSHOTS_SHEET_HEADER, 'totalAssetsKrw'];
 /** PC가 달러 배당 원화 환산에 쓰는 월평균 USD/KRW(한국수출입은행) — 폰에는 그 키가 없어 이 탭으로 받는다(달러 배당이 있는 달만). */
 export const FX_MONTHLY_SHEET_HEADER = ['month', 'usdKrwRate'];
 export const META_SHEET_HEADER = ['key', 'value'];

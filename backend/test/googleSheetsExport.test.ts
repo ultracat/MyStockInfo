@@ -92,6 +92,7 @@ beforeEach(async () => {
   );
   upsertAccountLabel('toss', '1', { label: '예시계좌', accountNumber: '123-45-678901' });
   upsertSnapshot({ date: '2000-01-02', totalMarketValueKrw: 110, totalPurchaseAmountKrw: 100, totalProfitLossKrw: 10 });
+  upsertSnapshot({ date: '2000-01-03', totalMarketValueKrw: 110, totalPurchaseAmountKrw: 100, totalProfitLossKrw: 10, totalAssetsKrw: 500 });
   setUsdKrwRate(1000);
 });
 
@@ -127,8 +128,9 @@ test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 M
     ['toss', '1', '예시계좌', '123-45-678901'],
   ]);
   assert.deepEqual(rows.Snapshots, [
-    ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw'],
-    ['2000-01-02', '110', '100', '10'],
+    ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw', 'totalAssetsKrw'],
+    ['2000-01-02', '110', '100', '10', ''],
+    ['2000-01-03', '110', '100', '10', '500'],
   ]);
   assert.deepEqual(rows.Meta, [
     ['key', 'value'],

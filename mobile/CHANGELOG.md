@@ -6,6 +6,10 @@ MyStock 모바일 앱(Android·iOS, `mobile/`)의 버전별 변경 사항입니�
 설치 파일(Android APK, iOS용 서명 없는 IPA)은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v<버전>` 릴리스에 올라갑니다. 설치·첫 실행·삭제는
 [사용자 매뉴얼 16절](../docs/user-manual.md#16-모바일-앱-androidios-미리보기)을 보세요.
 
+## 출시 전
+
+- **PC 데이터**: 휴대폰용 시트·파일에 새로 들어간 총자산 기록을 받아 저장합니다. 아직 화면에는 보이지 않습니다. 옛 PC 앱이 만든 시트·파일도 그대로 읽습니다.
+
 ## 모바일 0.1.0 — 2026-12-28
 
 첫 미리보기 버전입니다(Android 8.0 이상, iOS 16 이상). 조회만 합니다.

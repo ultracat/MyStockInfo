@@ -3,6 +3,7 @@ import { API_BROKER_IDS, BROKER_LABELS } from './brokers';
 import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
+import { resolveCash, type AccountCash } from './calc/totalAssets';
 import { pcBasisText } from './format';
 import { lastLiveText, type FallbackSource } from './lastLive';
 import type { BrokerId, StoredHolding } from './types';
@@ -62,6 +63,10 @@ export interface AllHoldings {
    * `fallbackBrokers`(PC 기준)와 겹치지 않는다 — 한 증권사는 실시간·마지막 조회·PC 기준 중 하나만 합계에 들어간다. 데스크톱은 늘 빈 객체.
    */
   lastLiveBrokers: Partial<Record<BrokerId, string>>;
+  /** API 증권사 계좌별 예수금(모의투자 제외) — 이번에 못 받은 계좌는 마지막으로 받은 값, 그것도 없으면 null(calc/totalAssets.ts). */
+  cash: AccountCash[];
+  /** 보유는 있지만 예수금을 주는 API가 없는 증권사(CSV 전용·KB). */
+  cashUnsupported: BrokerId[];
   /** `fxRate`가 대체 환율(PC 기준 또는 마지막 조회)이면 그 시각·출처, 아니면 null. */
   fxFallback: FxFallback | null;
 }
@@ -262,6 +267,9 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   const failedAccounts: { broker: BrokerId; accountId: string }[] = [];
   const partialAccounts: { broker: BrokerId; accountId: string; markets: string[] }[] = [];
 
+  const liveCash: Parameters<typeof resolveCash>[0] = [];
+  const cashListFailed: BrokerId[] = [];
+
   type Row = Omit<HoldingLine, 'broker'>;
   // API 증권사 하나 — 계좌 목록이 실패하면 listFailed, 계좌가 있는데 **모두** 실패하면 wholeFailed(둘 다 대체 보유 후보).
   // 계좌 일부만 실패하면 받은 것만. 계좌 실패는 이 증권사 몫으로 따로 모아, 대체하면 버리고 아니면 결과에 넣는다.
@@ -273,6 +281,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
       accounts = await api.listAccounts(b, opts);
     } catch (e) {
       noteReason(b, e);
+      cashListFailed.push(b);
       return { rows: [], listFailed: true, wholeFailed: isWholeBrokerFailure({ listFailed: true, accounts: 0, succeeded: 0 }), failed: [], partial: [] };
     }
     const failed: string[] = [];
@@ -285,6 +294,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
         })
       )
     );
+    accounts.forEach((a, i) => liveCash.push({ broker: b, accountId: a.id, krw: ps[i]?.cashBalanceKrw ?? null, usd: ps[i]?.cashBalanceUsd ?? null }));
     const got = ps.filter((p): p is NonNullable<typeof p> => p !== null);
     return {
       rows: got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId }))),
@@ -318,6 +328,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
         const fb = takeFallback(b.id, 'no-key');
         if (!fb) return;
         rows = fb;
+        cashListFailed.push(b.id); // 키가 없어 예수금은 모른다
       } else if (isApi) {
         const r = await loadApiBroker(b.id);
         const fb = r.wholeFailed ? takeFallback(b.id, 'failed') : null;
@@ -354,8 +365,13 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
       }
     })
   );
+  // 마지막으로 받은 예수금은 필요할 때만 읽는다. 백엔드가 위 조회의 성공한 값을 이미 저장한 뒤다.
+  const needKnownCash = cashListFailed.length > 0 || liveCash.some((c) => c.krw === null || c.usd === null);
+  const knownCash = needKnownCash ? await api.listCashBalances().catch(() => []) : [];
   return {
     lines,
+    cash: resolveCash(liveCash, Array.isArray(knownCash) ? knownCash : [], cashListFailed),
+    cashUnsupported: brokers.map((b) => b.id).filter((id) => !API_BROKER_IDS.includes(id) && lines.some((l) => l.broker === id)),
     fxRate: effectiveRate(manual, live),
     manualFxRate: manual,
     liveFxRate: live,

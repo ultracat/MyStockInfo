@@ -437,6 +437,8 @@ export interface SnapshotRecord {
   totalMarketValueKrw: number;
   totalPurchaseAmountKrw: number;
   totalProfitLossKrw: number;
+  /** 총자산(주식 + 예수금 + 직접 입력 자산 − 대출) — 온전히 아는 날만 있다(calc/totalAssets.ts snapshotTotal). */
+  totalAssetsKrw?: number;
 }
 
 export interface OssPackageInfo {
@@ -542,6 +544,25 @@ export interface WatchTarget {
   above: number | null;
   below: number | null;
 }
+export type ManualAssetKind = 'DEPOSIT' | 'CASH' | 'REAL_ESTATE' | 'OTHER' | 'LOAN';
+
+/** 직접 입력 자산·대출(총자산용) — 대출도 금액은 0 이상이고 합계에서 뺀다. */
+export interface ManualAsset {
+  id: string;
+  name: string;
+  kind: ManualAssetKind;
+  amountKrw: number;
+  updatedOn: string;
+}
+
+/** 계좌별 예수금의 마지막으로 받은 값(백엔드 db/cashBalances.ts). */
+export interface CashBalanceRecord {
+  broker: BrokerId;
+  accountId: string;
+  krw: { amount: number; fetchedAt: string } | null;
+  usd: { amount: number; fetchedAt: string } | null;
+}
+
 export interface PlannerState {
   dividendGoalMonthlyKrw: number | null;
   taxLimits: TaxLimits;
@@ -554,6 +575,7 @@ export interface PlannerState {
   watchTargets: WatchTarget[];
   simulation: SimulationPlan | null;
   savingsPlans: SavingsPlan[];
+  manualAssets: ManualAsset[];
 }
 
 /** Google Sheets 자동 내보내기 결과(backend google/autoExport.ts). `lastAt`은 마지막 성공 시각(ISO). */

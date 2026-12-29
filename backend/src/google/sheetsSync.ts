@@ -32,7 +32,7 @@ import {
   SHEET_DATA_TYPES,
   SHEET_SCHEMA_VERSION,
   SHEET_TAB_TITLES,
-  SNAPSHOTS_SHEET_HEADER,
+  PHONE_SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
   type SheetDataType,
   type SheetTab,
@@ -320,6 +320,7 @@ function snapshotsToRows(): string[][] {
     numStr(s.totalMarketValueKrw),
     numStr(s.totalPurchaseAmountKrw),
     numStr(s.totalProfitLossKrw),
+    s.totalAssetsKrw === undefined ? '' : numStr(s.totalAssetsKrw),
   ]);
 }
 
@@ -435,7 +436,7 @@ async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; 
     trades: tabValues('trades', tossMap),
     dividends: tabValues('dividends', tossMap),
     accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
-    snapshots: [SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
+    snapshots: [PHONE_SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
     fxMonthly: [FX_MONTHLY_SHEET_HEADER, ...(await fxMonthlyToRows())],
     meta: [
       META_SHEET_HEADER,

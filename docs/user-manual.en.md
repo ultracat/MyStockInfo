@@ -257,9 +257,32 @@ The badge on dividend cards is the period. **Cumulative** ("누적") means every
 | **Total P&L (excluding dividends)** | Market value − purchase amount. The return is shown below |
 | **Today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)") | (Current price − previous close) × the quantity you hold now, added up in KRW |
 | **Total P&L (including dividends)** | P&L excluding dividends + dividends your current holdings received **in that account**. Dividends from stocks you've sold completely aren't included. |
+| **Total assets** ("총자산") | Stock market value + broker cash + manual assets − loans. See [Total assets](#total-assets-and-manual-assets). |
 | **Dividends received this year (year N)** ("올해 받은 배당금") | Dividend total for the year selected in the **Monthly dividends** card (this year by default). Includes every account and stocks you've sold completely |
 
 The "% of investment" under **Dividends received this year** is based on your **current** investment. For a past year, it may differ from the return on what you had invested that year.
+
+#### Total assets and manual assets
+
+The **Total assets** ("총자산") card splits the sum into stocks, broker cash, manual assets and loans. Market value, returns and weights still use stocks only.
+
+To add an asset, enter its name, type and amount at the bottom of the card and click **Add asset** ("자산 추가"). Use **Edit** ("수정") or **Delete** ("삭제") on its row to change it.
+
+- **Types** — deposits, cash, real estate, other assets and loans. Enter a loan without a minus sign; the app subtracts it.
+- **As-of date** ("기준일") — the day you last changed the amount. Amounts don't update by themselves, so revise them now and then.
+- **Don't count twice** — cash at brokerages connected by API is already included. Don't enter it again.
+- **Dollar cash** — converted at the current exchange rate.
+- **Before settlement** — cash is shown exactly as the brokerage reports it. Right after a trade it may be higher or lower than it really is. For Toss Securities it is the "buyable amount".
+- **Paper-trading accounts** — not included.
+
+Unknown cash is never counted as ₩0. It is left out of the total and the card names the brokerage.
+
+| Message | Meaning |
+|---|---|
+| "예수금을 받지 못해 일부 또는 전부 빠졌습니다" (some or all cash is missing) | The query failed and there is no usable earlier value. |
+| "마지막 조회 …" (last fetched …) | The query failed, so the last known value is used. Values older than 30 days aren't used. |
+| "예수금을 알 수 없어 뺐습니다" (cash unknown, left out) | CSV-managed brokerages and KB Securities. Enter that cash as a manual asset to add it. |
+| "달러 예수금을 알 수 없어 뺐습니다" (dollar cash unknown, left out) | The brokerage didn't report dollar cash. An account without dollars may also show this. |
 
 #### How today's P&L is calculated
 
@@ -310,6 +333,9 @@ Shows recent disclosures for your Korean holdings and watchlist stocks ("내 종
 - **Cumulative return (month-end, relative to investment) · Monthly total investment and total value (market value)** — The investment is **each stock's average cost × the quantity held that month**. The average cost is purchase amount ÷ quantity across all accounts.
 - **Monthly return — compared with indices** — The table under the "Cumulative return" card shows your return each month next to the **KOSPI and KOSDAQ**. A Toss API key is required. Your return is an approximation that excludes new money invested that month. US indices aren't compared.
 - **Net worth trend** — Scaled to the recorded range, lowest to highest. It doesn't start at 0, so read the amount ticks on the left to judge the size.
+  - **Stocks / Total assets** ("주식 / 총자산") — switch with the buttons. The total-assets line starts on its first recorded day. Earlier days aren't filled in.
+  - **Days total assets are recorded** — only days when cash from every API brokerage was freshly received. This keeps one missing amount from making the line jump.
+  - **When you change manual assets** — the line moves by that amount from that day.
 - **Dollar asset P&L: price effect · currency effect** — Splits the won P&L of US stocks in two. Expand the collapsed card to calculate it.
   - **Price effect** = (current price − average cost), at today's exchange rate
   - **Currency effect** = dollar principal × (today's rate − purchase rate). The purchase rate is the average rate of the month of each buy. Stocks without a complete trade history are left out.
@@ -688,6 +714,7 @@ In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for 
 - **Stocks without a target** — left as "Hold" ("유지") and untouched. **Only stocks with targets are balanced against each other.** Those with a weight under 1% are collapsed under the table (**Expand**).
 - **If targets don't add up to 100%** — they're scaled proportionally to 100% for the calculation.
 - **To match** — the difference from the target amount (buy or sell), with the approximate quantity at the current price. The bottom row adds up buys and sells separately.
+- **Cash target (%)** ("현금 목표(%)") — if you set it, the **won cash** of all accounts is balanced like one more stock. Dollar cash and manual assets aren't used. Leave it empty to keep cash out of the calculation. If the cash is unknown, the cash target is left out and the screen says so.
 - **Additional investment** — the money you enter is added to the base amount. It also shows how much to put into each stock to match **by only buying the underweight stocks, without selling**.
 - **For reference only** — fees, taxes and tick sizes aren't reflected. The app doesn't place orders.
 
@@ -838,7 +865,7 @@ MyStock's data is stored only on this computer. Make a backup before you change 
 
 | Item | Without a backup password | With a backup password |
 |---|---|---|
-| Holdings, trade history, dividend records, account nicknames and tax types, watchlist, stock links, asset snapshots, settings (manual exchange rate, etc.), stock name cache | ✅ Included | ✅ Included (not encrypted) |
+| Holdings, trade history, dividend records, account nicknames and tax types, watchlist, stock links, asset snapshots, manual assets, last known broker cash, settings (manual exchange rate, etc.), stock name cache | ✅ Included | ✅ Included (not encrypted) |
 | Brokerage API keys, Korea Eximbank exchange rate API key, OpenDART API key, Google OAuth client and account connection | ❌ Not included | ✅ Included, encrypted with that password |
 | Brokerage access tokens (KIS, KB Securities, NH, Kiwoom Securities, LS Securities, DB Securities) | ❌ Never included | ❌ Never included |
 
@@ -1164,7 +1191,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 | "1 KIS account" | One account |
 | "US balance of 1 KIS account" | Only that account's US stocks. Domestic is shown. |
 
-- **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate.
+- **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 
 ### When "Exchange rate not applied" appears
@@ -1368,7 +1395,7 @@ If you have no keys and no data from a sheet or file, each screen shows "Enter a
 
 Pull down from the top of the screen and release to reload, the same as the **Refresh** ("새로고침") button. From top to bottom:
 
-- **Summary card** — total assets, unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year (against invested amount).
+- **Summary card** — total assets (stock market value only — broker cash and manual assets are added only on the PC), unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year (against invested amount).
 - **Top holdings by weight** — shows 5; expand with **show top 10** ("상위 10개까지 보기"). Each row shows "오늘 +amount (%)" (today). Tap a row to open Holdings.
 - **Weight by brokerage** — one stacked bar and a list.
 - **Monthly dividends** — this year's after-tax KRW bars for January–December and the monthly average. Tap a bar for that month's amount. The total equals dividends this year.

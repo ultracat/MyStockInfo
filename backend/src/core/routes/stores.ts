@@ -1,4 +1,5 @@
 import { listAccountLabels } from '../../db/accountLabels';
+import { listCashBalances } from '../../db/cashBalances';
 import { listDividends } from '../../db/dividends';
 import { listHoldings } from '../../db/holdingsStore';
 import { getPlanner } from '../../db/planner';
@@ -34,6 +35,8 @@ export const storeRoutes: RouteDef[] = [
   { method: 'GET', path: '/planner', handler: async () => ok(getPlanner()) },
   { method: 'GET', path: '/stock-links', handler: async () => ok(listStockLinks()) },
   { method: 'GET', path: '/portfolio-snapshots', handler: async () => ok(listSnapshots()) },
+  // 계좌별 예수금의 마지막으로 받은 값 — 실시간 조회가 예수금을 못 줬을 때만 화면이 읽는다(frontend allHoldings.ts).
+  { method: 'GET', path: '/cash-balances', handler: async () => ok(listCashBalances()) },
   { method: 'GET', path: '/holdings-store', handler: async (req) => ok(listHoldings(brokerAccountFilter(req))) },
   { method: 'GET', path: '/trades-store', handler: async (req) => ok(listTrades(brokerAccountFilter(req))) },
   { method: 'GET', path: '/dividends', handler: async () => ok(listDividends()) },

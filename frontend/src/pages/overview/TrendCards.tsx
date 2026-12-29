@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import MonthlyInvestmentChart, { type MonthlyInvestmentRow } from '../../components/MonthlyInvestmentChart';
 import MonthlyReturnChart, { type MonthlyReturnRow } from '../../components/MonthlyReturnChart';
-import NetWorthChart from '../../components/NetWorthChart';
+import NetWorthChart, { type NetWorthMode } from '../../components/NetWorthChart';
 import type { SnapshotRecord } from '../../types';
 import type { indexComparisonRows as indexComparisonRowsFn } from '../../calc/overview';
 import Hint from '../../components/Hint';
@@ -21,6 +22,7 @@ export function TrendCards({
   loadingClosePrices: boolean;
   netWorthSnapshots: SnapshotRecord[];
 }) {
+  const [mode, setMode] = useState<NetWorthMode>('stock');
   return (
     <>
       <div className="card">
@@ -86,9 +88,17 @@ export function TrendCards({
         <Hint>
           위 두 차트와 달리 매매내역에서 재구성한 근사치가 아니라, 이 화면에 들어올 때마다
           실제로 계산된 합계를 하루 한 번 그대로 기록한 값입니다 — 그만큼 정확하지만
-          이 기능을 쓰기 시작한 날부터만 쌓입니다(과거 소급 불가).
+          이 기능을 쓰기 시작한 날부터만 쌓입니다(과거 소급 불가). <b>총자산</b>은 예수금까지 모두 받은
+          날만 따로 기록합니다. 직접 입력 자산을 넣거나 빼면 그날부터 선이 그만큼 달라집니다.
         </Hint>
-        <NetWorthChart rows={netWorthSnapshots} />
+        <div className="seg" role="tablist" aria-label="순자산 추이 보기" style={{ marginBottom: 12 }}>
+          {([['stock', '주식'], ['total', '총자산']] as const).map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={mode === key} className={mode === key ? 'on' : ''} onClick={() => setMode(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <NetWorthChart rows={netWorthSnapshots} mode={mode} />
       </div>
     </>
   );

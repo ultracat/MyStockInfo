@@ -235,3 +235,55 @@ test('afterInflight와 새로고침이 함께 기다려도 동시에 두 벌이 
   assert.equal(most, 1);
   assert.ok(calls.some((c) => c === 'GET /market-info/exchange-rate/usd-krw?refresh'), '새로고침은 여전히 캐시를 건너뛴다');
 });
+
+// ---- 총자산 기록 ----
+/** 토스 계좌 하나 — `cash`는 보유 조회가 주는 예수금, `known`은 저장된 마지막 값. 순자산 기록 요청 본문을 모아 돌려준다. */
+async function captured(opts: { cash: number | null; known?: number; manualAssets?: unknown }, after?: () => Promise<void>) {
+  const bodies: Record<string, unknown>[] = [];
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path === '/accounts') return Response.json([{ id: 'toss', configured: true }]);
+    if (path === '/accounts/toss') return Response.json([{ id: '1' }]);
+    if (path === '/holdings/toss/1') return Response.json({ broker: 'toss', accountId: '1', cashBalanceKrw: opts.cash, cashBalanceUsd: 0, positions: [] });
+    if (path === '/cash-balances') {
+      return Response.json(opts.known === undefined ? [] : [{ broker: 'toss', accountId: '1', krw: { amount: opts.known, fetchedAt: new Date().toISOString() }, usd: null }]);
+    }
+    if (path === '/planner') return Response.json({ manualAssets: opts.manualAssets });
+    if (path === '/portfolio-snapshots' && init?.method === 'POST') bodies.push(JSON.parse(String(init.body)));
+    return ok(input, init);
+  }) as typeof fetch;
+  try {
+    await reloadOverview();
+    await new Promise((r) => setTimeout(r, 20));
+    await after?.();
+  } finally {
+    globalThis.fetch = ok;
+  }
+  return bodies;
+}
+const loan = [{ id: 'l', name: '가짜대출', kind: 'LOAN', amountKrw: 300, updatedOn: '2026-12-01' }];
+
+test('총자산: 예수금과 직접 입력 자산을 다 받으면 주식 기록과 함께 남긴다', async () => {
+  const [body] = await captured({ cash: 1000, manualAssets: loan });
+  assert.deepEqual([body.totalMarketValueKrw, body.totalAssetsKrw], [0, 700]);
+});
+
+test('총자산: 예수금을 못 받아 마지막 값을 쓰면 화면에는 보이되 기록에는 주식만 남긴다', async () => {
+  const [body] = await captured({ cash: null, known: 900, manualAssets: [] });
+  assert.equal(getOverviewState().cash.krw, 900);
+  assert.ok(getOverviewState().cash.staleKrw.toss);
+  assert.equal(body.totalMarketValueKrw, 0);
+  assert.equal('totalAssetsKrw' in body, false);
+});
+
+test('총자산: 계획 값을 못 받으면 총자산은 기록하지 않는다', async () => {
+  const [body] = await captured({ cash: 1000 });
+  assert.equal('totalAssetsKrw' in body, false);
+});
+
+test('직접 입력 자산을 저장하면 증권사를 다시 부르지 않고 오늘 총자산만 고친다', async () => {
+  const { recaptureTotalAssets } = await import('../src/pages/overview/overviewStore');
+  const bodies = await captured({ cash: 1000, manualAssets: [] }, () => recaptureTotalAssets(loan as never));
+  assert.deepEqual(bodies.map((b) => b.totalAssetsKrw), [1000, 700]);
+});

@@ -12,6 +12,8 @@ export interface SnapshotRecord {
   totalMarketValueKrw: number;
   totalPurchaseAmountKrw: number;
   totalProfitLossKrw: number;
+  /** 총자산(주식 + 예수금 + 직접 입력 자산 − 대출) — **온전히 아는 날만** 있다(2026-12-30부터, 소급하지 않는다). 규칙은 frontend `calc/totalAssets.ts`. */
+  totalAssetsKrw?: number;
 }
 
 function store() {
@@ -25,9 +27,12 @@ export function listSnapshots(): SnapshotRecord[] {
 
 /** 같은 날짜가 이미 있으면 덮어쓴다 — 하루에 앱을 여러 번 열어도 그 날짜 한
  *  행으로 수렴하고, 지난 날짜는 다시 안 바뀐다(이미 지나간 날의 "그날 실제
- *  값"이 나중에 달라질 이유가 없음). */
-export function upsertSnapshot(record: SnapshotRecord): SnapshotRecord {
+ *  값"이 나중에 달라질 이유가 없음). 총자산은 이번에 모르면(없음) 같은 날 앞서 남긴 값을 두고, `null`이면 지운다. */
+export function upsertSnapshot({ totalAssetsKrw, ...base }: Omit<SnapshotRecord, 'totalAssetsKrw'> & { totalAssetsKrw?: number | null }): SnapshotRecord {
+  let record: SnapshotRecord = base;
   store().update((current) => {
+    const total = totalAssetsKrw === undefined ? current.find((s) => s.date === base.date)?.totalAssetsKrw : totalAssetsKrw;
+    record = typeof total === 'number' ? { ...base, totalAssetsKrw: total } : base;
     const idx = current.findIndex((s) => s.date === record.date);
     if (idx === -1) return [...current, record];
     const next = [...current];

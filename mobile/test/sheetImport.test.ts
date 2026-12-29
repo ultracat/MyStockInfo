@@ -7,6 +7,7 @@ import {
   HOLDINGS_SHEET_HEADER,
   PHONE_HOLDINGS_SHEET_HEADER,
   SNAPSHOTS_SHEET_HEADER,
+  PHONE_SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
   createMemoryPlatform,
   listAccountLabels,
@@ -346,4 +347,13 @@ test('PC 조회 시각(Meta holdingsFetchedAt.*): 증권사별로 저장, 틀린
   assert.equal(readSheetFallback()?.exportedAt, EXPORTED_AT);
   applySheetSnapshot(fullSheet()); // 옛 PC의 시트
   assert.deepEqual(readSheetFallback()?.fetchedAt, {});
+});
+
+test('스냅숏의 총자산: 새 PC의 시트에서는 받고, 빈칸·잘못된 값·옛 시트는 그 값만 없이 받는다', () => {
+  const row = (date: string, totalAssetsKrw: string) => ({ date, totalMarketValueKrw: '1000', totalPurchaseAmountKrw: '800', totalProfitLossKrw: '200', totalAssetsKrw });
+  const r = applySheetSnapshot(fullSheet({ snapshots: tab(PHONE_SNAPSHOTS_SHEET_HEADER, [row('2026-12-01', ''), row('2026-12-02', '5000'), row('2026-12-03', '?')]) }));
+  assert.ok(r.ok && !r.skipped.some((s) => s.tab === 'snapshots'));
+  assert.deepEqual(listSnapshots().map((s) => s.totalAssetsKrw), [undefined, 5000, undefined]);
+  applySheetSnapshot(fullSheet());
+  assert.equal('totalAssetsKrw' in listSnapshots()[0], false);
 });

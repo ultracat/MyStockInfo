@@ -5,6 +5,13 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
+## Unreleased
+
+- **ISA contribution carryover**: the **ISA and pension limits** ("ISA·연금 한도") card in Realized P&L shows the unused limit carried over, how much more you can contribute this year, and what's left of the total cap. Enter the opening date and each year's contributions; years without an entry count as ₩0.
+- **Productive-finance ISA** ("생산적금융 ISA"): you can choose the new ISA type that the law allows from January 1, 2027 (interest and dividends fully tax-exempt, ₩200 million total contribution cap). The actual sales start date is not confirmed.
+- **Separate taxation of high-dividend companies** ("고배당기업 배당 분리과세"): mark high-dividend companies on a new Realized P&L card to compare the estimated tax under separate and comprehensive taxation (dividends received in 2026–2029).
+- **ISA limit text**: removed the note about a reform that did not take effect (higher tax-free limits). The tax-free limits stay at ₩2 million and ₩4 million under the law effective in 2027.
+
 ## v1.8.0 — 2026-12-28
 
 - **Today's P&L (vs. previous close)**: the Dashboard gains a today's P&L card at the top and a **Today's P&L — by stock** card. For each stock it adds up (current price − previous close) × quantity held in KRW and shows the % against the previous day's market value.

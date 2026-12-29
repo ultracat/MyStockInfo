@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendarEntries, calendarGrid, monthsFrom, projectionRows, rowsKrw, shiftMonth } from '../src/calc/projection';
-import { isaStatuses, pensionStatus, withAccountPlan } from '../src/calc/taxAccounts';
+import { isaContributionRoom, isaStatuses, pensionStatus, withAccountPlan } from '../src/calc/taxAccounts';
 import { rebalance } from '../src/calc/rebalance';
 import { flowsFromMonthlyNet, xirr } from '../src/calc/xirr';
 import { dividendYields, fxEffect, lookThrough, usdCostBasis } from '../src/calc/insights';
@@ -46,7 +46,7 @@ test('달력: 2026-11은 일요일 시작 30일(5주), 날짜별 받은·다가�
 });
 
 // ---- ISA·연금 ----
-const LIMITS: TaxLimits = { isaGeneral: 2_000_000, isaSeomin: 4_000_000, isaAnnualContribution: 20_000_000, pensionSavings: 6_000_000, pensionTotal: 9_000_000 };
+const LIMITS: TaxLimits = { isaGeneral: 2_000_000, isaSeomin: 4_000_000, isaAnnualContribution: 20_000_000, isaTotalContribution: 100_000_000, productiveAnnualContribution: 20_000_000, productiveTotalContribution: 200_000_000, pensionSavings: 6_000_000, pensionTotal: 9_000_000 };
 const sale = (p: Partial<RealizedSale>): RealizedSale =>
   ({ date: '2026-03-01', broker: 'kis', accountId: 'isa', symbol: 'A', name: 'A', quantity: 1, currency: 'KRW', proceedsKrw: 0, costKrw: 0, gainKrw: 1_500_000, ...p }) as RealizedSale;
 
@@ -69,7 +69,82 @@ test('ISA: 가입일부터의 매매 + 배당(세전)이 한도를 넘는 몫 ×
   assert.equal(s.overKrw, 300_000);
   assert.equal(s.estimatedTaxKrw, 29_700);
   assert.equal(s.unrealizedKrw, 300_000);
-  assert.equal(s.contributionThisYear, 5_000_000);
+  assert.equal(s.contribution.contributedKrw, 5_000_000);
+  assert.equal(s.contribution.roomKrw, 35_000_000); // 2년 차 한도 4,000만 − 500만
+});
+
+const room = (openedOn: string | undefined, contributions: Record<string, number>, year = '2026', isaType?: 'PRODUCTIVE', others: { openedOn?: string; contributions: Record<string, number> }[] = []) =>
+  isaContributionRoom({ openedOn, contributions, isaType }, LIMITS, year, others);
+
+test('ISA 납입 한도: 못 채운 몫이 넘어오고, 경과 연수는 달력 연도로 센다', () => {
+  // 2025-12-31 가입 → 2026년은 1년 지난 것으로 본다
+  const r = room('2025-12-31', { '2025': 5_000_000, '2026': 10_000_000 });
+  assert.deepEqual([r.status, r.yearLimitKrw, r.carriedOverKrw, r.roomKrw, r.totalRoomKrw], ['OK', 35_000_000, 15_000_000, 25_000_000, 85_000_000]);
+  assert.deepEqual(r.missingYears, []);
+  // 가입한 해는 이월 없음
+  assert.deepEqual([room('2026-05-01', {}).yearLimitKrw, room('2026-05-01', {}).carriedOverKrw], [20_000_000, 0]);
+});
+
+test('ISA 납입 한도: 경과 4년·총 1억에서 멈추고, 넘게 적으면 남은 금액 0과 넘은 몫', () => {
+  assert.equal(room('2016-03-14', {}).roomKrw, 100_000_000);
+  assert.equal(room('2016-03-14', { '2020': 90_000_000 }).roomKrw, 10_000_000);
+  const over = room('2025-01-01', { '2025': 20_000_000, '2026': 25_000_000 });
+  assert.deepEqual([over.roomKrw, over.overKrw], [0, 5_000_000]);
+  // 다음 해 납입액은 고른 해의 한도에서 빼지 않는다
+  assert.equal(room('2025-01-01', { '2027': 1_000_000 }).roomKrw, 40_000_000);
+});
+
+test('ISA 납입 한도: 가입한 해보다 앞에 적은 납입액은 빼고 알린다 — 다른 생산적금융 ISA는 그 계좌의 가입한 해부터', () => {
+  const r = room('2026-01-05', { '2025': 20_000_000, '2026': 0 });
+  assert.deepEqual([r.roomKrw, r.totalRoomKrw, r.ignoredYears], [20_000_000, 100_000_000, ['2025']]);
+  assert.deepEqual(room('2026-01-05', { '2025': 0 }).ignoredYears, []);
+  const other = (openedOn?: string) => [{ openedOn, contributions: { '2027': 5_000_000, '2028': 1_000_000 } }];
+  assert.equal(room('2027-01-01', {}, '2028', 'PRODUCTIVE', other('2028-03-01')).roomKrw, 39_000_000);
+  // 이 계좌보다 먼저 연 계좌의 납입액은 그대로 뺀다, 가입일을 모르면 전부 뺀다
+  assert.equal(room('2028-03-01', {}, '2028', 'PRODUCTIVE', other('2027-01-01')).roomKrw, 14_000_000);
+  assert.equal(room('2028-03-01', {}, '2028', 'PRODUCTIVE', other()).roomKrw, 14_000_000);
+});
+
+test('ISA 납입 한도: 적지 않은 해는 0으로 세되 어느 해인지 알린다(적은 0은 빼고)', () => {
+  assert.deepEqual(room('2023-01-01', { '2024': 0, '2026': 1 }).missingYears, ['2023', '2025']);
+});
+
+test('ISA 납입 한도: 가입일이 없거나 고른 해가 가입 전이면 연 한도만, 나머지는 null', () => {
+  for (const r of [room(undefined, { '2026': 1 }), room('2027-01-02', {})]) {
+    assert.equal(r.annualLimitKrw, 20_000_000);
+    assert.deepEqual([r.yearLimitKrw, r.carriedOverKrw, r.roomKrw, r.totalRoomKrw], [null, null, null, null]);
+  }
+  assert.equal(room(undefined, {}).status, 'NEED_OPENED');
+  assert.equal(room('2027-01-02', {}).status, 'NOT_OPENED');
+  assert.equal(isaContributionRoom(undefined, LIMITS, '2026').status, 'NEED_OPENED');
+});
+
+test('생산적금융 ISA 납입 한도: 경과 9년·총 2억, 다른 생산적금융 ISA 납입액도 빼고, 2027년 전 가입일은 계산하지 않는다', () => {
+  assert.equal(room('2027-01-01', {}, '2030', 'PRODUCTIVE').roomKrw, 80_000_000);
+  assert.equal(room('2027-01-01', {}, '2045', 'PRODUCTIVE').roomKrw, 200_000_000);
+  assert.equal(room('2027-01-01', {}, '2028', 'PRODUCTIVE', [{ openedOn: '2027-05-01', contributions: { '2027': 5_000_000, '2028': 1_000_000 } }]).roomKrw, 34_000_000);
+  const early = room('2026-12-31', {}, '2027', 'PRODUCTIVE');
+  assert.deepEqual([early.status, early.roomKrw], ['BEFORE_START', null]);
+});
+
+test('생산적금융 ISA: 비과세 한도도 초과분 세금도 없고, 일반 ISA 납입액은 서로 섞지 않는다', () => {
+  const s = isaStatuses(
+    [{ broker: 'kis', accountId: 'isa', taxType: 'ISA' }, { broker: 'kis', accountId: 'old', taxType: 'ISA' }],
+    [
+      { broker: 'kis', accountId: 'isa', isaType: 'PRODUCTIVE', openedOn: '2027-01-01', contributions: { '2027': 1_000_000 } },
+      { broker: 'kis', accountId: 'old', openedOn: '2027-01-01', contributions: { '2027': 7_000_000 } },
+    ],
+    LIMITS,
+    [],
+    [rec({ accountId: 'isa', amount: 50_000_000, tax: 0, paidDate: '2027-04-10' })],
+    [],
+    (d) => d.accountId,
+    () => null,
+    '2027',
+    '2027-05'
+  );
+  assert.deepEqual([s[0].netIncomeKrw, s[0].limitKrw, s[0].overKrw, s[0].estimatedTaxKrw], [50_000_000, null, 0, 0]);
+  assert.deepEqual(s.map((x) => x.contribution.roomKrw), [19_000_000, 13_000_000]);
 });
 
 test('연금: 연금저축은 600만원까지, IRP 합쳐 900만원까지 공제', () => {

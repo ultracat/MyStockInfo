@@ -112,7 +112,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - Automatic spec-update PRs are opened in the library repo (received via `brokers:pull`) and **don't change app code**; never guess and switch fields at runtime.
 - Never hand-edit generated files (`*Spec.gen.ts`·`liveFields.gen.ts` in `brokers/`, `src/generated/appInfo.ts`).
 - Don't convert Toss `accountSeq` in the local DB into real account numbers — convert only for display·export.
-- Tax-law limit defaults are the finalized 2025 values — don't make proposed amendments the defaults.
+- Tax-law limit defaults follow the enacted law effective 2027-01-01 — don't make proposed amendments the defaults.
 - No native addon dependencies (assumes `asar: true` + `npmRebuild: false`) — stock-name cache uses `node:sqlite`, zip uses `adm-zip`.
 
 ## Change together

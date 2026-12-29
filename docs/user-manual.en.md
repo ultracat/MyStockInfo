@@ -571,14 +571,38 @@ This card ("연말 절세 도우미") is at the top of the screen. It covers onl
 - **Also shown** — candidate stocks with losses and gains, and financial income (dividends) relative to ₩20 million.
 - ⚠ **When to sell** — tax is **based on the settlement date**. Sell a few days before the last trading day of the year for it to count in that year. Check your brokerage's notices.
 
+### Separate taxation of high-dividend companies
+
+This card ("고배당기업 배당 분리과세") compares the tax on dividends from high-dividend companies when taxed separately and when combined with other income. It covers only dividends received in 2026–2029. ⚠ It is an estimate for reference.
+
+1. Check on the Korea Exchange disclosure site (KIND) that the company disclosed it is a high-dividend company. The app can't know this.
+2. Mark the stock in the table. Mark it again for each year.
+3. If dividends exceed ₩20 million, enter your **other comprehensive income tax base** ("다른 종합소득 과세표준", excluding interest and dividends). Without it, nothing is compared.
+
+- **You must apply** — submit the separate-taxation form with your comprehensive income tax return in May of the next year.
+- **Rates** — 14% up to ₩20 million, 20% up to ₩300 million, 25% up to ₩5 billion, 30% above, plus 10% local income tax.
+- **Dividends of ₩20 million or less** — applying makes practically no difference.
+- **Can't be marked** — foreign stocks, ETFs and REITs. They still count toward total dividends. ETFs and REITs are guessed from their names.
+- **Left out entirely** — dividends in ISA and pension accounts.
+- **Dollar dividends with no exchange rate** — if there are any, total dividends are unknown, so nothing is compared.
+- **Not in the calculation** — interest income, unused income deductions, other credits such as the foreign tax credit, and health insurance premiums. Dividends paid out of capital reserves are counted as taxable.
+- **Storage** — marks and the tax base are included in data backups, not in the phone sheet or phone file.
+
 ### ISA and pension limits
 
 Accounts whose tax type is set to ISA, pension savings or IRP in Settings appear here. Brokerage APIs don't provide this year's **contributions**, so you enter them yourself.
 
-- **ISA** — shows how much of the **tax-free limit** (₩2 million general type, ₩4 million low-income type) your net gain uses. If exceeded, the estimated tax is the excess × 9.9%. Choose the type and **opening date** in the table. Enter contributions to also see them against the annual contribution limit.
+- **ISA** — shows how much of the **tax-free limit** (₩2 million general type, ₩4 million low-income type) your net gain uses. If exceeded, the estimated tax is the excess × 9.9%. Choose the type and **opening date** in the table.
 - **ISA net gain** — trading P&L plus dividends (pre-tax) since the opening date. "If you closed it now" also adds unrealized P&L you haven't sold yet.
-- **Pension savings and IRP** — enter contributions for each account to see the amount eligible for the tax credit, how much more you can contribute, and the expected credit. The eligible amount is up to ₩6 million for pension savings and ₩9 million combined with IRP. The rate is 16.5% if total salary is ₩55 million or less, 13.2% above that.
-- **Changing the limits** — if the tax law changes, edit them yourself. The reform raising ISA limits (₩5 million/₩10 million tax-free, ₩40 million contributions) isn't the default because the app can't know whether it has taken effect.
+- **Pension savings and IRP** — enter contributions for each account to see the amount eligible for the tax credit, how much more you can contribute, and the expected credit. The eligible amount is up to ₩6 million for pension savings and ₩9 million combined with IRP. The rate is 16.5% if total salary is ₩55 million or less, 13.2% above that. From 2027, IRP contributions by young people get 16.5% regardless of income; the expected credit doesn't reflect this separately.
+- **ISA contribution limit** — enter the opening date and each year's contributions to see the carried-over part, how much more you can contribute this year, and what's left of the total cap. Without an opening date, only the annual limit is shown.
+  - The limit is ₩20 million × (1 + years since opening, up to 4) − contributions so far, up to ₩100 million in total.
+  - ⚠ Years without an entry count as **₩0**, and contributions entered for years before the opening year are ignored. Years since opening are counted by calendar year, as brokerages describe it. Check the limit in your brokerage's app before contributing.
+- **Productive-finance ISA** ("생산적금융 ISA") — a new ISA that the law allows from January 1, 2027. The actual sales start date is not confirmed. Set the tax type to ISA in Settings, then choose **생산적금융** as the type in the table.
+  - Interest and dividends are fully tax-exempt, so there is no tax-free limit and no tax on an excess. The contract runs 3 years or more.
+  - The contribution limit is ₩20 million × (1 + years, up to 9) − contributions, ₩200 million in total. It is per person, so the app adds up all productive-finance ISAs it knows.
+  - It can hold only domestic assets such as domestically listed stocks and domestic equity funds. The youth income deduction (10% of contributions, up to ₩2 million a year, with income conditions) is not calculated.
+- **Changing the limits** — if the tax law changes, edit them yourself. The defaults are checked against the law effective January 1, 2027.
 
 ### Comparing with official brokerage figures
 

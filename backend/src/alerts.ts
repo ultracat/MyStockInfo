@@ -21,7 +21,7 @@ import { getPlanner } from './db/planner';
 import { listHoldings } from './db/holdingsStore';
 import { resolveStockPrices } from './stockNameResolver';
 import { getActiveWarningsDetailed } from './marketInsights';
-import { isTossConfigured } from '@ultracat/korea-broker-api';
+import { isKisConfigured, isTossConfigured } from '@ultracat/korea-broker-api';
 import { addDays, kstHour, kstMinuteOfDay, kstToday, kstWeekday } from '@ultracat/korea-broker-api/util';
 import { onDividendsAdded, syncAllDividends } from './dividendSyncAll';
 import { listDividends, type DividendRecord } from './db/dividends';
@@ -29,7 +29,7 @@ import { listSnapshots, type SnapshotRecord } from './db/portfolioSnapshots';
 import { listTrades } from './db/tradesStore';
 import { resolveUsdKrwRate } from './exchangeRateResolver';
 import { getAnnouncedDividends, getDividendHistoryRows, getUpcomingDividends, type AnnouncedDividend, type BusinessDays, type ScheduleRow } from './upcomingDividends';
-import { inLastBuyNoticeWindow } from './lastBuyDay';
+import { canStillBuy, inLastBuyNoticeWindow } from './lastBuyDay';
 import { findDividendChange, type DividendChange } from './dividendChange';
 import { checkDartFilings, type DartFiling } from './dart/dartFilings';
 import type { SavingsPlan } from './db/planner';
@@ -60,6 +60,8 @@ interface ChangeCandidate {
   name: string;
   currency: 'KRW' | 'USD';
   paidDate: string;
+  /** 맞는 일정이 아직 없어 다시 찾아볼 때(ISO). */
+  retryAt?: string;
 }
 
 function stateStore() {
@@ -261,7 +263,7 @@ export function notifyRecordDates(items: AnnouncedDividend[], today = kstToday()
   const when = (d: AnnouncedDividend) => `${d.lastBuyDate.slice(5)}${d.lastBuyCertain ? '' : ' 무렵'}${d.currency === 'USD' ? '(미국 날짜)' : ''}`;
   if (due.length <= 3) {
     for (const d of due) {
-      const body = `${when(d)}까지 사야 이번 배당을 받습니다(기준일 ${d.recordDate.slice(5)}).${d.lastBuyCertain ? '' : ' 날짜는 증권사에서 확인하세요.'}`;
+      const body = `${when(d)}까지 사야 이번 배당을 받습니다(기준일 ${d.recordDate.slice(5)}${d.perShare === null ? (d.currency === 'USD' ? ', 금액 확인 안 됨' : ', 금액 미정') : ''}).${d.lastBuyCertain ? '' : ' 날짜는 증권사에서 확인하세요.'}`;
       notify(`배당 마지막 매수일 — ${d.name || d.symbol}`, body, body);
     }
   } else {
@@ -277,7 +279,7 @@ export async function checkRecordDates(now = Date.now()): Promise<number> {
   const hour = kstHour(now);
   if (hour < 8 || hour >= 22) return 0;
   const { items, krCalendar } = await getAnnouncedDividends();
-  return notifyRecordDates(items, kstToday(now), krCalendar);
+  return notifyRecordDates(items.filter((d) => canStillBuy(d, now)), kstToday(now), krCalendar);
 }
 
 /** 새 배당 기록 중 주당 금액을 비교해 볼 것을 적어 둔다 — 최근 7일 지급분만, 처음 동기화한 증권사(예전 기록이 없음)는 뺀다. */
@@ -308,40 +310,50 @@ const perShareText = (v: number, currency: string) =>
 
 let changeJob: Promise<number> | null = null;
 
-/** 적어 둔 새 배당의 주당 금액을 비교해 알린다. 조회에 실패한 것만 남긴다. `fetchRows`는 테스트가 바꾼다. */
+/** 적어 둔 새 배당의 주당 금액을 비교해 알린다. 조회에 실패했거나 맞는 일정이 아직 없는 것만 남긴다. `fetchRows`는 테스트가 바꾼다. */
 export function checkDividendChanges(
   now = Date.now(),
   fetchRows: (symbol: string, currency: 'KRW' | 'USD') => Promise<ScheduleRow[] | null> = getDividendHistoryRows
 ): Promise<number> {
-  changeJob ??= runDividendChanges(kstToday(now), fetchRows).finally(() => {
+  changeJob ??= runDividendChanges(now, fetchRows).finally(() => {
     changeJob = null;
   });
   return changeJob;
 }
 
+/** 일정에 지급일·금액이 늦게 올라오는 배당을 다시 찾는 간격 — 종목마다 KIS를 부르므로 30분마다 하지 않는다. */
+const CHANGE_RETRY_MS = 6 * 3600_000;
+
 async function runDividendChanges(
-  today: string,
+  now: number,
   fetchRows: (symbol: string, currency: 'KRW' | 'USD') => Promise<ScheduleRow[] | null>
 ): Promise<number> {
+  const today = kstToday(now);
   const store = stateStore();
   const pending = store.read().dividendChangePending ?? [];
   if (pending.length === 0) return 0;
   const id = (p: ChangeCandidate) => `${p.symbol}|${p.paidDate}`;
   const done = new Set<string>();
+  const later = new Set<string>();
   let count = 0;
   for (const p of pending) {
     if (p.paidDate < addDays(today, -7) || !getPlanner().alerts.dividendChange) {
       done.add(id(p));
       continue;
     }
+    if (p.retryAt && now < Date.parse(p.retryAt)) continue;
     let rows: ScheduleRow[] | null;
     try {
       rows = await fetchRows(p.symbol, p.currency);
     } catch {
       continue; // 다음에 다시
     }
-    done.add(id(p));
     const change = rows && findDividendChange(rows, p.paidDate);
+    if (change === 'unmatched') {
+      later.add(id(p));
+      continue;
+    }
+    done.add(id(p));
     if (!change) continue;
     const last = store.read().dividendChangeNotified?.[p.symbol];
     if (last && Math.abs(change.current / last.perShare - 1) < 0.05) continue;
@@ -357,7 +369,11 @@ async function runDividendChanges(
       `주당 배당이 ${BASIS_TEXT[change.basis]}보다 ${up ? '늘었습니다' : '줄었습니다'}.`
     );
   }
-  store.update((s) => ({ ...s, dividendChangePending: (s.dividendChangePending ?? []).filter((p) => !done.has(id(p))) }));
+  const retryAt = new Date(now + CHANGE_RETRY_MS).toISOString();
+  store.update((s) => ({
+    ...s,
+    dividendChangePending: (s.dividendChangePending ?? []).filter((p) => !done.has(id(p))).map((p) => (later.has(id(p)) ? { ...p, retryAt } : p)),
+  }));
   return count;
 }
 
@@ -385,7 +401,7 @@ export async function checkDisclosures(now = Date.now()): Promise<number> {
 /** 한국 시간 9~21시, 마지막 백그라운드 동기화에서 4시간이 지났으면 배당 동기화(새 기록은 위 리스너가 알린다). */
 export async function maybeBackgroundDividendSync(now = Date.now()): Promise<boolean> {
   const { dividendReceived, dividendChange } = getPlanner().alerts;
-  if (!dividendReceived && !dividendChange) return false;
+  if (!dividendReceived && !(dividendChange && isKisConfigured())) return false; // 배당 변화는 KIS 일정 없이는 비교하지 못한다
   const hourKst = kstHour(now);
   if (hourKst < 9 || hourKst >= 21) return false;
   const store = stateStore();

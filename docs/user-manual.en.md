@@ -1039,10 +1039,13 @@ They work only while the app is running. After you close the window they still a
   - The change in assets uses the net worth recorded once a day. It's left out if there's no record in the last 7 days, or none from 1–2 weeks ago to compare with.
 - **Purchase cautions** — cautions already attached when you first turn it on aren't notified.
 - **Last day to buy** — notified once per dividend. Dividends estimated from past schedules aren't notified.
+  - Up to 40 watchlist stocks are checked. For Korean stocks, nothing is sent after the regular session closes (15:30) on the last day to buy.
   - Dividends announced only just before the record date, as with monthly-distribution ETFs, may be notified late or not at all.
 - **Dividend changes** — compared with the dividend from the same time last year, or the previous one if there is none. Based on the pre-tax per-share amount.
   - Weekly and monthly distributions are notified only when they fall outside the range of the last 6.
   - A stock split or a special dividend can also look like a change.
+  - You aren't notified when the per-payment amount changed only because the number of payments did, such as a yearly dividend being split into interim dividends.
+  - While this is on, dividends are synced every 4 hours even if dividend deposit notifications are off. If you had turned those off before this feature existed, this one starts off too.
   - Dividends that arrive all at once when you first connect a brokerage aren't notified.
 - **Disclosures** — covers rights and bonus issues, dividend decisions, capital reductions, mergers and splits, trading halts, delisting and administrative issues, treasury shares, changes of the largest shareholder, embezzlement, supply contracts and similar.
   - They're picked by title, so some may be missed. Disclosures already filed on the day you first turn it on aren't notified.

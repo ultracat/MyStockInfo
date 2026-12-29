@@ -1,6 +1,6 @@
 import { isKrMarketClosed, hasKrHolidayTable } from './krMarketCalendar';
 import { usMarketClosedDays } from './usMarketCalendar';
-import { addDays } from '@ultracat/korea-broker-api/util';
+import { addDays, kstMinuteOfDay, kstToday } from '@ultracat/korea-broker-api/util';
 
 // 배당을 받으려면 언제까지 사야 하나 — **마지막 매수일**(순수 계산). 결제가 끝나야 주주명부에 오른다.
 // - 국내: 매수 2영업일 뒤 결제(T+2) → 기준일(휴장일이면 직전 거래일)에서 2거래일 전. 예: 기준일 2026-12-31(연말 휴장) → 30일 → 28일.
@@ -22,7 +22,7 @@ function tradingDayBefore(date: string, isClosed: (d: string) => boolean, inclus
 }
 
 function closedCheck(currency: 'KRW' | 'USD', krCalendar: Record<string, boolean>, around: string): (d: string) => boolean {
-  if (currency === 'KRW') return (d) => (d in krCalendar ? !krCalendar[d] : isKrMarketClosed(d));
+  if (currency === 'KRW') return (d) => krCalendar[d] === false || isKrMarketClosed(d);
   const holidays = usMarketClosedDays(addDays(around, -40), addDays(around, 10));
   return (d) => {
     const w = new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -30,7 +30,13 @@ function closedCheck(currency: 'KRW' | 'USD', krCalendar: Record<string, boolean
   };
 }
 
-/** `krCalendar`는 KIS 국내휴장일조회 값(날짜 → 개장 여부) — 있는 날짜는 휴장일 표보다 먼저 본다. */
+/** 표가 없는 해에 KIS 값이 "영업일"이어도 증시는 쉴 수 있는 날 — 연말 휴장일(12/31 또는 그 직전 평일)과 5/1. */
+const exchangeOnlyHoliday = (d: string) => d.slice(5) >= '12-24' || d.slice(5) === '05-01';
+
+/**
+ * `krCalendar`는 KIS 국내휴장일조회 값(날짜 → **영업일** 여부, `bzdy_yn`). ⚠ 개장일(`opnd_yn`)이 아니라서 은행은 열고 증시만 쉬는 연말 휴장일이
+ * true로 올 수 있다 → 휴장일 표와 KIS 중 **한쪽이라도 쉰다면 쉬는 날**로 본다.
+ */
 export function lastBuyDay(
   event: { recordDate: string; exDate?: string | null; currency: 'KRW' | 'USD' },
   krCalendar: Record<string, boolean> = {}
@@ -43,7 +49,9 @@ export function lastBuyDay(
   const settle = tradingDayBefore(event.recordDate, isClosed, true);
   const date = tradingDayBefore(tradingDayBefore(settle, isClosed), isClosed);
   let certain = true;
-  for (let d = date; d <= event.recordDate; d = addDays(d, 1)) if (!(d in krCalendar) && !hasKrHolidayTable(Number(d.slice(0, 4)))) certain = false;
+  for (let d = date; d <= event.recordDate; d = addDays(d, 1)) {
+    if (!hasKrHolidayTable(Number(d.slice(0, 4))) && (!(d in krCalendar) || exchangeOnlyHoliday(d))) certain = false;
+  }
   return { date, certain };
 }
 
@@ -52,4 +60,11 @@ export function inLastBuyNoticeWindow(lastBuy: string, today: string, currency: 
   if (today > lastBuy) return false;
   const isClosed = closedCheck(currency, krCalendar, lastBuy);
   return today >= tradingDayBefore(tradingDayBefore(lastBuy, isClosed), isClosed);
+}
+
+/** 국내는 마지막 매수일 정규장이 끝나면(15:30) 늦었다. 미국은 그날 밤 장이 남아 있어 날짜만 본다. */
+export function canStillBuy(d: { lastBuyDate: string; currency: 'KRW' | 'USD' }, now: number): boolean {
+  const today = kstToday(now);
+  if (d.lastBuyDate !== today || d.currency === 'USD') return d.lastBuyDate >= today;
+  return kstMinuteOfDay(now) < 15 * 60 + 30;
 }

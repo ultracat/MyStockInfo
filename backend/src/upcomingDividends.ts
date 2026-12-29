@@ -422,8 +422,9 @@ export function itemsFromSnapshot(
   const usPlans = new Map<string, PlannedDividend[]>();
   // 미국 휴장일은 규칙으로 계산하므로 추정 끝(`until`, 12개월 예상이면 1년 뒤)까지 넉넉히 만든다
   const usCal = usMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30));
-  // 국내: 휴장일 표(설·추석 등, 12개월 예상까지) 위에 KIS 국내휴장일조회 값을 덮는다(받은 날짜는 KIS가 정본, 2026-11-18)
-  const krCal: BusinessDays = { ...krMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30)), ...snap.krCalendar };
+  // 국내: KIS 국내휴장일조회 값 위에 휴장일 표(설·추석 등, 12개월 예상까지)의 쉬는 날을 덮는다 — 한쪽이라도 쉬면 쉬는 날이다.
+  // KIS 값은 영업일(`bzdy_yn`)이라 증시만 쉬는 연말 휴장일이 true로 올 수 있다(2026-12-30 — 예전엔 KIS 값이 표를 덮었다).
+  const krCal: BusinessDays = { ...snap.krCalendar, ...krMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30)) };
   // 같은 증권사·계좌·종목의 보유 행은 수량을 합쳐 한 번만 계산한다 — IRP처럼 한 종목을 메모(개인·회사 납입)로 나눈 행이 같은 날짜의
   // 배당 줄을 둘로 만들던 것(2026-12-01 사용자 요청). 지급일이 다른 배당은 그대로 따로 둔다.
   const merged = new Map<string, HoldingRow>();
@@ -705,6 +706,8 @@ export interface AnnouncedDividend {
   recordDate: string;
   lastBuyDate: string;
   lastBuyCertain: boolean;
+  /** 주당 금액 — 미정이거나(국내) 조회하지 못했으면(미국) null. */
+  perShare: number | null;
 }
 
 /** 한 종목의 일정에서 **발표된** 배당 중 아직 살 수 있는 것(마지막 매수일이 오늘 이후). 짐작한 기준일은 넣지 않는다. */
@@ -717,9 +720,16 @@ export function announcedDividends(
   const out = new Map<string, AnnouncedDividend>();
   for (const r of rows) {
     const recordDate = parseKsdDate(r.record_date);
-    if (!recordDate || recordDate < today || out.has(recordDate)) continue;
+    if (!recordDate) continue;
+    const perShare = Number(r.per_sto_divi_amt) > 0 ? Number(r.per_sto_divi_amt) : null;
+    const prev = out.get(recordDate);
+    if (prev) {
+      if (prev.perShare === null) prev.perShare = perShare; // 같은 기준일 중복은 금액 있는 쪽
+      continue;
+    }
     const { date, certain } = lastBuyDay({ recordDate, exDate: parseKsdDate(r.ex_date), currency: stock.currency }, krCalendar);
-    if (date >= today) out.set(recordDate, { ...stock, recordDate, lastBuyDate: date, lastBuyCertain: certain });
+    // 기준일이 아니라 매수일로 거른다 — 미국의 큰 특별배당은 배당락일이 기준일보다 뒤라, 기준일이 지나도 살 수 있다
+    if (date >= today) out.set(recordDate, { ...stock, recordDate, lastBuyDate: date, lastBuyCertain: certain, perShare });
   }
   return [...out.values()];
 }
@@ -749,7 +759,7 @@ export async function getAnnouncedDividends(): Promise<{ items: AnnouncedDividen
   await Promise.all(
     watch.map(async (w) => {
       const usd = w.currency ? w.currency === 'USD' : !KR_SYMBOL.test(w.symbol);
-      const rows = await withCache(`watchDividendRows:${w.symbol}`, 6 * 60 * 60 * 1000, () => fetchSymbolRows(w.symbol, usd)).catch(() => null);
+      const rows = await withCache(`watchDividendRows:${w.symbol}`, 6 * 60 * 60 * 1000, () => (usd ? fetchUsScheduleOnly(w.symbol) : fetchSymbolRows(w.symbol, false))).catch(() => null);
       if (rows) items.push(...announcedDividends({ symbol: w.symbol, name: w.name, currency: usd ? 'USD' : 'KRW' }, rows, today, krCalendar));
     })
   );
@@ -757,6 +767,12 @@ export async function getAnnouncedDividends(): Promise<{ items: AnnouncedDividen
 }
 
 const KR_SYMBOL = /^[0-9][0-9A-Z]{5}$/;
+
+/** 미국 관심종목 — 날짜만 필요하므로 ICE 일정 한 번만 부른다(주당 금액 조회는 뺀다). */
+async function fetchUsScheduleOnly(symbol: string): Promise<ScheduleRow[]> {
+  const today = kstToday();
+  return overseasScheduleRows(await fetchKisOverseasIceRights(symbol, addDays(today, -30), addDays(today, 120)), []);
+}
 
 async function fetchSymbolRows(symbol: string, usd: boolean, lookbackDays?: number): Promise<ScheduleRow[]> {
   const today = kstToday();
@@ -766,10 +782,10 @@ async function fetchSymbolRows(symbol: string, usd: boolean, lookbackDays?: numb
 }
 
 /**
- * 배당 변화 비교용 일정(dividendChange.ts) — 지난 560일. 연 배당은 기준일 뒤 넉 달쯤 지나 지급되기도 해서, 저장본의 400일로는
- * 작년 기준일이 빠진다. 통화와 종목코드가 어긋나거나(외화 세금 환급 등) 한국투자증권 키가 없으면 null, 조회에 실패하면 던진다.
+ * 배당 변화 비교용 일정(dividendChange.ts) — 지난 900일. 연 배당은 기준일 뒤 넉 달쯤 지나 지급되기도 해서 저장본의 400일로는
+ * 작년 기준일이 빠지고, 지급 횟수가 바뀌었는지 보려면 그 전해까지 필요하다. 통화와 종목코드가 어긋나거나(외화 세금 환급 등) 한국투자증권 키가 없으면 null, 조회에 실패하면 던진다.
  */
 export async function getDividendHistoryRows(symbol: string, currency: 'KRW' | 'USD'): Promise<ScheduleRow[] | null> {
   if (!isKisConfigured() || KR_SYMBOL.test(symbol) !== (currency === 'KRW')) return null;
-  return fetchSymbolRows(symbol, currency === 'USD', 560);
+  return fetchSymbolRows(symbol, currency === 'USD', 900);
 }

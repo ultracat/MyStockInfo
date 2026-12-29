@@ -8,11 +8,12 @@ import { fetchWithTimeout } from '@ultracat/korea-broker-api/util';
 const LIST_URL = 'https://opendart.fss.or.kr/api/list.json';
 export const DART_PAGE_SIZE = 100;
 
-export type DartErrorKind = 'key' | 'limit' | 'maintenance' | 'other';
+export type DartErrorKind = 'key' | 'limit' | 'budget' | 'maintenance' | 'other';
 
 const ERROR_TEXT: Record<DartErrorKind, string> = {
   key: 'OpenDART가 인증키를 거부했습니다. 설정에서 인증키를 다시 확인해 주세요.',
   limit: 'OpenDART 하루 조회 한도를 다 썼습니다. 내일 다시 확인합니다.',
+  budget: '앱이 정한 하루 조회 횟수(3,000번)를 다 썼습니다. 내일 다시 확인합니다.',
   maintenance: 'OpenDART가 점검 중입니다. 잠시 뒤 다시 확인합니다.',
   other: 'OpenDART에서 공시를 받지 못했습니다. 잠시 뒤 다시 확인합니다.',
 };

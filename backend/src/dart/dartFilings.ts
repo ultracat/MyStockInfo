@@ -8,7 +8,8 @@ import { DartApiError, fetchDartPage, type DartErrorKind, type DartListItem } fr
 import { getDartKey } from './dartKey';
 
 // 내 종목(보유 + 관심)의 새 공시 찾기 — 그날 공시 목록을 통째로 받아 **이 PC에서** 종목코드로 거른다. 알림은 alerts.ts가 띄운다.
-// - 평일 7~20시(KST)에 10분마다. 새 공시는 앞쪽에 있으므로 "그날 전체 건수만큼 이미 봤다"가 되면 멈춘다 — 보통 한 번에 한 쪽.
+// - 평일 7~20시(KST)에 10분마다. 새 공시는 앞쪽에 있으므로 **지난번보다 늘어난 건수만큼 새것을 찾았고** 이미 본 것이 나오면 멈춘다 — 보통 한 쪽.
+//   본 번호의 개수와 전체 건수를 견주면 안 된다 — 목록에 중복이 있으면 매번 끝까지 가고, 지워진 것이 있으면 뒤쪽의 새것을 놓친다.
 //   접수번호는 접수처(금감원·거래소)마다 번호대가 달라 크기 비교로는 새것을 가릴 수 없어 본 번호를 그대로 적어 둔다(확인하는 날 것만).
 // - 앱이 꺼져 있던 날은 최대 4일 전까지 이어서 본다. 처음 켠 날의 공시는 목록에만 넣고 알리지 않는다.
 // - 키 오류·한도 초과·점검·연결 실패면 쉬었다 다시 한다(`pausedUntil`). 하루 요청은 DART 한도(보통 2만 건)보다 훨씬 낮은 상한을 따로 둔다.
@@ -36,6 +37,8 @@ interface DartState {
   lastDay: string | null;
   /** 날짜 → 이미 본 접수번호. */
   seen: Record<string, string[]>;
+  /** 날짜 → 끝까지 확인했을 때의 전체 건수. */
+  totals: Record<string, number>;
   filings: DartFiling[];
   lastCheckedAt: string | null;
   pausedUntil: string | null;
@@ -45,7 +48,7 @@ interface DartState {
 }
 
 const EMPTY: DartState = {
-  initialized: false, lastDay: null, seen: {}, filings: [], lastCheckedAt: null, pausedUntil: null, error: null, failures: 0,
+  initialized: false, lastDay: null, seen: {}, totals: {}, filings: [], lastCheckedAt: null, pausedUntil: null, error: null, failures: 0,
   requests: { day: '', count: 0 },
 };
 
@@ -89,7 +92,7 @@ export function dartPollingTime(now: number): boolean {
 /** 오류 뒤 다시 확인할 때. */
 function resumeAt(kind: DartErrorKind, failures: number, now: number): number {
   if (kind === 'key') return now + 12 * 3600_000; // 키를 다시 저장하면 바로 풀린다
-  if (kind === 'limit') return Date.parse(`${addDays(kstToday(now), 1)}T07:00:00+09:00`);
+  if (kind === 'limit' || kind === 'budget') return Date.parse(`${addDays(kstToday(now), 1)}T07:00:00+09:00`);
   if (kind === 'maintenance') return now + 3600_000;
   return now + Math.min(60, 10 * 2 ** Math.min(failures, 3)) * 60_000;
 }
@@ -127,26 +130,33 @@ async function run(now: number): Promise<DartFiling[]> {
   let lastDay = state.lastDay;
   let error: DartErrorKind | null = null;
   const seen: Record<string, string[]> = {};
+  const totals: Record<string, number> = {};
   const fresh: DartListItem[] = [];
 
   try {
     for (let day = from; day <= today; day = addDays(day, 1)) {
       const known = new Set(state.seen[day] ?? []);
+      const lastTotal = state.totals?.[day];
+      let firstTotal = 0;
+      let found = 0;
       try {
         for (let page = 1; ; page++) {
-          if (requests >= MAX_DAILY_REQUESTS) throw new DartApiError('limit');
+          if (requests >= MAX_DAILY_REQUESTS) throw new DartApiError('budget');
           requests++;
           const r = await fetchDartPage(authKey, day, page);
+          if (page === 1) firstTotal = r.totalCount;
           let hadKnown = false;
           for (const it of r.items) {
             if (known.has(it.receiptNo)) hadKnown = true;
             else {
               known.add(it.receiptNo);
+              found++;
               fresh.push(it);
             }
           }
-          if (r.items.length === 0 || page >= r.totalPage || (hadKnown && known.size >= r.totalCount)) break;
+          if (r.items.length === 0 || page >= r.totalPage || (hadKnown && lastTotal !== undefined && found === r.totalCount - lastTotal)) break;
         }
+        totals[day] = firstTotal; // 확인하는 사이 늘어난 것은 다음에 "늘어난 건수"로 잡힌다
       } finally {
         seen[day] = [...known]; // 중간에 실패해도 본 것은 남긴다
       }
@@ -169,6 +179,7 @@ async function run(now: number): Promise<DartFiling[]> {
     lastDay,
     // 다음 확인은 lastDay부터다 — 그 전 날짜의 번호는 버린다
     seen: Object.fromEntries(Object.entries({ ...cur.seen, ...seen }).filter(([d]) => d >= (lastDay ?? from))),
+    totals: Object.fromEntries(Object.entries({ ...cur.totals, ...totals }).filter(([d]) => d >= (lastDay ?? from))),
     filings: matched.length ? trimFilings([...matched, ...cur.filings]) : cur.filings,
     lastCheckedAt: error ? cur.lastCheckedAt : new Date(now).toISOString(),
     error,

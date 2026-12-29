@@ -1,4 +1,6 @@
-import { readJson, resetDataDir } from './setup';
+import { DATA_DIR, readJson, resetDataDir } from './setup';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
@@ -93,6 +95,9 @@ test('공시 제목 분류: 중요한 것만, 가운뎃점·공백·정정 표�
     ['최대주주등소유주식변동신고서', null],
     ['자기주식취득결과보고서', null],
     ['유상증자또는주식관련사채등의발행결과(자율공시)', null],
+    ['유상증자또는주식관련사채등의청약결과(자율공시)', null],
+    ['유상증자신주발행가액결정', null],
+    ['유상증자최종발행가액확정', null],
     ['[첨부정정]주요사항보고서(유상증자결정)', null],
     ['합병등종료보고서(합병)', null],
     ['', null],
@@ -161,6 +166,41 @@ test('오류: 한도 초과는 다음 날, 키 오류는 키를 다시 넣을 �
   assert.equal(calls.length, 1);
   assert.ok(!logs.join('\n').includes(KEY));
   assert.ok(!JSON.stringify(readJson('dart-filings.json')).includes(KEY));
+});
+
+test('쪽 넘기기: 목록에 중복이 있어도 매번 끝까지 가지 않고, 지워진 것이 있어도 뒤쪽의 새 공시를 찾는다', async () => {
+  const list = Array.from({ length: 350 }, (_, i) => filing('20261117', 500 - i));
+  list.push({ ...list[300] });
+  days['20261117'] = list;
+  await checkDisclosures(T);
+  assert.equal(calls.length, 4);
+  calls.length = 0;
+  await checkDisclosures(min(10));
+  await checkDisclosures(min(20));
+  assert.equal(calls.length, 2, '중복이 있어도 한 번에 한 쪽');
+
+  list.splice(200, 2);
+  list.splice(150, 0, filing('20261117', 900, '123450', '감자결정'));
+  assert.equal(await checkDisclosures(min(30)), 1);
+  calls.length = 0;
+  await checkDisclosures(min(40));
+  assert.equal(calls.length, 1);
+
+  // 100건 넘게 새로 올라오면 다음 쪽까지
+  list.unshift(...Array.from({ length: 120 }, (_, i) => filing('20261117', 1200 - i)));
+  calls.length = 0;
+  await checkDisclosures(min(50));
+  assert.equal(calls.length, 2);
+});
+
+test('앱이 정한 하루 횟수를 다 쓰면 OpenDART 한도와 다른 문구로 알리고 더 부르지 않는다', async () => {
+  await checkDisclosures(T);
+  const file = path.join(DATA_DIR, 'dart-filings.json');
+  fs.writeFileSync(file, JSON.stringify({ ...readJson<object>('dart-filings.json'), requests: { day: '2026-11-17', count: 3000 } }));
+  calls.length = 0;
+  await checkDisclosures(min(10));
+  assert.equal(calls.length, 0);
+  assert.match(dartFilingsStatus().error!, /앱이 정한 하루 조회 횟수/);
 });
 
 test('키가 없거나, 알림을 끄거나, 국내 종목이 없으면 부르지 않는다', async () => {

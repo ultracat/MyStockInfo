@@ -3,11 +3,11 @@ import { api } from '../../api';
 import Hint from '../../components/Hint';
 import StockCell from '../../components/StockCell';
 import { formatMonthDayTime } from '../../format';
-import { useResumeRefresh } from '../../pageActivity';
+import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { DartFilingsStatus } from '../../types';
 
 const COLLAPSED_ROWS = 5;
-const REFRESH_MS = 10 * 60_000; // 백엔드가 10분마다 확인한다
+const REFRESH_MS = 2 * 60_000; // 백엔드가 10분마다 확인해 저장한 것을 읽기만 한다(밖으로 나가는 요청 없음)
 
 /**
  * 대시보드 "내 종목 공시" — 보유·관심종목의 최근 공시(OpenDART). 인증키가 없거나 알림을 껐으면 그리지 않는다.
@@ -19,7 +19,13 @@ export function DisclosuresCard() {
   const [showMore, setShowMore] = useState(false);
   const load = useRef(() => api.getDartFilings().then(setStatus).catch(() => {})).current;
   useEffect(() => void load(), [load]);
-  useResumeRefresh(load, REFRESH_MS);
+  useResumeRefresh(load, RESUME_REFRESH_MS);
+  const active = usePageActive();
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => void load(), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [active, load]);
 
   if (!status?.configured || !status.enabled) return null;
   const matched = all ? status.filings : status.filings.filter((f) => f.category !== null);

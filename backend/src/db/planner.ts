@@ -159,7 +159,8 @@ export function getPlanner(): PlannerState {
     ...DEFAULT_STATE,
     ...s,
     taxLimits: { ...DEFAULT_TAX_LIMITS, ...(s.taxLimits ?? {}) },
-    alerts: { ...DEFAULT_STATE.alerts, ...(s.alerts ?? {}) },
+    // 배당 변화는 백그라운드 배당 동기화를 켠다 — 배당 입금을 꺼 둔 사람에게 기본값으로 동기화가 되살아나지 않게 그때는 끈 채로 시작한다
+    alerts: { ...DEFAULT_STATE.alerts, dividendChange: s.alerts?.dividendReceived !== false, ...(s.alerts ?? {}) },
   };
 }
 

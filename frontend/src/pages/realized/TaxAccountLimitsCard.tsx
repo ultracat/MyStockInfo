@@ -121,7 +121,7 @@ export function TaxAccountLimitsCard({
       <h3 style={{ marginTop: 0 }}>ISA·연금 한도</h3>
       <Hint>
         <b>ISA</b>는 가입일부터의 매매 손익과 배당을 합친 순이익이 비과세 한도 안이면 세금이 없고, 넘는 몫만 만기·해지 때 {ISA_OVER_LIMIT_TAX_RATE * 100}%
-        분리과세됩니다(가입일을 비우면 기록 전체). <b>생산적금융 ISA</b>는 이자·배당이 전액 비과세라 한도가 없습니다. <b>연금저축·IRP</b>는 올해 납입액에 세액공제를 받습니다(총급여 5,500만원 이하 16.5%, 초과 13.2%).
+        분리과세됩니다(가입일을 비우면 기록 전체). <b>생산적금융 ISA</b>는 이자·배당이 전액 비과세라 한도가 없습니다. <b>연금저축·IRP</b>는 올해 납입액에 세액공제를 받습니다(총급여 5,500만원 이하 16.5%, 초과 13.2%). 2027년부터 청년의 IRP 납입액은 소득과 상관없이 16.5%입니다(청년 나이 기준은 시행령에서 정함, 아래 예상 세액공제에는 따로 반영하지 않음).
         납입액은 증권사 API로 알 수 없어 직접 적습니다. 참고용 추정이며 세무 자문이 아닙니다.
       </Hint>
       {message && <p className="text-critical">{message}</p>}
@@ -265,8 +265,8 @@ export function TaxAccountLimitsCard({
       <details style={{ marginTop: 12 }}>
         <summary style={{ cursor: 'pointer', fontSize: 13 }}>한도 수치 바꾸기</summary>
         <Hint>
-          ISA 기본값은 2027년 1월 1일 시행 법까지 확인한 수치입니다(비과세 일반 200만·서민형 400만원, 납입 연 2,000만·총 1억원, 생산적금융 ISA 연 2,000만·총 2억원).
-          연금저축 600만·합산 900만원은 2025년 기준입니다. 세법이 바뀌면 여기서 고치세요.
+          기본값은 2027년 1월 1일 시행 법까지 확인한 수치입니다(ISA 비과세 일반 200만·서민형 400만원, 납입 연 2,000만·총 1억원, 생산적금융 ISA 연 2,000만·총 2억원,
+          연금저축 600만·합산 900만원). 세법이 바뀌면 여기서 고치세요.
         </Hint>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
           {(Object.keys(LIMIT_LABELS) as Array<keyof TaxLimits>).map((k) => (

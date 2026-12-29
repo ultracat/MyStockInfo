@@ -64,6 +64,7 @@ export function IsaContributionTable({
                     {c.status === 'NOT_OPENED' && <span className="cell-sub">{year}년은 가입 전입니다</span>}
                     {c.status === 'BEFORE_START' && <span className="cell-sub">생산적금융 ISA는 2027년 1월 1일부터 가입합니다 — 가입일을 확인하세요</span>}
                     {c.missingYears.length > 0 && <span className="cell-sub">미입력이라 0원으로 계산: {c.missingYears.join(', ')}년</span>}
+                    {c.ignoredYears.length > 0 && <span className="cell-sub">가입 전이라 계산에서 뺀 납입액: {c.ignoredYears.join(', ')}년 — 가입일을 확인하세요</span>}
                   </td>
                   <td>
                     <TaxMoneyInput
@@ -109,7 +110,7 @@ export function IsaContributionTable({
         <Hint>
           <b>생산적금융 ISA</b>는 2027년 1월 1일부터 가입할 수 있게 법이 정한 새 계좌입니다. 실제 판매 시작일은 아직 확인되지 않았습니다. 이자·배당이 전액 비과세이고 계약 기간은 3년
           이상입니다. 3년 안에 해지하면 비과세 받은 세금을 추징합니다. 국내 상장 주식과 국내 주식형 펀드 등에만 투자할 수 있습니다. 납입 한도는 <b>1명당</b>이라 여기 있는
-          생산적금융 ISA의 납입액을 모두 합쳐 뺍니다(다른 금융회사 계좌는 직접 더하세요). 만기가 된 ISA에서 옮긴 돈은 연 한도를 넘겨 넣을 수 있는데, 이 표는 구분하지 않습니다. 소득
+          생산적금융 ISA의 납입액을 모두 합쳐 뺍니다(다른 금융회사 계좌는 직접 더하세요). 여러 개면 어느 가입일로 햇수를 세는지 법에 없어, 계좌마다 자기 가입일로 센 금액이 다르게 나올 수 있습니다. 만기가 된 ISA에서 옮긴 돈은 연 한도를 넘겨 넣을 수 있는데, 이 표는 구분하지 않습니다. 소득
           조건을 갖춘 청년은 납입액의 10%(연 200만원까지)를 소득공제받을 수 있습니다 — 앱은 계산하지 않습니다.
         </Hint>
       )}

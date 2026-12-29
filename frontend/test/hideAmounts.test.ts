@@ -11,6 +11,9 @@ import { AMOUNT_MASK, isHidingAmounts, setHideAmounts, subscribeHideAmounts } fr
 import { HIDE_AMOUNTS_KEY, isHideAmountsShortcut, parseHideAmounts, restoreHideAmounts, toggleHideAmounts } from '../src/hideAmounts';
 import HoldingsTable from '../src/components/HoldingsTable';
 import { AmountTile } from '../src/pages/holdings/StatTiles';
+import { IsaContributionTable } from '../src/pages/realized/IsaContributionTable';
+import { isaStatuses } from '../src/calc/taxAccounts';
+import type { TaxAccountPlan } from '../src/types';
 import DailyPriceChart from '../src/pages/watchlist/DailyPriceChart';
 import { WatchTradesSection } from '../src/pages/watchlist/WatchSections';
 import { myTradeSummary } from '../src/calc/watchDetail';
@@ -261,6 +264,19 @@ test('관심종목 상세 "내 매매 기록": 체결가도 가린다(한 번만
   const trade = (side: 'BUY' | 'SELL', executedAt: string) => ({ symbol: '000001', currency: 'KRW', side, quantity: 1, price: 987_654, executedAt });
   const mine = myTradeSummary([trade('BUY', '2026-01-02'), trade('SELL', '2026-01-03')] as never, '000001', 'KRW', 100);
   assertMasked(renderToStaticMarkup(createElement(WatchTradesSection, { loading: false, mine, currency: 'KRW' })), 'WatchTradesSection');
+});
+
+test('ISA 납입 한도 표: 가리면 납입액 칸(지난 해 포함)·한도·이월·남은 금액이 모두 가려진다', () => {
+  const plan: TaxAccountPlan = { broker: 'kis', accountId: '123-45-678901', openedOn: '2025-03-02', contributions: { '2025': 1_987_654, '2026': 2_987_654 } };
+  const limits = { isaGeneral: 2_000_000, isaSeomin: 4_000_000, isaAnnualContribution: 20_000_000, isaTotalContribution: 100_000_000, productiveAnnualContribution: 20_000_000, productiveTotalContribution: 200_000_000, pensionSavings: 6_000_000, pensionTotal: 9_000_000 };
+  const isa = isaStatuses([{ broker: 'kis', accountId: plan.accountId, taxType: 'ISA' }], [plan], limits, [], [], [], (d) => d.accountId, () => null, '2026', '2026-11');
+  const html = () =>
+    renderToStaticMarkup(createElement(IsaContributionTable, { isa, planFor: () => plan, onSave: () => {}, labelOf: () => '가짜 계좌', accountLabels: [], year: '2026' }));
+  for (const v of [/value="1987654"/, /value="2987654"/, /38,012,346원/, /18,012,346원/, /35,024,692원/, /95,024,692원/]) assert.match(html(), v);
+  setHideAmounts(true);
+  const hidden = html();
+  assertMasked(hidden, 'IsaContributionTable');
+  assert.doesNotMatch(hidden, /\d,\d{3},\d{3}/);
 });
 
 test('계산 모듈이 만든 글자(매매내역 금액)도 가려진다', () => {

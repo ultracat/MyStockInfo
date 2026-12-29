@@ -62,9 +62,11 @@ export function financialIncomeTax(financialKrw: number, grossUpEligibleKrw: num
 export function looksLikeFund(name: string): boolean {
   const n = name.trim();
   return (
-    /^(KODEX|TIGER|ACE|SOL|RISE|KBSTAR|PLUS|ARIRANG|HANARO|KOSEF|KIWOOM|KINDEX|TIMEFOLIO|TIME|WON|WOORI|BNK|FOCUS|TREX|UNICORN|1Q|ITF|KOACT|DAISHIN343|마이다스|마이티|파워|히어로즈|에셋플러스)\s/i.test(n) ||
+    /^(KODEX|TIGER|ACE|SOL|RISE|KBSTAR|PLUS|ARIRANG|HANARO|KOSEF|KIWOOM|KINDEX|TIMEFOLIO|TIME|WON|WOORI|BNK|FOCUS|TREX|UNICORN|1Q|ITF|KOACT|DAISHIN343|TRUSTON|KCGI|VITA|더제이|아이엠에셋|마이다스|마이티|파워|히어로즈|에셋플러스)\s/i.test(n) ||
+    /^HK\s+(?!이노엔|inno)/i.test(n) ||
     /(^|[\s(])ET[FN]([\s)]|$)/i.test(n) ||
-    /(리츠|인프라)$/.test(n)
+    /(리츠|인프라)$/.test(n) ||
+    /^(이리츠코크렙|맵스리얼티|한국ANKOR유전)/i.test(n) // 끝 글자로 못 잡는 상장 리츠·펀드
   );
 }
 
@@ -136,8 +138,8 @@ export function highDividendSummary(
 }
 
 export interface HighDividendComparison {
-  /** NO_DIFFERENCE: 배당이 2,000만원 이하, NEED_OTHER_BASE: 다른 종합소득을 적지 않아 비교할 수 없음. */
-  status: 'NOT_APPLICABLE' | 'NO_MARKED' | 'NO_DIFFERENCE' | 'NEED_OTHER_BASE' | 'COMPARED';
+  /** MISSING_RATE: 환율이 없어 금융소득 합계를 모름, NO_DIFFERENCE: 배당이 2,000만원 이하, NEED_OTHER_BASE: 다른 종합소득을 적지 않아 비교할 수 없음. */
+  status: 'NOT_APPLICABLE' | 'NO_MARKED' | 'MISSING_RATE' | 'NO_DIFFERENCE' | 'NEED_OTHER_BASE' | 'COMPARED';
   /** 고배당 배당만의 분리과세 세금(지방소득세 포함) — 다른 소득과 상관없이 정해진다. */
   highSeparateTaxKrw: number | null;
   /** 신청하지 않을 때·신청할 때 금융소득 전체에 붙는 세금(지방소득세 포함) — 비교할 수 없으면 null. */
@@ -146,7 +148,7 @@ export interface HighDividendComparison {
 }
 
 export function compareHighDividend(
-  s: Pick<HighDividendSummary, 'highKrw' | 'financialKrw' | 'grossUpEligibleKrw'>,
+  s: Pick<HighDividendSummary, 'highKrw' | 'financialKrw' | 'grossUpEligibleKrw' | 'unconvertedCount'>,
   otherTaxBaseKrw: number | null,
   year: number,
   grossUpRate = grossUpRateFor(year)
@@ -156,6 +158,7 @@ export function compareHighDividend(
   if (s.highKrw <= 0) return { status: 'NO_MARKED', ...none };
   const high = separateTax(s.highKrw);
   const won = (v: number) => Math.round(v * WITH_LOCAL_TAX);
+  if (s.unconvertedCount > 0) return { status: 'MISSING_RATE', ...none, highSeparateTaxKrw: won(high) };
   if (s.financialKrw <= FINANCIAL_INCOME_THRESHOLD_KRW) {
     const tax = won(s.financialKrw * WITHHOLDING_RATE);
     return { status: 'NO_DIFFERENCE', highSeparateTaxKrw: won(high), comprehensiveTaxKrw: tax, separateTaxKrw: tax };

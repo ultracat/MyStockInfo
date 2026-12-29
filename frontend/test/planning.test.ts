@@ -73,7 +73,7 @@ test('ISA: 가입일부터의 매매 + 배당(세전)이 한도를 넘는 몫 ×
   assert.equal(s.contribution.roomKrw, 35_000_000); // 2년 차 한도 4,000만 − 500만
 });
 
-const room = (openedOn: string | undefined, contributions: Record<string, number>, year = '2026', isaType?: 'PRODUCTIVE', others: Record<string, number>[] = []) =>
+const room = (openedOn: string | undefined, contributions: Record<string, number>, year = '2026', isaType?: 'PRODUCTIVE', others: { openedOn?: string; contributions: Record<string, number> }[] = []) =>
   isaContributionRoom({ openedOn, contributions, isaType }, LIMITS, year, others);
 
 test('ISA 납입 한도: 못 채운 몫이 넘어오고, 경과 연수는 달력 연도로 센다', () => {
@@ -94,6 +94,17 @@ test('ISA 납입 한도: 경과 4년·총 1억에서 멈추고, 넘게 적으면
   assert.equal(room('2025-01-01', { '2027': 1_000_000 }).roomKrw, 40_000_000);
 });
 
+test('ISA 납입 한도: 가입한 해보다 앞에 적은 납입액은 빼고 알린다 — 다른 생산적금융 ISA는 그 계좌의 가입한 해부터', () => {
+  const r = room('2026-01-05', { '2025': 20_000_000, '2026': 0 });
+  assert.deepEqual([r.roomKrw, r.totalRoomKrw, r.ignoredYears], [20_000_000, 100_000_000, ['2025']]);
+  assert.deepEqual(room('2026-01-05', { '2025': 0 }).ignoredYears, []);
+  const other = (openedOn?: string) => [{ openedOn, contributions: { '2027': 5_000_000, '2028': 1_000_000 } }];
+  assert.equal(room('2027-01-01', {}, '2028', 'PRODUCTIVE', other('2028-03-01')).roomKrw, 39_000_000);
+  // 이 계좌보다 먼저 연 계좌의 납입액은 그대로 뺀다, 가입일을 모르면 전부 뺀다
+  assert.equal(room('2028-03-01', {}, '2028', 'PRODUCTIVE', other('2027-01-01')).roomKrw, 14_000_000);
+  assert.equal(room('2028-03-01', {}, '2028', 'PRODUCTIVE', other()).roomKrw, 14_000_000);
+});
+
 test('ISA 납입 한도: 적지 않은 해는 0으로 세되 어느 해인지 알린다(적은 0은 빼고)', () => {
   assert.deepEqual(room('2023-01-01', { '2024': 0, '2026': 1 }).missingYears, ['2023', '2025']);
 });
@@ -111,7 +122,7 @@ test('ISA 납입 한도: 가입일이 없거나 고른 해가 가입 전이면 �
 test('생산적금융 ISA 납입 한도: 경과 9년·총 2억, 다른 생산적금융 ISA 납입액도 빼고, 2027년 전 가입일은 계산하지 않는다', () => {
   assert.equal(room('2027-01-01', {}, '2030', 'PRODUCTIVE').roomKrw, 80_000_000);
   assert.equal(room('2027-01-01', {}, '2045', 'PRODUCTIVE').roomKrw, 200_000_000);
-  assert.equal(room('2027-01-01', {}, '2028', 'PRODUCTIVE', [{ '2027': 5_000_000, '2028': 1_000_000 }]).roomKrw, 34_000_000);
+  assert.equal(room('2027-01-01', {}, '2028', 'PRODUCTIVE', [{ openedOn: '2027-05-01', contributions: { '2027': 5_000_000, '2028': 1_000_000 } }]).roomKrw, 34_000_000);
   const early = room('2026-12-31', {}, '2027', 'PRODUCTIVE');
   assert.deepEqual([early.status, early.roomKrw], ['BEFORE_START', null]);
 });

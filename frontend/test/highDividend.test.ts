@@ -14,7 +14,7 @@ const MAN = 10_000;
 let seq = 0;
 const rec = (p: Partial<DividendRecord>): DividendRecord =>
   ({ id: `d${++seq}`, broker: 'kis', accountId: '1', symbol: '000001', name: '가짜전자', currency: 'KRW', amount: 846_000, tax: 154_000, paidDate: '2026-04-10', memo: null, ...p }) as DividendRecord;
-const inputs = (highMan: number, otherMan: number, eligibleMan = highMan + otherMan) => ({ highKrw: highMan * MAN, financialKrw: (highMan + otherMan) * MAN, grossUpEligibleKrw: eligibleMan * MAN });
+const inputs = (highMan: number, otherMan: number, eligibleMan = highMan + otherMan) => ({ highKrw: highMan * MAN, financialKrw: (highMan + otherMan) * MAN, grossUpEligibleKrw: eligibleMan * MAN, unconvertedCount: 0 });
 
 test('세율 구간 경계: 분리과세(제104조의27)와 기본세율(제55조)의 누적 세액', () => {
   assert.deepEqual([2_000, 30_000, 500_000, 600_000].map((m) => Math.round(separateTax(m * MAN) / MAN)), [280, 5_880, 123_380, 153_380]);
@@ -60,9 +60,17 @@ test('비교하지 않는 경우: 대상 아닌 해, 표시 없음, 다른 소�
   assert.deepEqual([same.status, same.comprehensiveTaxKrw, same.separateTaxKrw], ['NO_DIFFERENCE', 308 * MAN, 308 * MAN]);
 });
 
+test('환율이 없어 빠진 달러 배당이 있으면 2,000만원 이하여도, 다른 소득을 적었어도 비교하지 않는다', () => {
+  for (const s of [inputs(1_000, 0), inputs(3_000, 0)]) {
+    const c = compareHighDividend({ ...s, unconvertedCount: 1 }, 0, 2026);
+    assert.deepEqual([c.status, c.comprehensiveTaxKrw, c.separateTaxKrw], ['MISSING_RATE', null, null]);
+    assert.ok(c.highSeparateTaxKrw! > 0); // 원화 배당만으로 정해지는 값
+  }
+});
+
 test('ETF·리츠 이름만 걸러내고 비슷한 회사 이름은 남긴다', () => {
-  for (const n of ['KODEX 가짜배당', 'TIGER 리츠부동산인프라', '가짜리츠', '가짜인프라', '가짜 고배당 ETF']) assert.equal(looksLikeFund(n), true, n);
-  for (const n of ['메리츠금융지주', '가짜인프라코어', 'SOLUM', '키움증권', 'TIGERSOFT']) assert.equal(looksLikeFund(n), false, n);
+  for (const n of ['KODEX 가짜배당', 'TIGER 리츠부동산인프라', '가짜리츠', '가짜인프라', '가짜 고배당 ETF', '이리츠코크렙', '맵스리얼티1', '한국ANKOR유전', 'TRUSTON 가짜', 'KCGI 가짜', 'VITA 가짜', 'HK 가짜액티브', '더제이 가짜', '아이엠에셋 가짜']) assert.equal(looksLikeFund(n), true, n);
+  for (const n of ['메리츠금융지주', '가짜인프라코어', 'SOLUM', '키움증권', 'TIGERSOFT', 'HK이노엔', 'HK 이노엔', 'HK inno.N', '비타민가짜', '더제이엔터', '가짜유전자']) assert.equal(looksLikeFund(n), false, n);
 });
 
 test('집계: 일반 계좌의 그해 배당만, 표시는 그해 것만, 달러는 금융소득에만', () => {

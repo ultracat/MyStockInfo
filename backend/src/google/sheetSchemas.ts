@@ -54,6 +54,12 @@ export const SNAPSHOTS_SHEET_HEADER = ['date', 'totalMarketValueKrw', 'totalPurc
 export const PHONE_SNAPSHOTS_SHEET_HEADER = [...SNAPSHOTS_SHEET_HEADER, 'totalAssetsKrw'];
 /** PC가 달러 배당 원화 환산에 쓰는 월평균 USD/KRW(한국수출입은행) — 폰에는 그 키가 없어 이 탭으로 받는다(달러 배당이 있는 달만). */
 export const FX_MONTHLY_SHEET_HEADER = ['month', 'usdKrwRate'];
+/**
+ * 관심종목 — 폰의 관심종목 화면만 읽는다. `order`는 등록 순서(1부터, 순서만 바뀌어도 자동 내보내기가 알아채게 컬럼으로 둔다),
+ * 목표가는 계획(planner.json `watchTargets`)의 값이고 없으면 빈칸. 현재가·메모는 넣지 않는다.
+ * 옛 폰은 이 탭을 읽지 않고, 이 탭이 없는 옛 시트·파일은 새 폰이 "PC 앱 업데이트"를 안내한다(schemaVersion 1 그대로).
+ */
+export const WATCHLIST_SHEET_HEADER = ['order', 'symbol', 'name', 'market', 'currency', 'addedAt', 'targetAbove', 'targetBelow'];
 export const META_SHEET_HEADER = ['key', 'value'];
 /**
  * Meta 키 앞부분 — `holdingsFetchedAt.<증권사>` = 그 API 증권사의 내보낸 보유 행을 PC가 증권사에서 마지막으로 받은 시각(ISO, 가장 오래된 행).
@@ -67,7 +73,7 @@ export type SheetDataType = 'holdings' | 'trades' | 'dividends';
 
 export const SHEET_DATA_TYPES: SheetDataType[] = ['holdings', 'trades', 'dividends'];
 
-export type SheetTab = SheetDataType | 'accountLabels' | 'snapshots' | 'fxMonthly' | 'meta';
+export type SheetTab = SheetDataType | 'accountLabels' | 'snapshots' | 'fxMonthly' | 'watchlist' | 'meta';
 
 export const SHEET_TAB_TITLES: Record<SheetTab, string> = {
   holdings: 'Holdings',
@@ -77,5 +83,6 @@ export const SHEET_TAB_TITLES: Record<SheetTab, string> = {
   snapshots: 'Snapshots',
   // 휴대폰용 시트의 탭 순서(새로 만들 때) — Meta는 맨 끝.
   fxMonthly: 'FxMonthly',
+  watchlist: 'Watchlist',
   meta: 'Meta',
 };

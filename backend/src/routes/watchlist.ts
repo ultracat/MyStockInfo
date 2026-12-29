@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
 import { respondIfTokenRevoked } from './brokerApiError';
-import { listWatchlist, removeWatchlistEntry, setWatchlistMemo, upsertWatchlistEntry } from '../db/watchlist';
+import { removeWatchlistEntry, setWatchlistMemo, upsertWatchlistEntry } from '../db/watchlist';
 import { getCachedStockName } from '../db/stockNames';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
-import { fetchTossDailyCandles, fetchTossPreviousClose, fetchTossPrices, isTossConfigured, fetchKisDomesticBasePrice, fetchKisOverseasPriceDetail, isKisConfigured } from '@ultracat/korea-broker-api';
+import { fetchTossDailyCandles, isTossConfigured, fetchKisOverseasPriceDetail, isKisConfigured } from '@ultracat/korea-broker-api';
 import { redactText } from '@ultracat/korea-broker-api/util';
 import { getSymbolDividends } from '../upcomingDividends';
 
@@ -16,49 +16,7 @@ export const watchlistRouter = Router();
 // 길이 제한(1~20자) — 종목별 메모리 캐시 키가 끝없이 늘지 않게(2026-11-19 보안 리뷰).
 const SYMBOL_PATTERN = /^[A-Za-z0-9.,-]{1,20}$/;
 
-// 등록된 종목 전체의 현재가를 매 조회마다 라이브로 채운다 — 보유종목 CSV의
-// lastPrice 자동조회(stockNameResolver.ts)와 같은 원칙으로, 가격은 저장소에
-// 저장하지 않는다(시시각각 바뀌는 값이라 저장해두면 바로 stale해짐).
-watchlistRouter.get('/', asyncRoute(async (req, res) => {
-  const entries = listWatchlist();
-  // `?prices=0` — 저장된 목록만(종목 검색 창·종목 링크 화면처럼 코드·이름만 쓰는 곳, 2026-11-19 성능 리뷰: 열 때마다 시세·등락률 호출이 나갔다)
-  if (entries.length === 0 || req.query.prices === '0') return res.json(entries);
-
-  const { pricesBySymbol } = await resolveStockPrices(entries.map((e) => e.symbol)).catch(() => ({
-    pricesBySymbol: {} as Record<string, number>,
-  }));
-
-  // 등락률(직전 거래일 대비, 2026-11-18) — 토스가 있을 때만. 현재가 API엔 전일 종가가 없어 일봉(4시간 캐시)으로 구한다(`previousCloseFrom`).
-  // 관심종목은 몇 개뿐이라 종목마다 부른다. 실패한 종목은 null(화면은 "-").
-  const changeRateBySymbol: Record<string, number | null> = {};
-  if (isTossConfigured()) {
-    const times = new Map<string, string | null>();
-    try {
-      for (const p of await fetchTossPrices(entries.map((e) => e.symbol.toUpperCase()))) times.set(p.symbol.toUpperCase(), p.timestamp);
-    } catch {
-      // 시각을 모르면 지금 시각 기준
-    }
-    await Promise.all(
-      entries.map(async (e) => {
-        const sym = e.symbol.toUpperCase();
-        const last = pricesBySymbol[sym];
-        if (!last) return void (changeRateBySymbol[sym] = null);
-        // 국내 6자리는 KIS 기준가가 있으면 그것 — 토스 일봉 종가는 NXT 시간외 마지막 가격이라 KRX 기준가와 다르다(2026-11-18 대조).
-        const kisBase = /^\d{6}$/.test(sym) && isKisConfigured() ? await fetchKisDomesticBasePrice(sym).catch(() => null) : null;
-        const prev = kisBase ?? (await fetchTossPreviousClose(sym, times.get(sym) ?? null));
-        changeRateBySymbol[sym] = prev ? last / prev - 1 : null;
-      })
-    );
-  }
-
-  res.json(
-    entries.map((e) => ({
-      ...e,
-      lastPrice: pricesBySymbol[e.symbol.toUpperCase()] ?? null,
-      changeRate: changeRateBySymbol[e.symbol.toUpperCase()] ?? null,
-    }))
-  );
-}));
+// GET /는 코어(core/routes/watchlist.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
 
 watchlistRouter.post('/', asyncRoute(async (req, res) => {
   const { symbol } = (req.body ?? {}) as Record<string, unknown>;

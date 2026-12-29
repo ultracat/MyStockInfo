@@ -7,6 +7,7 @@ import { monthTotals, recordRows } from '../src/view/dividends';
 import { holdingCard } from '../src/view/holdings';
 import { heroSummary, summaryTiles, type OverviewTileInput } from '../src/view/overview';
 import { sheetsFxRow } from '../src/view/sheets';
+import { monthTotalLines, tradeCard, tradeMonths } from '../src/view/trades';
 
 // 금액 가리기 — 모바일 화면이 쓰는 글자(view 모델)가 가려지는지. 포맷터 자체와 소스 검사는 frontend/test/hideAmounts.test.ts.
 // 계좌·종목·금액은 가짜 값. 가려져야 하는 숫자는 모두 9·8·7이 들어가게 골랐다.
@@ -87,4 +88,16 @@ test('환율(PC 기준)은 내 돈이 아니라 가리지 않는다', () => {
 
 test('가리기를 끄면 금액이 그대로 보인다', () => {
   assert.equal(heroSummary(INPUT, 2026).totalText, '987,000원');
+});
+
+test('매매내역: 달 합계와 줄의 금액·수량·단가·수수료가 가려진다', () => {
+  setHideAmounts(true);
+  const t = {
+    broker: 'toss' as const, accountId: ACCOUNT, id: 't1', symbol: 'AAA', name: '가짜전자', side: 'BUY' as const,
+    quantity: 987, price: 789, amount: 978_743, currency: 'KRW', commission: 987, tax: null, executedAt: '2026-04-15',
+  };
+  assertMasked(monthTotalLines(tradeMonths([t])[0]), '달 합계');
+  const card = tradeCard(t, []);
+  for (const key of ['amountText', 'priceText', 'accountText'] as const) assertMasked(card[key], key);
+  assert.equal(card.name, '가짜전자');
 });

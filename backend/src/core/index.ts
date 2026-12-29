@@ -5,9 +5,10 @@ import type { RouteDef } from './http';
 import { storeRoutes } from './routes/stores';
 import { brokerRoutes } from './routes/brokers';
 import { marketSettingsRoutes } from './routes/marketSettings';
+import { watchlistRoutes } from './routes/watchlist';
 
 /** 1단계 모바일 화면이 부르는 라우트 전부('/api' 아래 경로) — 등록 순서 = 일치 우선순위(데스크톱 server.ts도 이 순서로 꽂는다). */
-export const phase1Routes: RouteDef[] = [...storeRoutes, ...brokerRoutes, ...marketSettingsRoutes];
+export const phase1Routes: RouteDef[] = [...storeRoutes, ...brokerRoutes, ...marketSettingsRoutes, ...watchlistRoutes];
 
 export {
   setPlatform,
@@ -44,6 +45,7 @@ export {
   SNAPSHOTS_SHEET_HEADER,
   PHONE_SNAPSHOTS_SHEET_HEADER,
   FX_MONTHLY_SHEET_HEADER,
+  WATCHLIST_SHEET_HEADER,
   META_SHEET_HEADER,
   META_HOLDINGS_FETCHED_PREFIX,
   SHEET_SCHEMA_VERSION,
@@ -71,3 +73,4 @@ export { listTrades, replaceAllTrades, type StoredTrade, type ImportTradeInput }
 export { listDividends, replaceAllDividends, type DividendRecord, type NewDividendInput } from '../db/dividends';
 export { listAccountLabels, replaceAllAccountLabels, type AccountLabel } from '../db/accountLabels';
 export { listSnapshots, replaceAllSnapshots, type SnapshotRecord } from '../db/portfolioSnapshots';
+export { listWatchlist, replaceAllWatchlist, type WatchlistEntry } from '../db/watchlist';

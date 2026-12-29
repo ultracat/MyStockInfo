@@ -74,3 +74,8 @@ export function setWatchlistMemo(symbol: string, memo: string | null): Watchlist
   );
   return updated;
 }
+
+/** 휴대폰만 — PC가 내보낸 목록으로 통째로 바꾼다(mobile/src/sheets/sheetImport.ts). 데스크톱은 부르지 않는다. */
+export function replaceAllWatchlist(entries: WatchlistEntry[]): void {
+  store().write(entries);
+}

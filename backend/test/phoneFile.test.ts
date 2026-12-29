@@ -170,6 +170,7 @@ test('buildPhoneFileTabs — 휴대폰용 시트와 같은 탭에 Meta exportedA
     assert.equal(exportedAt, '2026-12-24T03:00:00.000Z');
     assert.deepEqual(tabs.holdings, sheet.holdings);
     assert.deepEqual(tabs.dividends, sheet.dividends);
+    assert.deepEqual(tabs.watchlist, sheet.watchlist);
     assert.deepEqual(tabs.holdings[0], PHONE_HOLDINGS_SHEET_HEADER);
     assert.equal(tabs.holdings[1].at(-1), '삼성전자');
     assert.deepEqual(tabs.meta.slice(0, 3), [['key', 'value'], ['schemaVersion', '1'], ['exportedAt', exportedAt]]);

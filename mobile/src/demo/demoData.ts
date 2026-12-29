@@ -1,5 +1,5 @@
 import { buildPortfolioFromStored } from '@frontend/calc/portfolio';
-import type { BrokerAccount, BrokerId, PortfolioOverview, StoredHolding, UpcomingDividend } from '@frontend/types';
+import type { BrokerAccount, BrokerId, PortfolioOverview, StoredHolding, UpcomingDividend, WatchlistEntry } from '@frontend/types';
 import {
   ACCOUNT_LABELS_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
@@ -8,6 +8,7 @@ import {
   META_HOLDINGS_FETCHED_PREFIX,
   SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
+  WATCHLIST_SHEET_HEADER,
 } from '@mystock/backend/core';
 import type { SheetSnapshot } from '../sheets/sheetsClient';
 
@@ -52,6 +53,22 @@ const HOLDINGS: DemoHolding[] = [
   { broker: 'samsung', accountId: SAMSUNG, symbol: '012330', name: '현대모비스', quantity: 5, avg: 231_000, last: 244_500, currency: 'KRW' },
 ];
 
+/** 관심종목(예시) — 가격은 지어낸 값. 목표가에 닿은 것·남은 것·없는 것이 하나 이상 있게. */
+const WATCHLIST: { symbol: string; name: string; market: string; currency: 'KRW' | 'USD'; last: number; day: number; above?: number; below?: number }[] = [
+  { symbol: '005380', name: '현대차', market: 'KOSPI', currency: 'KRW', last: 218_500, day: 0.92, above: 250_000, below: 200_000 },
+  { symbol: 'NVDA', name: 'NVIDIA', market: 'NASDAQ', currency: 'USD', last: 137.4, day: -1.35, below: 140 },
+  { symbol: '051910', name: 'LG화학', market: 'KOSPI', currency: 'KRW', last: 312_000, day: -0.48 },
+  { symbol: 'KO', name: 'Coca-Cola', market: 'NYSE', currency: 'USD', last: 63.2, day: 0.21, above: 70 },
+];
+
+/** 예시 모드의 `/watchlist` 응답 — 저장된 목록(안쪽 코어가 준 것)에 지어낸 현재가를 붙인다. */
+export function demoWatchPrices(entries: WatchlistEntry[]): WatchlistEntry[] {
+  return entries.map((e) => {
+    const w = WATCHLIST.find((x) => x.symbol === e.symbol);
+    return { ...e, lastPrice: w?.last ?? null, changeRate: w ? w.day / 100 : null };
+  });
+}
+
 /** 예시 USD/KRW — 시트 Meta 값이자 예시 모드의 "지금 환율". */
 export const DEMO_USD_KRW = 1385.5;
 
@@ -95,7 +112,7 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
     };
   });
 
-  const trades = HOLDINGS.map((h, i) => ({
+  const trades: Array<Record<string, string>> = HOLDINGS.map((h, i) => ({
     broker: h.broker,
     accountId: h.accountId,
     symbol: h.symbol,
@@ -108,6 +125,30 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
     executedAt: `${year - 1}-0${(i % 9) + 1}-15`,
     id: `demo-t${i}`,
   }));
+  // 최근 14개월의 나눠 산 매수와 일부 매도 — 매매내역 화면이 달마다 채워져 보이게.
+  for (let back = DEMO_DIVIDEND_MONTHS - 1; back >= 0; back--) {
+    const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    for (const [n, h] of [HOLDINGS[back % HOLDINGS.length], HOLDINGS[(back * 5 + 3) % HOLDINGS.length]].entries()) {
+      const date = `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${n === 0 ? '01' : '12'}`;
+      if (date > ymd(now)) continue;
+      const price = h.currency === 'USD' ? Math.round(h.avg * (1 + wave(back) * 0.03) * 100) / 100 : Math.round((h.avg * (1 + wave(back) * 0.03)) / 50) * 50;
+      const quantity = 1 + ((back + n * 2) % 4);
+      const sell = n === 1 && back % 3 === 0;
+      trades.push({
+        broker: h.broker,
+        accountId: h.accountId,
+        symbol: h.symbol,
+        name: h.name,
+        side: sell ? 'SELL' : 'BUY',
+        quantity: String(quantity),
+        price: String(price),
+        amount: String(Math.round(quantity * price * 100) / 100),
+        currency: h.currency,
+        executedAt: date,
+        id: `demo-m${back}-${n}`,
+      });
+    }
+  }
 
   // 최근 14개월(13개월 전 ~ 이번 달) — 달마다 원화 배당 몇 건 + 분기마다 달러 배당(세후, 세금 함께).
   // 달력 연도가 아니라 "최근"으로 만든다: 연초에 열어도 지난해가 달마다 채워져 있고, 이번 달 1일 지급분이 있어 1월 1일에도 "올해 배당"이 0이 아니다.
@@ -175,6 +216,19 @@ export function demoSnapshot(now: Date = new Date()): SheetSnapshot {
       accountLabels: tab(ACCOUNT_LABELS_SHEET_HEADER, accountLabels),
       snapshots: tab(SNAPSHOTS_SHEET_HEADER, snapshots),
       fxMonthly: tab(FX_MONTHLY_SHEET_HEADER, fxMonthly),
+      watchlist: tab(
+        WATCHLIST_SHEET_HEADER,
+        WATCHLIST.map((w, i) => ({
+          order: String(i + 1),
+          symbol: w.symbol,
+          name: w.name,
+          market: w.market,
+          currency: w.currency,
+          addedAt: `${year - 1}-0${i + 1}-10T03:00:00.000Z`,
+          targetAbove: w.above === undefined ? '' : String(w.above),
+          targetBelow: w.below === undefined ? '' : String(w.below),
+        })),
+      ),
     },
   };
 }

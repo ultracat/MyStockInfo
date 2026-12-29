@@ -23,6 +23,8 @@ const WATCHED_FILES = new Set([
   'dividends.json',
   'accountLabels.json',
   'portfolio-snapshots.json',
+  'watchlist.json',
+  'planner.json', // 관심종목 목표가 — 다른 계획만 바뀌면 내용이 같아 내보내지 않는다
   // 'holdings-fetched.json'(값이 그대로인 조회의 시각, db/holdingsStore.ts)은 넣지 않는다 — 시각만 바뀌었다고 다시 내보내지 않는다.
   // 키를 지운 증권사의 보유 행은 휴대폰용에서 빠진다(sheetsSync.ts phoneHoldings) — 지운 것만으로도 다시 내보내게.
   'credentials.json',
@@ -191,7 +193,8 @@ async function runOnce(isRetry: boolean): Promise<void> {
         // 계좌번호 대신 accountSeq가 시트에 나가면 폰에서 다른 계좌로 보인다.
         if (!tossMapComplete) throw new Error('토스 계좌 목록을 못 받아 이번 자동 내보내기를 건너뜀');
         // 데이터가 하나도 없으면 쓰지 않는다 — 새로 설치한 PC를 연결하자마자 시트를 비워 버리지 않게.
-        if (dataTabs(payload).every(([, rows]) => rows.length <= 1)) return false;
+        // 관심종목만 있는 PC도 같다 — 보유·매매·배당이 든 시트를 빈 탭으로 덮는다.
+        if (dataTabs(payload).every(([tab, rows]) => tab === 'watchlist' || rows.length <= 1)) return false;
         hash = contentHash(payload);
         const saved = stateStore().read();
         const { mobileSpreadsheetId } = await store.getState();

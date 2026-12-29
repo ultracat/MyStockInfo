@@ -6,6 +6,8 @@ import { getAdapter } from '@ultracat/korea-broker-api';
 import { listHoldings, replaceAllHoldings } from '../src/db/holdingsStore';
 import { upsertAccountLabel } from '../src/db/accountLabels';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
+import { updatePlanner } from '../src/db/planner';
+import { upsertWatchlistEntry } from '../src/db/watchlist';
 import { setUsdKrwRate } from '../src/db/settings';
 import * as googleStore from '../src/google/store';
 import { addDividend } from '../src/db/dividends';
@@ -24,7 +26,7 @@ const SHEET_ID = 'fake-sheet-id';
 const MAIN_TABS = ['Holdings', 'Trades', 'Dividends'];
 /** 휴대폰용 시트 — 자동(전체) 내보내기만 쓴다. */
 const PHONE_ID = 'fake-phone-sheet-id';
-const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Meta'];
+const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Watchlist', 'Meta'];
 
 const realFetch = globalThis.fetch;
 let writes: { sheet: string; tab: string; values: string[][] }[] = [];
@@ -102,7 +104,7 @@ afterEach(() => {
   _setMonthlyAvgRateSourceForTest(null);
 });
 
-test('exportAll — 휴대폰용 시트에만 6개 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
+test('exportAll — 휴대폰용 시트에만 모든 탭을 각 헤더로 쓰고 Meta를 처음(진행 중)과 맨 마지막(완료)에 쓴다', async () => {
   mock.method(getAdapter('toss'), 'isConfigured', () => true); // 키가 없으면 토스 행은 휴대폰용에서 빠진다
   mock.method(getAdapter('toss'), 'listAccounts', async () => []);
   const fetchedAt = listHoldings()[0].updatedAt; // 토스 행을 받은 시각
@@ -204,7 +206,7 @@ test('FxMonthly — 달러 배당이 있는 달마다 PC가 배당 환산에 쓰
 
   await exportAll();
   const tabs = writes.map((w) => w.tab);
-  assert.deepEqual(tabs.slice(-2), ['FxMonthly', 'Meta']);
+  assert.deepEqual(tabs.slice(-3), ['FxMonthly', 'Watchlist', 'Meta']);
   assert.deepEqual(writes.find((w) => w.tab === 'FxMonthly')?.values, fxMonthly);
 });
 
@@ -292,4 +294,22 @@ test('키를 지운 API 증권사의 보유 행 — 휴대폰용 시트에서만
   assert.deepEqual((await buildExportPayload()).holdings.slice(1).map((r) => r[0]), ['samsung']);
   assert.equal((await exportDataType('holdings')).rowCount, 2);
   assert.deepEqual(writes.at(-1)!.values.slice(1).map((r) => r[0]).sort(), ['nh', 'samsung']);
+});
+
+test('Watchlist — 등록 순서와 목표가를 쓰고, 목표가가 없으면 빈칸이다. 메모·현재가는 넣지 않는다', async () => {
+  const a = upsertWatchlistEntry({ symbol: 'FAKE', name: 'Fake Corp', market: 'US', currency: 'USD', addedPrice: 12 });
+  const b = upsertWatchlistEntry({ symbol: '000001', name: '가짜전자', market: null, currency: null });
+  updatePlanner({ watchTargets: [{ symbol: 'FAKE', above: 15.5, below: null }, { symbol: 'OTHER', above: 1, below: null }] });
+  const { watchlist } = await buildExportPayload();
+  assert.deepEqual(watchlist, [
+    ['order', 'symbol', 'name', 'market', 'currency', 'addedAt', 'targetAbove', 'targetBelow'],
+    ['1', 'FAKE', 'Fake Corp', 'US', 'USD', a.addedAt, '15.5', ''],
+    ['2', '000001', '가짜전자', '', '', b.addedAt, '', ''],
+  ]);
+});
+
+test('Watchlist 탭이 없는 옛 휴대폰용 시트에는 내보낼 때 탭을 더한다', async () => {
+  sheetTabs[PHONE_ID] = TABS.filter((t) => t !== 'Watchlist');
+  await exportAll();
+  assert.deepEqual(addedTabs, [`${PHONE_ID}:Watchlist`]);
 });

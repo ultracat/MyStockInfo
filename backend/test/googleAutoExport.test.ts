@@ -2,6 +2,8 @@ import { readJson, resetDataDir } from './setup';
 import { request } from './helpers/appRequest';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { updatePlanner } from '../src/db/planner';
+import { upsertWatchlistEntry } from '../src/db/watchlist';
 import { clearCredential, setCredentialFields } from '../src/credentials';
 import { replaceAllHoldings, replaceSnapshot } from '../src/db/holdingsStore';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
@@ -24,7 +26,7 @@ import {
 const SHEET_ID = 'fake-sheet-id';
 /** 휴대폰용 시트 — 자동 내보내기가 쓰는 곳. */
 const PHONE_ID = 'fake-phone-sheet-id';
-const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Meta'];
+const TABS = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Watchlist', 'Meta'];
 
 const realFetch = globalThis.fetch;
 /** 가짜 Google이 받은 요청 순서 — 'put:<탭>', 'clear:<탭>', 'read:<탭>', 'token', 'other' */
@@ -203,6 +205,28 @@ test('내보낼 데이터가 하나도 없으면 시트를 비우지 않는다',
   setHoldings();
   await elapse();
   assert.deepEqual(calls, []);
+});
+
+test('관심종목만 있는 PC도 시트를 비우지 않는다', async () => {
+  setHoldings();
+  upsertWatchlistEntry({ symbol: 'FAKE', name: 'Fake Corp', market: 'US', currency: 'USD' });
+  await elapse();
+  assert.deepEqual(calls, []);
+});
+
+test('관심종목·목표가가 바뀌면 다시 내보낸다 — 다른 계획만 바뀌면 내용이 같아 내보내지 않는다', async () => {
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.equal(exportCount(), 1);
+  upsertWatchlistEntry({ symbol: 'FAKE', name: 'Fake Corp', market: 'US', currency: 'USD' });
+  await elapse();
+  assert.equal(exportCount(), 2);
+  updatePlanner({ watchTargets: [{ symbol: 'FAKE', above: 15, below: null }] });
+  await elapse();
+  assert.equal(exportCount(), 3);
+  updatePlanner({ dividendGoalMonthlyKrw: 1000 });
+  await elapse();
+  assert.equal(exportCount(), 3);
 });
 
 test('토큰이 죽었으면(invalid_grant) lastError만 남기고 재로그인을 시작하지 않는다', async () => {

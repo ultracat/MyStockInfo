@@ -15,11 +15,11 @@ test('parseSpreadsheetId: 주소 전체·ID만·잘못된 값', () => {
   assert.equal(parseSpreadsheetId('https://docs.google.com/spreadsheets/d/abc/edit'), null);
 });
 
-test('batchGetUrl: 탭 7개를 ranges로, 서식 없는 값', () => {
+test('batchGetUrl: 탭 8개를 ranges로, 서식 없는 값', () => {
   const url = batchGetUrl(ID, READ_TABS);
   assert.equal(
     url,
-    `https://sheets.googleapis.com/v4/spreadsheets/${ID}/values:batchGet?ranges=Holdings&ranges=Trades&ranges=Dividends&ranges=AccountLabels&ranges=Snapshots&ranges=FxMonthly&ranges=Meta&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${ID}/values:batchGet?ranges=Holdings&ranges=Trades&ranges=Dividends&ranges=AccountLabels&ranges=Snapshots&ranges=FxMonthly&ranges=Watchlist&ranges=Meta&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`,
   );
 });
 

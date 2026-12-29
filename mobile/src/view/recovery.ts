@@ -1,5 +1,5 @@
 import { PHONE_FILE_STATE_FILE } from '../sheets/phoneFileImport';
-import { SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE } from '../sheets/sheetImport';
+import { SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE, SHEET_TRADES_FILE, SHEET_WATCHLIST_FILE } from '../sheets/sheetImport';
 import { SHEETS_STATE_FILE } from '../sheets/sheetsSync';
 
 // 복구 안내 문구 — 읽지 못해 비운 저장소 알림(셸 배너), 시작 실패 화면, 설정의 "이 기기 데이터 초기화". 순수 함수·상수(테스트: test/recoveryView.test.ts).
@@ -8,7 +8,7 @@ import { SHEETS_STATE_FILE } from '../sheets/sheetsSync';
 const MAX_NAMES = 3;
 
 /** PC에서 받은 값의 캐시 — 시트가 출처면 다음 자동 가져오기가 채우지만(sheetImport.ts), 파일이 출처면 사용자가 다시 가져와야 한다. */
-const PC_VALUE_CACHES: readonly string[] = [SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE];
+const PC_VALUE_CACHES: readonly string[] = [SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE, SHEET_TRADES_FILE, SHEET_WATCHLIST_FILE];
 
 /** 알릴 파일 — 비운 저장소 전부 + 'reset' 캐시 중 저절로 채워지지 않는 것. */
 export function filesToReport(recovered: readonly string[], caches: readonly string[], fromFile: boolean): readonly string[] {

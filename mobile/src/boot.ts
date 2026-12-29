@@ -26,7 +26,7 @@ import { createSecureCredentials, KEYS_UNREAD_MESSAGE, type SecureCredentials, t
 import { createFallbackProviders } from './sheets/fallbackProvider';
 import { createSheetMonthlyAvgRoute } from './sheets/fxMonthlyRoute';
 import { currentPcSource, isPcSourceValid, PHONE_FILE_STATE_FILE, readPhoneFileState } from './sheets/phoneFileImport';
-import { readSheetFallback, readSheetFxMonthly, SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE } from './sheets/sheetImport';
+import { readSheetFallback, readSheetFxMonthly, SHEET_FALLBACK_FILE, SHEET_FX_MONTHLY_FILE, SHEET_TRADES_FILE, SHEET_WATCHLIST_FILE } from './sheets/sheetImport';
 import { SHEETS_STATE_FILE } from './sheets/sheetsSync';
 import { sheetsSync } from './sheets/useSheetsSync';
 
@@ -151,6 +151,8 @@ export async function boot(deps: BootDeps = defaultDeps(), wiring: BootWiring = 
   stores.store(PHONE_FILE_STATE_FILE, null);
   stores.store(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' });
   stores.store(SHEET_FX_MONTHLY_FILE, null, { onCorrupt: 'reset' });
+  stores.store(SHEET_TRADES_FILE, null, { onCorrupt: 'reset' });
+  stores.store(SHEET_WATCHLIST_FILE, null, { onCorrupt: 'reset' });
   const storage = deps.secureStorage;
   const credentials = await createSecureCredentials(storage);
   wiring.setPlatform(createMobilePlatform({ stores, credentials }));

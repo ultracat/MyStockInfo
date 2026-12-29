@@ -458,6 +458,39 @@ button:disabled {
   margin: 0.5rem 0 0;
 }
 
+/* 보유 탭의 칸(보유종목·매매내역·관심종목) — 세 칸이 폭을 똑같이 나눈다. 글자가 커져도 한 줄이게 --compact-text-scale. */
+.m-segments {
+  display: flex;
+  gap: 0.25rem;
+  max-width: 40rem;
+  margin: 0.75rem auto 0;
+  padding: 0.25rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+button.m-segment {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  background: none;
+  border: none;
+  border-radius: 0.5rem;
+  color: var(--text-secondary);
+  font-size: calc(0.875rem * var(--compact-text-scale, 1));
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.m-segment.active {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--series-1);
+  font-weight: 600;
+}
+
 /* ---- 보유 화면 ----------------------------------------------------------------------------------------------------- */
 
 .m-page-head {
@@ -643,6 +676,37 @@ button.m-chip.active {
   font-size: calc(0.8125rem * var(--text-scale, 1));
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+/* 매매내역 달 머리 — 매수·매도 합계를 한 줄씩(길면 줄바꿈) */
+.m-group-totals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.m-side {
+  font-size: calc(0.8125rem * var(--text-scale, 1));
+}
+
+/* 손익 색(초록·빨강)과 섞이지 않게 매수·매도는 계열 색으로 — 데스크톱 매매 그래프와 같은 뜻 */
+.m-side-buy {
+  color: var(--series-1);
+}
+
+.m-side-sell {
+  color: var(--series-2);
+}
+
+.m-sort-wrap {
+  flex-wrap: wrap;
+}
+
+/* 매매·관심종목 줄의 셋째 줄 */
+.m-line-extra {
+  margin-top: 0.125rem;
+  font-size: calc(0.8125rem * var(--text-scale, 1));
 }
 
 /* ---- 대시보드 (휴대폰용 재설계 2026-12-22) ------------------------------------------------------------------------------- */

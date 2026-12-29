@@ -293,10 +293,10 @@ test('초기화가 일부만 되고 실패하면 시트 ID는 남기고, 저장�
 });
 
 test('시트 연결·가져온 파일의 상태가 깨졌으면 시작하면서 바로 알림에 올린다. PC 값 캐시는 따로', async () => {
-  const { backend } = memoryFiles({ [SHEETS_STATE_FILE]: '', 'phoneFile.json': '', 'sheetFallback.json': '', 'sheetFxMonthly.json': '' });
+  const { backend } = memoryFiles({ [SHEETS_STATE_FILE]: '', 'phoneFile.json': '', 'sheetFallback.json': '', 'sheetFxMonthly.json': '', 'sheetTrades.json': '', 'sheetWatchlist.json': '' });
   await quiet(() => boot(deps(backend, memorySecureStorage({}).storage)));
   assert.deepEqual([...bootStores()!.recovered()].sort(), [SHEETS_STATE_FILE, 'phoneFile.json'].sort());
-  assert.deepEqual([...bootStores()!.recoveredCaches()].sort(), ['sheetFallback.json', 'sheetFxMonthly.json']);
+  assert.deepEqual([...bootStores()!.recoveredCaches()].sort(), ['sheetFallback.json', 'sheetFxMonthly.json', 'sheetTrades.json', 'sheetWatchlist.json']);
 });
 
 // ---------- 시작 순서 (BootWiring) ----------

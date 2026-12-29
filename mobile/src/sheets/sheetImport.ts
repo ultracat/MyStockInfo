@@ -11,6 +11,7 @@ import {
   SHEET_SCHEMA_VERSION,
   SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
+  WATCHLIST_SHEET_HEADER,
   appStore,
   cellsToRecords,
   dividendsRowToInput,
@@ -28,6 +29,7 @@ import {
   replaceAllHoldings,
   replaceAllSnapshots,
   replaceAllTrades,
+  replaceAllWatchlist,
   sameAccountNumber,
   tradesRowToInput,
   type AccountLabel,
@@ -38,6 +40,8 @@ import {
   type SheetTab,
   type SnapshotRecord,
   type StoredHolding,
+  type StoredTrade,
+  type WatchlistEntry,
 } from '@mystock/backend/core';
 import type { SheetSnapshot } from './sheetsClient';
 
@@ -47,7 +51,9 @@ import type { SheetSnapshot } from './sheetsClient';
 //     **그 탭만** 건너뛰고 이전 로컬 데이터를 둔다. 헤더만 있는 탭은 정말 빈 것(비운다).
 //  3. 배당·계좌 별칭·스냅숏은 통째 교체(폰은 배당 동기화·스냅숏 쓰기를 하지 않는다). CSV 전용 증권사(KB 포함)의 보유·매매도 통째 교체 —
 //     폰이 실시간 조회로 쓴 API 증권사 행은 남긴다. API 증권사 보유 행은 전부 대체 보유 저장소(sheetFallback.json)로 — 키가 있는 증권사도
-//     (조회 실패 때 쓰도록). 화면에 넣을지는 작업 5가 정한다. API 증권사 매매는 폰이 받지 않는다.
+//     (조회 실패 때 쓰도록). 화면에 넣을지는 작업 5가 정한다.
+//     API 증권사 매매는 매매내역 화면만 읽는 sheetTrades.json으로 — trades.json에 넣으면 대시보드가 그 종목들의 월말 종가를 증권사에 더 묻는다.
+//     관심종목은 watchlist.json(코어 `/watchlist`가 이 기기 키로 현재가를 붙인다), 목표가는 sheetWatchlist.json.
 //     FxMonthly(PC 배당 환산용 월평균 환율)는 sheetFxMonthly.json으로 통째 교체.
 //     KB 계좌번호는 이 기기 KB 키에 적은 번호와 표기만 다르면(하이픈 유무) 그 표기로 바꿔 받는다(`ApplyOptions.kbAccountId`) — 같은 계좌가 두 번 합산되지 않게.
 //  4. 행 형식 검증은 데스크톱 CSV·Sheets 가져오기와 같은 함수(코어 importRows.ts·sheetRows.ts). 종목명은 네트워크로 찾지 않는다 —
@@ -88,6 +94,73 @@ export interface SheetFxMonthly {
 
 export function readSheetFxMonthly(): SheetFxMonthly | null {
   return appStore<SheetFxMonthly | null>(SHEET_FX_MONTHLY_FILE, null, { onCorrupt: 'reset' }).read();
+}
+
+export const SHEET_TRADES_FILE = 'sheetTrades.json';
+
+/** PC가 내보낸 API 증권사 매매내역(계좌는 내부 id) — 매매내역 화면만 읽는다. 배당처럼 지난 기록이라 시트 연결을 해제해도 둔다. */
+export interface SheetTrades {
+  exportedAt: string;
+  trades: StoredTrade[];
+  /** 형식이 맞지 않아 뺀 행 수 — 화면이 알린다. */
+  dropped: number;
+}
+
+export function readSheetTrades(): SheetTrades | null {
+  return appStore<SheetTrades | null>(SHEET_TRADES_FILE, null, { onCorrupt: 'reset' }).read();
+}
+
+export const SHEET_WATCHLIST_FILE = 'sheetWatchlist.json';
+
+export interface WatchTargetPrice {
+  symbol: string;
+  above: number | null;
+  below: number | null;
+}
+
+/** 관심종목 목록(watchlist.json)의 출처와 목표가. */
+export interface SheetWatchlist {
+  /** 지금 목록을 PC가 내보낸 시각 — 아직 받은 적이 없으면 null. */
+  exportedAt: string | null;
+  targets: WatchTargetPrice[];
+  /** 마지막으로 반영한 내보내기에 관심종목 탭이 없었다(옛 PC 앱) — 그 내보낸 시각. 목록은 그대로 둔다. */
+  missingAt?: string;
+}
+
+export function readSheetWatchlist(): SheetWatchlist | null {
+  return appStore<SheetWatchlist | null>(SHEET_WATCHLIST_FILE, null, { onCorrupt: 'reset' }).read();
+}
+
+const WATCH_SYMBOL_RE = /^[A-Z0-9.,-]{1,20}$/;
+/** 관심종목 최대 수 — 넘으면 탭을 건너뛴다(현재가를 종목마다 묻는다). PC 목록은 보통 수십 개다. */
+export const WATCHLIST_MAX = 1000;
+
+/** 목표가 칸 — 빈칸은 null(없음), 0 이하·숫자가 아니면 undefined(틀림). */
+function targetPrice(text: string): number | null | undefined {
+  const t = text.trim();
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+type WatchRow = { order: number; entry: WatchlistEntry; target: WatchTargetPrice };
+
+function parseWatchRow(r: Record<string, string>): RowResult<WatchRow> {
+  const order = Number(r.order.trim());
+  const symbol = r.symbol.trim().toUpperCase();
+  const name = r.name.trim();
+  const above = targetPrice(r.targetAbove);
+  const below = targetPrice(r.targetBelow);
+  if (r.order.trim() === '' || !Number.isFinite(order) || !WATCH_SYMBOL_RE.test(symbol) || name.length > 200 || above === undefined || below === undefined) {
+    return { error: '순서·종목코드·목표가 형식' };
+  }
+  return {
+    input: {
+      order,
+      entry: { symbol, name: name || symbol, market: r.market.trim() || null, currency: r.currency.trim() || null, addedAt: r.addedAt.trim() },
+      target: { symbol, above, below },
+    },
+  };
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -159,6 +232,12 @@ function readFetchedAt(meta: Map<string, string>, exportedAt: string): Record<st
   return out;
 }
 
+/** 이 내보내기의 관심종목을 이미 받았거나, 탭이 없다는 것까지 적어 두었다. */
+function watchlistSeen(exportedAt: string): boolean {
+  const w = readSheetWatchlist();
+  return w !== null && (w.exportedAt === exportedAt || w.missingAt === exportedAt);
+}
+
 function readMeta(rows: string[][] | undefined): { exportedAt: string; usdKrwRate: number | null; fetchedAt: Record<string, string> } | null {
   if (!rows || missingColumns(META_SHEET_HEADER, rows).length > 0) return null;
   const meta = new Map(cellsToRecords(META_SHEET_HEADER, rows).map((r) => [r.key.trim(), r.value.trim()]));
@@ -212,7 +291,9 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
     opts.unchangedIf &&
     opts.unchangedIf === meta.exportedAt &&
     readSheetFallback()?.exportedAt === meta.exportedAt &&
-    readSheetFxMonthly()?.exportedAt === meta.exportedAt
+    readSheetFxMonthly()?.exportedAt === meta.exportedAt &&
+    readSheetTrades()?.exportedAt === meta.exportedAt &&
+    watchlistSeen(meta.exportedAt)
   ) {
     return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped: [], unchanged: true };
   }
@@ -279,12 +360,19 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
     symbol;
 
   let trades: ImportTradeInput[] | null = null;
+  let apiTrades: Omit<SheetTrades, 'exportedAt'> | null = null;
   if (tradeRecs) {
-    const items = tradeRecs
-      .map((r, i) => ({ row: i + 1, input: tradesRowToInput({ ...r, executedAt: normalizeSheetDate(r.executedAt) }, tossReverse) }))
+    const inputs = tradeRecs.map((r, i) => ({ row: i + 1, input: tradesRowToInput({ ...r, executedAt: normalizeSheetDate(r.executedAt) }, tossReverse) }));
+    const items = inputs
       .filter((x) => !isApiBroker(String(x.input.broker)))
       .map((x) => ({ row: x.row, result: parseTradeImportRow(x.input) }));
     trades = validateAll('trades', items, skipped)?.map((t) => ({ ...t, accountId: localAccountId(t.broker, t.accountId), name: t.name ?? nameOf(t.symbol) })) ?? null;
+    // API 증권사 행은 보기만 하는 값이다 — 틀린 행 때문에 CSV 증권사 매매까지 건너뛰지 않게, 빼고 몇 건인지 적어 둔다.
+    if (trades) {
+      const rows = inputs.filter((x) => isApiBroker(String(x.input.broker))).map((x) => ({ row: x.row, result: parseTradeImportRow(x.input) }));
+      const ok = rows.flatMap((x) => ('input' in x.result ? [toTrade(x.result.input, x.row, nameOf)] : []));
+      apiTrades = { trades: ok, dropped: rows.length - ok.length };
+    }
   }
 
   // ---- 보유
@@ -344,9 +432,21 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
     fxRates = rows ? Object.fromEntries(rows) : null;
   }
 
+  // ---- 관심종목. 탭이 아예 없는 것(옛 PC 앱)은 건너뛴 탭으로 치지 않는다 — 치면 자동 가져오기가 5분마다 전부 다시 쓴다. 화면이 PC 앱 업데이트를 안내한다.
+  let watch: WatchRow[] | null = null;
+  const watchMissing = snap.tabs.watchlist === undefined;
+  const watchRecs = watchMissing ? null : tabRecords(snap, 'watchlist', WATCHLIST_SHEET_HEADER, skipped);
+  if (watchRecs && watchRecs.length > WATCHLIST_MAX) skipped.push({ tab: 'watchlist', reason: 'rows', rows: [WATCHLIST_MAX + 1] });
+  else if (watchRecs) {
+    const rows = validateAll('watchlist', watchRecs.map((r, i) => ({ row: i + 1, result: parseWatchRow(r) })), skipped);
+    const seen = new Set<string>();
+    watch = rows?.sort((a, b) => a.order - b.order).filter((r) => !seen.has(r.entry.symbol) && seen.add(r.entry.symbol)) ?? null;
+  }
+
   // ---- 쓰기(검사가 다 끝난 뒤)
   if (labels) replaceAllAccountLabels(labels);
   if (trades) replaceAllTrades(trades, (t) => isApiBroker(t.broker));
+  if (apiTrades) appStore<SheetTrades | null>(SHEET_TRADES_FILE, null, { onCorrupt: 'reset' }).write({ exportedAt: meta.exportedAt, ...apiTrades });
   if (holdingRows) {
     const now = new Date().toISOString();
     const full = holdingRows.map((h) => toHolding(h, nameOf(h.symbol), now));
@@ -363,8 +463,33 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
     const fx: SheetFxMonthly = { spreadsheetId, exportedAt: meta.exportedAt, rates: fxRates };
     appStore<SheetFxMonthly | null>(SHEET_FX_MONTHLY_FILE, null, { onCorrupt: 'reset' }).write(fx);
   }
+  const watchFile = appStore<SheetWatchlist | null>(SHEET_WATCHLIST_FILE, null, { onCorrupt: 'reset' });
+  if (watch) {
+    replaceAllWatchlist(watch.map((w) => w.entry));
+    watchFile.write({ exportedAt: meta.exportedAt, targets: watch.map((w) => w.target).filter((t) => t.above !== null || t.below !== null) });
+  } else if (watchMissing) {
+    watchFile.write({ exportedAt: null, targets: [], ...watchFile.read(), missingAt: meta.exportedAt });
+  }
 
   return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped };
+}
+
+function toTrade(t: ImportTradeInput, row: number, nameOf: (symbol: string) => string): StoredTrade {
+  return {
+    broker: t.broker,
+    accountId: t.accountId,
+    id: t.id ?? `pc-${row}`,
+    symbol: t.symbol,
+    name: t.name ?? nameOf(t.symbol),
+    side: t.side,
+    quantity: t.quantity,
+    price: t.price,
+    amount: t.amount,
+    currency: t.currency,
+    commission: t.commission ?? null,
+    tax: t.tax ?? null,
+    executedAt: t.executedAt,
+  };
 }
 
 function toHolding(h: HoldingImportRow, name: string, updatedAt: string): StoredHolding {

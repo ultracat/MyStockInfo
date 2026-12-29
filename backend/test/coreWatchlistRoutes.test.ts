@@ -13,6 +13,8 @@ import { replaceAllWatchlist } from '../src/db/watchlist';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 let toss: 'ok' | 'ip' | 'evicted' | 'down' = 'ok';
+/** KIS 상태 — 토큰 발급 실패 / 네트워크 끊김 / 시세 호출의 네트워크 끊김 / 첫 종목만 업무 오류. */
+let kis: 'ok' | 'token' | 'offline' | 'quoteOffline' | 'badSymbol' = 'ok';
 let calls: string[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: string | URL) => {
@@ -20,7 +22,11 @@ globalThis.fetch = (async (url: string | URL) => {
   const isKis = u.hostname.includes('koreainvestment');
   calls.push(`${isKis ? 'kis' : 'toss'}:${u.pathname}`);
   if (isKis) {
+    if (kis === 'offline') throw new TypeError('fetch failed');
+    if (kis === 'token' && u.pathname.includes('token')) return json({ error_code: 'EGW00133', error_description: '접근토큰 발급 잠시 후 다시 시도하세요(1분당 1회)' }, 403);
     if (u.pathname.includes('token')) return json({ access_token: 'k', token_type: 'Bearer', expires_in: 86400 });
+    if (kis === 'quoteOffline') throw new TypeError('fetch failed');
+    if (kis === 'badSymbol' && u.searchParams.get('FID_INPUT_ISCD')?.endsWith('0')) return json({ rt_cd: '1', msg_cd: 'OPSQ0002', msg1: '없는 종목' });
     return json({ rt_cd: '0', output: { stck_prpr: '1100', stck_sdpr: '1000' } });
   }
   if (u.pathname === '/oauth2/token') return json({ access_token: 'tok', token_type: 'Bearer', expires_in: 86400 });
@@ -44,8 +50,10 @@ after(() => {
 
 beforeEach(async () => {
   toss = 'ok';
+  kis = 'ok';
   setPlatform(createMemoryPlatform());
   await invalidateBrokerTokens('toss');
+  await invalidateBrokerTokens('kis');
   calls = [];
 });
 
@@ -134,4 +142,47 @@ test('데스크톱 응답은 그대로: 토스가 실패하거나 밀려나도 �
     assert.deepEqual(r.json, [{ ...entry(symbol), lastPrice: null, changeRate: null }], mode);
   }
   assert.ok(tossPriceCalls() > 0);
+});
+
+const many = (from: number) => Array.from({ length: 5 }, (_, i) => entry(String(from + i)));
+const kisTokenCalls = () => calls.filter((c) => c === 'kis:/oauth2/tokenP').length;
+const kisQuoteCalls = () => calls.filter((c) => c.includes('inquire-price')).length;
+
+test('KIS가 통째로 안 되면 첫 종목에서 멈춘다 — 종목마다 토큰 발급을 되풀이하지 않는다', async () => {
+  await keys.toss();
+  await keys.kis();
+  toss = 'ip';
+  for (const [mode, from] of [['token', 200010], ['offline', 200020]] as const) {
+    kis = mode;
+    calls = [];
+    replaceAllWatchlist(many(from));
+    const r = await quotes();
+    assert.ok(r.entries.every((e) => e.lastPrice === null));
+    assert.equal(kisTokenCalls(), 1, mode);
+    assert.equal(kisQuoteCalls(), 0, mode);
+  }
+  kis = 'quoteOffline'; // 토큰은 받았는데 시세 호출이 끊김
+  calls = [];
+  replaceAllWatchlist(many(200030));
+  await quotes();
+  assert.deepEqual([kisTokenCalls(), kisQuoteCalls()], [1, 1]);
+});
+
+test('토스는 되고 KIS만 안 될 때도 등락률 기준가를 첫 종목에서 멈춘다 — 현재가는 토스로 다 나온다', async () => {
+  await keys.toss();
+  await keys.kis();
+  kis = 'offline';
+  replaceAllWatchlist(many(200040));
+  const r = await quotes();
+  assert.ok(r.entries.every((e) => e.lastPrice === 1200));
+  assert.equal(kisTokenCalls(), 1);
+});
+
+test('한 종목만의 KIS 업무 오류는 그 종목만 비우고 계속한다', async () => {
+  await keys.kis();
+  kis = 'badSymbol';
+  replaceAllWatchlist(many(200050));
+  const r = await quotes();
+  assert.deepEqual(r.entries.map((e) => e.lastPrice), [null, 1100, 1100, 1100, 1100]);
+  assert.ok(r.entries.slice(1).every((e) => e.changeRate !== null));
 });

@@ -1,6 +1,6 @@
 import { platform } from './core/platform';
 import { notifyIfTokenRevoked } from './core/errors';
-import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
+import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured, isBrokerApiError } from '@ultracat/korea-broker-api';
 
 const KR_SYMBOL_RE = /^\d{6}$/;
 
@@ -134,6 +134,22 @@ export interface ResolveStockPricesResult {
   pricesBySymbol: Record<string, number>;
   /** 토스 현재가 조회의 첫 오류(밀려남이 있으면 그것) — 실패가 없었으면 없는 필드. */
   tossError?: unknown;
+  /** KIS가 종목과 상관없이 안 돼(토큰·네트워크·시간 초과·호출 한도) 중간에 멈췄다 — `kisWhenTossFailed`일 때만. */
+  kisDown?: true;
+}
+
+/**
+ * KIS 오류가 그 종목만의 것인지 — 업무 응답(`rt_cd`)이 온 오류면 다음 종목은 될 수 있다. 토큰 발급 실패(`rt_cd` 없음)·네트워크 오류·시간 초과·
+ * 게이트웨이 오류(`EGW…` — 토큰·호출 한도)는 다음 종목도 똑같이 실패하고, 종목마다 토큰 발급(1분에 1건)을 다시 시도하게 된다.
+ */
+export function isKisSymbolError(err: unknown): boolean {
+  if (!isBrokerApiError(err)) return false;
+  try {
+    const body = JSON.parse(err.body) as { rt_cd?: unknown; msg_cd?: unknown } | null;
+    return typeof body?.rt_cd === 'string' && !String(body.msg_cd ?? '').startsWith('EGW');
+  } catch {
+    return false;
+  }
 }
 
 /** Symbol → 현재가 조회 — 보유종목 CSV 가져오기에서 사용자가 안 채운
@@ -153,14 +169,15 @@ export interface ResolveStockPricesResult {
  *  `kisWhenTossRevoked`: 토스가 다른 기기에 밀려난 동안에도 국내 종목은 KIS로 확인한다 — 창 없이 도는 목표가 알림(alerts.ts)만 켠다.
  *  화면(관심종목·가져오기)은 끊김 배너가 뜨고 등락률 등 나머지도 토스가 필요해 예전 동작 그대로 둔다.
  *  `kisWhenTossFailed`: 밀려남뿐 아니라 토스 조회가 실패했을 때(허용 IP 밖 등)도 국내 종목을 KIS로 채운다 — 휴대폰 관심종목만 켠다.
- *  토스를 더 부르지는 않는다. 오류는 `tossError`로 돌려주고 여기서 로그로 남기지 않는다(부르는 쪽이 가려서 남긴다). */
+ *  토스를 더 부르지는 않는다. KIS가 종목과 상관없이 안 되면(`isKisSymbolError`가 아니면) 거기서 멈춘다. 토스 오류는 `tossError`로 돌려주고 여기서 로그로 남기지 않는다(부르는 쪽이 가려서 남긴다). */
 export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossRevoked?: boolean; kisWhenTossFailed?: boolean } = {}): Promise<ResolveStockPricesResult> {
   const pricesBySymbol: Record<string, number> = {};
   if (symbols.length === 0) return { pricesBySymbol };
 
   const upperSymbols = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
   let tossError: unknown;
-  const result = (): ResolveStockPricesResult => (tossError === undefined ? { pricesBySymbol } : { pricesBySymbol, tossError });
+  let kisDown = false;
+  const result = (): ResolveStockPricesResult => ({ pricesBySymbol, ...(tossError === undefined ? {} : { tossError }), ...(kisDown ? { kisDown } : {}) });
 
   if (isTossConfigured()) {
     let revoked = false;
@@ -193,6 +210,10 @@ export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossR
         if (price !== null) pricesBySymbol[symbol] = price;
       } catch (err) {
         console.error('[stockPriceResolver] KIS 현재가 조회 실패:', err);
+        if (opts.kisWhenTossFailed && !isKisSymbolError(err)) {
+          kisDown = true;
+          break;
+        }
       }
     }
   }

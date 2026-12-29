@@ -114,10 +114,16 @@ test('watchPriceNote: 다 받았으면 없음, 키 없음·한국투자증권만
   assert.equal(watchPriceNote([entry()], {}, null), null);
   assert.equal(watchPriceNote([], {}, null), null);
   assert.match(watchPriceNote(none, {}, null)!, /키를 넣으면/);
-  assert.match(watchPriceNote(none, { kis: true }, null)!, /국내 종목/);
   assert.match(watchPriceNote(none, { toss: true }, null)!, /"-"/);
   assert.match(watchPriceNote(none, null, null)!, /"-"/);
-  assert.match(watchPriceNote([entry({ changeRate: null })], { kis: true }, null)!, /해외 종목은 토스증권/); // 등락률만 비어도 이유를 말한다
+  // 한국투자증권 키만: 해외가 비었을 때만 해외 이야기를, 국내가 비면(등락률만 비어도) 조회 실패를 말한다
+  const overseas = entry({ symbol: 'FAKE', lastPrice: null, changeRate: null, pricedAt: null });
+  assert.match(watchPriceNote([entry(), overseas], { kis: true }, null)!, /^한국투자증권 키로는.*해외 종목은 토스증권 키가 필요합니다\.$/);
+  for (const row of [none[0], entry({ changeRate: null }), entry({ stale: true })]) {
+    const text = watchPriceNote([row], { kis: true }, null)!;
+    assert.match(text, /한국투자증권에서 일부 시세를 받지 못했습니다/);
+    assert.doesNotMatch(text, /해외/);
+  }
 });
 
 test('watchPriceNote: 토스 허용 IP·밀려남·그 밖의 실패, 예전 값이 있으면 그 설명도. 한국투자증권이 다 채웠으면 없음', () => {

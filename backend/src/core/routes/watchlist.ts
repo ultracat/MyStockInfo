@@ -6,7 +6,7 @@ import {
   isTossConfigured,
 } from '@ultracat/korea-broker-api';
 import { listWatchlist, type WatchlistEntry } from '../../db/watchlist';
-import { resolveStockPrices } from '../../stockNameResolver';
+import { isKisSymbolError, resolveStockPrices } from '../../stockNameResolver';
 import { toErrorReply } from '../errors';
 import { ok, type RouteDef } from '../http';
 
@@ -15,9 +15,13 @@ import { ok, type RouteDef } from '../http';
 
 /**
  * 등락률(직전 거래일 대비, 2026-11-18) — 토스가 있을 때만. 현재가 API엔 전일 종가가 없어 일봉(4시간 캐시)으로 구한다(`previousCloseFrom`).
- * 관심종목은 몇 개뿐이라 종목마다 부른다. 실패한 종목은 null(화면은 "-").
+ * 관심종목은 몇 개뿐이라 종목마다 부른다. 실패한 종목은 null(화면은 "-"). `kisBaseOf`는 KIS 기준가를 구하는 법(휴대폰은 미리 받아 둔 값).
  */
-async function tossChangeRates(entries: WatchlistEntry[], pricesBySymbol: Record<string, number>): Promise<Record<string, number | null>> {
+async function tossChangeRates(
+  entries: WatchlistEntry[],
+  pricesBySymbol: Record<string, number>,
+  kisBaseOf: (symbol: string) => Promise<number | null> = kisBaseNow,
+): Promise<Record<string, number | null>> {
   const changeRateBySymbol: Record<string, number | null> = {};
   const times = new Map<string, string | null>();
   try {
@@ -31,12 +35,18 @@ async function tossChangeRates(entries: WatchlistEntry[], pricesBySymbol: Record
       const last = pricesBySymbol[sym];
       if (!last) return void (changeRateBySymbol[sym] = null);
       // 국내 6자리는 KIS 기준가가 있으면 그것 — 토스 일봉 종가는 NXT 시간외 마지막 가격이라 KRX 기준가와 다르다(2026-11-18 대조).
-      const kisBase = /^\d{6}$/.test(sym) && isKisConfigured() ? await fetchKisDomesticBasePrice(sym).catch(() => null) : null;
+      const kisBase = await kisBaseOf(sym);
       const prev = kisBase ?? (await fetchTossPreviousClose(sym, times.get(sym) ?? null));
       changeRateBySymbol[sym] = prev ? last / prev - 1 : null;
     }),
   );
   return changeRateBySymbol;
+}
+
+const DOMESTIC_SYMBOL_RE = /^\d{6}$/;
+
+async function kisBaseNow(symbol: string): Promise<number | null> {
+  return DOMESTIC_SYMBOL_RE.test(symbol) && isKisConfigured() ? fetchKisDomesticBasePrice(symbol).catch(() => null) : null;
 }
 
 function withQuotes(entries: WatchlistEntry[], prices: Record<string, number>, changeRates: Record<string, number | null>) {
@@ -52,9 +62,9 @@ function withQuotes(entries: WatchlistEntry[], prices: Record<string, number>, c
  * `tossError`는 다른 라우트의 오류 본문과 같은 모양(밀려남이면 code `BROKER_TOKEN_REVOKED`). 시세가 일부라도 있으면 보여야 해서 409가 아니라 200에 싣는다.
  */
 async function phoneQuotes(entries: WatchlistEntry[]) {
-  const { pricesBySymbol, tossError } = await resolveStockPrices(entries.map((e) => e.symbol), { kisWhenTossFailed: true });
+  const { pricesBySymbol, tossError, kisDown } = await resolveStockPrices(entries.map((e) => e.symbol), { kisWhenTossFailed: true });
   const tossOk = isTossConfigured() && tossError === undefined;
-  const changeRates = await domesticAndTossRates(entries, pricesBySymbol, tossOk);
+  const changeRates = await domesticAndTossRates(entries, pricesBySymbol, tossOk, kisDown === true);
   return {
     // 0원은 시세가 아니다(거래 없는 종목 등) — 휴대폰은 모르는 값으로 둔다.
     entries: withQuotes(entries, pricesBySymbol, changeRates).map((e) => (e.lastPrice ? e : { ...e, lastPrice: null, changeRate: null })),
@@ -62,20 +72,31 @@ async function phoneQuotes(entries: WatchlistEntry[]) {
   };
 }
 
-/** 휴대폰용 등락률 — 국내는 KIS 기준가 먼저(토스가 안 되거나 없어도), 나머지는 토스가 될 때만. 토스가 실패한 회차에는 토스를 더 부르지 않는다. */
-async function domesticAndTossRates(entries: WatchlistEntry[], prices: Record<string, number>, tossOk: boolean): Promise<Record<string, number | null>> {
-  if (tossOk) return tossChangeRates(entries, prices);
-  const rates: Record<string, number | null> = {};
-  if (!isKisConfigured()) return rates;
-  await Promise.all(
-    entries.map(async (e) => {
-      const sym = e.symbol.toUpperCase();
-      if (!prices[sym] || !/^\d{6}$/.test(sym)) return;
-      const base = await fetchKisDomesticBasePrice(sym).catch(() => null);
-      rates[sym] = base ? prices[sym] / base - 1 : null;
-    }),
-  );
-  return rates;
+/**
+ * 휴대폰용 등락률 — 국내는 KIS 기준가 먼저(토스가 안 되거나 없어도), 나머지는 토스가 될 때만. 토스가 실패한 회차에는 토스를 더 부르지 않는다.
+ * KIS 기준가는 한 종목씩 받는다: KIS가 통째로 안 되면 첫 실패에서 멈춰야 종목 수만큼 토큰 발급·시간 초과를 되풀이하지 않는다
+ * (KIS 호출은 어차피 초당 4건으로 간격을 둬서 한꺼번에 불러도 거의 빨라지지 않는다).
+ */
+async function domesticAndTossRates(
+  entries: WatchlistEntry[],
+  prices: Record<string, number>,
+  tossOk: boolean,
+  kisDown: boolean,
+): Promise<Record<string, number | null>> {
+  const bases = new Map<string, number | null>();
+  if (isKisConfigured() && !kisDown) {
+    for (const { symbol } of entries) {
+      const sym = symbol.toUpperCase();
+      if (!prices[sym] || !DOMESTIC_SYMBOL_RE.test(sym)) continue;
+      try {
+        bases.set(sym, await fetchKisDomesticBasePrice(sym));
+      } catch (err) {
+        if (!isKisSymbolError(err)) break;
+      }
+    }
+  }
+  if (tossOk) return tossChangeRates(entries, prices, async (sym) => bases.get(sym) ?? null);
+  return Object.fromEntries([...bases].map(([sym, base]) => [sym, base ? prices[sym] / base - 1 : null]));
 }
 
 export const watchlistRoutes: RouteDef[] = [

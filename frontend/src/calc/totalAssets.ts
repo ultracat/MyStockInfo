@@ -8,7 +8,7 @@ import type { BrokerId, CashBalanceRecord, ManualAsset, ManualAssetKind } from '
 // - **모르는 금액은 0으로 세지 않는다** — 합계에서 빼고 어느 증권사가 빠졌는지 문구(`cashNotes`)로 알린다.
 // - 이번 조회가 예수금을 못 주면 마지막으로 받은 값을 시각과 함께 쓴다(`resolveCash`). 30일이 넘은 값은 모르는 것으로 본다.
 // - 순자산 기록에 남길 총자산(`snapshotTotal`)은 **전부 지금 받은 값일 때만** — 하루만 예수금이 빠지거나 옛 값이 섞이면 그래프가 거짓으로 튄다.
-//   늘 모르는 것(CSV 증권사 예수금, 달러 예수금을 한 번도 안 준 계좌)은 매일 똑같이 빠지므로 막지 않는다.
+//   CSV 증권사 예수금은 매일 똑같이 빠지므로 막지 않는다. 조회는 됐는데 달러 줄이 없는 계좌(`usdNone`)는 달러가 없는 것이다.
 
 /** 계좌 하나의 예수금. `null` = 모름. `*AsOf`가 있으면 이번에 받은 값이 아니라 그 시각에 마지막으로 받은 값. */
 export interface AccountCash {
@@ -19,19 +19,26 @@ export interface AccountCash {
   usd: number | null;
   krwAsOf: string | null;
   usdAsOf: string | null;
+  /** 해외 조회가 성공했고 달러 줄이 없었다 — `usd`가 null이어도 모르는 것이 아니다. */
+  usdNone?: boolean;
 }
 
 export const MAX_LAST_CASH_AGE_MS = 30 * 24 * 60 * 60_000;
+/**
+ * 키움의 달러는 하루만 — 달러를 다 써서 줄이 사라진 것과 조회 실패를 구분할 수 없어(둘 다 null) 없어진 달러를 오래 더하지 않게 한다.
+ * 이 값을 쓰는 동안은 화면에 시각이 붙고 총자산은 기록하지 않는다.
+ */
+export const MAX_LAST_KIWOOM_USD_AGE_MS = 24 * 60 * 60_000;
 
-type LiveCash = Pick<AccountCash, 'broker' | 'accountId' | 'krw' | 'usd'>;
+type LiveCash = Pick<AccountCash, 'broker' | 'accountId' | 'krw' | 'usd' | 'usdNone'>;
 
 /** 이번 조회(`live` — 실패한 계좌는 둘 다 null)의 빈 곳을 마지막으로 받은 값으로 채운다. `listFailed`는 계좌 목록부터 실패한 증권사. */
 export function resolveCash(live: LiveCash[], known: CashBalanceRecord[], listFailed: BrokerId[], now: number = Date.now()): AccountCash[] {
-  const fresh = (a: CashBalanceRecord['krw'] | undefined) => (a && now - new Date(a.fetchedAt).getTime() <= MAX_LAST_CASH_AGE_MS ? a : null);
+  const fresh = (a: CashBalanceRecord['krw'] | undefined, maxAge = MAX_LAST_CASH_AGE_MS) => (a && now - new Date(a.fetchedAt).getTime() <= maxAge ? a : null);
   const fill = (l: LiveCash): AccountCash => {
     const k = known.find((r) => r.broker === l.broker && r.accountId === l.accountId);
     const krw = l.krw === null ? fresh(k?.krw) : null;
-    const usd = l.usd === null ? fresh(k?.usd) : null;
+    const usd = l.usd === null && !l.usdNone ? fresh(k?.usd, l.broker === 'kiwoom' ? MAX_LAST_KIWOOM_USD_AGE_MS : undefined) : null;
     return { ...l, krw: l.krw ?? krw?.amount ?? null, usd: l.usd ?? usd?.amount ?? null, krwAsOf: krw?.fetchedAt ?? null, usdAsOf: usd?.fetchedAt ?? null };
   };
   const unlisted = listFailed.flatMap((broker): LiveCash[] => {
@@ -75,7 +82,7 @@ export function summarizeCash(cash: AccountCash[], unsupported: BrokerId[]): Cas
     krw: sum(cash.map((c) => c.krw)),
     usd: sum(cash.map((c) => c.usd)),
     krwUnknown: brokersOf(cash.filter((c) => c.krw === null)),
-    usdUnknown: brokersOf(cash.filter((c) => c.krw !== null && c.usd === null)),
+    usdUnknown: brokersOf(cash.filter((c) => c.krw !== null && c.usd === null && !c.usdNone)),
     unsupported,
     staleKrw: oldest('krwAsOf'),
     staleUsd: oldest('usdAsOf'),
@@ -125,13 +132,13 @@ export function totalAssets(i: { stockKrw: number; cash: CashSummary; manualAsse
 }
 
 /**
- * 오늘 순자산 기록에 남길 총자산. `undefined` = 이번엔 온전히 모름(같은 날 앞서 남긴 값을 그대로 둔다),
+ * 오늘 순자산 기록에 남길 총자산. `undefined` = 이번엔 온전히 모름(주식 합계가 그대로일 때만 같은 날 앞서 남긴 값을 둔다 — 백엔드 upsertSnapshot),
  * `null` = 예수금도 직접 입력 자산도 없어 총자산이 주식과 같음(남기지 않는다 — 나중에 자산을 넣은 날부터 시작하게).
  * 주식 쪽이 온전한지는 부르는 쪽(overviewStore.ts)이 먼저 본다.
  */
 export function snapshotTotal(t: TotalAssets, manualCount: number): number | null | undefined {
   const { cash } = t;
-  if (t.totalKrw === null || t.usdUnconverted || cash.krwUnknown.length) return undefined;
+  if (t.totalKrw === null || t.usdUnconverted || cash.krwUnknown.length || cash.usdUnknown.length) return undefined;
   if (Object.keys(cash.staleKrw).length || Object.keys(cash.staleUsd).length) return undefined;
   return t.cashKrw === null && manualCount === 0 ? null : Math.round(t.totalKrw);
 }

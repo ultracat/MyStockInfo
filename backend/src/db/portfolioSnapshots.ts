@@ -27,11 +27,14 @@ export function listSnapshots(): SnapshotRecord[] {
 
 /** 같은 날짜가 이미 있으면 덮어쓴다 — 하루에 앱을 여러 번 열어도 그 날짜 한
  *  행으로 수렴하고, 지난 날짜는 다시 안 바뀐다(이미 지나간 날의 "그날 실제
- *  값"이 나중에 달라질 이유가 없음). 총자산은 이번에 모르면(없음) 같은 날 앞서 남긴 값을 두고, `null`이면 지운다. */
+ *  값"이 나중에 달라질 이유가 없음). 총자산은 이번에 모르면(없음) 주식 평가금액이 그대로일 때만 같은 날 앞서 남긴 값을 두고
+ *  (달라졌으면 아침 총자산과 저녁 주식이 한 행에 섞인다 — 뺀다), `null`이면 지운다. */
 export function upsertSnapshot({ totalAssetsKrw, ...base }: Omit<SnapshotRecord, 'totalAssetsKrw'> & { totalAssetsKrw?: number | null }): SnapshotRecord {
   let record: SnapshotRecord = base;
   store().update((current) => {
-    const total = totalAssetsKrw === undefined ? current.find((s) => s.date === base.date)?.totalAssetsKrw : totalAssetsKrw;
+    const prev = current.find((s) => s.date === base.date);
+    const kept = prev?.totalMarketValueKrw === base.totalMarketValueKrw ? prev.totalAssetsKrw : undefined;
+    const total = totalAssetsKrw === undefined ? kept : totalAssetsKrw;
     record = typeof total === 'number' ? { ...base, totalAssetsKrw: total } : base;
     const idx = current.findIndex((s) => s.date === record.date);
     if (idx === -1) return [...current, record];

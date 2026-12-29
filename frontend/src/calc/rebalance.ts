@@ -115,10 +115,17 @@ export function rebalance(
   return { rows, baseKrw: Math.round(baseKrw), totalKrw: Math.round(totalKrw), targetSum, unconverted: [...unconverted], cashIgnored };
 }
 
-/** "현재 비중으로 채우기" — 현금 목표가 있으면 현금까지 합친 금액 기준으로 모두 다시 계산한다(종목과 현금의 기준이 섞이지 않게). */
-export function currentWeights(rows: RebalanceRow[]): Record<string, number> {
+/**
+ * "현재 비중으로 채우기" — 현금 목표가 있으면 현금까지 합친 금액 기준으로 모두 다시 계산한다(종목과 현금의 기준이 섞이지 않게).
+ * `keepCashPct`는 예수금을 몰라 현금 줄이 없을 때 적혀 있던 현금 목표 — 그대로 두고 종목은 나머지를 나눠 갖는다.
+ */
+export function currentWeights(rows: RebalanceRow[], keepCashPct: number | null = null): Record<string, number> {
   const held = rows.filter((r) => r.currentPct > 0);
   const withCash = rows.some((r) => r.symbol === CASH_TARGET_SYMBOL);
   const sum = held.reduce((s, r) => s + r.valueKrw, 0);
+  if (!withCash && keepCashPct !== null) {
+    const rest = Math.max(0, 100 - keepCashPct) / 100;
+    return { ...Object.fromEntries(held.map((r) => [r.symbol, r.currentPct * rest])), [CASH_TARGET_SYMBOL]: keepCashPct };
+  }
   return Object.fromEntries(held.map((r) => [r.symbol, withCash ? (r.valueKrw / sum) * 100 : r.currentPct]));
 }

@@ -65,9 +65,9 @@ const INPUT: OverviewTileInput = {
   monthlyAvgFxRates: { '2026-06': { rate: FX } }, // PC 시트에서 받은 월평균(가짜)
 };
 
-test('summaryTiles: 데스크톱 Overview 상단 타일과 같은 식(총자산·평가손익·올해 배당)', () => {
+test('summaryTiles: 데스크톱 Overview 상단 타일과 같은 식(총 평가금액·평가손익·올해 배당)', () => {
   assert.deepEqual(summaryTiles(INPUT, 2026), [
-    { label: '총자산', value: '310,000원', sub: '매입 대비 +13.97%', tone: 'flat' },
+    { label: '총 평가금액', value: '310,000원', sub: '매입 대비 +13.97%', tone: 'flat' },
     { label: '평가손익', value: '+38,000원', sub: '수익률 +13.97% · 배당 포함 +53,099원', tone: 'good' },
     { label: '올해 배당', value: '5,100원', sub: '투자금 대비 1.88%', tone: 'flat' },
   ]);
@@ -162,7 +162,7 @@ test('unconvertedUsdCount·unconvertedNotice: 환산 못 한 달러 종목 수�
   );
 });
 
-test('brokerSlices: 증권사가 준 평가금액(marketValue)이 있으면 그것으로 — 가운데 총자산과 같은 출처(2026-12-22 실기기 불일치)', () => {
+test('brokerSlices: 증권사가 준 평가금액(marketValue)이 있으면 그것으로 — 가운데 총 평가금액과 같은 출처(2026-12-22 실기기 불일치)', () => {
   const slices = brokerSlices([holding({ quantity: 10, lastPrice: 1_000, marketValue: 10_050 })], toKrw);
   assert.deepEqual(
     slices.map((s) => s.value),

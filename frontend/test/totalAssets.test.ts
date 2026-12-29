@@ -45,13 +45,25 @@ test('기록할 총자산: 모르는 것·마지막 값·환율 없음·직접 �
   assert.equal(snapshotTotal(total(cashOf(live('toss', '1', null), [known({})])), 0), undefined);
   assert.equal(snapshotTotal(total(cashOf(live('toss', '1', 1, null), [known({ usd: { amount: 1, fetchedAt: HOUR_AGO } })])), 0), undefined);
   assert.equal(snapshotTotal(total(cashOf(live('toss', '1', 1, 2)), [], null), 0), undefined);
+  // 달러 조회 실패 — 남은 값이 없거나 30일이 지났어도 빠진 총자산을 기록하지 않는다
+  assert.equal(snapshotTotal(total(cashOf(live('toss', '1', 1, null))), 0), undefined);
+  assert.equal(snapshotTotal(total(cashOf(live('toss', '1', 1, null), [known({ usd: { amount: 1, fetchedAt: OLD } })])), 0), undefined);
   assert.equal(snapshotTotal(total(cashOf(live('toss', '1', 1)), null), 0), undefined);
 });
 
-test('기록할 총자산: 늘 모르는 것(CSV 증권사·달러를 준 적 없는 계좌)은 막지 않고, 더할 것이 없으면 null', () => {
-  assert.equal(snapshotTotal(total(resolveCash([live('kis', '1', 500, null)], [], [], NOW), [], null, ['kb']), 0), 10_500);
+test('기록할 총자산: CSV 증권사와 달러 줄이 없는 계좌는 막지 않고, 더할 것이 없으면 null', () => {
+  assert.equal(snapshotTotal(total(resolveCash([{ ...live('kis', '1', 500, null), usdNone: true }], [], [], NOW), [], null, ['kb']), 0), 10_500);
   assert.equal(snapshotTotal(total([], [], null, ['kb']), 0), null);
   assert.equal(snapshotTotal(total([], [asset('CASH', 0)]), 1), 10_000);
+});
+
+test('달러 줄이 없는 계좌는 모르는 것으로 알리지 않고, 키움 달러의 마지막 값은 하루만 쓴다', () => {
+  const none = resolveCash([{ ...live('kis', '1', 5, null), usdNone: true }], [known({ broker: 'kis', usd: { amount: 9, fetchedAt: HOUR_AGO } })], [], NOW);
+  assert.equal(none[0].usd, null);
+  assert.deepEqual(cashNotes(summary(none), {}, NOW), []);
+  const kiwoom = (fetchedAt: string) => resolveCash([live('kiwoom', '1', 5, null)], [known({ broker: 'kiwoom', usd: { amount: 9, fetchedAt } })], [], NOW)[0];
+  assert.deepEqual([kiwoom(HOUR_AGO).usd, kiwoom(HOUR_AGO).usdAsOf], [9, HOUR_AGO]);
+  assert.equal(kiwoom(new Date(NOW - 25 * 3_600_000).toISOString()).usd, null);
 });
 
 test('마지막 값을 쓴 증권사는 가장 오래된 시각 하나로 알리고, krwOnly면 달러 문구가 없다', () => {
@@ -101,4 +113,7 @@ test('예수금을 모르면 현금 목표를 빼고 계산하고 알린다', ()
   const r = rebalance([h('A', 600)], [w('A', 80), w(CASH_TARGET_SYMBOL, 20)], null);
   assert.equal(r.cashIgnored, true);
   assert.deepEqual(r.rows.map((x) => [x.symbol, x.targetPct, x.diffKrw]), [['A', 100, 0]]);
+  // "현재 비중으로 채우기"가 적어 둔 현금 목표를 지우지 않는다
+  assert.deepEqual(currentWeights(r.rows, 20), { A: 80, [CASH_TARGET_SYMBOL]: 20 });
+  assert.deepEqual(currentWeights(r.rows), { A: 100 });
 });

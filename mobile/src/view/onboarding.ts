@@ -36,7 +36,7 @@ export const ONBOARDING_SECTIONS: ReadonlyArray<{ title: string; lines: readonly
   {
     title: '무엇을 볼 수 있나요',
     lines: [
-      '대시보드 — 총자산·평가손익, 보유 비중, 증권사별 비중, 월별 배당, 순자산 흐름',
+      '대시보드 — 총 평가금액·평가손익, 보유 비중, 증권사별 비중, 월별 배당, 순자산 흐름',
       '보유 — 증권사·계좌별 보유 종목과 손익',
       '배당 — 받은 배당과 다가오는 배당',
     ],

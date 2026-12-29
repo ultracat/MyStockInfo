@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { loadAllHoldings, type HoldingLine } from '../allHoldings';
+import { holdingsFailureMessage, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { CASH_TARGET_SYMBOL, currentWeights, rebalance } from '../calc/rebalance';
 import { cashNotes, summarizeCash, type CashSummary } from '../calc/totalAssets';
 import { krw, formatSignedKrw, maskAmount } from '../format';
@@ -34,11 +34,13 @@ export default function Rebalance() {
   const load = useCallback((forceRefresh = false) => {
     setLoading(true);
     loadAllHoldings({ forceRefresh })
-      .then(({ lines: l, fxRate: r, cash: c, cashUnsupported }) => {
+      .then((all) => {
+        const { lines: l, fxRate: r, cash: c, cashUnsupported } = all;
         setLines(l);
         setCash(summarizeCash(c, cashUnsupported));
         setFxRate(r);
-        setError(null);
+        // 일부를 못 받았으면 알린다 — 빠진 종목 없이 예수금만 맞추면 사고팔 금액이 틀린다
+        setError(holdingsFailureMessage(all));
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
@@ -79,7 +81,9 @@ export default function Rebalance() {
   // 처음 열면 전 종목이 "목표 없음 · 유지"라 어디서 시작할지 몰랐다(2026-11-18 UX 점검) — 지금 비중을 목표로 채워 두고 바꿀 종목만 고치게.
   const fillFromCurrent = () => {
     if (!result) return;
-    setDraft(Object.fromEntries(Object.entries(currentWeights(result.rows)).map(([symbol, pct]) => [symbol, pct.toFixed(1)])));
+    // 예수금을 몰라 현금 줄이 없으면 적어 둔 현금 목표를 지우지 않는다
+    const keepCash = result.cashIgnored ? (draftTargets.find((t) => t.symbol === CASH_TARGET_SYMBOL)?.weight ?? null) : null;
+    setDraft(Object.fromEntries(Object.entries(currentWeights(result.rows, keepCash)).map(([symbol, pct]) => [symbol, pct.toFixed(1)])));
     setMessage('지금 비중으로 채웠습니다. 바꾸고 싶은 종목만 고친 뒤 "목표 저장"을 누르세요.');
   };
   const clearTargets = () => {
@@ -113,11 +117,11 @@ export default function Rebalance() {
         <Hint>
           종목별 <b>목표 비중(%)</b>을 적으면 모든 증권사·계좌를 합친 지금 보유와 비교해 맞추려면 얼마를 사고팔아야 하는지 보여 줍니다. 목표를 적은 종목끼리만
           맞추고(합이 100%가 아니면 비례로 환산), 목표가 없는 종목은 그대로 둡니다. <b>추가 투자금</b>을 넣으면 팔지 않고 부족한 종목만 사서 맞추는 배분도 보여 줍니다.
-          <b>현금 목표</b>를 적으면 모든 계좌의 원화 예수금도 함께 맞춥니다(달러 예수금·직접 입력 자산 제외). 참고용 계산이며 수수료·세금·호가 단위는 반영하지 않습니다. 앱은 주문하지 않습니다.
+          <b>현금 목표</b>를 적으면 모든 계좌의 원화 예수금도 함께 맞춥니다(달러 예수금·직접 입력 자산 제외). 이때 이미 입금한 돈은 예수금에 들어 있으니 추가 투자금에 다시 적지 마세요. 참고용 계산이며 수수료·세금·호가 단위는 반영하지 않습니다. 앱은 주문하지 않습니다.
         </Hint>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <label htmlFor="extra-cash" style={{ fontSize: 13 }}>
-            추가 투자금(원)
+            추가 투자금(원{hasCashTarget ? ', 아직 입금하지 않은 돈' : ''})
           </label>
           <input id="extra-cash" inputMode="numeric" value={extraCash} onChange={(e) => setExtraCash(e.target.value)} placeholder="0" style={{ width: 140 }} />
           <label htmlFor="cash-target" style={{ fontSize: 13 }}>

@@ -20,9 +20,9 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Total assets**: the Dashboard gains a card showing stock market value + broker cash + manual assets − loans. Unknown cash is never counted as ₩0; the card names the brokerages left out.
   If a query fails, the last known cash is used with its time (up to 30 days). The existing market value, returns and weights are unchanged.
 - **Manual assets**: enter deposits, cash, real estate, other assets and loans on the total assets card.
-- **Total assets in the net worth trend**: switch with **Stocks / Total assets** ("주식 / 총자산"). Total assets are recorded only on days when all broker cash was freshly received, and earlier days aren't filled in. They are also in the phone sheet and file.
+- **Total assets in the net worth trend**: switch with **Stocks / Total assets** ("주식 / 총자산"). Total assets are recorded only on days when stocks and all broker cash were freshly received, and earlier days aren't filled in. Before a trade settles (usually 2 business days) they can be off by the traded amount. They are also in the phone sheet and file.
 - **Cash target in Rebalancing**: you can set a target weight for won cash too. Leave it empty and nothing changes.
-- **Fixed**: when a single brokerage failed, the whole Dashboard was replaced by the error message. What was received now stays visible, with a notice above it.
+- **Fixed**: when a single brokerage failed, the whole Dashboard was replaced by the error message. What was received now stays visible, with a notice above it. If every brokerage fails, holdings received earlier stay on screen with their time.
 
 ## v1.8.0 — 2026-12-28
 

@@ -116,7 +116,9 @@ export function TotalAssetsCard({
                         >
                           수정
                         </button>{' '}
-                        <button type="button" className="ghost" disabled={saving} onClick={() => void save(assets.filter((x) => x.id !== a.id))}>
+                        <button type="button" className="ghost" disabled={saving} onClick={() => {
+                            if (window.confirm(`직접 입력 자산 "${a.name}"을 삭제할까요? 되돌릴 수 없습니다.`)) void save(assets.filter((x) => x.id !== a.id));
+                          }}>
                           삭제
                         </button>
                       </td>

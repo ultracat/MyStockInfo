@@ -8,6 +8,8 @@ The installers (an Android APK and an unsigned IPA for iOS) are published on [Gi
 
 ## Unreleased
 
+- **Dashboard summary card**: "총자산" (total assets) is now **총 평가금액** (total market value), as on the PC. The calculation is unchanged. Total assets on the PC is a different figure that adds cash and manual assets.
+- **When every brokerage query fails**: holdings received earlier stay on screen with their time instead of being cleared.
 - **PC data**: the app receives and stores the total-assets records newly added to the phone sheet and file. They aren't shown yet. Sheets and files made by an older PC app still work.
 
 ## Mobile 0.1.0 — 2026-12-28

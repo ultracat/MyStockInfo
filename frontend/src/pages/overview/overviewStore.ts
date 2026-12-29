@@ -1,6 +1,7 @@
 import { api } from '../../api';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
 import { holdingsFailureMessage, holdingsFallbackLines, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
+import { lastLiveText } from '../../lastLive';
 import type { FxFallback } from '../../fxLoader';
 import { localToday } from '../../format';
 import { snapshotTotal, summarizeCash, totalAssets, type CashSummary } from '../../calc/totalAssets';
@@ -19,13 +20,15 @@ import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overvie
  * - `afterInflight`(시트·파일을 반영한 뒤, 숨은 동안 데이터가 바뀐 화면)는 진행 중인 받기에 합류하지 않는다 — 그 받기는 바뀌기 전 저장소를
  *   이미 읽었을 수 있다. 끝난 뒤 한 번 더 받고, 여러 번 불러도 그 한 번으로 묶인다. 증권사 캐시는 건너뛰지 않는다(새로고침이 아니다).
  * - 월별 종가·월평균 환율은 화면을 막지 않게 뒤에서 채운다(늦게 온 옛 응답은 버림 — 요청 번호). 순자산 기록은 받을 때마다 오늘 날짜로 덮어쓴다.
- * - 실패해도 이전 값을 지운 채 비우지 않는다(`error`만 채움).
+ * - 실패해도 이전 값을 지운 채 비우지 않는다(`error`만 채움). 증권사가 **모두** 실패해 보유를 모를 때도 같다 — 이전 보유가 없으면
+ *   `lastLoadedAt`을 null로 둔다(화면은 0원 대신 오류를 보인다).
  */
 export interface OverviewState {
   /** 한 번도 다 받지 못했으면 true(첫 화면 "불러오는 중"). */
   loading: boolean;
   refreshing: boolean;
   error: string | null;
+  /** 지금 보이는 보유를 받은 시각 — null이면 주식 합계를 모른다(0원이 아니다). */
   lastLoadedAt: Date | null;
   holdings: FlatHolding[];
   totalPurchaseKrw: number;
@@ -107,6 +110,7 @@ export function resetOverviewStore(): void {
   closeRequestId = 0;
   fxRequestId = 0;
   lastCapture = null;
+  captureQueue = Promise.resolve();
   listeners.forEach((l) => l());
 }
 
@@ -148,15 +152,24 @@ async function capture(c: NonNullable<typeof lastCapture>, manualAssets: ManualA
   await api.capturePortfolioSnapshot({ ...c.stock, totalAssetsKrw: snapshotTotal(total, manualAssets?.length ?? 0) });
 }
 
+// 기록은 한 줄로 선다 — 받기가 읽어 둔 저장 전 자산 목록이 저장 뒤의 기록을 나중에 덮어쓰지 않게(계획 읽기 → 기록 → 이력 읽기가 한 묶음).
+let captureQueue: Promise<void> = Promise.resolve();
+function enqueueCapture(job: () => Promise<void>): Promise<void> {
+  captureQueue = captureQueue.then(job, job);
+  return captureQueue;
+}
+
 /** 직접 입력 자산을 저장한 뒤 — 오늘 이미 온전히 기록했으면 그 기록의 총자산만 새로 계산한다. 실패하면 다음 받기가 다시 적는다. */
-export async function recaptureTotalAssets(manualAssets: ManualAsset[]): Promise<void> {
-  if (!lastCapture || lastCapture.stock.date !== localToday()) return;
-  try {
-    await capture(lastCapture, manualAssets);
-    set({ netWorthSnapshots: await api.listPortfolioSnapshots() });
-  } catch {
-    // 화면의 총자산은 이미 새 값이다
-  }
+export function recaptureTotalAssets(manualAssets: ManualAsset[]): Promise<void> {
+  return enqueueCapture(async () => {
+    if (!lastCapture || lastCapture.stock.date !== localToday()) return;
+    try {
+      await capture(lastCapture, manualAssets);
+      set({ netWorthSnapshots: await api.listPortfolioSnapshots() });
+    } catch {
+      // 화면의 총자산은 이미 새 값이다
+    }
+  });
 }
 
 // ---- 한 번 받기 -----------------------------------------------------------------------------------------------------------
@@ -205,6 +218,19 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
   const cash = summarizeCash(all.cash, all.cashUnsupported);
   // 증권사나 계좌 하나가 실패해도 나머지는 보여 주고 알린다. 합계가 줄어든 값이라 그날 순자산 기록은 남기지 않는다.
   const partialError = holdingsFailureMessage(all);
+  // 모두 실패했다 — 빈 보유로 바꾸지 않고 앞서 받은 값을 시각과 함께 둔다. 실패한 증권사의 보유뿐일 때만(그 사이 키를 지운 증권사가 남지 않게).
+  const failed = new Set<BrokerId>([...all.failedBrokers, ...all.failedAccounts.map((f) => f.broker)]);
+  if (all.holdingsUnknown && state.lastLoadedAt && state.holdings.every((h) => failed.has(h.broker))) {
+    set({
+      cash,
+      dividends: divs,
+      trades: allTrades,
+      accountLabels: labels,
+      error: holdingsFailureMessage(all, `불러오지 못해 앞서 받은 보유를 보여 줍니다 — ${lastLiveText(state.lastLoadedAt.toISOString())}.`),
+    });
+    void loadMonthlyAvgFxRates(divs);
+    return;
+  }
 
   set({
     holdings: flat,
@@ -217,8 +243,8 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     dividends: divs,
     trades: allTrades,
     accountLabels: labels,
-    lastLoadedAt: new Date(),
-    error: partialError,
+    lastLoadedAt: all.holdingsUnknown ? null : new Date(),
+    error: all.holdingsUnknown ? holdingsFailureMessage(all, '불러오지 못했습니다.') : partialError,
     fallbackBrokers: all.fallbackBrokers,
     lastLiveBrokers: all.lastLiveBrokers,
     fxFallback: all.fxFallback,
@@ -238,8 +264,8 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     .then((r) => set({ indexCloses: r }))
     .catch(() => {});
   // 순자산 기록 — 오늘 날짜로 덮어쓴다(서버 upsert). 실패해도 이력 조회는 따로 한다.
-  lastCapture = null;
-  void (async () => {
+  void enqueueCapture(async () => {
+    lastCapture = null;
     try {
       if (partialError) throw new Error('일부 증권사·계좌 실패 — 기록 건너뜀');
       // 환율이 없어 달러 보유가 합계에서 빠졌으면(unconverted) 그 값도 줄어든 합계다 — 순자산 기록을 남기지 않는다.
@@ -260,7 +286,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     } catch {
       // 카드가 "기록 없음"으로 남을 뿐
     }
-  })();
+  });
 }
 
 let inflight: { promise: Promise<void>; force: boolean } | null = null;

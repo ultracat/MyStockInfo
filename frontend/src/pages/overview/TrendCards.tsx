@@ -98,6 +98,11 @@ export function TrendCards({
             </button>
           ))}
         </div>
+        {mode === 'total' && (
+          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 0 8px' }}>
+            매매한 뒤 정산될 때까지(보통 2영업일)는 예수금에 매매 대금이 반영되지 않아, 총자산이 거래한 금액만큼 많거나 적게 기록될 수 있습니다.
+          </p>
+        )}
         <NetWorthChart rows={netWorthSnapshots} mode={mode} />
       </div>
     </>

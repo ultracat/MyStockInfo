@@ -33,6 +33,12 @@ export interface HoldingLine {
  * 환율(수동 우선, fxLoader.ts)도 같이 받아 돌려준다 — 호출부가 원화로 합칠 때 쓴다.
  */
 // 리밸런싱·보고서·배당수익률 카드가 각자 부르므로 진행 중인 요청을 같이 쓰고 30초 동안 결과를 재사용한다(새로고침이면 건너뜀) — 2026-11-17 UI 점검.
+/**
+ * 해외 잔고를 받았는데(`failedMarkets` 없음) 달러가 null이면 "달러 줄 없음"인 증권사 — 백엔드 db/cashBalances.ts의 USD_ROW_OPTIONAL과 같다.
+ * 토스는 null이 조회 실패이고, 키움은 둘을 구분할 수 없어 넣지 않는다.
+ */
+const USD_ROW_OPTIONAL: readonly BrokerId[] = ['kis', 'nh', 'ls', 'db'];
+
 export interface AllHoldings {
   lines: HoldingLine[];
   /** 수동 우선 적용 환율(`effectiveRate`). */
@@ -63,6 +69,8 @@ export interface AllHoldings {
    * `fallbackBrokers`(PC 기준)와 겹치지 않는다 — 한 증권사는 실시간·마지막 조회·PC 기준 중 하나만 합계에 들어간다. 데스크톱은 늘 빈 객체.
    */
   lastLiveBrokers: Partial<Record<BrokerId, string>>;
+  /** 실패가 있고 보유를 하나도 못 받았다(성공한 API 증권사도 없음) — 주식 합계 0원은 "없음"이 아니라 "모름"이다. */
+  holdingsUnknown: boolean;
   /** API 증권사 계좌별 예수금(모의투자 제외) — 이번에 못 받은 계좌는 마지막으로 받은 값, 그것도 없으면 null(calc/totalAssets.ts). */
   cash: AccountCash[];
   /** 보유는 있지만 예수금을 주는 API가 없는 증권사(CSV 전용·KB). */
@@ -189,9 +197,10 @@ export function holdingsFallbackLines(
   ];
 }
 
-/** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. */
+/** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. `outcome`은 그래서 어떻게 했는지(문장 끝). */
 export function holdingsFailureMessage(
-  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons' | 'fallbackBrokers' | 'lastLiveBrokers'>>
+  all: Pick<AllHoldings, 'failedBrokers' | 'failedAccounts'> & Partial<Pick<AllHoldings, 'partialAccounts' | 'failedReasons' | 'fallbackBrokers' | 'lastLiveBrokers'>>,
+  outcome = '불러오지 못해 합계에서 빠졌습니다.'
 ): string | null {
   const parts = all.failedBrokers.map((b) => BROKER_LABELS[b]);
   const accountCounts = new Map<BrokerId, number>();
@@ -209,7 +218,7 @@ export function holdingsFailureMessage(
   for (const { broker, markets, n } of partialCounts.values()) parts.push(`${BROKER_LABELS[broker]} 계좌 ${n}개의 ${markets} 잔고`);
   if (!parts.length) return null;
   const subject = parts.join('·');
-  let msg = `${subject}${objectParticle(subject)} 불러오지 못해 합계에서 빠졌습니다.`;
+  let msg = `${subject}${objectParticle(subject)} ${outcome}`;
   // 원인을 알 수 있으면 덧붙인다 — 허용 IP 밖(토스: 휴대폰 모바일 데이터 등)은 문구만으로는 이유를 알 수 없었다(2026-12-22 실기기).
   // PC 기준으로 채운 증권사의 안내는 holdingsFallbackMessage가 한다(여기 넣으면 두 번 나온다).
   for (const [b, reason] of Object.entries(all.failedReasons ?? {}) as [BrokerId, string][]) {
@@ -269,6 +278,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
 
   const liveCash: Parameters<typeof resolveCash>[0] = [];
   const cashListFailed: BrokerId[] = [];
+  let apiSucceeded = false;
 
   type Row = Omit<HoldingLine, 'broker'>;
   // API 증권사 하나 — 계좌 목록이 실패하면 listFailed, 계좌가 있는데 **모두** 실패하면 wholeFailed(둘 다 대체 보유 후보).
@@ -294,7 +304,12 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
         })
       )
     );
-    accounts.forEach((a, i) => liveCash.push({ broker: b, accountId: a.id, krw: ps[i]?.cashBalanceKrw ?? null, usd: ps[i]?.cashBalanceUsd ?? null }));
+    accounts.forEach((a, i) => {
+      const p = ps[i];
+      const usd = p?.cashBalanceUsd ?? null;
+      const usdNone = p !== null && usd === null && USD_ROW_OPTIONAL.includes(b) && !p.failedMarkets?.length;
+      liveCash.push({ broker: b, accountId: a.id, krw: p?.cashBalanceKrw ?? null, usd, ...(usdNone ? { usdNone } : {}) });
+    });
     const got = ps.filter((p): p is NonNullable<typeof p> => p !== null);
     return {
       rows: got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId }))),
@@ -331,6 +346,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
         cashListFailed.push(b.id); // 키가 없어 예수금은 모른다
       } else if (isApi) {
         const r = await loadApiBroker(b.id);
+        if (!r.wholeFailed) apiSucceeded = true;
         const fb = r.wholeFailed ? takeFallback(b.id, 'failed') : null;
         if (fb) {
           rows = fb; // 그 증권사의 실시간 행은 하나도 없다 — 섞이지 않는다
@@ -370,6 +386,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   const knownCash = needKnownCash ? await api.listCashBalances().catch(() => []) : [];
   return {
     lines,
+    holdingsUnknown: lines.length === 0 && !apiSucceeded && failedBrokers.length + failedAccounts.length > 0,
     cash: resolveCash(liveCash, Array.isArray(knownCash) ? knownCash : [], cashListFailed),
     cashUnsupported: brokers.map((b) => b.id).filter((id) => !API_BROKER_IDS.includes(id) && lines.some((l) => l.broker === id)),
     fxRate: effectiveRate(manual, live),

@@ -50,10 +50,13 @@ test('예수금: 목록에서 사라진 계좌만 지우고(빈 목록은 무시
 
 const snap = (market: number) => ({ date: '2026-12-01', totalMarketValueKrw: market, totalPurchaseAmountKrw: 1, totalProfitLossKrw: 0 });
 
-test('스냅숏: 총자산을 모르면 같은 날 앞서 남긴 값을 두고, null이면 지우고, 다른 날에는 옮기지 않는다', () => {
+test('스냅숏: 총자산을 모르면 주식이 그대로일 때만 같은 날 앞서 남긴 값을 두고, null이면 지우고, 다른 날에는 옮기지 않는다', () => {
   upsertSnapshot({ ...snap(10), totalAssetsKrw: 100 });
+  upsertSnapshot(snap(10));
+  assert.deepEqual(listSnapshots(), [{ ...snap(10), totalAssetsKrw: 100 }]);
   upsertSnapshot(snap(11));
-  assert.deepEqual(listSnapshots(), [{ ...snap(11), totalAssetsKrw: 100 }]);
+  assert.deepEqual(listSnapshots(), [snap(11)], '주식이 달라졌으면 아침 총자산을 섞지 않는다');
+  upsertSnapshot({ ...snap(11), totalAssetsKrw: 101 });
   upsertSnapshot({ ...snap(12), date: '2026-12-02' });
   assert.equal('totalAssetsKrw' in listSnapshots()[1], false);
   upsertSnapshot({ ...snap(13), totalAssetsKrw: null });

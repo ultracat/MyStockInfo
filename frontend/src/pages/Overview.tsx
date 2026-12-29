@@ -38,7 +38,7 @@ import SectionNav from '../components/SectionNav';
 export default function Overview() {
   const data = useOverviewData();
   const { holdings, dividends, trades, accountLabels, toKrw, dividendFxRateFor } = data;
-  const { planner, error: plannerError, update: updatePlanner } = usePlanner();
+  const { planner, error: plannerError, update: updatePlanner, reload: reloadPlanner } = usePlanner();
   const [year, setYear] = useState(new Date().getFullYear());
 
   // 배당 팝업의 "총 주식갯수"(오늘 기준 보유수량) — 종목별 상세 집계의 수량을 그대로 쓴다.
@@ -78,8 +78,27 @@ export default function Overview() {
       {data.error}
     </p>
   );
-  // 한 번도 못 받았을 때만 오류로 화면을 대신한다 — 일부 증권사만 실패했거나 새로고침이 실패했으면 받은 값은 보이고 위에 알린다
-  if (errorNotice && !data.lastLoadedAt) return errorNotice;
+  const refreshButton = (
+    <button
+      className="ghost"
+      onClick={() => {
+        if (!planner) reloadPlanner(); // 직접 입력 자산을 못 받았으면 같이 다시 받는다
+        void data.handleRefresh();
+      }}
+      disabled={data.refreshing}
+    >
+      {data.refreshing ? '새로고침 중...' : '새로고침'}
+    </button>
+  );
+  // 보유를 모를 때(한 번도 못 받음 — 증권사가 모두 실패)만 오류로 화면을 대신한다. 0원으로 보이지 않게.
+  // 일부 증권사만 실패했거나 새로고침이 실패했으면 받은 값은 보이고 위에 알린다.
+  if (errorNotice && !data.lastLoadedAt)
+    return (
+      <div>
+        {errorNotice}
+        {refreshButton}
+      </div>
+    );
 
   const { totalPurchaseKrw, totalMarketKrw } = data;
   const totalPl = totalMarketKrw - totalPurchaseKrw;
@@ -90,7 +109,7 @@ export default function Overview() {
   const yearDividendRate = ratioOf(yearDividends.totalKrw, totalPurchaseKrw);
   // 총자산 — 평가금액·손익·비중 계산과 따로다(calc/totalAssets.ts)
   const total = totalAssets({ stockKrw: totalMarketKrw, cash: data.cash, manualAssets: planner?.manualAssets ?? null, fxRate: data.effectiveFxRate });
-  const cashMissing = data.cash.krwUnknown.length + data.cash.unsupported.length > 0;
+  const cashMissing = data.cash.krwUnknown.length + data.cash.usdUnknown.length + data.cash.unsupported.length > 0;
   const tileNote = { fontSize: 12, color: 'var(--text-muted)', marginTop: 2 } as const;
   const yearBasis = yearDividendBasis(year, currentYear());
 
@@ -104,9 +123,7 @@ export default function Overview() {
               {data.lastLoadedAt.toLocaleTimeString('ko-KR')} 기준
             </span>
           )}
-          <button className="ghost" onClick={data.handleRefresh} disabled={data.refreshing}>
-            {data.refreshing ? '새로고침 중...' : '새로고침'}
-          </button>
+          {refreshButton}
         </div>
       </div>
 

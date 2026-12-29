@@ -33,6 +33,7 @@ import type {
   PlannerState,
   TradeRecord,
   WatchlistEntry,
+  WatchlistQuotes,
   DailyCandle,
   SymbolDividends,
   OverseasStockDetail,
@@ -462,6 +463,14 @@ export const api = {
   listWatchlist: () => request<WatchlistEntry[]>('/watchlist'),
   /** 저장된 관심종목만(시세·등락률 없이 — 코드·이름만 쓰는 곳). */
   listWatchlistEntries: () => request<WatchlistEntry[]>('/watchlist?prices=0'),
+  /** 휴대폰 전용 — 토스가 다른 기기에 밀려났으면(시세는 200으로 온다) 다른 화면의 409처럼 배너에 표시한다. */
+  listWatchlistQuotes: async () => {
+    const sentAt = revocationClock();
+    const res = await request<WatchlistQuotes>('/watchlist?quotes=1');
+    const revokedBroker = parseRevoked(409, res.tossError);
+    if (revokedBroker) markRevoked(revokedBroker, sentAt);
+    return res;
+  },
   addWatchlist: (symbol: string) =>
     request<WatchlistEntry>('/watchlist', { method: 'POST', body: JSON.stringify({ symbol }) }),
   removeWatchlist: (symbol: string) =>

@@ -1274,7 +1274,9 @@ Switch between **보유종목 · 매매내역 · 관심종목** (Holdings · Tra
 **Watchlist** ("관심종목")
 
 - **List and target prices** — the same order and targets as in the PC app. Memos aren't imported.
-- **Current price and change** — fetched with the keys on this phone. Toss Securities covers Korean and overseas stocks. With only Korea Investment & Securities, you get current prices of Korean stocks only. Values that couldn't be fetched show "-".
+- **Current price and change** — fetched with the keys on this phone. Toss Securities covers Korean and overseas stocks. With only Korea Investment & Securities, you get Korean stocks only.
+- **When Toss Securities doesn't work** — if you also entered a Korea Investment & Securities key, Korean stocks use its prices. Toss Securities works [only on Wi-Fi with a registered IP](#toss-securities-works-only-on-wi-fi-whose-ip-you-registered).
+- **Values that couldn't be fetched** — the last price you received stays, with its time. If there is none, you see "-".
 - **Refreshing** — prices load when you open the screen or come back to it. Tap **Refresh** ("새로고침") or pull down to load them right away.
 - **If you see "Update the PC app and export again"** ("PC 앱을 업데이트하고 다시 내보내 주세요") — the PC app is an older version that can't export the watchlist. A list you received earlier stays.
 
@@ -1386,7 +1388,7 @@ Turn it off for a moment when you need a screenshot. It applies immediately.
 
 - **Just a brokerage's keys** — delete them in **Settings**. Revoking or reissuing the key on the brokerage's portal is a separate step.
 - **The Google sheet connection** — tap **Disconnect** under **Settings → Google Sheets**. Data already imported stays. Remove the app's access to your Google account in your Google Account settings (Security → Third-party apps & services).
-- **Just the records (keys stay)** — tap **Reset this device's data (keep keys)** ("이 기기 데이터 초기화(키 유지)") under **Settings → This device's data**. It deletes imported holdings, trades and dividends, and the values fetched so far. It asks once more; ⚠ this cannot be undone.
+- **Just the records (keys stay)** — tap **Reset this device's data (keep keys)** ("이 기기 데이터 초기화(키 유지)") under **Settings → This device's data**. It deletes imported holdings, trades, dividends and watchlist, and the values fetched so far. It asks once more; ⚠ this cannot be undone.
   - Brokerage keys and the Google connection (including the sheet address) stay. A connected sheet is imported again next time.
   - Records imported from a file come back only if you import the file again.
   - Use it too for data left behind after disconnecting the sheet.
@@ -1553,14 +1555,14 @@ The Toss Securities Open API accepts queries only from IPs registered in the WTS
 
 - **Mobile data doesn't work** — LTE/5G keeps changing IP, so it can't be registered. It is blocked even if you were already connected.
 - **Where it works** — connect to Wi-Fi whose IP you registered, such as at home or work.
-- **When it's blocked** — the dashboard and holdings screens show the reason. Holdings are shown from [last fetched or PC basis](#pc-basis-and-last-fetched) values instead.
+- **When it's blocked** — the dashboard, holdings and watchlist screens show the reason. Holdings are shown from [last fetched or PC basis](#pc-basis-and-last-fetched) values instead.
 - **Other brokerages** — Korea Investment & Securities and others have no such limit and work on mobile data. Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way.
 
 ### What doesn't work yet
 
 - **Automatic dividend sync** — the phone doesn't fetch dividend records from brokerages.
 - **Editing** — entering dividends or trades, CSV import, account nicknames and other edits are done in the PC app.
-- **Other screens** — trade history, analysis, watchlist and others aren't there yet.
+- **Other screens** — analysis, returns by stock and others aren't there yet.
 
 ---
 

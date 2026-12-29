@@ -390,6 +390,12 @@ export interface WatchlistEntry {
   memo?: string | null;
 }
 
+/** 휴대폰 관심종목의 시세(`GET /watchlist?quotes=1`) — 토스 조회가 실패했으면 그 오류 본문을 함께 준다. */
+export interface WatchlistQuotes {
+  entries: WatchlistEntry[];
+  tossError: { error?: string; detail?: string; code?: string } | null;
+}
+
 /** 일봉 한 줄(관심종목 상세, `GET /watchlist/candles/:symbol`). */
 export interface DailyCandle {
   date: string;

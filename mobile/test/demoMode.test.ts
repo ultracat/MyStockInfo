@@ -15,7 +15,7 @@ import { readPcTrades } from '../src/sheets/pcTrades';
 import { readSheetWatchlist } from '../src/sheets/sheetImport';
 import { setSheetReadOverride, sheetsSync } from '../src/sheets/useSheetsSync';
 import { fetchKeyInfo } from '../src/useKeyedBrokers';
-import { watchCard } from '../src/view/watchlist';
+import { mergeQuotes, watchCard } from '../src/view/watchlist';
 
 // "예시 데이터로 둘러보기" — 실제 boot()와 같은 순서로 예시를 시작해 화면이 부르는 요청을 그대로 보낸다.
 // 고정하는 것: 화면이 쓰는 요청이 모두 답을 받는다 · 네트워크(증권사 HTTP·전역 fetch)를 부르지 않는다 · 기기 저장소(파일·보안 저장소)를 건드리지 않는다 ·
@@ -345,10 +345,10 @@ test('예시 모드: 매매내역은 여러 달의 매수·매도가, 관심종�
   assert.ok(new Set(trades.map((t) => t.broker)).size >= 3);
 
   assert.ok((await api.listWatchlistEntries()).every((e) => e.lastPrice === undefined));
-  const watch = await api.listWatchlist();
+  const { entries: watch } = await api.listWatchlistQuotes();
   assert.ok(watch.length >= 3 && watch.every((e) => e.lastPrice !== null && e.changeRate !== null));
   const targets = new Map(readSheetWatchlist()!.targets.map((t) => [t.symbol, t]));
-  const cards = watch.map((e) => watchCard(e, targets.get(e.symbol)));
+  const cards = mergeQuotes(watch, [], new Date().toISOString()).map((e) => watchCard(e, targets.get(e.symbol)));
   assert.ok(cards.some((c) => c.reached) && cards.some((c) => c.targetText && !c.reached) && cards.some((c) => !c.targetText));
   assert.equal(demoBlockedFetchCalls(), fetchesBefore);
 });

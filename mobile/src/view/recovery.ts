@@ -45,5 +45,5 @@ export const RESET_FAILED_TEXT = '기록을 지우지 못했습니다. 앱을 �
 
 export const RESET_LABEL = '이 기기 데이터 초기화(키 유지)';
 export const RESET_HELP =
-  '이 기기에 저장한 기록(PC 시트나 파일에서 가져온 보유·매매·배당, 조회해 둔 값)을 지웁니다. 증권사 키와 Google 연결(시트 주소 포함)은 그대로 둡니다.';
+  '이 기기에 저장한 기록(PC 시트나 파일에서 가져온 보유·매매·배당·관심종목, 조회해 둔 값)을 지웁니다. 증권사 키와 Google 연결(시트 주소 포함)은 그대로 둡니다.';
 export const RESET_CONFIRM_TEXT = '이 기기의 기록을 지울까요? 되돌릴 수 없습니다(키는 그대로).';

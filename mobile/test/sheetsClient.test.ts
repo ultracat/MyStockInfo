@@ -109,3 +109,22 @@ test('readSheet: 날짜 칸은 문자열 그대로(FORMATTED_STRING)', async () 
   assert.match(f.requests[0].url, /dateTimeRenderOption=FORMATTED_STRING/);
   assert.deepEqual(snap.tabs.dividends, [['paidDate'], ['2026-01-05']]);
 });
+
+test('readSheet: Watchlist 탭만 없는 옛 PC의 시트 — 나머지 탭은 다 읽고 watchlist는 undefined(빈 탭과 다르다)', async () => {
+  const others = READ_TABS.filter((t) => t !== 'watchlist');
+  const titles = ['Holdings', 'Trades', 'Dividends', 'AccountLabels', 'Snapshots', 'FxMonthly', 'Meta'];
+  const f = fakes([
+    { status: 400, body: { error: { message: 'Unable to parse range: Watchlist' } } },
+    { status: 200, body: { sheets: titles.map((title) => ({ properties: { title } })) } },
+    { status: 200, body: { valueRanges: others.map((t) => ({ values: [[`${t}-header`]] })) } },
+  ]);
+  const snap = await readSheet(ID, f.deps, { interactive: false });
+  assert.doesNotMatch(f.requests[2].url, /Watchlist/);
+  assert.equal(snap.tabs.watchlist, undefined);
+  for (const t of others) assert.deepEqual(snap.tabs[t], [[`${t}-header`]], t);
+});
+
+test('readSheet: Watchlist 탭이 있는데 비었으면 빈 배열이다', async () => {
+  const f = fakes([{ status: 200, body: okBody }]);
+  assert.deepEqual((await readSheet(ID, f.deps, { interactive: false })).tabs.watchlist, []);
+});

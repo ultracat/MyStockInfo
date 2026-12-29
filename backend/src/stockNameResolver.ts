@@ -132,6 +132,8 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
 export interface ResolveStockPricesResult {
   /** Keyed by `symbol.toUpperCase()`. */
   pricesBySymbol: Record<string, number>;
+  /** 토스 현재가 조회의 첫 오류(밀려남이 있으면 그것) — 실패가 없었으면 없는 필드. */
+  tossError?: unknown;
 }
 
 /** Symbol → 현재가 조회 — 보유종목 CSV 가져오기에서 사용자가 안 채운
@@ -149,12 +151,16 @@ export interface ResolveStockPricesResult {
  *  KIS만 있는 경우, 해외 심볼은 여전히 현재가를 못 채운다(0으로 남음).
  *
  *  `kisWhenTossRevoked`: 토스가 다른 기기에 밀려난 동안에도 국내 종목은 KIS로 확인한다 — 창 없이 도는 목표가 알림(alerts.ts)만 켠다.
- *  화면(관심종목·가져오기)은 끊김 배너가 뜨고 등락률 등 나머지도 토스가 필요해 예전 동작 그대로 둔다. */
-export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossRevoked?: boolean } = {}): Promise<ResolveStockPricesResult> {
+ *  화면(관심종목·가져오기)은 끊김 배너가 뜨고 등락률 등 나머지도 토스가 필요해 예전 동작 그대로 둔다.
+ *  `kisWhenTossFailed`: 밀려남뿐 아니라 토스 조회가 실패했을 때(허용 IP 밖 등)도 국내 종목을 KIS로 채운다 — 휴대폰 관심종목만 켠다.
+ *  토스를 더 부르지는 않는다. 오류는 `tossError`로 돌려주고 여기서 로그로 남기지 않는다(부르는 쪽이 가려서 남긴다). */
+export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossRevoked?: boolean; kisWhenTossFailed?: boolean } = {}): Promise<ResolveStockPricesResult> {
   const pricesBySymbol: Record<string, number> = {};
   if (symbols.length === 0) return { pricesBySymbol };
 
   const upperSymbols = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
+  let tossError: unknown;
+  const result = (): ResolveStockPricesResult => (tossError === undefined ? { pricesBySymbol } : { pricesBySymbol, tossError });
 
   if (isTossConfigured()) {
     let revoked = false;
@@ -166,14 +172,17 @@ export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossR
           pricesBySymbol[item.symbol.toUpperCase()] = item.lastPrice;
         }
       } catch (err) {
+        tossError ??= err;
         if (notifyIfTokenRevoked(err)) {
+          tossError = err; // 앞 묶음의 다른 오류보다 밀려남을 알린다(배너·다시 연결)
           revoked = true; // 다시 연결 전까지 남은 묶음도 같은 오류다
           break;
         }
-        console.error('[stockPriceResolver] 토스 현재가 조회 실패:', err);
+        if (!opts.kisWhenTossFailed) console.error('[stockPriceResolver] 토스 현재가 조회 실패:', err);
       }
     }
-    if (!revoked || !opts.kisWhenTossRevoked) return { pricesBySymbol };
+    const useKis = (revoked && opts.kisWhenTossRevoked) || (tossError !== undefined && opts.kisWhenTossFailed);
+    if (!useKis) return result();
   }
 
   if (isKisConfigured()) {
@@ -188,5 +197,5 @@ export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossR
     }
   }
 
-  return { pricesBySymbol };
+  return result();
 }

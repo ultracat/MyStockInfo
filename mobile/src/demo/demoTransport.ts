@@ -57,9 +57,9 @@ export function createDemoTransport(inner: Transport, now: () => Date = () => ne
       const months = (query.get('months') ?? '').split(',').filter((m) => /^\d{4}-\d{2}$/.test(m));
       return ok(Object.fromEntries(months.map((m) => [m, { rate: 1340 + ((Number(m.slice(0, 4)) * 12 + Number(m.slice(5))) % 9) * 6, sampleCount: 20 }])));
     }
-    if (pathname === '/watchlist' && query.get('prices') !== '0') {
+    if (pathname === '/watchlist' && query.get('quotes') === '1') {
       const res = await inner(method, '/watchlist?prices=0', body);
-      return res.status === 200 ? ok(demoWatchPrices(res.json as WatchlistEntry[])) : res;
+      return res.status === 200 ? ok({ entries: demoWatchPrices(res.json as WatchlistEntry[]), tossError: null }) : res;
     }
     if (pathname === '/dividends/upcoming') return ok({ items: demoUpcoming(now()), available: true, builtAt: now().toISOString(), refreshing: false });
 

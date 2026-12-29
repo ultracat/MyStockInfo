@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@frontend/api';
+import { useOnReconnected } from '@frontend/brokerSession';
 import { sortWatchRows, type WatchSortKey } from '@frontend/calc/watchlist';
-import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
-import type { CredentialStatus, WatchlistEntry } from '@frontend/types';
+import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '@frontend/pageActivity';
+import type { CredentialStatus, WatchlistQuotes } from '@frontend/types';
 import { PullIndicator } from '../components/PullIndicator';
 import { readSheetWatchlist } from '../sheets/sheetImport';
 import { useSheetApplied } from '../useSheetApplied';
 import type { MobileTab } from '../view/shell';
-import { watchBasisText, watchCard, watchEmptyText, watchNotice, watchPriceNote, withoutPrices } from '../view/watchlist';
+import { carryQuotes, markStale, mergeQuotes, watchBasisText, watchCard, watchEmptyText, watchNotice, watchPriceNote, type WatchRow } from '../view/watchlist';
 
-// 모바일 관심종목 — 보기 전용. 목록·목표가는 PC가 내보낸 것, 현재가·등락률은 이 휴대폰의 키로(코어 `/watchlist` — 데스크톱과 같은 라우트).
+// 모바일 관심종목 — 보기 전용. 목록·목표가는 PC가 내보낸 것, 현재가·등락률은 이 휴대폰의 키로(코어 `/watchlist?quotes=1` — 토스가 안 되면 국내는 한국투자증권으로).
 // 토스는 계정에 토큰이 하나라 여기서 주기적으로 부르지 않는다: 열 때·다시 볼 때(30초 간격)·새로고침 때만, 끊겼으면 배너로 다시 연결한다.
-// 목록을 먼저 그리고 가격은 뒤에 채운다. 다시 받기가 실패하면 받아 둔 가격을 둔다.
+// 목록을 먼저 그리고 가격은 뒤에 채운다. 다시 받지 못한 종목은 받아 둔 시세를 시각과 함께 둔다(view/watchlist.ts mergeQuotes).
 
 const SORTS: { key: WatchSortKey; label: string; asc: boolean }[] = [
   { key: 'added', label: '등록순', asc: true },
@@ -20,9 +21,10 @@ const SORTS: { key: WatchSortKey; label: string; asc: boolean }[] = [
 ];
 
 export function Watchlist({ goTo }: { goTo: (tab: MobileTab) => void }) {
-  const [entries, setEntries] = useState<WatchlistEntry[] | null>(null);
+  const [entries, setEntries] = useState<WatchRow[] | null>(null);
   const [source, setSource] = useState(readSheetWatchlist);
   const [status, setStatus] = useState<CredentialStatus | null>(null);
+  const [tossError, setTossError] = useState<WatchlistQuotes['tossError']>(null);
   const [priced, setPriced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,17 +42,21 @@ export function Watchlist({ goTo }: { goTo: (tab: MobileTab) => void }) {
         const list = await api.listWatchlistEntries();
         if (!current()) return;
         setSource(readSheetWatchlist());
-        setEntries(withoutPrices(list));
+        setEntries((shown) => carryQuotes(list, shown ?? []));
         setPriced(false);
       }
-      const [withPrices, keys] = await Promise.all([api.listWatchlist(), api.getCredentialStatus().catch(() => null)]);
+      const [quotes, keys] = await Promise.all([api.listWatchlistQuotes(), api.getCredentialStatus().catch(() => null)]);
       if (!current()) return;
-      setEntries(withPrices);
+      const at = new Date().toISOString();
+      setEntries((shown) => mergeQuotes(quotes.entries, shown ?? [], at));
+      setTossError(quotes.tossError);
       setStatus(keys);
       setPriced(true);
       setError(null);
     } catch (err) {
-      if (current()) setError((err as Error).message);
+      if (!current()) return;
+      setEntries((shown) => shown && markStale(shown));
+      setError((err as Error).message);
     } finally {
       if (current()) setBusy(false);
     }
@@ -58,6 +64,11 @@ export function Watchlist({ goTo }: { goTo: (tab: MobileTab) => void }) {
   useEffect(() => void load(true), [load]);
   useResumeRefresh(({ dataChanged }) => load(dataChanged), RESUME_REFRESH_MS);
   useSheetApplied(() => void load(true));
+  // 토스를 다시 연결하면 보이는 화면은 그 자리에서 다시 받는다. 숨은 화면은 다음에 보일 때 useResumeRefresh가 받는다.
+  const active = usePageActive();
+  useOnReconnected(() => {
+    if (active) void load(false);
+  });
 
   const targets = useMemo(() => new Map((source?.targets ?? []).map((t) => [t.symbol, t])), [source]);
   const rows = useMemo(() => {
@@ -68,7 +79,7 @@ export function Watchlist({ goTo }: { goTo: (tab: MobileTab) => void }) {
 
   const notice = watchNotice(source);
   const basis = watchBasisText(source);
-  const priceNote = priced ? watchPriceNote(rows, status) : null;
+  const priceNote = priced ? watchPriceNote(rows, status, tossError) : null;
 
   return (
     <section className="m-page">
@@ -135,6 +146,7 @@ export function Watchlist({ goTo }: { goTo: (tab: MobileTab) => void }) {
                       {c.gapText && <> · {c.reached ? <strong>{c.gapText}</strong> : c.gapText}</>}
                     </div>
                   )}
+                  {c.staleText && <div className="m-line-extra text-muted">{c.staleText}</div>}
                 </li>
               );
             })}

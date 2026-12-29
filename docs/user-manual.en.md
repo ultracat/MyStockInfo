@@ -681,19 +681,20 @@ Shows **how much the stocks you picked rose**, without the effect of adding or t
 2. Turn off **Include dividends** ("배당 포함") to see the price-only return. Dividends are after tax.
 3. Expand **Stocks left out** ("계산에서 뺀 종목") and **Monthly table** ("달별 표") to check the basis.
 
-- **An approximation** — each month is valued at the actual month-end close (not adjusted prices), and monthly returns weighted by trade day are multiplied together. There is no daily valuation, so months with large trades can be less accurate.
-- **Annualized** ("연환산") — shown only for periods of a year (365 days) or longer. "12 months" runs through the current month, so it is usually slightly under a year.
+- **An estimate** — uses the actual month-end close (not adjusted prices) and your trade prices. Prices on the days in between are assumed to change at a steady rate, and daily returns are multiplied together. A month can be less accurate when a large amount moved on a day when other stocks' prices were estimated; the card names those months.
+- **Dividends paid after a sale** — counted on the day you last sold the stock. The same goes for a large dividend on a stock you had almost sold out of. If that day is before the chosen period, the dividend is left out and the count is shown.
+- **Annualized** ("연환산") — shown only for periods of a year (365 days) or longer. Months with no holdings count toward the period, which lowers it. "12 months" runs through the current month, so it is usually slightly under a year.
 - **What's included** — stocks and ETFs only, not the cash in your accounts. Recorded fees and taxes are deducted.
 - **Dollar stocks** — converted at the month-end and trade-date rates, so currency moves are part of the return. Without a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key), dollar stocks are left out.
-- **Indices** — KOSPI is compared for up to the last 5 years. The S&P 500 is SPY converted to won; without exchange rates it is labeled as dollar-based. Indices don't include dividends.
-- **Months that couldn't be calculated** — if only some exchange rates arrived, that month is left blank and no cumulative return is shown. Click **Download missing data again** ("못 받은 자료 다시 받기").
+- **Indices** — KOSPI is compared for up to the last 5 years. The S&P 500 is SPY converted to won; without exchange rates it is labeled as dollar-based. Indices don't include dividends. If you first bought mid-month, only your return starts on that day; the index covers the whole month.
+- **Months that couldn't be calculated** — if only some exchange rates arrived, that month is left blank and no cumulative return is shown. Click **Download missing data again** ("못 받은 자료 다시 받기"). With many dollar trades, the "전체" (all) period can use up the Korea Eximbank daily request limit. Rates already received are saved, so click again the next day to continue.
 
 | Why it was left out | What to do |
 |---|---|
 | Quantity differs from holdings, or more sold than bought | Look up earlier years on the Trades screen. Stocks transferred in or split can't be calculated. |
 | No saved trade history | For CSV brokerages, import the trade history. |
 | No month-end close | A Toss Securities key is needed. Delisted stocks may have no close. |
-| Trade price far from the close | A stock split or a changed stock code is suspected. |
+| Trade prices and closes differ by a split ratio | Treated as a split after you sold. Large moves that don't look like a split stay in, and the card names the stocks. |
 | No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
 ### Risk metrics

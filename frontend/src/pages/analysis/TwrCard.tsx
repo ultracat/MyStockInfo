@@ -33,7 +33,7 @@ const signClass = (v: number | null) => (v === null || v === 0 ? undefined : v >
 const pct0 = (v: number | null) => (v === null ? '알 수 없음' : `${Math.floor(v * 1000) / 10}%`);
 const monthList = (ms: string[]) => (ms.length > 6 ? `${ms.slice(0, 6).join(', ')} 외 ${ms.length - 6}개` : ms.join(', '));
 
-export function excludeReasonText({ unit, reason, months }: TwrExcluded): string {
+export function excludeReasonText({ unit, reason, months }: TwrExcluded, tossConfigured: boolean | null = null): string {
   switch (reason) {
     case 'holdings-unknown':
       return '지금 보유 수량을 불러오지 못해 매매내역이 맞는지 확인할 수 없음';
@@ -46,37 +46,64 @@ export function excludeReasonText({ unit, reason, months }: TwrExcluded): string
     case 'currency':
       return '통화가 섞였거나 원화·달러가 아님';
     case 'price':
+      if (tossConfigured === false) return '월말 종가를 받을 토스증권 키가 없음 — 설정에서 키를 넣으세요';
       return `월말 종가가 없음(${monthList(months ?? [])})`;
     case 'price-mismatch':
-      return '매매 단가가 그 무렵 월말 종가와 크게 다름 — 액면분할이나 종목코드 변경 의심';
+      return '체결가와 월말 종가가 모두 같은 분할 비율만큼 다름 — 판 뒤의 액면분할로 봄';
     case 'fx':
       return '달러 환율이 없음 — 설정의 한국수출입은행 인증키 필요';
   }
+}
+
+/** 계산할 종목이 하나도 없을 때 — 빠진 이유에 맞는 다음 할 일. */
+export function emptyText(result: TwrResult, tossConfigured: boolean | null): string {
+  const has = (...reasons: string[]) => result.excluded.some((e) => reasons.includes(e.reason));
+  const todo = [
+    has('price') && (tossConfigured === false ? '설정에서 토스증권 키를 넣으면 월말 종가를 받습니다.' : '월말 종가를 받지 못했습니다. 잠시 뒤 다시 받아 보세요.'),
+    has('fx') && '달러 종목은 설정에서 한국수출입은행 환율 인증키를 넣어야 계산합니다.',
+    has('holdings-unknown') && '보유 종목을 불러오지 못한 계좌가 있습니다. 새로고침해 보세요.',
+    (has('quantity', 'oversold', 'no-trades') || !result.excluded.length) && '매매내역 화면에서 예전 연도까지 조회하면 채워질 수 있습니다.',
+  ].filter(Boolean);
+  return ['이 기간에 계산할 수 있는 종목이 없습니다.', ...todo].join(' ');
 }
 
 export interface TwrBench {
   label: string;
   monthly: Array<number | null>;
   cumulative: number | null;
+  /** 누적이 없을 때 타일에 적을 이유. */
+  missing?: string;
 }
 
 /** 계산 결과 표시(자료 받기와 나눠 둔 순수 화면). */
-export function TwrResultView({ result, benches, accountLabels }: { result: TwrResult; benches: TwrBench[]; accountLabels: AccountLabel[] }) {
+export function TwrResultView({
+  result,
+  benches,
+  accountLabels,
+  tossConfigured = null,
+}: {
+  result: TwrResult;
+  benches: TwrBench[];
+  accountLabels: AccountLabel[];
+  tossConfigured?: boolean | null;
+}) {
   const [showExcluded, setShowExcluded] = useState(false);
   const [showMonths, setShowMonths] = useState(false);
   const r = result;
   const notes = [
     r.blankMonths.length > 0 && `환율이 없어 계산하지 못한 달이 있어 누적을 내지 않습니다: ${monthList(r.blankMonths)}. 그 뒤로 시작하는 짧은 기간을 고르거나 나중에 다시 받으세요.`,
-    r.emptyMonths.length > 0 && `보유가 없던 달은 0%로 이었습니다: ${monthList(r.emptyMonths)}.`,
-    r.largeFlowMonths.length > 0 && `월초 평가보다 큰 매매가 있던 달은 오차가 클 수 있습니다: ${monthList(r.largeFlowMonths)}.`,
+    r.emptyMonths.length > 0 && `보유가 없던 달은 0%로 이었습니다: ${monthList(r.emptyMonths)}.${r.annualised !== null ? ' 연환산의 기간에도 이 달들이 들어 있어 그만큼 낮게 나옵니다.' : ''}`,
+    r.largeFlowMonths.length > 0 && `큰돈이 들고 난 날에 다른 종목의 가격을 추정한 달은 오차가 클 수 있습니다: ${monthList(r.largeFlowMonths)}.`,
+    r.bigMoves.length > 0 && `체결가와 월말 종가가 크게 다른 종목을 실제 등락으로 보고 넣었습니다: ${monthList(r.bigMoves.map((u) => u.name))}. 액면분할이 있었는지 확인하세요.`,
+    r.from && !r.from.endsWith('-01') && benches.length > 0 && `첫 달은 내 수익률이 첫 매수일(${r.from})부터이고 지수는 그 달 전체입니다.`,
     r.unknownFeeTrades > 0 && `수수료·세금 기록이 없는 거래 ${r.unknownFeeTrades}건은 비용 없이 계산했습니다.`,
-    r.skippedDividends > 0 && `계좌·종목을 찾지 못했거나 보유가 없던 달에 들어온 배당 ${r.skippedDividends}건은 뺐습니다.`,
+    r.skippedDividends > 0 && `계좌·종목을 찾지 못했거나 기간 전에 판 종목의 배당 ${r.skippedDividends}건은 뺐습니다.`,
   ].filter((n): n is string => !!n);
 
   return (
     <>
       {r.months.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)' }}>이 기간에 계산할 수 있는 종목이 없습니다. 매매내역 화면에서 예전 연도까지 조회하면 채워집니다.</p>
+        <p style={{ color: 'var(--text-muted)' }}>{emptyText(r, tossConfigured)}</p>
       ) : (
         <>
           <div className="summary-row">
@@ -93,6 +120,7 @@ export function TwrResultView({ result, benches, accountLabels }: { result: TwrR
               <div className="stat-tile" key={b.label}>
                 <div className="label">{b.label} 누적</div>
                 <div className={`value ${signClass(b.cumulative) ?? ''}`}>{formatRatePct(b.cumulative)}</div>
+                {b.cumulative === null && b.missing && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{b.missing}</div>}
               </div>
             ))}
           </div>
@@ -100,7 +128,7 @@ export function TwrResultView({ result, benches, accountLabels }: { result: TwrR
             {r.from} ~ {r.to} · 계좌별 종목 {r.includedCount}개(다 판 종목 {r.closedCount}개 포함) · 반영 비율: 지금 평가금액의 {pct0(r.heldCoverage)}, 기간 매매금액의{' '}
             {pct0(r.tradeCoverage)}
           </p>
-          <TwrChart months={r.months} benches={benches.filter((b) => b.monthly.some((v) => v !== null))} />
+          <TwrChart months={r.months} benches={benches.filter((b) => b.monthly[0] !== null)} />
         </>
       )}
       {notes.length > 0 && (
@@ -136,7 +164,7 @@ export function TwrResultView({ result, benches, accountLabels }: { result: TwrR
                       <td style={{ textAlign: 'left' }}>
                         <AccountCell accountId={e.unit.accountId} entry={findAccountLabel(accountLabels, e.unit.broker, e.unit.accountId)} sub={BROKER_LABELS[e.unit.broker]} />
                       </td>
-                      <td style={{ textAlign: 'left', whiteSpace: 'normal' }}>{excludeReasonText(e)}</td>
+                      <td style={{ textAlign: 'left', whiteSpace: 'normal' }}>{excludeReasonText(e, tossConfigured)}</td>
                       <td>{e.unit.heldQty === null || e.unit.heldValueKrw === null ? '-' : formatKrwValue(e.unit.heldValueKrw)}</td>
                     </tr>
                   ))}
@@ -230,8 +258,8 @@ export function TwrCard({
     const spy = (data.closes.SPY ?? []).map((c) => ({ month: c.month, close: c.closePrice }));
     const inKrw = benchmarkFor(spy, shown, (m) => data.rates[valuationDate(m, today)] ?? null);
     return [
-      { label: '코스피', ...benchmarkFor(data.index.KOSPI ?? [], shown) },
-      inKrw.cumulative !== null ? { label: 'S&P500(SPY, 원화 환산)', ...inKrw } : { label: 'S&P500(SPY, 달러 기준)', ...benchmarkFor(spy, shown) },
+      { label: '코스피', ...benchmarkFor(data.index.KOSPI ?? [], shown), missing: data.index.KOSPI?.length ? '최근 5년까지만 비교' : '지수를 받지 못함' },
+      inKrw.cumulative !== null ? { label: 'S&P500(SPY, 원화 환산)', ...inKrw } : { label: 'S&P500(SPY, 달러 기준)', ...benchmarkFor(spy, shown), missing: '종가를 받지 못함' },
     ];
   }, [data, result, today]);
   const incomplete = !!result && (result.blankMonths.length > 0 || result.excluded.some((e) => e.reason === 'price' || e.reason === 'fx'));
@@ -241,7 +269,7 @@ export function TwrCard({
       <h3 style={{ marginTop: 0 }}>시간가중 수익률 (다 판 종목 포함)</h3>
       <Hint>
         돈을 언제 얼마나 넣었는지의 영향을 빼고 고른 종목이 얼마나 올랐는지를 봅니다. 보유 종목 화면의 입금 기준 연환산(XIRR)은 넣고 뺀 시점과 금액까지 반영한 내 돈의
-        수익률이라 서로 다릅니다. 저장된 매매내역으로 수량을 되살려 월말 실제 종가(수정주가 아님)와 그날 환율로 평가하고, 달마다 매매일로 가중한 수익률(수정 Dietz 방식)을 곱해 이은 <b>근사값</b>입니다.
+        수익률이라 서로 다릅니다. 저장된 매매내역으로 수량을 되살려 월말 실제 종가(수정주가 아님)·체결가와 그날 환율로 평가하고, 그 사이 날의 가격은 일정하게 변했다고 보고 날마다의 수익률을 곱해 이은 <b>추정값</b>입니다.
         주식만 계산하고 계좌의 현금은 넣지 않습니다. 배당은 세금을 뗀 금액이고, 지수에는 배당이 들어 있지 않습니다. 매매내역의 수량이 지금 보유와 맞지 않는 종목은 짐작하지 않고 뺍니다.
       </Hint>
       <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '12px 0' }}>
@@ -267,7 +295,7 @@ export function TwrCard({
         </p>
       )}
       {error && <p className="text-critical">종가·환율을 받지 못했습니다: {error}</p>}
-      {result && <TwrResultView result={result} benches={benches} accountLabels={accountLabels} />}
+      {result && <TwrResultView result={result} benches={benches} accountLabels={accountLabels} tossConfigured={data?.tossConfigured ?? null} />}
     </div>
   );
 }

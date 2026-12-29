@@ -48,14 +48,13 @@ test('사서 그대로 들고 있으면 가격 수익률과 같다', () => {
   near(result.heldCoverage, 1);
 });
 
-test('월 중간에 돈을 넣어도 수익률이 부풀지 않는다(매매일로 가중)', () => {
+test('월 중간에 돈을 넣어도 가격이 오른 만큼만 나온다', () => {
   const { result } = run({
     trades: [trade('BUY', '2026-04-01', 10, 100), trade('BUY', '2026-05-16', 10, 100)],
     holdings: [hold(20, 110)],
     closes: { A: series('2026-04', [100, 110, 110]) },
   });
-  // 5월: 월초 1000, 16일(그날 포함 16일간) 1000 추가, 월말 2200 → 200 ÷ (1000 + 1000 × 16/31)
-  near(result.months[1].r, 200 / (1000 + (1000 * 16) / 31));
+  near(result.months[1].r, 0.1); // 16일까지 100 그대로, 그 뒤 110
   near(result.months[2].r, 0);
 });
 
@@ -91,15 +90,14 @@ test('다 팔았다가 다시 사면 가운데 빈 달은 0%로 잇고 알린다
   near(result.cumulative, 1.2 * 1.1 - 1);
 });
 
-test('크게 오른 종목을 대부분 팔아도 분모가 음수가 되지 않는다', () => {
+test('크게 오른 종목을 대부분 팔아도 가격이 오른 만큼만 나온다', () => {
   const { result } = run({
     trades: [trade('BUY', '2026-05-01', 10, 100), trade('SELL', '2026-06-15', 9, 150)],
     holdings: [hold(1, 150)],
     closes: { A: series('2026-05', [100, 150]) },
   });
-  near(result.months[1].r, 500 / ((1000 * 15 + 100 * 15) / 30));
-  assert.equal(result.months[1].largeFlow, true);
-  assert.deepEqual(result.largeFlowMonths, ['2026-06']);
+  near(result.months[1].r, 0.5);
+  assert.deepEqual(result.largeFlowMonths, []); // 그날 가격을 아는 종목뿐이라 추정이 끼지 않는다
 });
 
 test('수수료·세금은 수익에서 빠지고, 기록이 없는 거래는 센다', () => {
@@ -200,7 +198,7 @@ test('달러 환율이 하나도 없으면 달러 종목을 빼고, 일부만 �
   assert.deepEqual([some.cumulative, some.annualised, some.months[1].r, some.months[1].endKrw], [null, null, null, null]);
 });
 
-test('배당은 수익에 들어가고(끌 수 있음), 다 판 뒤 들어온 배당은 다른 보유가 있는 달이면 든다', () => {
+test('배당은 수익에 들어가고(끌 수 있음), 다 판 뒤 들어온 배당은 마지막으로 판 날의 수익이 된다', () => {
   const o = {
     trades: [trade('BUY', '2026-04-01', 10, 100), trade('BUY', '2026-04-01', 10, 100, { symbol: 'B' }), trade('SELL', '2026-04-30', 10, 100, { symbol: 'B' })],
     holdings: [hold(10, 100)],
@@ -208,18 +206,169 @@ test('배당은 수익에 들어가고(끌 수 있음), 다 판 뒤 들어온 �
     dividends: [div('2026-05-10', 50), div('2026-06-10', 20, { symbol: 'B' }), div('2026-06-10', 99, { symbol: 'Z' })],
   };
   const on = run(o).result;
-  near(on.cumulative, 1.05 * 1.02 - 1);
+  near(on.cumulative, 1.01 * 1.05 - 1); // B 배당 20은 4월 30일(2000 보유), A 배당 50은 5월(1000 보유)
+  near(on.months[0].dividendKrw, 20);
   assert.equal(on.skippedDividends, 1); // Z는 매매내역에 없다
   near(run({ ...o, includeDividends: false }).result.cumulative, 0);
 });
 
-test('들고 있던 종목이 없는 달에 들어온 배당은 빼고 센다', () => {
+test('모두 판 뒤에 들어온 배당도 판 날의 수익이 된다', () => {
   const { result } = run({
     trades: [trade('BUY', '2026-04-01', 10, 100), trade('SELL', '2026-04-30', 10, 100)],
     dividends: [div('2026-05-10', 50)],
   });
-  near(result.cumulative, 0);
-  assert.equal(result.skippedDividends, 1);
+  near(result.cumulative, 0.05);
+  assert.deepEqual([result.skippedDividends, result.to], [0, '2026-04-30']);
+});
+
+test('기간 전에 판 종목의 배당은 어느 기간이든 넣지 않고 센다', () => {
+  const o = {
+    trades: [trade('BUY', '2025-01-02', 10, 100), trade('SELL', '2025-12-30', 10, 100), trade('BUY', '2025-01-02', 10, 100, { symbol: 'B' })],
+    holdings: [hold(10, 100, { symbol: 'B' })],
+    closes: { A: series('2025-01', Array(11).fill(100)), B: series('2025-01', Array(18).fill(100)) },
+    dividends: [div('2026-04-15', 50)],
+  };
+  const all = run(o).result;
+  near(all.months.find((m) => m.month === '2025-12')!.r, 0.025);
+  near(all.months.find((m) => m.month === '2026-04')!.r, 0);
+  assert.equal(all.skippedDividends, 0);
+  for (const period of ['ytd', '12m'] as const) {
+    const r = run({ ...o, period }).result;
+    // 12개월은 2025-07부터라 판 날이 들어 있다
+    assert.equal(r.skippedDividends, period === 'ytd' ? 1 : 0, period);
+    near(r.cumulative, period === 'ytd' ? 0 : 0.025);
+  }
+});
+
+test('거의 다 판 뒤에 들어온 배당은 남은 보유로 나누지 않는다', () => {
+  const { result } = run({
+    trades: [trade('BUY', '2026-04-01', 100, 100), trade('SELL', '2026-05-10', 99, 100)],
+    holdings: [hold(1, 100)],
+    closes: { A: series('2026-04', [100, 100, 100]) },
+    dividends: [div('2026-06-10', 200)],
+  });
+  near(result.cumulative, 0.02);
+});
+
+// ---- 큰돈이 오간 달(독립 검토에서 틀렸던 것들) ----
+const crash = (day: string, price: number, end = price) =>
+  run({
+    trades: [trade('BUY', '2026-05-01', 95, 10000), trade('BUY', '2026-05-01', 5, 10000, { symbol: 'B' }), trade('SELL', `2026-06-${day}`, 95, price)],
+    holdings: [hold(5, 10000, { symbol: 'B' })],
+    closes: { A: series('2026-05', [10000, end]), B: series('2026-05', [10000, 10000]) },
+  }).result;
+
+test('비중 95% 종목을 월초에 팔고 5%만 남겨도 그 종목이 움직인 만큼만', () => {
+  near(crash('03', 9000).months[1].r, -0.095);
+  near(crash('05', 7700).months[1].r, -0.2185);
+  near(crash('03', 11000).months[1].r, 0.095);
+  assert.deepEqual(crash('05', 7700).largeFlowMonths, ['2026-06']); // 남은 B의 5일 가격은 추정
+});
+
+test('판 돈으로 같은 달·같은 날 다른 종목을 사도 앞선 손익이 묽어지지 않는다', () => {
+  const rotate = (sellDay: string, buyDay: string, price: number) =>
+    run({
+      trades: [trade('BUY', '2026-05-01', 100, 10000), trade('SELL', `2026-06-${sellDay}`, 100, price), trade('BUY', `2026-06-${buyDay}`, price / 100, 10000, { symbol: 'B' })],
+      holdings: [hold(price / 100, 11000, { symbol: 'B' })],
+      closes: { A: series('2026-05', [10000]), B: series('2026-05', [10000, 11000]) },
+    }).result.months[1].r;
+  near(rotate('15', '15', 5000), 0.5 * 1.1 - 1);
+  near(rotate('15', '15', 15000), 1.5 * 1.1 - 1);
+  near(rotate('01', '01', 11000), 1.1 * 1.1 - 1);
+  near(rotate('10', '20', 8000), 0.8 * 1.1 - 1); // 사이에 들고 있는 것이 없는 날은 0%
+});
+
+test('월초에 오른 값으로 많이 사도 그 전에 오른 몫이 묽어지지 않는다', () => {
+  const { result } = run({
+    trades: [trade('BUY', '2026-05-01', 10, 100), trade('BUY', '2026-06-01', 1000, 110)],
+    holdings: [hold(1010, 110)],
+    closes: { A: series('2026-05', [100, 110]) },
+  });
+  near(result.months[1].r, 0.1);
+});
+
+test('상장 첫날 급등: 산 날 일부를 비싸게 팔고 나머지를 들고 있다', () => {
+  const { result } = run({
+    trades: [trade('BUY', '2026-05-04', 10, 10000), trade('SELL', '2026-05-04', 5, 30000)],
+    holdings: [hold(5, 30000)],
+    closes: { A: series('2026-05', [30000, 30000]) },
+  });
+  near(result.cumulative, 2);
+  assert.equal(result.excluded.length, 0);
+});
+
+test('실제로 크게 움직인 종목은 빼지 않고 알린다', () => {
+  const held = run({ trades: [trade('BUY', '2026-05-04', 10, 10000)], holdings: [hold(10, 30000)], closes: { A: series('2026-05', [30000, 30000]) } }).result;
+  near(held.cumulative, 2);
+  assert.deepEqual([held.excluded.length, held.bigMoves.map((u) => u.symbol)], [0, ['A']]);
+  const closed = run({ trades: [trade('BUY', '2026-04-06', 10, 10000), trade('SELL', '2026-05-12', 10, 29000)], closes: { A: series('2026-04', [30000, 28000]) } }).result;
+  near(closed.cumulative, 1.9);
+  assert.deepEqual([closed.excluded.length, closed.bigMoves.length], [0, 1]);
+});
+
+test('말일에 매매가 있으면 하루 끝은 종가로 평가한다', () => {
+  const { result } = run({
+    trades: [trade('BUY', '2026-05-31', 10, 100)],
+    holdings: [hold(10, 120)],
+    closes: { A: series('2026-05', [110, 120]) },
+  });
+  near(result.months[0].r, 0.1);
+  near(result.cumulative, 0.2);
+});
+
+test('공짜로 받은 주식(전에 없던 종목의 단가 0 매수)은 수익이 아니라 들어온 돈이다', () => {
+  const { result } = run({ trades: [trade('BUY', '2026-05-10', 1, 0)], holdings: [hold(1, 110)], closes: { A: series('2026-05', [100, 110]) } });
+  near(result.months[0].r, 0);
+  near(result.cumulative, 0.1);
+});
+
+test('분할이 낀 달에도 앞뒤 매매가 맞물린다', () => {
+  const { result } = run({
+    trades: [trade('BUY', '2026-04-01', 10, 1000), trade('SELL', '2026-05-05', 5, 1100), trade('BUY', '2026-05-10', 20, 0), trade('BUY', '2026-05-20', 100, 220)],
+    holdings: [hold(125, 220)],
+    closes: { A: series('2026-04', [1000, 220, 220]) },
+  });
+  near(result.cumulative, 0.1);
+});
+
+test('불변식: 무작위 매매 — 수익률은 -100%보다 크고, 하루 안의 순서와 무관하며, 가격이 그대로면 0%', () => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  for (let round = 0; round < 60; round++) {
+    const flat = round % 3 === 0;
+    const trades: StoredTrade[] = [];
+    const closes: MonthlyCloses = {};
+    const holdings: FlatHolding[] = [];
+    for (const symbol of ['A', 'B', 'C']) {
+      let price = 100;
+      let q = 0;
+      closes[symbol] = [];
+      for (const month of ['2026-03', '2026-04', '2026-05', '2026-06']) {
+        for (let k = 1; k <= 6; k++) {
+          const day = `${month}-${String(k * 4 + (k > 3 ? 3 : 0)).padStart(2, '0')}`;
+          for (let n = 0; n < 2; n++) {
+            if (!flat) price = Math.max(1, price * (0.6 + rnd() * 0.85));
+            if (rnd() < 0.4) {
+              const buy = Math.ceil(rnd() * 1000);
+              trades.push(trade('BUY', day, buy, price, { symbol }));
+              q += buy;
+            } else if (q > 0) {
+              const sell = rnd() < 0.5 ? q : Math.ceil(q * rnd());
+              trades.push(trade('SELL', day, sell, price, { symbol }));
+              q -= sell;
+            }
+          }
+        }
+        closes[symbol].push({ month, closePrice: price, currency: 'KRW' });
+      }
+      if (q > 0) holdings.push(hold(q, price, { symbol }));
+    }
+    const a = run({ trades, holdings, closes }).result;
+    const b = run({ trades: [...trades].reverse(), holdings, closes }).result;
+    assert.ok(a.months.length > 0 && a.months.every((m) => m.r !== null && m.r > -1), `${round}`);
+    a.months.forEach((m, i) => near(m.r, b.months[i].r!, 1e-6));
+    if (flat) near(a.cumulative, 0);
+  }
 });
 
 test('빠진 종목의 배당은 넣지 않는다', () => {
@@ -259,6 +408,7 @@ test('필요한 자료만 고른다 — 월말에 들고 있던 종목과 기간
   const n = twrNeeds(built.units, months, TODAY)!;
   assert.deepEqual(n.symbols, ['U']);
   assert.equal(n.fromMonth, '2025-12');
+  assert.deepEqual(n.closeMonths, { U: ['2026-05'] }); // 이번 달은 보유의 현재가로 대신할 수 있어 뺀다
   assert.deepEqual(n.fxDates.filter((d) => !['31', '30', '28'].includes(d.slice(8))), ['2026-05-06', '2026-06-11']);
 });
 

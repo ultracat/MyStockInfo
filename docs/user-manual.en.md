@@ -670,8 +670,31 @@ Check your portfolio by the numbers in **Analysis** ("분석") in the sidebar. I
 
 Compares your 1-, 3- and 6-month and year-to-date returns with **KOSPI, KOSDAQ, S&P 500 (SPY) and Nasdaq-100 (QQQ)**.
 
-- **Your return** — the same monthly approximation as the dashboard's "Monthly return — compared with indices", excluding new money. The last 12 months are recalculated from the trade history of your current holdings, so stocks you've sold completely are left out.
+- **Your return** — the same monthly approximation as the dashboard's "Monthly return — compared with indices", excluding new money. The last 12 months are recalculated from the trade history of your current holdings, so stocks you've sold completely are left out (the time-weighted return below includes them).
 - **S&P 500 and Nasdaq-100** — dollar-based ETF returns. The exchange rate isn't reflected.
+
+### Time-weighted return (including stocks you've sold)
+
+Shows **how much the stocks you picked rose**, without the effect of adding or taking out money ("시간가중 수익률"). Stocks you've sold completely count too. The [deposit-based annualized return (XIRR)](#deposit-based-invested-principal-and-return) is the return on your own money, including when and how much you moved, so the two differ.
+
+1. Choose a period: **12 months, this year, 3 years or all** ("12개월·올해·3년·전체"). A period you open for the first time takes a while, because month-end closes and exchange rates are downloaded.
+2. Turn off **Include dividends** ("배당 포함") to see the price-only return. Dividends are after tax.
+3. Expand **Stocks left out** ("계산에서 뺀 종목") and **Monthly table** ("달별 표") to check the basis.
+
+- **An approximation** — each month is valued at the actual month-end close (not adjusted prices), and monthly returns weighted by trade day are multiplied together. There is no daily valuation, so months with large trades can be less accurate.
+- **Annualized** ("연환산") — shown only for periods of a year (365 days) or longer. "12 months" runs through the current month, so it is usually slightly under a year.
+- **What's included** — stocks and ETFs only, not the cash in your accounts. Recorded fees and taxes are deducted.
+- **Dollar stocks** — converted at the month-end and trade-date rates, so currency moves are part of the return. Without a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key), dollar stocks are left out.
+- **Indices** — KOSPI is compared for up to the last 5 years. The S&P 500 is SPY converted to won; without exchange rates it is labeled as dollar-based. Indices don't include dividends.
+- **Months that couldn't be calculated** — if only some exchange rates arrived, that month is left blank and no cumulative return is shown. Click **Download missing data again** ("못 받은 자료 다시 받기").
+
+| Why it was left out | What to do |
+|---|---|
+| Quantity differs from holdings, or more sold than bought | Look up earlier years on the Trades screen. Stocks transferred in or split can't be calculated. |
+| No saved trade history | For CSV brokerages, import the trade history. |
+| No month-end close | A Toss Securities key is needed. Delisted stocks may have no close. |
+| Trade price far from the close | A stock split or a changed stock code is suspected. |
+| No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
 ### Risk metrics
 

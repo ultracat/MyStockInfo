@@ -206,6 +206,12 @@ export const api = {
       `/market-info/exchange-rate/monthly-avg?months=${encodeURIComponent(months.join(','))}`
     ),
 
+  // 날짜별 원/달러 매매기준율(고시가 없는 날은 직전 영업일) — 시간가중 수익률의 월말 평가·매매일 환산. 한 번에 100일까지.
+  getUsdKrwRatesOn: (dates: string[]) =>
+    request<Record<string, { rate: number; asOf: string } | null>>(
+      `/market-info/exchange-rate/usd-krw-on?dates=${encodeURIComponent(dates.join(','))}`
+    ),
+
   listDividends: () => request<DividendRecord[]>('/dividends'),
   addDividend: (input: Omit<DividendRecord, 'id'>) =>
     request<DividendRecord>('/dividends', { method: 'POST', body: JSON.stringify(input) }),

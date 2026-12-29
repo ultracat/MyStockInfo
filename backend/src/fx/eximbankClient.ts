@@ -252,6 +252,47 @@ export async function fetchEximbankMonthlyAvgUsdKrwRate(
   return result;
 }
 
+/** 고시가 없는 날(주말·연휴)에 거슬러 올라가는 최대 일수 — 추석·설에 대체공휴일이 붙은 연휴까지 덮는다. */
+const ON_DATE_LOOKBACK_DAYS = 10;
+const ON_DATE_GROUP = 6;
+
+/**
+ * 날짜마다 그날(고시가 없으면 그 직전 영업일)의 매매기준율 — 시간가중 수익률이 월말 평가와 매매일·배당일 금액을 원화로 바꿀 때 쓴다.
+ * 월평균(달마다 평일 20여 회)보다 호출이 훨씬 적고, 날짜별 디스크 캐시를 같이 써서 지난 날짜는 한 번만 부른다.
+ * 네트워크 오류·한도 마감처럼 **확인하지 못한** 날은 더 앞 날짜로 대신하지 않고 null(오늘만 예외 — 11시 고시 전이 정상이다).
+ * 6개씩 묶어 부르고 한 묶음이 전부 실패하면 나머지는 부르지 않는다(한도 마감·끊김 때 수백 번 헛부르지 않게).
+ */
+export async function fetchEximbankUsdKrwRatesOnDates(
+  dates: string[]
+): Promise<Record<string, { rate: number; asOf: string } | null>> {
+  const out: Record<string, { rate: number; asOf: string } | null> = Object.fromEntries(dates.map((d) => [d, null]));
+  const authKey = await getEximbankAuthKey();
+  if (!authKey) return out;
+  const today = kstToday();
+
+  const one = async (date: string): Promise<'ok' | 'none' | 'failed'> => {
+    for (let back = 0; back <= ON_DATE_LOOKBACK_DAYS; back++) {
+      const day = addDays(date, -back);
+      const weekday = weekdayOf(day);
+      if (weekday === 0 || weekday === 6) continue;
+      const { rate, settled } = await fetchEximbankRateForDateDetailed(authKey, compactYmd(day));
+      if (rate !== null) {
+        out[date] = { rate, asOf: day };
+        return 'ok';
+      }
+      if (!settled && day !== today) return 'failed';
+    }
+    return 'none';
+  };
+
+  const valid = dates.filter((d) => d <= today);
+  for (let i = 0; i < valid.length; i += ON_DATE_GROUP) {
+    const results = await Promise.all(valid.slice(i, i + ON_DATE_GROUP).map(one));
+    if (results.every((r) => r === 'failed')) break;
+  }
+  return out;
+}
+
 export type EximbankKeyCheck = 'ok' | 'invalid' | 'limit' | 'unreachable';
 
 /**

@@ -7,6 +7,7 @@ import type { FxFallback } from '../../fxLoader';
 import { localToday } from '../../format';
 import { snapshotTotal, summarizeCash, totalAssets, type CashSummary } from '../../calc/totalAssets';
 import type { AccountLabel, BrokerId, DividendRecord, ManualAsset, SnapshotRecord, StoredTrade } from '../../types';
+import type { HoldingGaps } from '../../calc/timeWeighted';
 import { holdingValue, type FlatHolding, type IndexCloses, type MonthlyCloses } from '../../calc/overview';
 
 /**
@@ -32,6 +33,8 @@ export interface OverviewState {
   /** 지금 보이는 보유를 받은 시각 — null이면 주식 합계를 모른다(0원이 아니다). */
   lastLoadedAt: Date | null;
   holdings: FlatHolding[];
+  /** 보유를 다 받지 못한 증권사·계좌 — 시간가중 수익률이 "보유 0"과 "모름"을 가르는 데 쓴다. */
+  holdingGaps: HoldingGaps;
   totalPurchaseKrw: number;
   totalMarketKrw: number;
   unconvertedUsdHoldings: boolean;
@@ -65,6 +68,7 @@ const INITIAL: OverviewState = {
   error: null,
   lastLoadedAt: null,
   holdings: [],
+  holdingGaps: { failedBrokers: [], failedAccounts: [], partialAccounts: [] },
   totalPurchaseKrw: 0,
   totalMarketKrw: 0,
   unconvertedUsdHoldings: false,
@@ -257,8 +261,11 @@ function applyCredentialChange({ broker, configured }: CredentialChange): void {
     gaps = { ...gaps, failedBrokers: [...gaps.failedBrokers, broker] };
     shownCash.rows.push({ broker, accountId: '', krw: null, usd: null, krwAsOf: null, usdAsOf: null });
   }
+  // 버린 보유는 "0주"가 아니라 모르는 것이다(시간가중 수익률 calc/timeWeighted.ts)
+  const known = withoutBroker(state.holdingGaps, broker);
   set({
     holdings,
+    holdingGaps: { ...known, failedBrokers: [...known.failedBrokers, broker] },
     ...totalsOf(holdings, effectiveRate(state.manualFxRate, state.liveFxRate)),
     cash: summarizeCash(shownCash.rows, shownCash.unsupported),
     error: holdingsFailureMessage(gaps),
@@ -325,6 +332,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
   gaps = all.holdingsUnknown ? NO_GAPS : { failedBrokers: all.failedBrokers, failedAccounts: all.failedAccounts, partialAccounts: all.partialAccounts };
   set({
     holdings: flat,
+    holdingGaps: { failedBrokers: all.failedBrokers, failedAccounts: all.failedAccounts, partialAccounts: all.partialAccounts },
     ...totals,
     cash,
     manualFxRate: manualRate,

@@ -26,6 +26,9 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Watchlist in the phone sheet and phone file**: the phone Google sheet and the phone file now include your watchlist (order, stock name, market) and target prices. Automatic export also runs when the watchlist or a target price changes.
   Memos and current prices aren't included. The new phone app shows them under **Holdings → Watchlist**; older phone apps ignore them and work as before.
 - **Stock codes with letters**: with only a Korea Investment & Securities key (no Toss Securities key), names and prices are now looked up for Korean stocks whose codes contain letters, such as `0005A0`.
+- **Time-weighted return (including stocks you've sold)**: a new card on the Analysis screen. It rebuilds quantities from your trade history, so stocks you've sold completely count too, and shows the return for 12 months, this year, 3 years or the whole history next to KOSPI and the S&P 500.
+  It is a monthly approximation using actual month-end closes, that day's exchange rate, dividends (can be turned off) and recorded fees and taxes. Periods of a year or longer also show an annualized return.
+  Stocks whose quantity doesn't match your current holdings (transfers in, stock splits, missing trades) or that have no close or exchange rate are left out rather than guessed; the card lists them with the reason and shows how much is covered.
 
 ## v1.8.0 — 2026-12-28
 

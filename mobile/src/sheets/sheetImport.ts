@@ -7,6 +7,7 @@ import {
   KNOWN_BROKERS,
   META_HOLDINGS_FETCHED_PREFIX,
   META_SHEET_HEADER,
+  PHONE_SNAPSHOTS_SHEET_HEADER,
   SHEET_SCHEMA_VERSION,
   SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
@@ -308,12 +309,16 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
   let snapshots: SnapshotRecord[] | null = null;
   const snapshotRecs = tabRecords(snap, 'snapshots', SNAPSHOTS_SHEET_HEADER, skipped);
   if (snapshotRecs) {
+    // 총자산은 있을 수도 없을 수도 있는 컬럼(옛 PC의 시트엔 없다) — 빈칸·형식 오류면 그 값만 뺀다. `snapshotRecs`와 같은 행 순서.
+    const totals = cellsToRecords(PHONE_SNAPSHOTS_SHEET_HEADER, snap.tabs.snapshots ?? []).map((r) => r.totalAssetsKrw.trim());
     const items = snapshotRecs.map((r, i) => {
+      const total = totals[i] ? Number(totals[i]) : NaN;
       const rec = {
         date: normalizeSheetDate(r.date),
         totalMarketValueKrw: Number(r.totalMarketValueKrw.trim()),
         totalPurchaseAmountKrw: Number(r.totalPurchaseAmountKrw.trim()),
         totalProfitLossKrw: Number(r.totalProfitLossKrw.trim()),
+        ...(Number.isFinite(total) ? { totalAssetsKrw: total } : {}),
       };
       const nums = [r.totalMarketValueKrw, r.totalPurchaseAmountKrw, r.totalProfitLossKrw].every((v) => v.trim() !== '');
       const ok = DATE_RE.test(rec.date) && nums && [rec.totalMarketValueKrw, rec.totalPurchaseAmountKrw, rec.totalProfitLossKrw].every(Number.isFinite);

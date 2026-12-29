@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { loadAllHoldings, type HoldingLine } from '../allHoldings';
-import { rebalance } from '../calc/rebalance';
+import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
+import { CASH_TARGET_SYMBOL, currentWeights, rebalance } from '../calc/rebalance';
+import { cashNotes, summarizeCash, type CashSummary } from '../calc/totalAssets';
 import { krw, formatSignedKrw, maskAmount } from '../format';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import { usePlanner } from '../usePlanner';
@@ -20,6 +21,7 @@ const signedWon = formatSignedKrw;
 export default function Rebalance() {
   const [lines, setLines] = useState<HoldingLine[] | null>(null);
   const [fxRate, setFxRate] = useState<number | null>(null);
+  const [cash, setCash] = useState<CashSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { planner, update } = usePlanner();
@@ -32,10 +34,13 @@ export default function Rebalance() {
   const load = useCallback((forceRefresh = false) => {
     setLoading(true);
     loadAllHoldings({ forceRefresh })
-      .then(({ lines: l, fxRate: r }) => {
+      .then((all) => {
+        // 일부를 못 받았으면 알리고, 모두 못 받았으면 계산하지 않는다(lines null)
+        const { lines: l, error: e } = holdingsForCalc(all);
         setLines(l);
-        setFxRate(r);
-        setError(null);
+        setCash(summarizeCash(all.cash, all.cashUnsupported));
+        setFxRate(all.fxRate);
+        setError(e);
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
@@ -49,6 +54,7 @@ export default function Rebalance() {
   // 화면의 입력값(draft)으로 바로 다시 계산한다 — 저장 전에도 결과를 보며 고칠 수 있게.
   const draftTargets: TargetWeight[] = useMemo(() => {
     const names = new Map((lines ?? []).map((l) => [l.symbol, l.name]));
+    names.set(CASH_TARGET_SYMBOL, '현금');
     for (const t of planner?.targets ?? []) if (!names.has(t.symbol)) names.set(t.symbol, t.name);
     return Object.entries(draft)
       .filter(([, v]) => v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0)
@@ -56,9 +62,11 @@ export default function Rebalance() {
   }, [draft, lines, planner]);
   const extraCashKrw = Number(extraCash.replace(/,/g, '')) || 0;
   const result = useMemo(
-    () => (lines ? rebalance(lines, draftTargets, fxRate, extraCashKrw) : null),
-    [lines, draftTargets, fxRate, extraCashKrw]
+    () => (lines ? rebalance(lines, draftTargets, fxRate, extraCashKrw, cash?.krw ?? null) : null),
+    [lines, draftTargets, fxRate, extraCashKrw, cash]
   );
+  const hasCashTarget = draftTargets.some((t) => t.symbol === CASH_TARGET_SYMBOL);
+  const stockCount = result ? result.rows.filter((r) => r.symbol !== CASH_TARGET_SYMBOL).length : 0;
   const dirty = JSON.stringify(draftTargets.map((t) => [t.symbol, t.weight]).sort()) !==
     JSON.stringify((planner?.targets ?? []).map((t) => [t.symbol, t.weight]).sort());
 
@@ -73,7 +81,9 @@ export default function Rebalance() {
   // 처음 열면 전 종목이 "목표 없음 · 유지"라 어디서 시작할지 몰랐다(2026-11-18 UX 점검) — 지금 비중을 목표로 채워 두고 바꿀 종목만 고치게.
   const fillFromCurrent = () => {
     if (!result) return;
-    setDraft(Object.fromEntries(result.rows.filter((r) => r.currentPct > 0).map((r) => [r.symbol, r.currentPct.toFixed(1)])));
+    // 예수금을 몰라 현금 줄이 없으면 적어 둔 현금 목표를 지우지 않는다
+    const keepCash = result.cashIgnored ? (draftTargets.find((t) => t.symbol === CASH_TARGET_SYMBOL)?.weight ?? null) : null;
+    setDraft(Object.fromEntries(Object.entries(currentWeights(result.rows, keepCash)).map(([symbol, pct]) => [symbol, pct.toFixed(1)])));
     setMessage('지금 비중으로 채웠습니다. 바꾸고 싶은 종목만 고친 뒤 "목표 저장"을 누르세요.');
   };
   const clearTargets = () => {
@@ -107,13 +117,24 @@ export default function Rebalance() {
         <Hint>
           종목별 <b>목표 비중(%)</b>을 적으면 모든 증권사·계좌를 합친 지금 보유와 비교해 맞추려면 얼마를 사고팔아야 하는지 보여 줍니다. 목표를 적은 종목끼리만
           맞추고(합이 100%가 아니면 비례로 환산), 목표가 없는 종목은 그대로 둡니다. <b>추가 투자금</b>을 넣으면 팔지 않고 부족한 종목만 사서 맞추는 배분도 보여 줍니다.
-          참고용 계산이며 수수료·세금·호가 단위는 반영하지 않습니다. 앱은 주문하지 않습니다.
+          <b>현금 목표</b>를 적으면 모든 계좌의 원화 예수금도 함께 맞춥니다(달러 예수금·직접 입력 자산 제외). 이때 이미 입금한 돈은 예수금에 들어 있으니 추가 투자금에 다시 적지 마세요. 참고용 계산이며 수수료·세금·호가 단위는 반영하지 않습니다. 앱은 주문하지 않습니다.
         </Hint>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <label htmlFor="extra-cash" style={{ fontSize: 13 }}>
-            추가 투자금(원)
+            추가 투자금(원{hasCashTarget ? ', 아직 입금하지 않은 돈' : ''})
           </label>
           <input id="extra-cash" inputMode="numeric" value={extraCash} onChange={(e) => setExtraCash(e.target.value)} placeholder="0" style={{ width: 140 }} />
+          <label htmlFor="cash-target" style={{ fontSize: 13 }}>
+            현금 목표(%)
+          </label>
+          <input
+            id="cash-target"
+            inputMode="decimal"
+            value={draft[CASH_TARGET_SYMBOL] ?? ''}
+            onChange={(e) => setDraft((d) => ({ ...d, [CASH_TARGET_SYMBOL]: e.target.value }))}
+            placeholder="없음"
+            style={{ width: 70 }}
+          />
           <span style={{ flex: 1 }} />
           <input value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} placeholder="종목코드 추가" style={{ width: 140 }} aria-label="목표에 넣을 종목코드" />
           <button type="button" className="ghost" onClick={addSymbol}>
@@ -160,6 +181,10 @@ export default function Rebalance() {
             {result.unconverted.length > 0 && (
               <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>환율을 못 구해 뺀 달러 종목: {result.unconverted.join(', ')}</p>
             )}
+            {result.cashIgnored && <div className="notice" style={{ fontSize: 13 }}>예수금을 알 수 없어 현금 목표를 빼고 계산했습니다.</div>}
+            {hasCashTarget && cash && cashNotes(cash, { krwOnly: true }).map((n) => (
+              <p key={n} style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0' }}>{n}</p>
+            ))}
             <div className="table-scroll">
               <table className="num2">
                 <thead>
@@ -178,7 +203,7 @@ export default function Rebalance() {
                   {shownRows.map((r) => (
                     <tr key={r.symbol}>
                       <td style={{ textAlign: 'left' }}>
-                        <StockCell symbol={r.symbol} name={r.name} url={null} />
+                        {r.symbol === CASH_TARGET_SYMBOL ? <>현금<span className="cell-sub">원화 예수금</span></> : <StockCell symbol={r.symbol} name={r.name} url={null} />}
                       </td>
                       <td>{won(r.valueKrw)}</td>
                       <td>{r.currentPct.toFixed(1)}%</td>
@@ -189,12 +214,12 @@ export default function Rebalance() {
                           placeholder="목표 없음"
                           onChange={(e) => setDraft((d) => ({ ...d, [r.symbol]: e.target.value }))}
                           style={{ width: 90, textAlign: 'right' }}
-                          aria-label={`${r.symbol} 목표 비중`}
+                          aria-label={`${r.symbol === CASH_TARGET_SYMBOL ? '현금' : r.symbol} 목표 비중`}
                         />
                       </td>
                       {/* 매수·매도는 좋고 나쁨이 아니라 상태 색(--good/--critical)을 쓰지 않는다(frontend/notes/차트.md TradesChart와 같은 규칙). */}
                       <td style={{ color: r.targetPct === null ? 'var(--text-muted)' : undefined }}>
-                        {r.targetPct === null ? '유지' : Math.abs(r.diffKrw) < 1 ? '맞음' : `${r.diffKrw > 0 ? '매수' : '매도'} ${signedWon(r.diffKrw)}`}
+                        {r.targetPct === null ? '유지' : Math.abs(r.diffKrw) < 1 ? '맞음' : `${r.symbol === CASH_TARGET_SYMBOL ? (r.diffKrw > 0 ? '늘리기' : '줄이기') : r.diffKrw > 0 ? '매수' : '매도'} ${signedWon(r.diffKrw)}`}
                         {r.targetPct !== null && r.diffShares !== null && Math.abs(r.diffKrw) >= 1 && (
                           <span className="cell-sub">{`${r.diffShares > 0 ? '+' : ''}${maskAmount(r.diffShares.toFixed(r.diffShares % 1 === 0 ? 0 : 2))}주`}</span>
                         )}
@@ -215,14 +240,14 @@ export default function Rebalance() {
                 {/* 합계 줄(2026-11-20) — 접힌 작은 종목까지 전부. 매수·매도는 따로 더한다(상쇄하면 얼마를 사고팔아야 하는지 안 보인다). */}
                 <tfoot>
                   <tr>
-                    <td style={{ fontWeight: 600, textAlign: 'left' }}>합계 ({result.rows.length}종목)</td>
+                    <td style={{ fontWeight: 600, textAlign: 'left' }}>합계 ({stockCount}종목{stockCount < result.rows.length ? ' + 현금' : ''})</td>
                     <td style={{ fontWeight: 600 }}>{won(result.rows.reduce((a, r) => a + r.valueKrw, 0))}</td>
                     <td>100%</td>
                     <td>{draftTargets.length > 0 ? `${result.targetSum.toFixed(1)}%` : '-'}</td>
                     <td>
                       {(() => {
-                        const buy = result.rows.reduce((a, r) => a + (r.targetPct !== null && r.diffKrw > 0 ? r.diffKrw : 0), 0);
-                        const sell = result.rows.reduce((a, r) => a + (r.targetPct !== null && r.diffKrw < 0 ? -r.diffKrw : 0), 0);
+                        const buy = result.rows.reduce((a, r) => a + (r.symbol !== CASH_TARGET_SYMBOL && r.targetPct !== null && r.diffKrw > 0 ? r.diffKrw : 0), 0);
+                        const sell = result.rows.reduce((a, r) => a + (r.symbol !== CASH_TARGET_SYMBOL && r.targetPct !== null && r.diffKrw < 0 ? -r.diffKrw : 0), 0);
                         if (buy < 1 && sell < 1) return '-';
                         return (
                           <>

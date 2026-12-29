@@ -10,6 +10,7 @@ import type { BrokerId } from '../brokerIds';
  * - 목표 비중(리밸런싱 화면)
  * - 알림 켜기/끄기와 관심종목 목표가(alerts.ts)
  * - 은퇴·목표 시뮬레이션 입력(분석 화면), 적립식 계획(매매내역 화면)
+ * - 직접 입력 자산·대출(대시보드 총자산 — 증권사 예수금은 API가 따로 더한다)
  * 계산은 전부 화면(`frontend/src/calc/*`)이 한다 — 여기는 저장·검증만.
  */
 export interface TaxLimits {
@@ -64,7 +65,11 @@ export interface HighDividendMark {
   name: string;
 }
 
+/** 리밸런싱의 현금 목표가 쓰는 자리 — 종목코드에 못 쓰는 `@`로 시작해 실제 종목(`CASH`도 있다)과 겹치지 않는다. */
+export const CASH_TARGET_SYMBOL = '@CASH';
+
 export interface TargetWeight {
+  /** 종목코드 또는 `CASH_TARGET_SYMBOL`(현금). */
   symbol: string;
   name: string;
   /** 목표 비중(%) — 합이 100이 아니어도 저장은 된다(화면이 차이를 알린다). */
@@ -121,6 +126,19 @@ export interface WatchTarget {
   below: number | null;
 }
 
+export const MANUAL_ASSET_KINDS = ['DEPOSIT', 'CASH', 'REAL_ESTATE', 'OTHER', 'LOAN'] as const;
+export type ManualAssetKind = (typeof MANUAL_ASSET_KINDS)[number];
+
+/** 직접 입력 자산(예금·현금·부동산·기타)과 대출 — 총자산에 더하고, 대출은 뺀다. 금액은 늘 0 이상. */
+export interface ManualAsset {
+  id: string;
+  name: string;
+  kind: ManualAssetKind;
+  amountKrw: number;
+  /** 금액을 적은 날(YYYY-MM-DD) — 화면이 "언제 값인지" 보인다. */
+  updatedOn: string;
+}
+
 export interface PlannerState {
   dividendGoalMonthlyKrw: number | null;
   taxLimits: TaxLimits;
@@ -133,6 +151,7 @@ export interface PlannerState {
   watchTargets: WatchTarget[];
   simulation: SimulationPlan | null;
   savingsPlans: SavingsPlan[];
+  manualAssets: ManualAsset[];
 }
 
 const DEFAULT_STATE: PlannerState = {
@@ -146,6 +165,7 @@ const DEFAULT_STATE: PlannerState = {
   watchTargets: [],
   simulation: null,
   savingsPlans: [],
+  manualAssets: [],
 };
 
 function store() {
@@ -243,7 +263,7 @@ export function updatePlanner(patch: Record<string, unknown>): PlannerState {
     const seen = new Set<string>();
     next.targets = patch.targets.map((raw) => {
       const t = (raw ?? {}) as Record<string, unknown>;
-      const symbol = symbolOf(t.symbol);
+      const symbol = t.symbol === CASH_TARGET_SYMBOL ? CASH_TARGET_SYMBOL : symbolOf(t.symbol);
       if (seen.has(symbol)) throw new PlannerValidationError(`${symbol}이(가) 두 번 들어 있습니다.`);
       seen.add(symbol);
       const weight = t.weight;
@@ -310,8 +330,27 @@ export function updatePlanner(patch: Record<string, unknown>): PlannerState {
       return { symbol, name: typeof p.name === 'string' ? p.name.slice(0, 100) : symbol, monthlyKrw: money(p.monthlyKrw, '월 적립액'), startMonth };
     });
   }
+  if ('manualAssets' in patch) {
+    if (!Array.isArray(patch.manualAssets) || patch.manualAssets.length > 100) throw new PlannerValidationError('직접 입력 자산은 100개까지 넣을 수 있습니다.');
+    const seen = new Set<string>();
+    next.manualAssets = patch.manualAssets.map((raw) => {
+      const a = plainObject(raw, '직접 입력 자산');
+      if (typeof a.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(a.id) || seen.has(a.id)) throw new PlannerValidationError('직접 입력 자산의 id가 올바르지 않습니다.');
+      seen.add(a.id);
+      if (!(MANUAL_ASSET_KINDS as readonly unknown[]).includes(a.kind)) throw new PlannerValidationError('직접 입력 자산의 종류가 올바르지 않습니다.');
+      if (!isRealDate(a.updatedOn)) throw new PlannerValidationError('기준일은 YYYY-MM-DD 형식이어야 합니다.');
+      return { id: a.id, name: textOf(a.name, 50, '자산 이름'), kind: a.kind as ManualAssetKind, amountKrw: money(a.amountKrw, '자산 금액'), updatedOn: a.updatedOn };
+    });
+  }
   store().update((cur) => ({ ...cur, ...next }));
   return getPlanner();
+}
+
+/** YYYY-MM-DD이고 달력에 있는 날짜(2026-02-30은 아님). */
+function isRealDate(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
 }
 
 function optPrice(v: unknown): number | null {

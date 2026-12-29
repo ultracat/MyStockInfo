@@ -66,6 +66,8 @@ export function useOverviewData() {
     totalPurchaseKrw: s.totalPurchaseKrw,
     totalMarketKrw: s.totalMarketKrw,
     unconvertedUsdHoldings: s.unconvertedUsdHoldings,
+    cash: s.cash,
+    effectiveFxRate,
     dividends: s.dividends,
     accountLabels: s.accountLabels,
     trades: s.trades,

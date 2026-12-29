@@ -32,7 +32,7 @@ export interface OverviewTileInput {
 }
 
 export interface SummaryTile {
-  label: '총자산' | '평가손익' | '올해 배당';
+  label: '총 평가금액' | '평가손익' | '올해 배당';
   value: string;
   sub: string | null;
   tone: Tone;
@@ -67,7 +67,7 @@ export function usesCurrentRate(
   return rows.some((r) => r.totalUsd > 0 && !!rateFor(r.month) && !hasMonthlyAvg(r.month));
 }
 
-/** 대시보드 요약 카드(휴대폰용 재설계) — 큰 총자산 아래 평가손익·수익률, 배당 포함 수익, 올해 배당. 값·안내 문구는 `summaryTiles`와 한 벌. */
+/** 대시보드 요약 카드(휴대폰용 재설계) — 큰 총 평가금액 아래 평가손익·수익률, 배당 포함 수익, 올해 배당. 값·안내 문구는 `summaryTiles`와 한 벌. */
 export interface HeroSummary {
   totalText: string;
   plText: string;
@@ -127,7 +127,7 @@ export function heroSummary(state: OverviewTileInput, year: number): HeroSummary
 export function summaryTiles(state: OverviewTileInput, year: number): SummaryTile[] {
   const h = heroSummary(state, year);
   const marketTile: SummaryTile = {
-    label: '총자산',
+    label: '총 평가금액',
     value: h.totalText,
     sub: h.plRate === null ? null : `매입 대비 ${h.plRateText}`,
     tone: 'flat',

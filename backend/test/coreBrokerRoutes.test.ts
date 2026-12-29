@@ -157,3 +157,14 @@ test('계좌 목록 기억(knownAccounts): 성공한 목록만, 실패·빈 목�
     tossAccounts = normal;
   }
 });
+
+test('보유 조회가 예수금의 마지막 값을 남기고, 계좌 목록에서 사라진 계좌의 값은 지운다', async () => {
+  const now = new Date().toISOString();
+  platform().store<unknown[]>('cash-balances.json', []).write([{ broker: 'toss', accountId: '77', krw: { amount: 1, fetchedAt: now }, usd: null }]);
+  tossHoldings = () =>
+    json({ result: { totalPurchaseAmount: price('0'), marketValue: { amount: price('0'), amountAfterCost: price('0') }, profitLoss: { amount: price('0'), amountAfterCost: price('0'), rate: '0', rateAfterCost: '0' }, dailyProfitLoss: { amount: price('0'), rate: '0' }, items: [] } });
+  assert.equal((await call('GET', '/holdings/toss/1?refresh=true')).status, 200);
+  assert.equal((await call('GET', '/accounts/toss?refresh=true')).status, 200);
+  const rows = platform().store<{ accountId: string; krw: { amount: number } }[]>('cash-balances.json', []).read();
+  assert.deepEqual(rows.map((r) => [r.accountId, r.krw.amount]), [['1', 1000]]);
+});

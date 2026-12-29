@@ -3,6 +3,7 @@ import { resolveUsdKrwRate } from '../../exchangeRateResolver';
 import { fetchTossMonthlyClosePrices } from '../../tossMonthlyClose';
 import { fetchEximbankMonthlyAvgUsdKrwRate } from '../../fx/eximbankClient';
 import { getMarketStatus } from '../../marketInsights';
+import { clearCashBalances } from '../../db/cashBalances';
 import { getSettings, setUsdKrwRate } from '../../db/settings';
 import { BROKER_IDS } from '../../knownBrokers';
 import { isApiBrokerId, type BrokerId } from '../../brokerIds';
@@ -138,6 +139,7 @@ export const marketSettingsRoutes: RouteDef[] = [
       const trimmed = Object.fromEntries(spec.map((f) => [f.key, String(fields[f.key]).trim()]));
       try {
         await platform().credentials.set(broker, trimmed);
+        clearCashBalances(broker);
       } catch (err) {
         if (err instanceof SecureStorageUnavailableError) return fail(409, err.message);
         throw err;
@@ -152,7 +154,10 @@ export const marketSettingsRoutes: RouteDef[] = [
       const { broker } = req.params;
       if (!isBrokerId(broker)) return fail(400, `지원하지 않는 증권사입니다: ${broker}`);
       // CSV 전용은 저장된 키가 없다(저장 라우트가 막는다) — 지울 것 없이 204.
-      if (isApiBrokerId(broker)) await platform().credentials.clear(broker);
+      if (isApiBrokerId(broker)) {
+        await platform().credentials.clear(broker);
+        clearCashBalances(broker);
+      }
       return noContent();
     },
   },

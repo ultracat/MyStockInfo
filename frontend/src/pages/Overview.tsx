@@ -19,6 +19,10 @@ import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
 import { useOverviewData } from './overview/useOverviewData';
 import { FxEffectCard, LookThroughCard } from './overview/InsightCards';
+import { totalAssets } from '../calc/totalAssets';
+import { usePlanner } from '../usePlanner';
+import { recaptureTotalAssets } from './overview/overviewStore';
+import { TotalAssetsCard } from './overview/TotalAssetsCard';
 import SectionNav from '../components/SectionNav';
 
 /**
@@ -34,6 +38,7 @@ import SectionNav from '../components/SectionNav';
 export default function Overview() {
   const data = useOverviewData();
   const { holdings, dividends, trades, accountLabels, toKrw, dividendFxRateFor } = data;
+  const { planner, error: plannerError, update: updatePlanner, reload: reloadPlanner } = usePlanner();
   const [year, setYear] = useState(new Date().getFullYear());
 
   // 배당 팝업의 "총 주식갯수"(오늘 기준 보유수량) — 종목별 상세 집계의 수량을 그대로 쓴다.
@@ -68,11 +73,31 @@ export default function Overview() {
   const hasIndexData = Object.values(data.indexCloses).some((l) => l.length > 0);
 
   if (data.loading) return <p>불러오는 중...</p>;
-  if (data.error)
+  const errorNotice = data.error && (
+    <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
+      {data.error}
+    </p>
+  );
+  const refreshButton = (
+    <button
+      className="ghost"
+      onClick={() => {
+        if (!planner) reloadPlanner(); // 직접 입력 자산을 못 받았으면 같이 다시 받는다
+        void data.handleRefresh();
+      }}
+      disabled={data.refreshing}
+    >
+      {data.refreshing ? '새로고침 중...' : '새로고침'}
+    </button>
+  );
+  // 보유를 모를 때(한 번도 못 받음 — 증권사가 모두 실패)만 오류로 화면을 대신한다. 0원으로 보이지 않게.
+  // 일부 증권사만 실패했거나 새로고침이 실패했으면 받은 값은 보이고 위에 알린다.
+  if (errorNotice && !data.lastLoadedAt)
     return (
-      <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
-        {data.error}
-      </p>
+      <div>
+        {errorNotice}
+        {refreshButton}
+      </div>
     );
 
   const { totalPurchaseKrw, totalMarketKrw } = data;
@@ -82,6 +107,9 @@ export default function Overview() {
   const plRate = ratioOf(totalPl, totalPurchaseKrw);
   const plWithDividendsRate = ratioOf(totalPlWithDividends, totalPurchaseKrw);
   const yearDividendRate = ratioOf(yearDividends.totalKrw, totalPurchaseKrw);
+  // 총자산 — 평가금액·손익·비중 계산과 따로다(calc/totalAssets.ts)
+  const total = totalAssets({ stockKrw: totalMarketKrw, cash: data.cash, manualAssets: planner?.manualAssets ?? null, fxRate: data.effectiveFxRate });
+  const cashMissing = data.cash.krwUnknown.length + data.cash.usdUnknown.length + data.cash.unsupported.length > 0;
   const tileNote = { fontSize: 12, color: 'var(--text-muted)', marginTop: 2 } as const;
   const yearBasis = yearDividendBasis(year, currentYear());
 
@@ -95,9 +123,7 @@ export default function Overview() {
               {data.lastLoadedAt.toLocaleTimeString('ko-KR')} 기준
             </span>
           )}
-          <button className="ghost" onClick={data.handleRefresh} disabled={data.refreshing}>
-            {data.refreshing ? '새로고침 중...' : '새로고침'}
-          </button>
+          {refreshButton}
         </div>
       </div>
 
@@ -105,6 +131,7 @@ export default function Overview() {
       <SectionNav
         items={[
           ...(holdings.length > 0 ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
+          { id: 'ov-assets', label: '총자산' },
           { id: 'ov-holdings', label: '보유종목 비중' },
           { id: 'ov-sector', label: '섹터 비중' },
           { id: 'ov-dividends', label: '배당금' },
@@ -116,6 +143,7 @@ export default function Overview() {
         ]}
       />
 
+      {errorNotice}
       {data.unconvertedUsdHoldings && (
         <div className="notice">
           USD 보유종목이 있지만 환율을 가져오지 못해 일부 합계에서 제외됩니다. 설정 화면에서 USD/KRW 환율을
@@ -177,10 +205,29 @@ export default function Overview() {
           <div style={tileNote}>투자금 대비 {formatRatePct(yearDividendRate, false)}</div>
           <TileScope text={yearBasis.range} />
         </div>
+        <div className="stat-tile">
+          <div className="label">총자산</div>
+          <div className="value">{total.totalKrw === null ? '—' : formatKrwValue(total.totalKrw)}</div>
+          <div style={tileNote}>주식 {formatKrwValue(total.stockKrw)}</div>
+          <div style={tileNote}>예수금 {total.cashKrw === null ? '알 수 없음' : formatKrwValue(total.cashKrw)}</div>
+          {!!total.manualKrw && <div style={tileNote}>직접 입력 {formatKrwValue(total.manualKrw)}</div>}
+          {!!total.loanKrw && <div style={tileNote}>대출 -{formatKrwValue(total.loanKrw)}</div>}
+          {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 총자산 카드 참고</div>}
+        </div>
       </div>
 
       <div id="ov-today" className="section-anchor" />
       <TodayPnlCard pnl={todayPnl} />
+      <div id="ov-assets" className="section-anchor" />
+      <TotalAssetsCard
+        total={total}
+        assets={planner?.manualAssets ?? null}
+        loadError={planner ? null : plannerError}
+        onSave={async (manualAssets) => {
+          const saved = await updatePlanner({ manualAssets });
+          void recaptureTotalAssets(saved.manualAssets);
+        }}
+      />
       <DisclosuresCard />
       <div id="ov-holdings" className="section-anchor" />
       <HoldingsCards

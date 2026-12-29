@@ -64,7 +64,7 @@ test('보유 카드: 수량·평가액·손익은 가려지고 종목명·손익
   assert.equal(card.quantityText, `${AMOUNT_MASK}주`);
 });
 
-test('대시보드: 총자산·평가손익·배당 타일이 가려지고 비율은 보인다', () => {
+test('대시보드: 총 평가금액·평가손익·배당 타일이 가려지고 비율은 보인다', () => {
   setHideAmounts(true);
   const hero = heroSummary(INPUT, 2026);
   assertMasked(hero, 'heroSummary');

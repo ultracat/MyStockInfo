@@ -33,7 +33,7 @@ A **read-only** app for seeing your portfolio on your phone (preview).
 
 <sub>Taken with the sample data built into the app (not a real account).</sub>
 
-- **Dashboard, Holdings, Dividends** — total assets and P&L, today's P&L, stock and brokerage weights, received and upcoming dividends. Editing, CSV import and the other screens stay in the PC app.
+- **Dashboard, Holdings, Dividends** — total market value and P&L, today's P&L, stock and brokerage weights, received and upcoming dividends. Editing, CSV import and the other screens stay in the PC app.
 - **Connecting data** — enter brokerage API keys on the phone, or bring in the PC app's data as a passphrase-encrypted file or through a Google sheet. You can also look around with sample data first.
 - **No server** — keys stay only in the phone's secure storage (Android Keystore · iOS Keychain) and are left out of device backups. There is an app lock (fingerprint, face or device passcode) and a hide-amounts button.
 
@@ -63,7 +63,7 @@ Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy p
 
 ## Features
 
-- **Dashboard** ("대시보드") — purchase and market value across all brokerages and accounts, P&L (excluding and including dividends), today's P&L (vs. previous close — only for brokerages that provide one), holding and sector weights, monthly dividends, monthly returns (compared with KOSPI and KOSDAQ), net-worth trend,
+- **Dashboard** ("대시보드") — purchase and market value across all brokerages and accounts, P&L (excluding and including dividends), today's P&L (vs. previous close — only for brokerages that provide one), holding and sector weights, monthly dividends, monthly returns (compared with KOSPI and KOSDAQ), net-worth trend, total assets including broker cash, manual assets and loans,
   the stock-price and exchange-rate effects in the P&L of US-dollar assets, and effective holding weights with ETF constituents expanded.
 - **Holdings** ("보유 종목") — P&L and weights per brokerage and account, P&L including dividends, deposit-based invested principal and annualized return (XIRR; Toss, NH, Kiwoom), trading caution notices and market status.
 - **Per-stock returns** ("종목별 수익") — the same stock across several accounts combined into one row of invested amount, market value, cumulative dividends and total return.
@@ -71,7 +71,7 @@ Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy p
   a dividend calendar, and yield on cost (YOC) per stock.
 - **Trade history · Realized P&L** ("매매내역 · 실현손익") — monthly buys/sells, realized P&L by the moving-average method and a reference estimate of capital gains tax on foreign stocks, comparison with the brokerage's official realized P&L, a year-end tax-saving helper, ISA tax-exemption and contribution limits (with carryover) and pension tax-credit limit tracking, a comparison of separate taxation for high-dividend companies, and regular-investment plan tracking.
 - **Analysis** ("분석") — performance against indices (KOSPI, KOSDAQ, S&P 500, Nasdaq-100), volatility, maximum drawdown, beta and correlation, diversification by currency, asset class and account type, fee and tax costs, and retirement/target-asset simulation.
-- **Rebalancing · Reports** ("리밸런싱 · 보고서") — target weights per stock (starting from the current weights) and the buys/sells needed to reach them (including allocating new money), and monthly/annual reports saved as PDF.
+- **Rebalancing · Reports** ("리밸런싱 · 보고서") — target weights per stock (starting from the current weights, optional cash target) and the buys/sells needed to reach them (including allocating new money), and monthly/annual reports saved as PDF.
 - **Watchlist · Stock links** ("관심종목 · 종목 링크") — current price, change and target-price alerts, stock details (daily chart with moving averages, volume and your own trades marked, period returns and 52-week range, return comparison with indices and other watchlist stocks,
   dividend history and next dividend, an "if I bought now" calculator, notes), valuation metrics (PER, PBR, etc.), financials, analyst opinions and ETF constituents for Korean stocks, and PER and market cap for US stocks (needs a KIS key).
 - **Settings** ("설정") — API keys (encrypted with the OS keychain), exchange-rate API key, account aliases and tax types, backup/restore (including a daily automatic backup), Google Sheets integration (experimental — turn on automatic export in Settings to overwrite a separate "MyStock (휴대폰용)" phone sheet when data changes, and paste that sheet's ID into the phone app; the "MyStock" sheet you edit and import by hand is left alone).

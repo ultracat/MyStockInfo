@@ -1,4 +1,4 @@
-import { clearRevoked, markRevoked, parseRevoked, revocationClock } from './brokerSession';
+import { credentialsChanged, markRevoked, parseRevoked, revocationClock } from './brokerSession';
 import { markDataChanged } from './pageActivity';
 import type {
   AccountLabel,
@@ -19,6 +19,7 @@ import type {
   StockInfo,
   StockLinkEntry,
   SnapshotRecord,
+  CashBalanceRecord,
   StoredHolding,
   StoredTrade,
   DividendSyncResult,
@@ -166,9 +167,9 @@ export const api = {
     request<void>(`/settings/credentials/${broker}`, {
       method: 'POST',
       body: JSON.stringify({ fields }),
-    }).then(() => clearRevoked(broker)),
+    }).then(() => credentialsChanged({ broker, configured: true })),
   clearCredential: (broker: BrokerId) =>
-    request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }).then(() => clearRevoked(broker)),
+    request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }).then(() => credentialsChanged({ broker, configured: false })),
   // "다른 기기에서 사용 중"을 풀고 다음 조회가 새로 발급하게 한다 — 버튼·창 포커스 때만(brokerReconnect.ts).
   reconnectBroker: (broker: BrokerId) => request<void>(`/accounts/${broker}/reconnect`, { method: 'POST' }),
 
@@ -477,8 +478,10 @@ export const api = {
   // 하루 한 번(Overview.tsx 진입 시) 이미 계산된 합산 총액을 그대로 저장 —
   // 서버는 집계를 다시 하지 않고 upsert만 한다(backend/notes/시장정보-부가기능.md의
   // "일별 자산 스냅샷" 절 참고). 실패해도 화면에 영향 없게 호출부가 await 없이 부른다.
-  capturePortfolioSnapshot: (record: SnapshotRecord) =>
+  // 총자산은 없으면 모름(주식 평가금액이 그대로면 같은 날 앞서 남긴 값 유지), null이면 지움.
+  capturePortfolioSnapshot: (record: Omit<SnapshotRecord, 'totalAssetsKrw'> & { totalAssetsKrw?: number | null }) =>
     request<SnapshotRecord>('/portfolio-snapshots', { method: 'POST', body: JSON.stringify(record) }),
+  listCashBalances: () => request<CashBalanceRecord[]>('/cash-balances'),
   listPortfolioSnapshots: () => request<SnapshotRecord[]>('/portfolio-snapshots'),
 
   // 데이터 폴더를 묶은 zip — 응답이 JSON이 아니라 바이너리라 request<T>
@@ -527,6 +530,9 @@ export const api = {
     request<RestoreBackupResult>('/backup/restore', {
       method: 'POST',
       body: JSON.stringify({ zipBase64, password: password ?? '' }),
+    }).then((r) => {
+      credentialsChanged({ broker: null, configured: true });
+      return r;
     }),
 
   // ISA/연금저축/IRP 계좌 분류 — RealizedGains.tsx 전용(backend/notes/계좌-별칭-세금유형.md의

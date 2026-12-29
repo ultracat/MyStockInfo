@@ -80,6 +80,7 @@ test('저장소 GET: 비어 있으면 빈 목록·기본값', async () => {
   assert.deepEqual(await get('/api/account-labels'), { status: 200, body: [] });
   assert.deepEqual(await get('/api/stock-links'), { status: 200, body: [] });
   assert.deepEqual(await get('/api/portfolio-snapshots'), { status: 200, body: [] });
+  assert.deepEqual(await get('/api/cash-balances'), { status: 200, body: [] });
   assert.deepEqual(await get('/api/dividends/upcoming'), { status: 200, body: { items: [], available: false, builtAt: null, refreshing: false } });
   assert.deepEqual(await get('/api/planner'), {
     status: 200,
@@ -94,6 +95,7 @@ test('저장소 GET: 비어 있으면 빈 목록·기본값', async () => {
       watchTargets: [],
       simulation: null,
       savingsPlans: [],
+      manualAssets: [],
     },
   });
 });

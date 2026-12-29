@@ -32,7 +32,7 @@ Holdings, P&L and dividends across brokerages in one view. Keys stay on-device.
 MyStock is a read-only app that shows your accounts spread across several Korean brokerages on one screen.
 
 ■ What it does
-• Dashboard — total assets, P&L, dividends received this year, brokerage weights and net-worth trend across all brokerages
+• Dashboard — total market value, P&L, dividends received this year, brokerage weights and net-worth trend across all brokerages
 • Holdings — stocks per brokerage and account, market value and P&L (KRW and USD)
 • Dividends — dividends received by year and upcoming dividends
 • Supported brokerages — Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom, LS, DB and KB Securities (each brokerage's official Open API key is required)

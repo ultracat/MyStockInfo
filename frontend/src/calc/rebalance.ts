@@ -4,8 +4,13 @@
 // - 같은 종목은 모든 증권사·계좌를 합친다(원화 환산 평가금액). 달러 종목은 환율이 있을 때만(없으면 계산에서 빼고 알린다).
 // - **목표를 정한 종목끼리만** 맞춘다 — 목표가 없는 보유 종목은 "유지"(손대지 않음)로 따로 보여 준다. 목표 합이 100%가 아니면 100%로
 //   비례 환산해 쓰고 화면이 알린다.
+// - **현금 목표**(선택, `CASH_TARGET_SYMBOL`): 있으면 원화 예수금을 종목 하나처럼 목표 대상에 넣는다. 없으면 현금은 계산에 전혀 들어가지 않는다.
+//   예수금을 모르면(null) 0으로 보지 않고 현금 목표를 빼고 계산한 뒤 `cashIgnored`로 알린다.
 // - 추가 투자금(원)을 넣으면 그만큼 기준 금액이 늘어난다. "매수만" 보기는 팔지 않고 부족한 종목에 부족분 비율대로 나눈다.
 import type { TargetWeight } from '../types';
+
+/** 현금 목표의 자리 — 종목코드에 못 쓰는 `@`로 시작한다(백엔드 db/planner.ts와 같은 값). */
+export const CASH_TARGET_SYMBOL = '@CASH';
 
 export interface RebalanceHolding {
   symbol: string;
@@ -42,9 +47,20 @@ export interface RebalanceResult {
   targetSum: number;
   /** 환율이 없어 뺀 달러 종목. */
   unconverted: string[];
+  /** 현금 목표가 있지만 예수금을 몰라 뺐다. */
+  cashIgnored: boolean;
 }
 
-export function rebalance(holdings: RebalanceHolding[], targets: TargetWeight[], fxRate: number | null, extraCashKrw = 0): RebalanceResult {
+export function rebalance(
+  holdings: RebalanceHolding[],
+  allTargets: TargetWeight[],
+  fxRate: number | null,
+  extraCashKrw = 0,
+  cashKrw: number | null = null
+): RebalanceResult {
+  const hasCashTarget = allTargets.some((t) => t.symbol === CASH_TARGET_SYMBOL);
+  const cashIgnored = hasCashTarget && cashKrw === null;
+  const targets = cashIgnored ? allTargets.filter((t) => t.symbol !== CASH_TARGET_SYMBOL) : allTargets;
   const bySymbol = new Map<string, { name: string; valueKrw: number; priceKrw: number | null }>();
   const unconverted = new Set<string>();
   for (const h of holdings) {
@@ -60,6 +76,8 @@ export function rebalance(holdings: RebalanceHolding[], targets: TargetWeight[],
   const targetSum = targets.reduce((s, t) => s + t.weight, 0);
   const targetBySymbol = new Map(targets.map((t) => [t.symbol, t]));
   const totalKrw = [...bySymbol.values()].reduce((s, v) => s + v.valueKrw, 0);
+  // 전체 평가금액(목표 없는 종목의 비중 기준)에는 현금을 넣지 않는다
+  if (hasCashTarget && cashKrw !== null) bySymbol.set(CASH_TARGET_SYMBOL, { name: '현금', valueKrw: cashKrw, priceKrw: null });
   const targetedValue = targets.reduce((s, t) => s + (bySymbol.get(t.symbol)?.valueKrw ?? 0), 0);
   const baseKrw = targetedValue + Math.max(0, extraCashKrw);
 
@@ -94,5 +112,20 @@ export function rebalance(holdings: RebalanceHolding[], targets: TargetWeight[],
     for (const r of rows) r.buyOnlyKrw = Math.round((shortfall.get(r.symbol) ?? 0) * ratio);
   }
   rows.sort((a, b) => (a.targetPct === null ? 1 : 0) - (b.targetPct === null ? 1 : 0) || b.valueKrw - a.valueKrw);
-  return { rows, baseKrw: Math.round(baseKrw), totalKrw: Math.round(totalKrw), targetSum, unconverted: [...unconverted] };
+  return { rows, baseKrw: Math.round(baseKrw), totalKrw: Math.round(totalKrw), targetSum, unconverted: [...unconverted], cashIgnored };
+}
+
+/**
+ * "현재 비중으로 채우기" — 현금 목표가 있으면 현금까지 합친 금액 기준으로 모두 다시 계산한다(종목과 현금의 기준이 섞이지 않게).
+ * `keepCashPct`는 예수금을 몰라 현금 줄이 없을 때 적혀 있던 현금 목표 — 그대로 두고 종목은 나머지를 나눠 갖는다.
+ */
+export function currentWeights(rows: RebalanceRow[], keepCashPct: number | null = null): Record<string, number> {
+  const held = rows.filter((r) => r.currentPct > 0);
+  const withCash = rows.some((r) => r.symbol === CASH_TARGET_SYMBOL);
+  const sum = held.reduce((s, r) => s + r.valueKrw, 0);
+  if (!withCash && keepCashPct !== null) {
+    const rest = Math.max(0, 100 - keepCashPct) / 100;
+    return { ...Object.fromEntries(held.map((r) => [r.symbol, r.currentPct * rest])), [CASH_TARGET_SYMBOL]: keepCashPct };
+  }
+  return Object.fromEntries(held.map((r) => [r.symbol, withCash ? (r.valueKrw / sum) * 100 : r.currentPct]));
 }

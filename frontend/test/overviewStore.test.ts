@@ -31,7 +31,9 @@ before(async () => {
 });
 const count = (p: string) => calls.filter((c) => c === p).length;
 
-beforeEach(() => {
+beforeEach(async () => {
+  // 느린 응답을 쓴 앞 테스트의 순자산 기록(한 줄로 선 뒤에서 하는 일)이 다음 테스트의 호출 수에 섞이지 않게 끝나기를 기다린다
+  if (delayMs) await new Promise((r) => setTimeout(r, 300));
   resetOverviewStore();
   calls.length = 0;
   delayMs = 0;
@@ -234,4 +236,243 @@ test('afterInflight와 새로고침이 함께 기다려도 동시에 두 벌이 
   }
   assert.equal(most, 1);
   assert.ok(calls.some((c) => c === 'GET /market-info/exchange-rate/usd-krw?refresh'), '새로고침은 여전히 캐시를 건너뛴다');
+});
+
+// ---- 총자산 기록 ----
+/** 토스 계좌 하나 — `cash`는 보유 조회가 주는 예수금, `known`은 저장된 마지막 값. 순자산 기록 요청 본문을 모아 돌려준다. */
+async function captured(opts: { cash: number | null; known?: number; manualAssets?: unknown }, after?: () => Promise<void>) {
+  const bodies: Record<string, unknown>[] = [];
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path === '/accounts') return Response.json([{ id: 'toss', configured: true }]);
+    if (path === '/accounts/toss') return Response.json([{ id: '1' }]);
+    if (path === '/holdings/toss/1') return Response.json({ broker: 'toss', accountId: '1', cashBalanceKrw: opts.cash, cashBalanceUsd: 0, positions: [] });
+    if (path === '/cash-balances') {
+      return Response.json(opts.known === undefined ? [] : [{ broker: 'toss', accountId: '1', krw: { amount: opts.known, fetchedAt: new Date().toISOString() }, usd: null }]);
+    }
+    if (path === '/planner') return Response.json({ manualAssets: opts.manualAssets });
+    if (path === '/portfolio-snapshots' && init?.method === 'POST') bodies.push(JSON.parse(String(init.body)));
+    return ok(input, init);
+  }) as typeof fetch;
+  try {
+    await reloadOverview();
+    await new Promise((r) => setTimeout(r, 20));
+    await after?.();
+  } finally {
+    globalThis.fetch = ok;
+  }
+  return bodies;
+}
+const loan = [{ id: 'l', name: '가짜대출', kind: 'LOAN', amountKrw: 300, updatedOn: '2026-12-01' }];
+
+test('총자산: 예수금과 직접 입력 자산을 다 받으면 주식 기록과 함께 남긴다', async () => {
+  const [body] = await captured({ cash: 1000, manualAssets: loan });
+  assert.deepEqual([body.totalMarketValueKrw, body.totalAssetsKrw], [0, 700]);
+});
+
+test('총자산: 예수금을 못 받아 마지막 값을 쓰면 화면에는 보이되 기록에는 주식만 남긴다', async () => {
+  const [body] = await captured({ cash: null, known: 900, manualAssets: [] });
+  assert.equal(getOverviewState().cash.krw, 900);
+  assert.ok(getOverviewState().cash.staleKrw.toss);
+  assert.equal(body.totalMarketValueKrw, 0);
+  assert.equal('totalAssetsKrw' in body, false);
+});
+
+test('총자산: 계획 값을 못 받으면 총자산은 기록하지 않는다', async () => {
+  const [body] = await captured({ cash: 1000 });
+  assert.equal('totalAssetsKrw' in body, false);
+});
+
+test('직접 입력 자산을 저장하면 증권사를 다시 부르지 않고 오늘 총자산만 고친다', async () => {
+  const { recaptureTotalAssets } = await import('../src/pages/overview/overviewStore');
+  const bodies = await captured({ cash: 1000, manualAssets: [] }, () => recaptureTotalAssets(loan as never));
+  assert.deepEqual(bodies.map((b) => b.totalAssetsKrw), [1000, 700]);
+});
+
+// ---- 모두 실패 ----
+/** 토스 하나뿐 — `fail`이면 계좌 목록부터 실패. */
+async function withToss(fail: () => boolean, run: () => Promise<void>, positions: unknown[] = [{ symbol: '111110', name: '가짜', currency: 'KRW', quantity: 1, lastPrice: 100, purchaseAmount: 90, marketValue: 100, profitLossAmount: 10 }]) {
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path === '/accounts') return Response.json([{ id: 'toss', configured: true }, { id: 'samsung', configured: true }]);
+    if (path === '/holdings-store') return Response.json([]);
+    if (path === '/accounts/toss') return fail() ? Response.json({ error: 'boom' }, { status: 500 }) : Response.json([{ id: '1' }]);
+    if (path === '/holdings/toss/1') return Response.json({ broker: 'toss', accountId: '1', cashBalanceKrw: 5, cashBalanceUsd: 0, positions });
+    if (path === '/cash-balances') return Response.json([{ broker: 'toss', accountId: '1', krw: { amount: 900, fetchedAt: new Date().toISOString() }, usd: null }]);
+    return ok(input, init);
+  }) as typeof fetch;
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = ok;
+  }
+}
+
+test('증권사가 모두 실패하면 0원으로 받은 것이 아니라 모르는 것이다(lastLoadedAt 없음, 기록 없음)', async () => {
+  await withToss(() => true, async () => {
+    await reloadOverview();
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  const s = getOverviewState();
+  assert.equal(s.lastLoadedAt, null);
+  assert.equal(s.loading, false);
+  assert.match(s.error ?? '', /토스증권을 불러오지 못했습니다/);
+});
+
+test('받은 뒤 새로고침이 모두 실패하면 앞서 받은 보유와 그 시각을 두고 알린다', async () => {
+  let fail = false;
+  await withToss(() => fail, async () => {
+    await reloadOverview();
+    const at = getOverviewState().lastLoadedAt;
+    fail = true;
+    await reloadOverview();
+    const s = getOverviewState();
+    assert.equal(s.totalMarketKrw, 100);
+    assert.equal(s.lastLoadedAt, at);
+    assert.match(s.error ?? '', /앞서 받은 보유를 보여 줍니다 — 마지막 조회/);
+    assert.ok(s.cash.staleKrw.toss, '예수금도 마지막 값이라고 표시한다');
+  });
+});
+
+test('보유가 정말 없는 계좌는 오류가 아니라 0원이다', async () => {
+  await withToss(() => false, () => reloadOverview(), []);
+  const s = getOverviewState();
+  assert.ok(s.lastLoadedAt);
+  assert.deepEqual([s.error, s.totalMarketKrw, s.holdings.length], [null, 0, 0]);
+});
+
+test('자산을 저장한 뒤의 기록은 저장 전 계획을 읽던 받기보다 항상 나중에 남는다', async () => {
+  const { recaptureTotalAssets } = await import('../src/pages/overview/overviewStore');
+  const posted: unknown[] = [];
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path === '/planner') {
+      await new Promise((r) => setTimeout(r, 30)); // 저장 전 목록을 늦게 돌려준다
+      return Response.json({ manualAssets: [] });
+    }
+    if (path === '/portfolio-snapshots' && init?.method === 'POST') posted.push(JSON.parse(String(init.body)).totalAssetsKrw);
+    return ok(input, init);
+  }) as typeof fetch;
+  try {
+    await reloadOverview();
+    await recaptureTotalAssets([{ id: 'c', name: '가짜예금', kind: 'DEPOSIT', amountKrw: 50, updatedOn: '2026-12-01' }]);
+  } finally {
+    globalThis.fetch = ok;
+  }
+  assert.deepEqual(posted, [null, 250]);
+});
+
+// ---- 일부 실패 → 모두 실패, 키 변경 ----
+/** 토스·한투 계좌 하나씩(각 100원·200원) — `down`에 든 증권사는 계좌 목록부터 실패, `off`는 키 없음. */
+async function withTwoBrokers(run: (ctl: { down: Set<string>; off: Set<string>; delay: number }) => Promise<void>) {
+  const ctl = { down: new Set<string>(), off: new Set<string>(), delay: 0 };
+  const row = (marketValue: number) => ({ symbol: '111110', name: '가짜', currency: 'KRW', quantity: 1, lastPrice: marketValue, purchaseAmount: 50, marketValue, profitLossAmount: 0 });
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path.startsWith('/settings/credentials/')) return Response.json({});
+    if (path === '/accounts') return Response.json(['toss', 'kis'].map((id) => ({ id, configured: !ctl.off.has(id) })));
+    const m = /^\/(accounts|holdings)\/(toss|kis)/.exec(path);
+    if (!m) return ok(input, init);
+    if (m[1] === 'accounts') return ctl.down.has(m[2]) ? Response.json({ error: 'boom' }, { status: 500 }) : Response.json([{ id: '1' }]);
+    if (ctl.delay) await new Promise((r) => setTimeout(r, ctl.delay));
+    return Response.json({ broker: m[2], accountId: '1', cashBalanceKrw: 10, cashBalanceUsd: 0, positions: [row(m[2] === 'toss' ? 100 : 200)] });
+  }) as typeof fetch;
+  try {
+    await run(ctl);
+    await new Promise((r) => setTimeout(r, 10));
+  } finally {
+    globalThis.fetch = ok;
+  }
+}
+
+test('토스만 실패한 뒤 모두 실패하면 — 남긴 보유는 한투 것이고, 토스는 여전히 합계에서 빠졌다고 알린다', async () => {
+  await withTwoBrokers(async ({ down }) => {
+    down.add('toss');
+    await reloadOverview();
+    assert.equal(getOverviewState().totalMarketKrw, 200);
+    down.add('kis');
+    for (let i = 0; i < 2; i++) {
+      await reloadOverview(); // 두 번째로 또 모두 실패해도 같다
+      const s = getOverviewState();
+      assert.equal(s.totalMarketKrw, 200);
+      const [kept, left] = (s.error ?? '').split('\n');
+      assert.match(kept, /^한국투자증권을 불러오지 못해 앞서 받은 보유를 보여 줍니다/);
+      assert.doesNotMatch(kept, /토스/);
+      assert.equal(left, '토스증권을 불러오지 못해 합계에서 빠졌습니다.');
+    }
+    down.clear();
+    await reloadOverview();
+    assert.deepEqual([getOverviewState().totalMarketKrw, getOverviewState().error], [300, null]);
+  });
+});
+
+test('일부만 받은 뒤 새로고침이 통째로 실패해도 빠진 증권사 안내가 남는다', async () => {
+  await withTwoBrokers(async ({ down }) => {
+    down.add('toss');
+    await reloadOverview();
+    const inner = globalThis.fetch;
+    globalThis.fetch = (async () => Response.json({ error: 'boom' }, { status: 500 })) as typeof fetch;
+    await reloadOverview();
+    globalThis.fetch = inner;
+    assert.match(getOverviewState().error ?? '', /\n토스증권을 불러오지 못해 합계에서 빠졌습니다\.$/);
+  });
+});
+
+test('키를 저장하면 앞서 받은 그 증권사의 보유를 버린다 — 이어서 모두 실패해도 옛 계좌가 되살아나지 않는다', async () => {
+  const { api } = await import('../src/api');
+  await withTwoBrokers(async ({ down }) => {
+    await reloadOverview();
+    assert.equal(getOverviewState().totalMarketKrw, 300);
+    await api.setCredential('toss', {});
+    let s = getOverviewState();
+    assert.deepEqual([s.totalMarketKrw, s.holdings.map((h) => h.broker)], [200, ['kis']]);
+    assert.deepEqual([s.cash.krw, s.cash.krwUnknown], [10, ['toss']]);
+    assert.match(s.error ?? '', /토스증권을 불러오지 못해 합계에서/);
+    down.add('toss').add('kis');
+    await reloadOverview({ maxAgeMs: 30_000 }); // 방금 받았어도 다시 받는다
+    s = getOverviewState();
+    assert.equal(s.totalMarketKrw, 200);
+    assert.match(s.error ?? '', /^한국투자증권을 .*\n토스증권을 불러오지 못해 합계에서 빠졌습니다\.$/);
+  });
+});
+
+test('하나뿐이던 증권사의 키를 바꾼 뒤 실패하면 0원이 아니라 모르는 것이다', async () => {
+  const { api } = await import('../src/api');
+  await withTwoBrokers(async ({ down, off }) => {
+    off.add('kis');
+    await reloadOverview();
+    await api.setCredential('toss', {});
+    down.add('toss');
+    await reloadOverview();
+    assert.equal(getOverviewState().lastLoadedAt, null);
+    assert.match(getOverviewState().error ?? '', /토스증권을 불러오지 못했습니다/);
+  });
+});
+
+test('키를 삭제하면 그 보유를 버리고 빠졌다고 알리지 않는다', async () => {
+  const { api } = await import('../src/api');
+  await withTwoBrokers(async () => {
+    await reloadOverview();
+    await api.clearCredential('toss');
+    const s = getOverviewState();
+    assert.deepEqual([s.totalMarketKrw, s.cash.krwUnknown, s.error], [200, [], null]);
+  });
+});
+
+test('받는 도중에 키가 바뀌면 늦게 온 옛 계좌의 보유를 남기지 않고 순자산도 기록하지 않는다', async () => {
+  const { api } = await import('../src/api');
+  await withTwoBrokers(async (ctl) => {
+    ctl.delay = 20;
+    const loading = reloadOverview();
+    await new Promise((r) => setTimeout(r, 5));
+    await api.setCredential('toss', {});
+    await loading;
+    assert.deepEqual(getOverviewState().holdings.map((h) => h.broker), ['kis']);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(count('POST /portfolio-snapshots'), 0);
+  });
 });

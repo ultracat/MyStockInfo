@@ -1,10 +1,13 @@
 import { api } from '../../api';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
-import { holdingsFailureMessage, holdingsFallbackLines, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache } from '../../allHoldings';
+import { holdingsFailureMessage, holdingsFallbackLines, holdingsFallbackMessage, loadAllHoldings, resetAllHoldingsCache, type AllHoldings } from '../../allHoldings';
+import { lastLiveText } from '../../lastLive';
+import { subscribeCredentialChange, type CredentialChange } from '../../brokerSession';
 import type { FxFallback } from '../../fxLoader';
 import { localToday } from '../../format';
-import type { AccountLabel, BrokerId, DividendRecord, SnapshotRecord, StoredTrade } from '../../types';
-import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overview';
+import { snapshotTotal, summarizeCash, totalAssets, type CashSummary } from '../../calc/totalAssets';
+import type { AccountLabel, BrokerId, DividendRecord, ManualAsset, SnapshotRecord, StoredTrade } from '../../types';
+import { holdingValue, type FlatHolding, type IndexCloses, type MonthlyCloses } from '../../calc/overview';
 
 /**
  * 대시보드 데이터의 **공용 저장소**(2026-11-17) — 전 증권사·전 계좌 보유종목, 배당, 매매내역, 환율, 순자산 기록, 월별 종가, 배당 지급월
@@ -18,18 +21,22 @@ import type { FlatHolding, IndexCloses, MonthlyCloses } from '../../calc/overvie
  * - `afterInflight`(시트·파일을 반영한 뒤, 숨은 동안 데이터가 바뀐 화면)는 진행 중인 받기에 합류하지 않는다 — 그 받기는 바뀌기 전 저장소를
  *   이미 읽었을 수 있다. 끝난 뒤 한 번 더 받고, 여러 번 불러도 그 한 번으로 묶인다. 증권사 캐시는 건너뛰지 않는다(새로고침이 아니다).
  * - 월별 종가·월평균 환율은 화면을 막지 않게 뒤에서 채운다(늦게 온 옛 응답은 버림 — 요청 번호). 순자산 기록은 받을 때마다 오늘 날짜로 덮어쓴다.
- * - 실패해도 이전 값을 지운 채 비우지 않는다(`error`만 채움).
+ * - 실패해도 이전 값을 지운 채 비우지 않는다(`error`만 채움). 증권사가 **모두** 실패해 보유를 모를 때도 같다 — 이전 보유가 없으면
+ *   `lastLoadedAt`을 null로 둔다(화면은 0원 대신 오류를 보인다).
  */
 export interface OverviewState {
   /** 한 번도 다 받지 못했으면 true(첫 화면 "불러오는 중"). */
   loading: boolean;
   refreshing: boolean;
   error: string | null;
+  /** 지금 보이는 보유를 받은 시각 — null이면 주식 합계를 모른다(0원이 아니다). */
   lastLoadedAt: Date | null;
   holdings: FlatHolding[];
   totalPurchaseKrw: number;
   totalMarketKrw: number;
   unconvertedUsdHoldings: boolean;
+  /** 증권사 예수금 합계와 빠진 곳(총자산용, calc/totalAssets.ts). */
+  cash: CashSummary;
   dividends: DividendRecord[];
   trades: StoredTrade[];
   accountLabels: AccountLabel[];
@@ -61,6 +68,7 @@ const INITIAL: OverviewState = {
   totalPurchaseKrw: 0,
   totalMarketKrw: 0,
   unconvertedUsdHoldings: false,
+  cash: summarizeCash([], []),
   dividends: [],
   trades: [],
   accountLabels: [],
@@ -102,6 +110,12 @@ export function resetOverviewStore(): void {
   resetAllHoldingsCache();
   closeRequestId = 0;
   fxRequestId = 0;
+  gaps = NO_GAPS;
+  shownCash = { rows: [], unsupported: [] };
+  needsReload = false;
+  credentialChanges = [];
+  lastCapture = null;
+  captureQueue = Promise.resolve();
   listeners.forEach((l) => l());
 }
 
@@ -132,9 +146,134 @@ async function loadMonthlyAvgFxRates(divs: DividendRecord[]) {
   if (requestId === fxRequestId) set({ monthlyAvgFxRates: rates });
 }
 
+// ---- 순자산 기록 ----------------------------------------------------------------------------------------------------------
+
+/** 오늘 기록한 주식 합계와 그때의 예수금·환율 — 직접 입력 자산만 바뀌었을 때 증권사를 다시 부르지 않고 총자산을 고쳐 적는다. */
+let lastCapture: { stock: Pick<SnapshotRecord, 'date' | 'totalMarketValueKrw' | 'totalPurchaseAmountKrw' | 'totalProfitLossKrw'>; cash: CashSummary; fxRate: number | null } | null = null;
+
+/** `manualAssets`가 null(못 받음)이면 총자산은 모르는 것으로 두고 주식만 적는다. */
+async function capture(c: NonNullable<typeof lastCapture>, manualAssets: ManualAsset[] | null): Promise<void> {
+  const total = totalAssets({ stockKrw: c.stock.totalMarketValueKrw, cash: c.cash, manualAssets, fxRate: c.fxRate });
+  await api.capturePortfolioSnapshot({ ...c.stock, totalAssetsKrw: snapshotTotal(total, manualAssets?.length ?? 0) });
+}
+
+// 기록은 한 줄로 선다 — 받기가 읽어 둔 저장 전 자산 목록이 저장 뒤의 기록을 나중에 덮어쓰지 않게(계획 읽기 → 기록 → 이력 읽기가 한 묶음).
+let captureQueue: Promise<void> = Promise.resolve();
+function enqueueCapture(job: () => Promise<void>): Promise<void> {
+  captureQueue = captureQueue.then(job, job);
+  return captureQueue;
+}
+
+/** 직접 입력 자산을 저장한 뒤 — 오늘 이미 온전히 기록했으면 그 기록의 총자산만 새로 계산한다. 실패하면 다음 받기가 다시 적는다. */
+export function recaptureTotalAssets(manualAssets: ManualAsset[]): Promise<void> {
+  return enqueueCapture(async () => {
+    if (!lastCapture || lastCapture.stock.date !== localToday()) return;
+    try {
+      await capture(lastCapture, manualAssets);
+      set({ netWorthSnapshots: await api.listPortfolioSnapshots() });
+    } catch {
+      // 화면의 총자산은 이미 새 값이다
+    }
+  });
+}
+
+// ---- 지금 보이는 보유 -------------------------------------------------------------------------------------------------------
+
+type Gaps = Pick<AllHoldings, 'failedBrokers' | 'failedAccounts' | 'partialAccounts'>;
+const NO_GAPS: Gaps = { failedBrokers: [], failedAccounts: [], partialAccounts: [] };
+
+/**
+ * **지금 보이는 보유**를 받을 때 빠진 증권사·계좌. 그 뒤의 받기가 모두 실패해 이 보유를 계속 보여도 "합계에서 빠졌습니다"를 거두지 않는다
+ * (토스만 빠진 합계를 남긴 채 다음에 모두 실패하면 토스까지 들어 있는 것처럼 보였다).
+ */
+let gaps: Gaps = NO_GAPS;
+let shownCash: { rows: AllHoldings['cash']; unsupported: BrokerId[] } = { rows: [], unsupported: [] };
+/** 키가 바뀌어 보이는 값이 온전하지 않다 — 방금 받았어도(`maxAgeMs`) 다시 받는다. */
+let needsReload = false;
+/** 지금까지의 키 변경 — 받는 도중에 바뀌었으면 옛 계좌의 행이 섞여 있을 수 있어 다 받은 뒤 다시 버린다. */
+let credentialChanges: CredentialChange[] = [];
+
+const gapBrokers = (g: Gaps) => new Set<BrokerId>([...g.failedBrokers, ...g.failedAccounts.map((f) => f.broker)]);
+const withoutBroker = (g: Gaps, b: BrokerId): Gaps => ({
+  failedBrokers: g.failedBrokers.filter((x) => x !== b),
+  failedAccounts: g.failedAccounts.filter((x) => x.broker !== b),
+  partialAccounts: g.partialAccounts.filter((x) => x.broker !== b),
+});
+
+function totalsOf(holdings: FlatHolding[], fxRate: number | null) {
+  let totalPurchaseKrw = 0;
+  let totalMarketKrw = 0;
+  let unconvertedUsdHoldings = false;
+  for (const h of holdings) {
+    const pv = fxToKrw(h.purchaseAmount, h.currency, fxRate);
+    const mv = fxToKrw(holdingValue(h), h.currency, fxRate);
+    if (pv === null || mv === null) {
+      unconvertedUsdHoldings = true;
+      continue;
+    }
+    totalPurchaseKrw += pv;
+    totalMarketKrw += mv;
+  }
+  return { totalPurchaseKrw, totalMarketKrw, unconvertedUsdHoldings };
+}
+
+/** 모두 실패했을 때 앞서 받은 보유를 계속 보일지와 그 안내. 보일 수 없으면 null. */
+function keptHoldingsMessage(all: AllHoldings): string | null {
+  if (!all.holdingsUnknown || !state.lastLoadedAt) return null;
+  const failing = gapBrokers(all);
+  // 실패한 증권사의 보유뿐일 때만(그 사이 없어진 증권사의 보유가 남지 않게)
+  if (!state.holdings.every((h) => failing.has(h.broker))) return null;
+  // 보이는 보유에 처음부터 없던 증권사는 "앞서 받은 보유"가 아니라 "합계에서 빠졌습니다"로
+  const missing = new Set([...gapBrokers(gaps)].filter((b) => !state.holdings.some((h) => h.broker === b)));
+  const reasonsOf = (pick: (b: BrokerId) => boolean) => Object.fromEntries(Object.entries(all.failedReasons ?? {}).filter(([b]) => pick(b as BrokerId)));
+  const kept = holdingsFailureMessage(
+    {
+      failedBrokers: all.failedBrokers.filter((b) => !missing.has(b)),
+      failedAccounts: all.failedAccounts.filter((f) => !missing.has(f.broker)),
+      failedReasons: reasonsOf((b) => !missing.has(b)),
+    },
+    `불러오지 못해 앞서 받은 보유를 보여 줍니다 — ${lastLiveText(state.lastLoadedAt.toISOString())}.`
+  );
+  if (!kept) return null;
+  const left = holdingsFailureMessage({ ...gaps, failedReasons: reasonsOf((b) => missing.has(b)) });
+  return left ? `${kept}\n${left}` : kept;
+}
+
+/** 키를 저장·삭제했다 — 앞서 받은 그 증권사의 보유·예수금은 다른 계좌의 것일 수 있어 버린다. 다시 받을 때까지 빠졌다고 알린다. */
+function applyCredentialChange({ broker, configured }: CredentialChange): void {
+  needsReload = true;
+  lastCapture = null;
+  if (!state.lastLoadedAt) return;
+  if (broker === null) {
+    gaps = NO_GAPS;
+    shownCash = { rows: [], unsupported: [] };
+    set({ loading: true, lastLoadedAt: null, error: null, holdings: [], ...totalsOf([], null), cash: summarizeCash([], []) });
+    return;
+  }
+  const holdings = state.holdings.filter((h) => h.broker !== broker);
+  gaps = withoutBroker(gaps, broker);
+  shownCash = { ...shownCash, rows: shownCash.rows.filter((c) => c.broker !== broker) };
+  if (configured) {
+    gaps = { ...gaps, failedBrokers: [...gaps.failedBrokers, broker] };
+    shownCash.rows.push({ broker, accountId: '', krw: null, usd: null, krwAsOf: null, usdAsOf: null });
+  }
+  set({
+    holdings,
+    ...totalsOf(holdings, effectiveRate(state.manualFxRate, state.liveFxRate)),
+    cash: summarizeCash(shownCash.rows, shownCash.unsupported),
+    error: holdingsFailureMessage(gaps),
+  });
+}
+subscribeCredentialChange((c) => {
+  credentialChanges.push(c);
+  applyCredentialChange(c);
+});
+
 // ---- 한 번 받기 -----------------------------------------------------------------------------------------------------------
 
 async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): Promise<void> {
+  needsReload = false;
+  const changesBefore = credentialChanges.length;
   // 보유·환율은 리밸런싱·보고서와 같은 `loadAllHoldings`(allHoldings.ts — 진행 중 공유, 30초 재사용, 새로고침이면 건너뜀) 한 경로로(2026-11-18).
   // 환율을 같이 받아 합계에 바로 쓴다(렌더 시점 state를 읽으면 첫 진입에 달러가 "환율 미적용"으로 빠졌다 — 예전 버그).
   const [all, divs, allTrades, labels] = await Promise.all([
@@ -146,56 +285,62 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
   const manualRate = all.manualFxRate;
   const resolvedLiveFxRate = all.liveFxRate;
   const resolvedFxRate = effectiveRate(manualRate, resolvedLiveFxRate);
-  const toKrwNow = (amount: number, currency: string | null) => fxToKrw(amount, currency, resolvedFxRate);
 
-  const flat: FlatHolding[] = [];
-  let purchaseKrw = 0;
-  let marketKrw = 0;
-  let unconverted = false;
-  for (const r of all.lines) {
-    flat.push({
-      broker: r.broker,
-      accountId: r.accountId,
-      symbol: r.symbol,
-      name: r.name,
-      currency: r.currency,
-      quantity: r.quantity,
-      lastPrice: r.lastPrice,
-      purchaseAmount: r.purchaseAmount,
-      marketValue: r.marketValue,
-      previousClose: r.previousClose,
-      dailyProfitLossAmount: r.dailyProfitLossAmount,
-    });
-    const pv = toKrwNow(r.purchaseAmount, r.currency);
-    const mv = toKrwNow(r.marketValue, r.currency);
-    if (pv === null || mv === null) {
-      unconverted = true;
-      continue;
-    }
-    purchaseKrw += pv;
-    marketKrw += mv;
-  }
+  const flat: FlatHolding[] = all.lines.map((r) => ({
+    broker: r.broker,
+    accountId: r.accountId,
+    symbol: r.symbol,
+    name: r.name,
+    currency: r.currency,
+    quantity: r.quantity,
+    lastPrice: r.lastPrice,
+    purchaseAmount: r.purchaseAmount,
+    marketValue: r.marketValue,
+    previousClose: r.previousClose,
+    dailyProfitLossAmount: r.dailyProfitLossAmount,
+  }));
+  const totals = totalsOf(flat, resolvedFxRate);
+  const { totalPurchaseKrw: purchaseKrw, totalMarketKrw: marketKrw, unconvertedUsdHoldings: unconverted } = totals;
+  const cash = summarizeCash(all.cash, all.cashUnsupported);
   // 증권사나 계좌 하나가 실패해도 나머지는 보여 주고 알린다. 합계가 줄어든 값이라 그날 순자산 기록은 남기지 않는다.
   const partialError = holdingsFailureMessage(all);
+  // 받는 도중에 키가 바뀌었으면 이 결과에는 옛 계좌가 섞였을 수 있다 — 화면에 넣은 뒤 그 증권사를 버리고 기록하지 않는다
+  const changed = credentialChanges.slice(changesBefore);
+  shownCash = { rows: [...all.cash], unsupported: all.cashUnsupported };
+  // 모두 실패했다 — 빈 보유로 바꾸지 않고 앞서 받은 값을 시각과 함께 둔다
+  const keptMessage = keptHoldingsMessage(all);
+  if (keptMessage) {
+    set({
+      cash,
+      dividends: divs,
+      trades: allTrades,
+      accountLabels: labels,
+      error: keptMessage,
+    });
+    changed.forEach(applyCredentialChange);
+    void loadMonthlyAvgFxRates(divs);
+    return;
+  }
 
+  gaps = all.holdingsUnknown ? NO_GAPS : { failedBrokers: all.failedBrokers, failedAccounts: all.failedAccounts, partialAccounts: all.partialAccounts };
   set({
     holdings: flat,
-    totalPurchaseKrw: purchaseKrw,
-    totalMarketKrw: marketKrw,
-    unconvertedUsdHoldings: unconverted,
+    ...totals,
+    cash,
     manualFxRate: manualRate,
     liveFxRate: resolvedLiveFxRate,
     dividends: divs,
     trades: allTrades,
     accountLabels: labels,
-    lastLoadedAt: new Date(),
-    error: partialError,
+    lastLoadedAt: all.holdingsUnknown ? null : new Date(),
+    error: all.holdingsUnknown ? holdingsFailureMessage(all, '불러오지 못했습니다.') : partialError,
     fallbackBrokers: all.fallbackBrokers,
     lastLiveBrokers: all.lastLiveBrokers,
     fxFallback: all.fxFallback,
     fallbackNotice: holdingsFallbackMessage(all),
     fallbackNoticeLines: holdingsFallbackLines(all),
   });
+  changed.forEach(applyCredentialChange);
   // PC 기준 값(휴대폰 대체 보유·환율)이나 마지막 조회 값이 섞인 합계는 오늘 순자산이 아니다
   const usedPcBasis =
     Object.keys(all.fallbackBrokers).length > 0 || Object.keys(all.lastLiveBrokers).length > 0 || all.fxFallback !== null;
@@ -209,18 +354,21 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     .then((r) => set({ indexCloses: r }))
     .catch(() => {});
   // 순자산 기록 — 오늘 날짜로 덮어쓴다(서버 upsert). 실패해도 이력 조회는 따로 한다.
-  void (async () => {
+  void enqueueCapture(async () => {
+    lastCapture = null;
     try {
+      if (changed.length) throw new Error('받는 도중 키가 바뀜 — 기록 건너뜀');
       if (partialError) throw new Error('일부 증권사·계좌 실패 — 기록 건너뜀');
       // 환율이 없어 달러 보유가 합계에서 빠졌으면(unconverted) 그 값도 줄어든 합계다 — 순자산 기록을 남기지 않는다.
       if (unconverted) throw new Error('환율 없음 — 기록 건너뜀');
       if (usedPcBasis) throw new Error('PC 기준 값 포함 — 기록 건너뜀');
-      await api.capturePortfolioSnapshot({
-        date: localToday(),
-        totalMarketValueKrw: marketKrw,
-        totalPurchaseAmountKrw: purchaseKrw,
-        totalProfitLossKrw: marketKrw - purchaseKrw,
-      });
+      lastCapture = {
+        stock: { date: localToday(), totalMarketValueKrw: marketKrw, totalPurchaseAmountKrw: purchaseKrw, totalProfitLossKrw: marketKrw - purchaseKrw },
+        cash,
+        fxRate: resolvedFxRate,
+      };
+      const planner = await api.getPlanner().catch(() => null);
+      await capture(lastCapture, planner?.manualAssets ?? null);
     } catch {
       // 기존 이력은 그대로 보여 준다
     }
@@ -229,7 +377,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
     } catch {
       // 카드가 "기록 없음"으로 남을 뿐
     }
-  })();
+  });
 }
 
 let inflight: { promise: Promise<void>; force: boolean } | null = null;
@@ -247,14 +395,15 @@ export async function reloadOverview(opts: { forceRefresh?: boolean; maxAgeMs?: 
     if (freshEnough && (!force || inflight.force)) return inflight.promise;
     await inflight.promise.catch(() => {});
   }
-  if (!force && opts.maxAgeMs !== undefined && state.lastLoadedAt && Date.now() - state.lastLoadedAt.getTime() < opts.maxAgeMs) return;
+  if (!force && !needsReload && opts.maxAgeMs !== undefined && state.lastLoadedAt && Date.now() - state.lastLoadedAt.getTime() < opts.maxAgeMs) return;
   const promise = (async () => {
     set({ refreshing: !state.loading });
     try {
       // 나이 제한 없이 부른 받기(데이터가 바뀐 뒤 등)는 보유 30초 재사용도 건너뛴다
       await fetchAll({ forceRefresh: force, skipCache: opts.maxAgeMs === undefined });
     } catch (e) {
-      set({ error: (e as Error).message });
+      // 보이는 보유에 빠진 증권사가 있었으면 그 안내도 남긴다
+      set({ error: [(e as Error).message, holdingsFailureMessage(gaps)].filter(Boolean).join('\n') });
     } finally {
       set({ loading: false, refreshing: false });
       inflight = null;

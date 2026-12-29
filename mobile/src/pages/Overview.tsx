@@ -26,7 +26,7 @@ import { pcBasisFxNote, pcBasisTotalNote } from '../view/pcBasis';
 import type { MobileTab } from '../view/shell';
 
 // 모바일 대시보드 — 데이터는 데스크톱 useOverviewData 그대로(공용 저장소 overviewStore: 전 증권사·전 계좌 보유, 배당, 환율, 순자산 기록),
-// 배치는 휴대폰용(2026-12-22 재설계): 요약 카드(큰 총자산·평가손익·배당 포함·올해 배당) → 보유 비중 상위 종목 → 증권사 비중 누적 막대
+// 배치는 휴대폰용(2026-12-22 재설계): 요약 카드(큰 총 평가금액·평가손익·배당 포함·올해 배당) → 보유 비중 상위 종목 → 증권사 비중 누적 막대
 // → 월별 배당 → 순자산 흐름(기간 칩). 끌어서 새로고침 = [새로고침]. 계산은 view/overview.ts(요약)·view/dashboard.ts(차트).
 // "오늘 손익(전일 대비)"은 데스크톱과 같은 계산(@frontend/calc/todayPnl) — 전일 종가를 주는 증권사의 실시간 보유만, PC 기준 행은 "—"·일부 제외. 지수 월말 종가는 앱 안 전송이 빈 결과로 넘긴다(inAppTransport.ts).
 
@@ -123,7 +123,7 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
         <>
           {fxNotice && <p className="notice">{fxNotice}</p>}
           <div className="m-card m-hero">
-            <div className="m-hero-label text-muted">총자산</div>
+            <div className="m-hero-label text-muted">총 평가금액</div>
             <div className="m-hero-value">{hero.totalText}</div>
             <div className={`m-hero-pl ${toneClass(hero.tone)}`}>
               <span className="text-muted">평가손익</span> {hero.plText} <span className="m-hero-rate">{hero.plRateText}</span>

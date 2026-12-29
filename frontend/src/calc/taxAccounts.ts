@@ -4,13 +4,22 @@
 //   분리과세. 그래서 가입일(없으면 기록 전체)부터 합친다. 아직 팔지 않은 평가손익은 "지금 해지한다면"으로 따로 더해 보여 준다.
 // - 연금저축·IRP: 세액공제는 **그해 납입액** 기준 — 연금저축은 연 600만원까지, 연금저축 + IRP 합쳐 900만원까지(기본값, 바꿀 수 있음).
 //   공제율은 총급여 5,500만원 이하 16.5%, 초과 13.2%(지방소득세 포함) — 소득을 모르므로 둘 다 보여 준다.
+// - 생산적금융 ISA(조특법 제91조의29, 2027년부터 가입): 이자·배당이 전액 비과세라 한도·초과분 세금이 없다. 계좌 세금 유형은 그대로 'ISA'
+//   (일반 계좌 계산에서 빠지는 규칙을 같이 쓴다)이고 planner의 isaType만 'PRODUCTIVE'다.
+// - ISA 납입 한도: 연 한도 × (1 + 가입 후 경과한 연수) − 누적 납입액(`isaContributionRoom`). ⚠ 법·시행령은 경과 연수를 달력 연도로 세는지
+//   가입일로 세는지 정하지 않았다 — 증권사 안내("가입일이 속하는 당해연도부터", 매년 1월 1일 갱신)대로 **달력 연도**로 센다.
 // 납입액은 대부분 증권사 API가 주지 않아 사용자가 연도별로 적는다(planner.json).
-import type { AccountTaxType, DividendRecord, StoredHolding, TaxAccountPlan, TaxLimits } from '../types';
+import type { AccountTaxType, DividendRecord, IsaType, StoredHolding, TaxAccountPlan, TaxLimits } from '../types';
 import type { RealizedSale } from './realizedGains';
 
 export const ISA_OVER_LIMIT_TAX_RATE = 0.099;
 export const PENSION_CREDIT_RATE_LOW_INCOME = 0.165;
 export const PENSION_CREDIT_RATE_HIGH_INCOME = 0.132;
+
+/** 납입 한도에 더하는 경과 연수의 상한. */
+const MAX_ELAPSED_YEARS = { ISA: 4, PRODUCTIVE: 9 } as const;
+/** 생산적금융 ISA에 가입할 수 있는 첫 해. */
+export const PRODUCTIVE_ISA_FIRST_YEAR = 2027;
 
 export interface TaxAccountRef {
   broker: string;
@@ -21,7 +30,7 @@ export interface TaxAccountRef {
 export interface IsaStatus {
   broker: string;
   accountId: string;
-  isaType: 'GENERAL' | 'SEOMIN';
+  isaType: IsaType;
   openedOn: string | null;
   realizedKrw: number;
   /** 세전 배당·분배금(ISA는 원천징수가 없어 기록 금액 + 세금 칸). */
@@ -30,13 +39,82 @@ export interface IsaStatus {
   netIncomeKrw: number;
   /** 지금 보유분의 평가손익(해지하면 더해진다) — 보유 기록이 없으면 null. */
   unrealizedKrw: number | null;
-  limitKrw: number;
+  /** 비과세 한도 — 전액 비과세(생산적금융 ISA)면 null. */
+  limitKrw: number | null;
   /** 한도를 넘는 몫(지금까지 기준) — 0 이상. */
   overKrw: number;
   /** 넘는 몫 × 9.9%. */
   estimatedTaxKrw: number;
-  contributionThisYear: number;
-  annualContributionLimit: number;
+  contribution: IsaContributionRoom;
+}
+
+export interface IsaContributionRoom {
+  /** NEED_OPENED: 가입일 없음, NOT_OPENED: 고른 해가 가입 전, BEFORE_START: 생산적금융 ISA인데 가입일이 2027년 전. OK가 아니면 금액은 null. */
+  status: 'OK' | 'NEED_OPENED' | 'NOT_OPENED' | 'BEFORE_START';
+  /** 이월을 뺀 연 납입 한도. */
+  annualLimitKrw: number;
+  totalLimitKrw: number;
+  /** 고른 해의 납입액 — 적지 않았으면 null(계산에는 0). */
+  contributedKrw: number | null;
+  /** 고른 해의 한도(이월 포함) = 연 한도 × (1 + 경과 연수) − 지난해까지 납입액. */
+  yearLimitKrw: number | null;
+  /** 그중 지난해까지 못 채워 넘어온 몫. */
+  carriedOverKrw: number | null;
+  /** 고른 해에 더 넣을 수 있는 금액. */
+  roomKrw: number | null;
+  /** 총한도에서 남은 금액. */
+  totalRoomKrw: number | null;
+  /** 적은 납입액이 한도를 넘은 몫(잘못 적었거나 만기 계좌를 옮겨 넣은 경우). */
+  overKrw: number;
+  /** 가입한 해부터 고른 해까지 납입액을 적지 않아 0원으로 센 해. */
+  missingYears: string[];
+}
+
+/** ISA 납입 한도 — `otherContributions`는 같은 사람의 다른 생산적금융 ISA 납입액(한도가 1명당 합계라 같이 뺀다). */
+export function isaContributionRoom(
+  plan: Pick<TaxAccountPlan, 'isaType' | 'openedOn' | 'contributions'> | undefined,
+  limits: TaxLimits,
+  year: string,
+  otherContributions: Record<string, number>[] = []
+): IsaContributionRoom {
+  const productive = plan?.isaType === 'PRODUCTIVE';
+  const annualLimitKrw = productive ? limits.productiveAnnualContribution : limits.isaAnnualContribution;
+  const totalLimitKrw = productive ? limits.productiveTotalContribution : limits.isaTotalContribution;
+  const contributions = plan?.contributions ?? {};
+  const base = {
+    annualLimitKrw,
+    totalLimitKrw,
+    contributedKrw: contributions[year] ?? null,
+    yearLimitKrw: null,
+    carriedOverKrw: null,
+    roomKrw: null,
+    totalRoomKrw: null,
+    overKrw: 0,
+    missingYears: [],
+  };
+  if (!plan?.openedOn) return { ...base, status: 'NEED_OPENED' };
+  const openedYear = Number(plan.openedOn.slice(0, 4));
+  if (productive && openedYear < PRODUCTIVE_ISA_FIRST_YEAR) return { ...base, status: 'BEFORE_START' };
+  if (openedYear > Number(year)) return { ...base, status: 'NOT_OPENED' };
+
+  const elapsed = Math.min(Number(year) - openedYear, productive ? MAX_ELAPSED_YEARS.PRODUCTIVE : MAX_ELAPSED_YEARS.ISA);
+  const all = [contributions, ...otherContributions].flatMap((c) => Object.entries(c));
+  const prior = all.filter(([y]) => y < year).reduce((s, [, v]) => s + v, 0);
+  const thisYear = all.filter(([y]) => y === year).reduce((s, [, v]) => s + v, 0);
+  const allowed = Math.min(annualLimitKrw * (1 + elapsed), totalLimitKrw); // 고른 해까지 넣을 수 있는 누적액
+  const yearLimitKrw = Math.max(0, allowed - prior);
+  const missingYears: string[] = [];
+  for (let y = openedYear; y <= Number(year); y++) if (contributions[String(y)] === undefined) missingYears.push(String(y));
+  return {
+    ...base,
+    status: 'OK',
+    yearLimitKrw,
+    carriedOverKrw: Math.max(0, yearLimitKrw - annualLimitKrw),
+    roomKrw: Math.max(0, allowed - prior - thisYear),
+    totalRoomKrw: Math.max(0, totalLimitKrw - prior - thisYear),
+    overKrw: Math.max(0, prior + thisYear - allowed),
+    missingYears,
+  };
 }
 
 export interface PensionStatus {
@@ -69,8 +147,8 @@ export function isaStatuses(
   year: string,
   currentMonth: string
 ): IsaStatus[] {
-  return accounts
-    .filter((a) => a.taxType === 'ISA')
+  const isaAccounts = accounts.filter((a) => a.taxType === 'ISA');
+  return isaAccounts
     .map((a) => {
       const plan = planOf(plans, a.broker, a.accountId);
       const openedOn = plan?.openedOn ?? null;
@@ -97,9 +175,17 @@ export function isaStatuses(
         unrealizedKrw = Math.round(unrealizedKrw);
       }
       const isaType = plan?.isaType ?? 'GENERAL';
-      const limitKrw = isaType === 'SEOMIN' ? limits.isaSeomin : limits.isaGeneral;
+      const limitKrw = isaType === 'PRODUCTIVE' ? null : isaType === 'SEOMIN' ? limits.isaSeomin : limits.isaGeneral;
       const netIncomeKrw = realizedKrw + dividendsKrw;
-      const overKrw = Math.max(0, netIncomeKrw - limitKrw);
+      const overKrw = limitKrw === null ? 0 : Math.max(0, netIncomeKrw - limitKrw);
+      const otherProductive =
+        isaType === 'PRODUCTIVE'
+          ? isaAccounts
+              .filter((o) => o !== a)
+              .map((o) => planOf(plans, o.broker, o.accountId))
+              .filter((p) => p?.isaType === 'PRODUCTIVE')
+              .map((p) => p!.contributions)
+          : [];
       return {
         broker: a.broker,
         accountId: a.accountId,
@@ -112,8 +198,7 @@ export function isaStatuses(
         limitKrw,
         overKrw,
         estimatedTaxKrw: Math.round(overKrw * ISA_OVER_LIMIT_TAX_RATE),
-        contributionThisYear: plan?.contributions[year] ?? 0,
-        annualContributionLimit: limits.isaAnnualContribution,
+        contribution: isaContributionRoom(plan, limits, year, otherProductive),
       };
     });
 }

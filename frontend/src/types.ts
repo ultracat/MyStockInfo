@@ -461,13 +461,24 @@ export interface TaxLimits {
   isaGeneral: number;
   isaSeomin: number;
   isaAnnualContribution: number;
+  isaTotalContribution: number;
+  productiveAnnualContribution: number;
+  productiveTotalContribution: number;
   pensionSavings: number;
   pensionTotal: number;
+}
+/** PRODUCTIVE = 생산적금융 ISA(이자·배당 전액 비과세, 2027년부터 가입). */
+export type IsaType = 'GENERAL' | 'SEOMIN' | 'PRODUCTIVE';
+/** 고배당기업으로 표시한 종목(배당 받은 연도별). */
+export interface HighDividendMark {
+  year: string;
+  symbol: string;
+  name: string;
 }
 export interface TaxAccountPlan {
   broker: BrokerId;
   accountId: string;
-  isaType?: 'GENERAL' | 'SEOMIN';
+  isaType?: IsaType;
   openedOn?: string;
   contributions: Record<string, number>;
 }
@@ -510,6 +521,9 @@ export interface PlannerState {
   dividendGoalMonthlyKrw: number | null;
   taxLimits: TaxLimits;
   taxAccounts: TaxAccountPlan[];
+  highDividendMarks: HighDividendMark[];
+  /** 연도별 다른 종합소득 과세표준(이자·배당 제외) — 적지 않은 해는 키가 없다. */
+  otherTaxBaseKrw: Record<string, number>;
   targets: TargetWeight[];
   alerts: AlertSettings;
   watchTargets: WatchTarget[];

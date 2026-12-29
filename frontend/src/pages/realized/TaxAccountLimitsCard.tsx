@@ -11,8 +11,10 @@ import {
   type TaxAccountRef,
 } from '../../calc/taxAccounts';
 import type { RealizedSale } from '../../calc/realizedGains';
-import type { AccountLabel, BrokerId, DividendRecord, PlannerState, StoredHolding, TaxAccountPlan, TaxLimits } from '../../types';
+import type { AccountLabel, BrokerId, DividendRecord, IsaType, PlannerState, StoredHolding, TaxAccountPlan, TaxLimits } from '../../types';
 import Hint from '../../components/Hint';
+import { IsaContributionTable } from './IsaContributionTable';
+import TaxMoneyInput, { parseTaxMoney, withYearAmount } from './TaxMoneyInput';
 
 const won = (v: number) => `${krw.format(Math.round(v))}원`;
 const pct = (used: number, limit: number) => (limit > 0 ? `${Math.min(999, Math.round((used / limit) * 100))}%` : '-');
@@ -20,6 +22,9 @@ const LIMIT_LABELS: Record<keyof TaxLimits, string> = {
   isaGeneral: 'ISA 비과세 한도(일반형)',
   isaSeomin: 'ISA 비과세 한도(서민형)',
   isaAnnualContribution: 'ISA 연간 납입 한도',
+  isaTotalContribution: 'ISA 총 납입 한도',
+  productiveAnnualContribution: '생산적금융 ISA 연간 납입 한도',
+  productiveTotalContribution: '생산적금융 ISA 총 납입 한도',
   pensionSavings: '연금저축 세액공제 한도(연)',
   pensionTotal: '연금저축 + IRP 세액공제 한도(연)',
 };
@@ -27,7 +32,7 @@ const LIMIT_LABELS: Record<keyof TaxLimits, string> = {
 /**
  * ISA·연금 한도 관리 — 설정에서 세금 유형을 ISA·연금저축·IRP로 정한 계좌만 나온다.
  * ISA는 가입일부터의 매매 손익 + 배당이 비과세 한도에 얼마나 찼는지, 연금저축·IRP는 올해 납입액이 세액공제 한도에 얼마나 찼는지.
- * 납입액·ISA 유형·가입일은 여기서 적는다(증권사 API가 입금 내역을 주지 않는 계좌가 많다). 한도 수치는 세법이 바뀌면 직접 고친다.
+ * ISA 납입 한도(이월 포함)는 아래 표(IsaContributionTable). 납입액·ISA 유형·가입일은 여기서 적는다(증권사 API가 입금 내역을 주지 않는 계좌가 많다). 한도 수치는 세법이 바뀌면 직접 고친다.
  */
 export function TaxAccountLimitsCard({
   accounts,
@@ -90,11 +95,11 @@ export function TaxAccountLimitsCard({
       setMessage((e as Error).message);
     }
   };
-  const saveContribution = (broker: string, accountId: string, raw: string) => {
-    const v = raw.trim() === '' ? 0 : Number(raw.replace(/,/g, ''));
-    if (!(Number.isFinite(v) && v >= 0)) return setMessage('납입액은 0 이상의 숫자로 입력하세요.');
+  const saveContribution = (broker: string, accountId: string, forYear: string, raw: string) => {
+    const v = parseTaxMoney(raw);
+    if (v === undefined) return setMessage('납입액은 0 이상의 숫자로 입력하세요.');
     const p = planFor(broker, accountId);
-    void save({ ...p, contributions: { ...p.contributions, [year]: Math.round(v) } });
+    void save({ ...p, contributions: withYearAmount(p.contributions, forYear, v) });
   };
   const saveLimits = async () => {
     const next: Partial<TaxLimits> = {};
@@ -116,7 +121,7 @@ export function TaxAccountLimitsCard({
       <h3 style={{ marginTop: 0 }}>ISA·연금 한도</h3>
       <Hint>
         <b>ISA</b>는 가입일부터의 매매 손익과 배당을 합친 순이익이 비과세 한도 안이면 세금이 없고, 넘는 몫만 만기·해지 때 {ISA_OVER_LIMIT_TAX_RATE * 100}%
-        분리과세됩니다(가입일을 비우면 기록 전체). <b>연금저축·IRP</b>는 올해 납입액에 세액공제를 받습니다(총급여 5,500만원 이하 16.5%, 초과 13.2%).
+        분리과세됩니다(가입일을 비우면 기록 전체). <b>생산적금융 ISA</b>는 이자·배당이 전액 비과세라 한도가 없습니다. <b>연금저축·IRP</b>는 올해 납입액에 세액공제를 받습니다(총급여 5,500만원 이하 16.5%, 초과 13.2%).
         납입액은 증권사 API로 알 수 없어 직접 적습니다. 참고용 추정이며 세무 자문이 아닙니다.
       </Hint>
       {message && <p className="text-critical">{message}</p>}
@@ -132,7 +137,6 @@ export function TaxAccountLimitsCard({
                 <th>순이익 / 한도</th>
                 <th>초과분 세금(추정)</th>
                 <th>지금 해지하면</th>
-                <th>{year}년 납입 / 한도</th>
               </tr>
             </thead>
             <tbody>
@@ -150,11 +154,12 @@ export function TaxAccountLimitsCard({
                     <td style={{ textAlign: 'left' }}>
                       <select
                         value={s.isaType}
-                        onChange={(e) => void save({ ...plan, isaType: e.target.value as 'GENERAL' | 'SEOMIN' })}
+                        onChange={(e) => void save({ ...plan, isaType: e.target.value as IsaType })}
                         aria-label={`${label(s.broker, s.accountId)} ISA 유형`}
                       >
                         <option value="GENERAL">일반형</option>
                         <option value="SEOMIN">서민형</option>
+                        <option value="PRODUCTIVE">생산적금융</option>
                       </select>
                       {/* 가입일이 비어 있으면 날짜 칸이 "연도. 월. 일."로만 보여 무엇을 넣는 칸인지 몰랐다(2026-11-18) */}
                       <span className="cell-sub" style={{ marginTop: 4 }}>
@@ -174,7 +179,7 @@ export function TaxAccountLimitsCard({
                     <td>
                       {won(s.netIncomeKrw)}
                       <span className="cell-sub" style={{ fontWeight: s.overKrw > 0 ? 700 : undefined }}>
-                        한도 {won(s.limitKrw)}의 {pct(Math.max(0, s.netIncomeKrw), s.limitKrw)}
+                        {s.limitKrw === null ? '이자·배당 전액 비과세' : `한도 ${won(s.limitKrw)}의 ${pct(Math.max(0, s.netIncomeKrw), s.limitKrw)}`}
                         {s.overKrw > 0 ? ' · 한도 초과' : ''}
                       </span>
                     </td>
@@ -189,18 +194,16 @@ export function TaxAccountLimitsCard({
                         </>
                       )}
                     </td>
-                    <td>
-                      <ContributionInput value={s.contributionThisYear} onSave={(v) => saveContribution(s.broker, s.accountId, v)} label={`${label(s.broker, s.accountId)} ${year}년 납입액(원)`} />
-                      <span className="cell-sub">
-                        / {won(s.annualContributionLimit)} ({pct(s.contributionThisYear, s.annualContributionLimit)})
-                      </span>
-                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {isa.length > 0 && (
+        <IsaContributionTable isa={isa} planFor={planFor} onSave={saveContribution} labelOf={label} accountLabels={accountLabels} year={year} />
       )}
 
       {pension && pension.accounts.length > 0 && (
@@ -227,7 +230,11 @@ export function TaxAccountLimitsCard({
                     </td>
                     <td style={{ textAlign: 'left' }}>{a.taxType === 'IRP' ? 'IRP' : '연금저축'}</td>
                     <td>
-                      <ContributionInput value={a.contribution} onSave={(v) => saveContribution(a.broker, a.accountId, v)} label={`${label(a.broker, a.accountId)} ${year}년 납입액(원)`} />
+                      <TaxMoneyInput
+                        value={planFor(a.broker, a.accountId).contributions[year] ?? null}
+                        onSave={(v) => saveContribution(a.broker, a.accountId, year, v)}
+                        label={`${label(a.broker, a.accountId)} ${year}년 납입액(원)`}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -258,8 +265,8 @@ export function TaxAccountLimitsCard({
       <details style={{ marginTop: 12 }}>
         <summary style={{ cursor: 'pointer', fontSize: 13 }}>한도 수치 바꾸기</summary>
         <Hint>
-          기본값은 2025년까지 확정된 수치입니다(ISA 비과세 일반 200만·서민형 400만원, 납입 연 2,000만원, 연금저축 600만·합산 900만원).
-          ISA 한도를 올리는 개편(비과세 500만·1,000만원, 납입 4,000만원)이 시행됐다면 여기서 바꾸세요 — 앱은 법 개정 여부를 알 수 없습니다.
+          ISA 기본값은 2027년 1월 1일 시행 법까지 확인한 수치입니다(비과세 일반 200만·서민형 400만원, 납입 연 2,000만·총 1억원, 생산적금융 ISA 연 2,000만·총 2억원).
+          연금저축 600만·합산 900만원은 2025년 기준입니다. 세법이 바뀌면 여기서 고치세요.
         </Hint>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
           {(Object.keys(LIMIT_LABELS) as Array<keyof TaxLimits>).map((k) => (
@@ -277,7 +284,6 @@ export function TaxAccountLimitsCard({
   );
 }
 
-/** 납입액 칸 — 입력을 마치면(포커스가 빠지면) 저장한다. */
 /** ISA 가입일 — 저장된 값을 따라가는 입력(저장에 실패하거나 다른 곳에서 바뀌면 화면도 그 값으로 돌아간다). */
 function OpenedOnInput({ value, onSave, label }: { value: string; onSave: (v: string) => void; label: string }) {
   const [draft, setDraft] = useState(value);
@@ -290,22 +296,6 @@ function OpenedOnInput({ value, onSave, label }: { value: string; onSave: (v: st
       onBlur={() => draft !== value && onSave(draft)}
       aria-label={label}
       style={{ width: 140 }}
-    />
-  );
-}
-
-function ContributionInput({ value, onSave, label }: { value: number; onSave: (raw: string) => void; label: string }) {
-  const [draft, setDraft] = useState(value ? String(value) : '');
-  useEffect(() => setDraft(value ? String(value) : ''), [value]);
-  return (
-    <input
-      inputMode="numeric"
-      value={draft}
-      placeholder="0"
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => draft !== (value ? String(value) : '') && onSave(draft)}
-      style={{ width: 120, textAlign: 'right' }}
-      aria-label={label}
     />
   );
 }

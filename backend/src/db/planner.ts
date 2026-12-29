@@ -5,7 +5,8 @@ import type { BrokerId } from '../brokerIds';
 /**
  * 사용자가 정해 두는 계획·목표 값 한 곳(`planner.json`, 2026-11-17) — 화면 여러 곳이 쓰는 작은 설정이라 저장소를 하나로 모았다.
  * - 월 배당 목표(배당금 화면 "앞으로 12개월 예상 배당")
- * - 세제 혜택 계좌: ISA 유형(일반/서민형)·가입일, 연도별 납입액(실현손익 화면 "ISA·연금 한도")과 한도 수치
+ * - 세제 혜택 계좌: ISA 유형(일반/서민형/생산적금융)·가입일, 연도별 납입액(실현손익 화면 "ISA·연금 한도")과 한도 수치
+ * - 고배당기업으로 표시한 종목(배당 받은 연도별)과 다른 종합소득 과세표준(실현손익 화면 "고배당기업 배당 분리과세")
  * - 목표 비중(리밸런싱 화면)
  * - 알림 켜기/끄기와 관심종목 목표가(alerts.ts)
  * - 은퇴·목표 시뮬레이션 입력(분석 화면), 적립식 계획(매매내역 화면)
@@ -17,31 +18,50 @@ export interface TaxLimits {
   isaSeomin: number;
   /** ISA 연간 납입 한도. */
   isaAnnualContribution: number;
+  /** ISA 총 납입 한도. */
+  isaTotalContribution: number;
+  /** 생산적금융 ISA 연간·총 납입 한도(1명당 — 모든 금융회사 합계). */
+  productiveAnnualContribution: number;
+  productiveTotalContribution: number;
   /** 연금저축 세액공제 한도(연). */
   pensionSavings: number;
   /** 연금저축 + IRP 합산 세액공제 한도(연). */
   pensionTotal: number;
 }
 
-/** 기본값은 2025년까지 확정된 조세특례제한법 수치다. 2026년 개편(ISA 비과세 500만/1,000만, 납입 4,000만)은 국회 통과·시행을 이 앱이
- *  확인할 수 없어(보도마다 다름) 기본값으로 쓰지 않고 화면에서 바꿀 수 있게 한다. */
+/** ISA 수치는 2027-01-01 시행 조세특례제한법(2026-12-22 공포)으로 확인했다 — 제91조의18(비과세 200만/400만, 연 2,000만·총 1억),
+ *  제91조의29(생산적금융 ISA, 연 2,000만·총 2억). 연금 수치는 2025년 확정치. 법이 바뀌면 사용자가 화면에서 고친다. */
 export const DEFAULT_TAX_LIMITS: TaxLimits = {
   isaGeneral: 2_000_000,
   isaSeomin: 4_000_000,
   isaAnnualContribution: 20_000_000,
+  isaTotalContribution: 100_000_000,
+  productiveAnnualContribution: 20_000_000,
+  productiveTotalContribution: 200_000_000,
   pensionSavings: 6_000_000,
   pensionTotal: 9_000_000,
 };
 
+export type IsaType = 'GENERAL' | 'SEOMIN' | 'PRODUCTIVE';
+const ISA_TYPES: readonly IsaType[] = ['GENERAL', 'SEOMIN', 'PRODUCTIVE'];
+
 export interface TaxAccountPlan {
   broker: BrokerId;
   accountId: string;
-  /** ISA만 — 비과세 한도가 다르다. */
-  isaType?: 'GENERAL' | 'SEOMIN';
+  /** ISA만 — 비과세 한도가 다르다. PRODUCTIVE(생산적금융 ISA)는 이자·배당이 전액 비과세라 한도가 없다. */
+  isaType?: IsaType;
   /** ISA 가입일(YYYY-MM-DD) — 비과세 한도는 계좌 전체 기간 합계라 그 날부터 센다. 없으면 기록 전체. */
   openedOn?: string;
   /** 연도별 납입액(원) — 증권사 API가 입금 내역을 주지 않는 계좌가 많아 직접 적는다. */
   contributions: Record<string, number>;
+}
+
+/** 고배당기업으로 표시한 종목 — 해마다 회사가 새로 공시하므로 배당 받은 연도별로 적는다. */
+export interface HighDividendMark {
+  /** 배당을 받은 연도(YYYY) */
+  year: string;
+  symbol: string;
+  name: string;
 }
 
 export interface TargetWeight {
@@ -99,6 +119,9 @@ export interface PlannerState {
   dividendGoalMonthlyKrw: number | null;
   taxLimits: TaxLimits;
   taxAccounts: TaxAccountPlan[];
+  highDividendMarks: HighDividendMark[];
+  /** 연도별 "다른 종합소득 과세표준"(이자·배당 제외, 원) — 적지 않은 해는 키가 없다(0과 다르다). */
+  otherTaxBaseKrw: Record<string, number>;
   targets: TargetWeight[];
   alerts: AlertSettings;
   watchTargets: WatchTarget[];
@@ -110,6 +133,8 @@ const DEFAULT_STATE: PlannerState = {
   dividendGoalMonthlyKrw: null,
   taxLimits: DEFAULT_TAX_LIMITS,
   taxAccounts: [],
+  highDividendMarks: [],
+  otherTaxBaseKrw: {},
   targets: [],
   alerts: { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, hideDetails: false },
   watchTargets: [],
@@ -159,6 +184,19 @@ const plainObject = (v: unknown, what: string): Record<string, unknown> => {
   return v as Record<string, unknown>;
 };
 
+/** 연도(YYYY) → 금액 — 연도는 1990~2100, 120개까지. 저장 파일(요청·알림마다 읽는다)이 끝없이 커지지 않게(2026-11-17 보안 점검). */
+const yearAmounts = (v: unknown, what: string): Record<string, number> => {
+  const out: Record<string, number> = {};
+  const entries = Object.entries(plainObject(v, what));
+  if (entries.length > 120) throw new PlannerValidationError(`${what} 연도가 너무 많습니다.`);
+  for (const [year, amount] of entries) out[yearOf(year, what)] = money(amount, what);
+  return out;
+};
+const yearOf = (v: unknown, what: string): string => {
+  if (typeof v !== 'string' || !/^\d{4}$/.test(v) || Number(v) < 1990 || Number(v) > 2100) throw new PlannerValidationError(`${what} 연도 형식이 올바르지 않습니다.`);
+  return v;
+};
+
 /** 일부 필드만 바꾼다 — 보낸 필드만 검증해 덮어쓴다. */
 export function updatePlanner(patch: Record<string, unknown>): PlannerState {
   const next: Partial<PlannerState> = {};
@@ -173,20 +211,26 @@ export function updatePlanner(patch: Record<string, unknown>): PlannerState {
     if (!Array.isArray(patch.taxAccounts) || patch.taxAccounts.length > 100) throw new PlannerValidationError('계좌 목록이 올바르지 않습니다.');
     next.taxAccounts = patch.taxAccounts.map((raw) => {
       const a = plainObject(raw, '계좌');
-      const contributions: Record<string, number> = {};
-      const entries = Object.entries(plainObject(a.contributions, '납입액'));
-      // 연도는 1990~2100, 계좌당 120개까지 — 저장 파일(요청·알림마다 읽는다)이 끝없이 커지지 않게(2026-11-17 보안 점검)
-      if (entries.length > 120) throw new PlannerValidationError('납입 연도가 너무 많습니다.');
-      for (const [year, amount] of entries) {
-        if (!/^\d{4}$/.test(year) || Number(year) < 1990 || Number(year) > 2100) throw new PlannerValidationError('납입 연도 형식이 올바르지 않습니다.');
-        contributions[year] = money(amount, '납입액');
-      }
+      const contributions = yearAmounts(a.contributions, '납입액');
       const openedOn = a.openedOn === undefined || a.openedOn === null || a.openedOn === '' ? undefined : String(a.openedOn);
       if (openedOn !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(openedOn)) throw new PlannerValidationError('가입일은 YYYY-MM-DD 형식이어야 합니다.');
-      const isaType = a.isaType === 'SEOMIN' ? 'SEOMIN' : a.isaType === 'GENERAL' ? 'GENERAL' : undefined;
+      const isaType = ISA_TYPES.find((t) => t === a.isaType);
       return { broker: brokerOf(a.broker), accountId: textOf(a.accountId, 100, '계좌'), isaType, openedOn, contributions };
     });
   }
+  if ('highDividendMarks' in patch) {
+    if (!Array.isArray(patch.highDividendMarks) || patch.highDividendMarks.length > 1000) throw new PlannerValidationError('고배당기업 목록이 올바르지 않습니다.');
+    const seen = new Set<string>();
+    next.highDividendMarks = patch.highDividendMarks.map((raw) => {
+      const m = plainObject(raw, '고배당기업');
+      const year = yearOf(m.year, '고배당기업');
+      const symbol = symbolOf(m.symbol);
+      if (seen.has(`${year}|${symbol}`)) throw new PlannerValidationError(`${year}년 ${symbol}이(가) 두 번 들어 있습니다.`);
+      seen.add(`${year}|${symbol}`);
+      return { year, symbol, name: typeof m.name === 'string' ? m.name.slice(0, 100) : symbol };
+    });
+  }
+  if ('otherTaxBaseKrw' in patch) next.otherTaxBaseKrw = yearAmounts(patch.otherTaxBaseKrw, '다른 종합소득 과세표준');
   if ('targets' in patch) {
     if (!Array.isArray(patch.targets) || patch.targets.length > 300) throw new PlannerValidationError('목표 비중 목록이 올바르지 않습니다.');
     const seen = new Set<string>();

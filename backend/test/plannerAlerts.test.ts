@@ -184,6 +184,31 @@ test('planner: 한도를 일부만 보내면 나머지는 지금 값 그대로(�
   assert.deepEqual([t.isaGeneral, t.isaAnnualContribution], [5000000, 40000000]);
 });
 
+test('planner: 생산적금융 ISA 유형을 저장하고, 모르는 유형은 비운다', () => {
+  const acct = (isaType: string) => ({ broker: 'kis', accountId: '123-45-678901', isaType, openedOn: '2027-03-02', contributions: { '2027': 0 } });
+  assert.equal(updatePlanner({ taxAccounts: [acct('PRODUCTIVE')] }).taxAccounts[0].isaType, 'PRODUCTIVE');
+  assert.deepEqual(getPlanner().taxAccounts[0].contributions, { '2027': 0 }); // 적은 0원은 남는다(안 적은 해와 다르다)
+  assert.equal(updatePlanner({ taxAccounts: [acct('X')] }).taxAccounts[0].isaType, undefined);
+});
+
+test('planner: 고배당기업 표시·다른 종합소득 과세표준 — 연도별 저장, 범위 밖은 거절', () => {
+  assert.deepEqual([getPlanner().highDividendMarks, getPlanner().otherTaxBaseKrw], [[], {}]);
+  updatePlanner({ highDividendMarks: [{ year: '2026', symbol: '00000a', name: '가짜전자' }, { year: '2027', symbol: '00000A' }], otherTaxBaseKrw: { '2026': 0 } });
+  assert.deepEqual(getPlanner().highDividendMarks, [
+    { year: '2026', symbol: '00000A', name: '가짜전자' },
+    { year: '2027', symbol: '00000A', name: '00000A' },
+  ]);
+  assert.deepEqual(getPlanner().otherTaxBaseKrw, { '2026': 0 });
+  const mark = { year: '2026', symbol: '000001', name: 'A' };
+  for (const bad of ['x', [mark, mark], [{ ...mark, year: '26' }], [{ ...mark, year: 2026 }], [{ ...mark, symbol: '<b>' }], Array.from({ length: 1001 }, () => mark)]) {
+    assert.throws(() => updatePlanner({ highDividendMarks: bad }), PlannerValidationError);
+  }
+  for (const bad of [[1], { '2026': -1 }, { '2026': '1' }, { '9999': 1 }, { '2026': 1e14 }]) {
+    assert.throws(() => updatePlanner({ otherTaxBaseKrw: bad }), PlannerValidationError);
+  }
+  assert.equal(getPlanner().highDividendMarks.length, 2);
+});
+
 test('배당 동기화 교체: 증권사가 0건을 주면 기존 기록을 지우지 않는다', () => {
   replaceSyncedDividends('toss', () => true, [
     { broker: 'toss', accountId: '1', symbol: '123456', name: '가짜', currency: 'KRW', amount: 100, tax: 0, paidDate: '2026-11-01', memo: null },

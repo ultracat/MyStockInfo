@@ -85,8 +85,10 @@ test('저장소 GET: 비어 있으면 빈 목록·기본값', async () => {
     status: 200,
     body: {
       dividendGoalMonthlyKrw: null,
-      taxLimits: { isaGeneral: 2000000, isaSeomin: 4000000, isaAnnualContribution: 20000000, pensionSavings: 6000000, pensionTotal: 9000000 },
+      taxLimits: { isaGeneral: 2000000, isaSeomin: 4000000, isaAnnualContribution: 20000000, isaTotalContribution: 100000000, productiveAnnualContribution: 20000000, productiveTotalContribution: 200000000, pensionSavings: 6000000, pensionTotal: 9000000 },
       taxAccounts: [],
+      highDividendMarks: [],
+      otherTaxBaseKrw: {},
       targets: [],
       alerts: { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, hideDetails: false },
       watchTargets: [],

@@ -4,6 +4,7 @@ import { TaxAccountLimitsCard } from './realized/TaxAccountLimitsCard';
 import { OverseasGainsCard } from './realized/OverseasGainsCard';
 import { DomesticSalesCard, OfficialCompareCards, TaxAdvantagedSalesCard } from './realized/SalesSections';
 import { DividendIncomeCard } from './realized/DividendIncomeCard';
+import { HighDividendCard } from './realized/HighDividendCard';
 import { useRealizedGainsData } from './realized/useRealizedGainsData';
 import type { AccountTaxType, BrokerId, DividendRecord } from '../types';
 import { accountLabelKey } from '../accountLabels';
@@ -167,6 +168,7 @@ export default function RealizedGains() {
           { id: 'rg-overseas', label: '해외 양도소득' },
           { id: 'rg-domestic', label: '국내 매도' },
           { id: 'rg-dividend', label: '배당소득' },
+          { id: 'rg-highdiv', label: '고배당 분리과세' },
           { id: 'rg-limits', label: 'ISA·연금 한도' },
         ]}
       />
@@ -201,6 +203,16 @@ export default function RealizedGains() {
 
       <div id="rg-dividend" className="section-anchor" />
       <DividendIncomeCard year={year} summary={dividendSummary} />
+
+      <div id="rg-highdiv" className="section-anchor" />
+      <HighDividendCard
+        year={year}
+        dividends={allDividends}
+        taxTypeOf={dividendTaxType}
+        rateFor={monthlyRateFor}
+        planner={plannerState.planner}
+        onUpdate={plannerState.update}
+      />
 
       <div id="rg-limits" className="section-anchor" />
       <TaxAccountLimitsCard

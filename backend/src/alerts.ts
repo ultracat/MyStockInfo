@@ -60,7 +60,7 @@ interface ChangeCandidate {
   name: string;
   currency: 'KRW' | 'USD';
   paidDate: string;
-  /** 맞는 일정이 아직 없어 다시 찾아볼 때(ISO). */
+  /** 조회에 실패했거나 맞는 일정이 아직 없어 다시 찾아볼 때(ISO). */
   retryAt?: string;
 }
 
@@ -323,6 +323,8 @@ export function checkDividendChanges(
 
 /** 일정에 지급일·금액이 늦게 올라오는 배당을 다시 찾는 간격 — 종목마다 KIS를 부르므로 30분마다 하지 않는다. */
 const CHANGE_RETRY_MS = 6 * 3600_000;
+/** 조회에 실패했을 때. */
+const CHANGE_ERROR_RETRY_MS = 2 * 3600_000;
 
 async function runDividendChanges(
   now: number,
@@ -334,7 +336,7 @@ async function runDividendChanges(
   if (pending.length === 0) return 0;
   const id = (p: ChangeCandidate) => `${p.symbol}|${p.paidDate}`;
   const done = new Set<string>();
-  const later = new Set<string>();
+  const later = new Map<string, number>();
   let count = 0;
   for (const p of pending) {
     if (p.paidDate < addDays(today, -7) || !getPlanner().alerts.dividendChange) {
@@ -346,11 +348,12 @@ async function runDividendChanges(
     try {
       rows = await fetchRows(p.symbol, p.currency);
     } catch {
-      continue; // 다음에 다시
+      later.set(id(p), CHANGE_ERROR_RETRY_MS);
+      continue;
     }
     const change = rows && findDividendChange(rows, p.paidDate);
     if (change === 'unmatched') {
-      later.add(id(p));
+      later.set(id(p), CHANGE_RETRY_MS);
       continue;
     }
     done.add(id(p));
@@ -369,10 +372,12 @@ async function runDividendChanges(
       `주당 배당이 ${BASIS_TEXT[change.basis]}보다 ${up ? '늘었습니다' : '줄었습니다'}.`
     );
   }
-  const retryAt = new Date(now + CHANGE_RETRY_MS).toISOString();
   store.update((s) => ({
     ...s,
-    dividendChangePending: (s.dividendChangePending ?? []).filter((p) => !done.has(id(p))).map((p) => (later.has(id(p)) ? { ...p, retryAt } : p)),
+    dividendChangePending: (s.dividendChangePending ?? []).filter((p) => !done.has(id(p))).map((p) => {
+      const wait = later.get(id(p));
+      return wait ? { ...p, retryAt: new Date(now + wait).toISOString() } : p;
+    }),
   }));
   return count;
 }

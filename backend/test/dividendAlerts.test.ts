@@ -149,8 +149,9 @@ test('배당 변화 알림: 처음 동기화·오래된 기록은 빼고, 조회
 
   const rows = [...quarterly, row('20260930', 500, '2026/11/19')];
   assert.equal(await checkDividendChanges(at, async () => { throw new Error('연결 실패'); }), 0);
+  assert.equal(await checkDividendChanges(at + 3600_000, async () => rows), 0, '실패하면 2시간 쉰다');
   setHideAmounts(true);
-  assert.equal(await checkDividendChanges(at, async () => rows), 1);
+  assert.equal(await checkDividendChanges(at + 2 * 3600_000, async () => rows), 1);
   assert.deepEqual(got, ['배당 변화 — 가짜전자|주당 배당이 작년 같은 때보다 늘었습니다.']);
   assert.equal(await checkDividendChanges(at, async () => rows), 0, '대기 목록이 비었다');
 
@@ -246,4 +247,16 @@ test('배당 입금을 꺼 둔 예전 파일은 배당 변화도 끈 채로 시�
   assert.equal(await maybeBackgroundDividendSync(at), false);
   resetDataDir();
   assert.equal(getPlanner().alerts.dividendChange, true);
+});
+
+test('배당 변화: 특별배당 한 번은 주기 변화로 보지 않는다 — 진짜 삭감·증액은 알린다', () => {
+  const q = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i).flatMap((y) => [row(`${y}0331`, 100, `${y}/05/20`), row(`${y}0630`, 100, `${y}/08/20`), row(`${y}0930`, 100, `${y}/11/20`), row(`${y}1231`, 100, `${y + 1}/04/16`)]);
+  const past = q(2024, 2025);
+  const special = row('20250815', 300, '2025/09/10');
+  assert.equal(change([...past, special, row('20260331', 50, '2026/05/20')], '2026-05-20')?.rate, -0.5, '작년 특별배당 + 삭감');
+  assert.equal(change([...past, special, row('20260331', 150, '2026/05/20')], '2026-05-20')?.rate, 0.5, '작년 특별배당 + 증액');
+  assert.equal(change([...past, row('20260215', 300, '2026/03/10'), row('20260331', 50, '2026/05/20')], '2026-05-20')?.rate, -0.5, '올해 특별배당 + 삭감');
+  // 분기 → 반기: 3월·9월을 거르고 회당 두 배
+  assert.equal(change([...past, row('20260630', 200, '2026/08/20')], '2026-08-20'), null, '뜸해진 첫 회');
 });

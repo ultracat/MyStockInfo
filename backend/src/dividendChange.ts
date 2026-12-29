@@ -5,13 +5,16 @@ import { cadenceOf, parseKsdDate, type ScheduleRow } from './upcomingDividends';
 // 비교 대상:
 // - 분기·반기·연 배당: 작년 같은 때(기준일 1년 전 ±45일 — 분기 간격의 절반), 없으면 직전 배당.
 //   직전과는 **간격이 그동안의 주기와 맞을 때만** 비교한다 — 연 1회 주던 회사가 중간배당을 시작하면 회당 금액이 작아 "줄었다"로 보인다.
-//   같은 이유로 작년과 비교할 때도 한 해 지급 횟수가 늘었는데 회당 금액이 줄었거나, 횟수가 줄었는데 늘었으면 알리지 않는다.
+//   같은 이유로 작년과 비교할 때도 지급이 잦아졌는데 회당 금액이 줄었거나, 뜸해졌는데 늘었으면 알리지 않는다. 횟수가 아니라 **간격**으로 본다
+//   — 횟수로 세면 특별배당 한 번이 주기 변화로 보여 진짜 삭감·증액이 묻힌다.
 //   분기마다 금액이 다른 국내 종목(기말만 많음)을 직전과 비교하면 해마다 같은 변화를 알린다.
 // - 매주·매달 분배: 최근 6회의 중간값과 비교하고, 그 6회의 **범위를 벗어날 때만**. 커버드콜 ETF처럼 늘 오르내리는 분배금은 조용하다.
 
 /** 이만큼(20%) 이상 달라져야 알린다 — 해마다 조금씩 올리는 보통의 증액(한 자릿수~10%대)은 빼고, 삭감이나 정책이 바뀐 수준만 남긴다. */
 export const DIVIDEND_CHANGE_THRESHOLD = 0.2;
 const RECENT = 6;
+/** 기준일 간격이 이 배수 이상 달라지면 지급 주기가 바뀐 것으로 본다. */
+const CADENCE_SHIFT = 1.8;
 
 export interface DividendChange {
   recordDate: string;
@@ -74,11 +77,19 @@ export function findDividendChange(rows: ScheduleRow[], paidDate: string): Divid
     const off = (e: { recordDate: string }) => Math.abs(days(e.recordDate, target.recordDate) - 365);
     const lastYear = before.filter((e) => off(e) <= 45).sort((a, b) => off(a) - off(b))[0];
     if (lastYear) {
-      const between = (from: string, to: string) => events.filter((e) => e.perShare > 0 && e.recordDate > from && e.recordDate < to).length;
-      const yearBefore = before.filter((e) => Math.abs(days(e.recordDate, lastYear.recordDate) - 365) <= 45).pop();
+      const offBefore = (e: { recordDate: string }) => Math.abs(days(e.recordDate, lastYear.recordDate) - 365);
+      const yearBefore = before.filter((e) => offBefore(e) <= 45).sort((a, b) => offBefore(a) - offBefore(b))[0];
       if (yearBefore) {
-        const more = between(lastYear.recordDate, target.recordDate) - between(yearBefore.recordDate, lastYear.recordDate);
-        if ((more > 0 && target.perShare < lastYear.perShare) || (more < 0 && target.perShare > lastYear.perShare)) return null;
+        const gaps = (from: string, to: string) => {
+          const dates = [...before, target].map((e) => e.recordDate).filter((d) => d >= from && d <= to);
+          return dates.slice(1).map((d, i) => days(dates[i], d));
+        };
+        const was = gaps(yearBefore.recordDate, lastYear.recordDate);
+        const now = gaps(lastYear.recordDate, target.recordDate);
+        // 주기가 바뀌면 간격이 두 배쯤 달라진다. 뜸해진 첫해엔 예전 간격이 더 많아 중간값에 안 잡히므로 가장 긴 간격으로 본다(특별배당은 간격을 늘리지 않는다)
+        const moreOften = median(was) >= CADENCE_SHIFT * median(now);
+        const lessOften = Math.max(...now) >= CADENCE_SHIFT * Math.max(...was);
+        if ((moreOften && target.perShare < lastYear.perShare) || (lessOften && target.perShare > lastYear.perShare)) return null;
       }
       base = lastYear.perShare;
       basis = 'lastYear';

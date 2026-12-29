@@ -193,6 +193,22 @@ test('쪽 넘기기: 목록에 중복이 있어도 매번 끝까지 가지 않�
   assert.equal(calls.length, 2);
 });
 
+test('건수가 그대로라 놓친 공시는 날이 바뀌면 지난 날을 한 번 끝까지 읽어 찾는다', async () => {
+  const list = Array.from({ length: 250 }, (_, i) => filing('20261117', 500 - i));
+  days['20261117'] = list;
+  await checkDisclosures(T);
+  list.splice(240, 1);
+  list.splice(150, 0, filing('20261117', 900, '123450', '감자결정'));
+  assert.equal(await checkDisclosures(min(10)), 0, '전체 건수가 같아 첫 쪽에서 멈춘다');
+  const nextDay = min(24 * 60);
+  calls.length = 0;
+  assert.equal(await checkDisclosures(nextDay), 1);
+  assert.equal(calls.length, 4, '지난 날 3쪽 + 오늘 1쪽');
+  calls.length = 0;
+  assert.equal(await checkDisclosures(nextDay + 600_000), 0);
+  assert.deepEqual(calls.map((u) => u.searchParams.get('bgn_de')), ['20261118'], '지난 날은 다시 읽지 않는다');
+});
+
 test('앱이 정한 하루 횟수를 다 쓰면 OpenDART 한도와 다른 문구로 알리고 더 부르지 않는다', async () => {
   await checkDisclosures(T);
   const file = path.join(DATA_DIR, 'dart-filings.json');

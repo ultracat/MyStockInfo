@@ -11,6 +11,7 @@ import { getDartKey } from './dartKey';
 // - 평일 7~20시(KST)에 10분마다. 새 공시는 앞쪽에 있으므로 **지난번보다 늘어난 건수만큼 새것을 찾았고** 이미 본 것이 나오면 멈춘다 — 보통 한 쪽.
 //   본 번호의 개수와 전체 건수를 견주면 안 된다 — 목록에 중복이 있으면 매번 끝까지 가고, 지워진 것이 있으면 뒤쪽의 새것을 놓친다.
 //   접수번호는 접수처(금감원·거래소)마다 번호대가 달라 크기 비교로는 새것을 가릴 수 없어 본 번호를 그대로 적어 둔다(확인하는 날 것만).
+//   하나가 지워지고 뒤쪽에 하나가 더해지면 건수가 그대로라 놓친다 → **날이 바뀌면 지난 날을 한 번 끝까지** 읽고 그날은 끝낸다.
 // - 앱이 꺼져 있던 날은 최대 4일 전까지 이어서 본다. 처음 켠 날의 공시는 목록에만 넣고 알리지 않는다.
 // - 키 오류·한도 초과·점검·연결 실패면 쉬었다 다시 한다(`pausedUntil`). 하루 요청은 DART 한도(보통 2만 건)보다 훨씬 낮은 상한을 따로 둔다.
 
@@ -33,7 +34,7 @@ export interface DartFiling {
 
 interface DartState {
   initialized: boolean;
-  /** 끝까지 확인한 마지막 날(KST). */
+  /** 다음에 확인을 시작할 날(KST) — 오늘이면 확인하는 중, 지난 날은 끝까지 읽고 나면 그다음 날로 넘어간다. */
   lastDay: string | null;
   /** 날짜 → 이미 본 접수번호. */
   seen: Record<string, string[]>;
@@ -154,13 +155,13 @@ async function run(now: number): Promise<DartFiling[]> {
               fresh.push(it);
             }
           }
-          if (r.items.length === 0 || page >= r.totalPage || (hadKnown && lastTotal !== undefined && found === r.totalCount - lastTotal)) break;
+          if (r.items.length === 0 || page >= r.totalPage || (day === today && hadKnown && lastTotal !== undefined && found === r.totalCount - lastTotal)) break;
         }
         totals[day] = firstTotal; // 확인하는 사이 늘어난 것은 다음에 "늘어난 건수"로 잡힌다
       } finally {
         seen[day] = [...known]; // 중간에 실패해도 본 것은 남긴다
       }
-      lastDay = day;
+      lastDay = day < today ? addDays(day, 1) : day;
     }
   } catch (err) {
     error = err instanceof DartApiError ? err.kind : 'other';

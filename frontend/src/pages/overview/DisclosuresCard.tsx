@@ -3,7 +3,7 @@ import { api } from '../../api';
 import Hint from '../../components/Hint';
 import StockCell from '../../components/StockCell';
 import { formatMonthDayTime } from '../../format';
-import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
+import { usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { DartFilingsStatus } from '../../types';
 
 const COLLAPSED_ROWS = 5;
@@ -14,7 +14,7 @@ export function useDisclosures(): DartFilingsStatus | null {
   const [status, setStatus] = useState<DartFilingsStatus | null>(null);
   const load = useRef(() => api.getDartFilings().then(setStatus).catch(() => {})).current;
   useEffect(() => void load(), [load]);
-  useResumeRefresh(load, RESUME_REFRESH_MS);
+  useResumeRefresh(load, 0); // 저장된 것을 읽기만 하니 돌아올 때마다 — 설정에서 알림·인증키를 바꾸고 와도 바로 맞게
   const active = usePageActive();
   useEffect(() => {
     if (!active) return;

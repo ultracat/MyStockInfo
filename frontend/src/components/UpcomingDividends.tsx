@@ -135,8 +135,7 @@ function BuyableSection({ rows }: { rows: BuyableDividend[] }) {
             <tr>
               <th>마지막 매수일</th>
               <th style={{ textAlign: 'left' }}>종목</th>
-              <th>기준일</th>
-              <th>예상 지급일</th>
+              <th>기준일 · 예상 지급일</th>
               <th>주당 금액(세전)</th>
             </tr>
           </thead>
@@ -151,8 +150,10 @@ function BuyableSection({ rows }: { rows: BuyableDividend[] }) {
                 <td style={{ textAlign: 'left' }}>
                   <StockCell symbol={d.symbol} name={d.name} url={null} />
                 </td>
-                <td>{d.recordDate}</td>
-                <td>{d.payDate ?? '미정'}</td>
+                <td>
+                  {d.recordDate}
+                  <span className="cell-sub">{d.payDate ? `${d.payDate} 지급` : '지급일 미정'}</span>
+                </td>
                 <td>{d.perShare !== null ? perShareText(d.currency, d.perShare) : d.currency === 'USD' ? '금액 확인 안 됨' : '금액 미정'}</td>
               </tr>
             ))}

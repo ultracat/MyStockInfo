@@ -12,7 +12,7 @@ beforeEach(() => resetDataDir());
 test('planner: 기본값, 보낸 필드만 바뀌고 나머지는 그대로', () => {
   const p = getPlanner();
   assert.deepEqual(p.taxLimits, DEFAULT_TAX_LIMITS);
-  assert.deepEqual(p.alerts, { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, hideDetails: false });
+  assert.deepEqual(p.alerts, { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, dividendRecordDate: true, dividendChange: true, disclosures: true, hideDetails: false });
   assert.equal(p.simulation, null);
   assert.deepEqual(p.savingsPlans, []);
   updatePlanner({ dividendGoalMonthlyKrw: 500000 });
@@ -21,7 +21,7 @@ test('planner: 기본값, 보낸 필드만 바뀌고 나머지는 그대로', ()
   assert.equal(q.dividendGoalMonthlyKrw, 500000);
   assert.deepEqual(q.targets, [{ symbol: 'SCHD', name: 'SCHD', weight: 40 }]);
   updatePlanner({ alerts: { warnings: false } });
-  assert.deepEqual(getPlanner().alerts, { targetPrice: true, dividendReceived: true, warnings: false, weeklySummary: true, hideDetails: false });
+  assert.deepEqual(getPlanner().alerts, { targetPrice: true, dividendReceived: true, warnings: false, weeklySummary: true, dividendRecordDate: true, dividendChange: true, disclosures: true, hideDetails: false });
   updatePlanner({ taxLimits: { isaGeneral: 5_000_000 } });
   assert.equal(getPlanner().taxLimits.isaGeneral, 5_000_000);
   assert.equal(getPlanner().taxLimits.pensionTotal, DEFAULT_TAX_LIMITS.pensionTotal);

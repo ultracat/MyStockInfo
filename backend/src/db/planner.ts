@@ -80,6 +80,12 @@ export interface AlertSettings {
   warnings: boolean;
   /** 금요일 저녁 주간 요약 */
   weeklySummary: boolean;
+  /** 발표된 배당의 마지막 매수일(보유·관심종목) */
+  dividendRecordDate: boolean;
+  /** 새로 들어온 배당의 주당 금액이 크게 달라짐 */
+  dividendChange: boolean;
+  /** 내 종목의 중요한 공시(OpenDART 인증키 필요) */
+  disclosures: boolean;
   /** 알림에 종목·금액을 숨기고 종류만(잠금 화면·화면 공유 대비) */
   hideDetails: boolean;
 }
@@ -136,7 +142,7 @@ const DEFAULT_STATE: PlannerState = {
   highDividendMarks: [],
   otherTaxBaseKrw: {},
   targets: [],
-  alerts: { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, hideDetails: false },
+  alerts: { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, dividendRecordDate: true, dividendChange: true, disclosures: true, hideDetails: false },
   watchTargets: [],
   simulation: null,
   savingsPlans: [],
@@ -153,7 +159,8 @@ export function getPlanner(): PlannerState {
     ...DEFAULT_STATE,
     ...s,
     taxLimits: { ...DEFAULT_TAX_LIMITS, ...(s.taxLimits ?? {}) },
-    alerts: { ...DEFAULT_STATE.alerts, ...(s.alerts ?? {}) },
+    // 배당 변화는 백그라운드 배당 동기화를 켠다 — 배당 입금을 꺼 둔 사람에게 기본값으로 동기화가 되살아나지 않게 그때는 끈 채로 시작한다
+    alerts: { ...DEFAULT_STATE.alerts, dividendChange: s.alerts?.dividendReceived !== false, ...(s.alerts ?? {}) },
   };
 }
 
@@ -252,6 +259,9 @@ export function updatePlanner(patch: Record<string, unknown>): PlannerState {
       dividendReceived: typeof a.dividendReceived === 'boolean' ? a.dividendReceived : cur.dividendReceived,
       warnings: typeof a.warnings === 'boolean' ? a.warnings : cur.warnings,
       weeklySummary: typeof a.weeklySummary === 'boolean' ? a.weeklySummary : cur.weeklySummary,
+      dividendRecordDate: typeof a.dividendRecordDate === 'boolean' ? a.dividendRecordDate : cur.dividendRecordDate,
+      dividendChange: typeof a.dividendChange === 'boolean' ? a.dividendChange : cur.dividendChange,
+      disclosures: typeof a.disclosures === 'boolean' ? a.disclosures : cur.disclosures,
       hideDetails: typeof a.hideDetails === 'boolean' ? a.hideDetails : cur.hideDetails,
     };
   }

@@ -11,6 +11,12 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Productive-finance ISA** ("생산적금융 ISA"): you can choose the new ISA type that the law allows from January 1, 2027 (interest and dividends fully tax-exempt, ₩200 million total contribution cap). The actual sales start date is not confirmed.
 - **Separate taxation of high-dividend companies** ("고배당기업 배당 분리과세"): mark high-dividend companies on a new Realized P&L card to compare the estimated tax under separate and comprehensive taxation (dividends received in 2026–2029).
 - **ISA limit text**: removed the note about a reform that did not take effect (higher tax-free limits). The tax-free limits stay at ₩2 million and ₩4 million under the law effective in 2027.
+- **Last day to buy for a dividend** ("배당 마지막 매수일"): when a record date is announced for a holding or watchlist stock, you're notified once, between 2 trading days before the last day to buy and that day. The upcoming dividends list shows the date too (Korea: 2 trading days before the record date; US: the trading day before the ex-dividend date).
+  Estimated dividends don't show it, and "무렵" ("around") is added when market holidays or the ex-dividend date can't be confirmed.
+- **Dividend change notifications** ("배당 변화"): you're notified when a new dividend's per-share amount differs by 20% or more from the same time last year (or the previous one if there is none). Weekly and monthly distributions are notified only when they fall outside the range of the last 6.
+- **Disclosures on my stocks** ("내 종목 공시"): you're notified of important disclosures (rights issues, dividend decisions, mergers, trading halts and so on) for Korean holdings and watchlist stocks, and the Dashboard lists recent ones. You need **your own OpenDART API key** (free), entered in Settings.
+  The app fetches the disclosure list and picks out your stocks on this PC, so your holdings aren't sent anywhere.
+- All three can be turned off in the **Notifications** card in Settings. The first two need a KIS key.
 
 ## v1.8.0 — 2026-12-28
 

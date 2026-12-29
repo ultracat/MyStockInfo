@@ -4,6 +4,7 @@ import { useResumeRefresh } from '../pageActivity';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../types';
 import { AccountLabelsCard } from './settings/AccountLabelsCard';
 import { AlertsCard } from './settings/AlertsCard';
+import { DartKeyCard } from './settings/DartKeyCard';
 import { AppBehaviorCard } from './settings/AppBehaviorCard';
 import { ApiKeyCard } from './settings/ApiKeyCard';
 import { BackupCard } from './settings/BackupCard';
@@ -120,6 +121,7 @@ export default function Settings() {
       <FxRateCard notify={notify} />
       <div id="set-alerts" className="section-anchor" />
       <AlertsCard />
+      <DartKeyCard secureStorage={secureStorage} />
       <div id="set-app" className="section-anchor" />
       <AppBehaviorCard />
       <div id="set-google" className="section-anchor" />

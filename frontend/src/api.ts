@@ -28,6 +28,7 @@ import type {
   KisStockDetail,
   TossAccountCashFlows,
   UpcomingDividend,
+  DartFilingsStatus,
   PlannerState,
   TradeRecord,
   WatchlistEntry,
@@ -95,6 +96,7 @@ const BACKGROUND_WRITES = [
   // 계획·목표 값(알림 설정·목표 비중·납입액 등) — 보유·배당 데이터와 무관해서, "데이터 변경"으로 잡으면 숨긴 화면이 다음에 보일 때
   // 간격 제한을 건너뛰고 무거운 배당 동기화까지 다시 돌았다(2026-11-17 UI 점검). 화면끼리는 usePlanner 공유 저장소로 맞춘다.
   /^\/planner$/,
+  /^\/dart\/key$/, // OpenDART 인증키 — 보유·배당 데이터와 무관
   // 앱 동작 설정(트레이 상주·자동 실행)·첫 실행 안내 닫기 — 화면 데이터와 무관하다.
   /^\/desktop-settings(\/welcome\/dismiss)?$/,
   // "다른 기기에서 사용 중" 다시 연결 — 창 포커스마다 다시 시도하므로 실패해도 데이터 변경으로 치지 않는다(성공하면 brokerReconnect.ts가 직접 알린다).
@@ -146,6 +148,15 @@ export const api = {
       body: JSON.stringify({ authKey }),
     }),
   deleteEximbankKey: () => request<{ configured: boolean }>('/settings/eximbank-key', { method: 'DELETE' }),
+  // OpenDART(전자공시) — 인증키(값은 돌려주지 않는다)와 내 종목의 최근 공시.
+  getDartFilings: () => request<DartFilingsStatus>('/dart/filings'),
+  getDartKeyStatus: () => request<{ configured: boolean }>('/dart/key'),
+  saveDartKey: (authKey: string) =>
+    request<{ configured: boolean; verified: boolean; warning: string | null }>('/dart/key', {
+      method: 'POST',
+      body: JSON.stringify({ authKey }),
+    }),
+  deleteDartKey: () => request<{ configured: boolean }>('/dart/key', { method: 'DELETE' }),
   getCredentialFields: () => request<Record<BrokerId, CredentialFieldSpec[]>>('/settings/credential-fields'),
   // "증권사 연동 상태" 표에 계좌번호 같은 비밀 아닌 입력값을 보여주기 위한 조회 —
   // secret:true인 필드(appSecret 등)는 서버가 애초에 응답에서 뺀다.

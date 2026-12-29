@@ -8,6 +8,9 @@
 //   한국 시간 9~21시에 4시간마다 백그라운드로 동기화한다 — KIS 권리현황·토스 거래내역 전체를 받는 무거운 작업이라 자주 하지 않는다.
 //   지급일이 7일보다 오래된 기록(처음 동기화·과거 보정)은 알리지 않는다.
 // - 주간 요약: 금요일(KST) 18시 이후 한 번 — 이번 주 자산 변화(순자산 기록), 받은 배당, 다음 주 배당 예정, 이번 달 적립이 남은 계획.
+// - 배당 마지막 매수일(2026-12-30): 발표된 기준일만, 마지막 매수일 2거래일 전부터 그날까지 배당마다 한 번(보유·관심종목, 한국투자증권 키 필요).
+// - 배당 변화(2026-12-30): 새 배당 기록의 주당 금액(발표된 일정)이 예전보다 20% 이상 달라지면(dividendChange.ts). 조회에 실패하면 7일 안에서 다시 해 본다.
+// - 공시(2026-12-30): 내 종목의 중요한 공시(dart/dartFilings.ts — 사용자의 OpenDART 인증키 필요, 평일 7~20시 10분마다).
 // - 토스가 다른 기기에 밀려나면(창 없이 트레이에만 있을 때도) 확인하던 쪽이 "연결 끊김"을 한 번 알린다(core/errors.ts notifyIfTokenRevoked).
 //   그동안 토스 배당·매수 유의사항·해외 목표가는 멈추고 국내 목표가만 KIS 키가 있으면 이어진다. 토큰을 저절로 다시 받지 않는다.
 // - 개인 정보: 알림은 이 PC의 OS 알림 센터에만 뜬다(종목·금액 포함). 외부로 보내지 않는다.
@@ -18,14 +21,17 @@ import { getPlanner } from './db/planner';
 import { listHoldings } from './db/holdingsStore';
 import { resolveStockPrices } from './stockNameResolver';
 import { getActiveWarningsDetailed } from './marketInsights';
-import { isTossConfigured } from '@ultracat/korea-broker-api';
+import { isKisConfigured, isTossConfigured } from '@ultracat/korea-broker-api';
 import { addDays, kstHour, kstMinuteOfDay, kstToday, kstWeekday } from '@ultracat/korea-broker-api/util';
 import { onDividendsAdded, syncAllDividends } from './dividendSyncAll';
 import { listDividends, type DividendRecord } from './db/dividends';
 import { listSnapshots, type SnapshotRecord } from './db/portfolioSnapshots';
 import { listTrades } from './db/tradesStore';
 import { resolveUsdKrwRate } from './exchangeRateResolver';
-import { getUpcomingDividends } from './upcomingDividends';
+import { getAnnouncedDividends, getDividendHistoryRows, getUpcomingDividends, type AnnouncedDividend, type BusinessDays, type ScheduleRow } from './upcomingDividends';
+import { canStillBuy, inLastBuyNoticeWindow } from './lastBuyDay';
+import { findDividendChange, type DividendChange } from './dividendChange';
+import { checkDartFilings, type DartFiling } from './dart/dartFilings';
 import type { SavingsPlan } from './db/planner';
 import { getHideAmounts } from './desktopSettings';
 
@@ -41,6 +47,21 @@ interface AlertState {
   /** 이미 알린 배당 `broker|account|symbol|paidDate` → 알린 날. 증권사가 세금·금액을 고치면 기록 id가 바뀌어 "새 기록"이 되므로
    *  id가 아니라 이 키로 한 번만 알린다(2026-11-17 점검). 30일 지난 키는 지운다. */
   dividendNotified?: Record<string, string>;
+  /** 마지막 매수일을 알린 배당 `symbol|기준일` → 기준일. 기준일이 30일 지난 키는 지운다. */
+  recordDateNotified?: Record<string, string>;
+  /** 주당 금액을 비교해 볼 새 배당 — 조회에 실패하면 남겨 두고 다음에 다시 한다(지급일 7일 뒤까지). */
+  dividendChangePending?: ChangeCandidate[];
+  /** 종목 → 마지막으로 알린 배당 변화. 분기 배당이 한 번 오르면 작년 같은 때와 비교해 네 번 다 달라 보이므로, 같은 수준이면 다시 알리지 않는다. */
+  dividendChangeNotified?: Record<string, { perShare: number; paidDate: string }>;
+}
+
+interface ChangeCandidate {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+  paidDate: string;
+  /** 조회에 실패했거나 맞는 일정이 아직 없어 다시 찾아볼 때(ISO). */
+  retryAt?: string;
 }
 
 function stateStore() {
@@ -227,9 +248,165 @@ export function notifyDividends(added: DividendRecord[], today = kstToday()): nu
   return recent.length;
 }
 
+/** 발표된 배당의 마지막 매수일 — 2거래일 전부터 그날까지, 배당마다 한 번. 금액은 넣지 않는다. */
+export function notifyRecordDates(items: AnnouncedDividend[], today = kstToday(), krCalendar: BusinessDays = {}): number {
+  if (!getPlanner().alerts.dividendRecordDate) return 0;
+  const store = stateStore();
+  const seen = { ...(store.read().recordDateNotified ?? {}) };
+  const key = (d: AnnouncedDividend) => `${d.symbol}|${d.recordDate}`;
+  const due = items.filter((d) => !seen[key(d)] && inLastBuyNoticeWindow(d.lastBuyDate, today, d.currency, krCalendar));
+  if (due.length === 0) return 0;
+  const monthAgo = addDays(today, -30);
+  for (const k of Object.keys(seen)) if (seen[k] < monthAgo) delete seen[k];
+  for (const d of due) seen[key(d)] = d.recordDate;
+  store.update((s) => ({ ...s, recordDateNotified: seen }));
+  const when = (d: AnnouncedDividend) => `${d.lastBuyDate.slice(5)}${d.lastBuyCertain ? '' : ' 무렵'}${d.currency === 'USD' ? '(미국 날짜)' : ''}`;
+  if (due.length <= 3) {
+    for (const d of due) {
+      const body = `${when(d)}까지 사야 이번 배당을 받습니다(기준일 ${d.recordDate.slice(5)}${d.perShare === null ? (d.currency === 'USD' ? ', 금액 확인 안 됨' : ', 금액 미정') : ''}).${d.lastBuyCertain ? '' : ' 날짜는 증권사에서 확인하세요.'}`;
+      notify(`배당 마지막 매수일 — ${d.name || d.symbol}`, body, body);
+    }
+  } else {
+    const body = `${due.slice(0, 4).map((d) => `${d.name || d.symbol} ${when(d)}`).join(', ')}${due.length > 4 ? ` 외 ${due.length - 4}` : ''}`;
+    notify(`배당 마지막 매수일 ${due.length}건`, body, body);
+  }
+  return due.length;
+}
+
+/** 한국 시간 8~22시에만 — 밤중에 울리지 않게. */
+export async function checkRecordDates(now = Date.now()): Promise<number> {
+  if (!getPlanner().alerts.dividendRecordDate) return 0;
+  const hour = kstHour(now);
+  if (hour < 8 || hour >= 22) return 0;
+  const { items, krCalendar } = await getAnnouncedDividends();
+  return notifyRecordDates(items.filter((d) => canStillBuy(d, now)), kstToday(now), krCalendar);
+}
+
+/** 새 배당 기록 중 주당 금액을 비교해 볼 것을 적어 둔다 — 최근 7일 지급분만, 처음 동기화한 증권사(예전 기록이 없음)는 뺀다. */
+export function queueDividendChanges(added: DividendRecord[], today = kstToday()): number {
+  if (!getPlanner().alerts.dividendChange) return 0;
+  const addedIds = new Set(added.map((d) => d.id));
+  const known = new Set(listDividends().filter((d) => !addedIds.has(d.id)).map((d) => d.broker));
+  const store = stateStore();
+  const state = store.read();
+  const pending = [...(state.dividendChangePending ?? [])];
+  // 여러 계좌·증권사에 들어온 같은 배당은 한 번만 — 지급일이 하루 이틀 달라도 같은 배당은 아래 "알린 수준"이 거른다.
+  const has = new Set(pending.map((p) => `${p.symbol}|${p.paidDate}`));
+  let count = 0;
+  for (const d of added) {
+    const k = `${d.symbol}|${d.paidDate}`;
+    if (!known.has(d.broker) || d.paidDate < addDays(today, -7) || d.paidDate > today || has.has(k)) continue;
+    has.add(k);
+    pending.push({ symbol: d.symbol, name: d.name, currency: d.currency, paidDate: d.paidDate });
+    count++;
+  }
+  if (count) store.update((s) => ({ ...s, dividendChangePending: pending }));
+  return count;
+}
+
+const BASIS_TEXT: Record<DividendChange['basis'], string> = { lastYear: '작년 같은 때', previous: '지난번', recent: '최근 분배금' };
+const perShareText = (v: number, currency: string) =>
+  currency === 'USD' ? `$${v.toFixed(4).replace(/0{1,2}$/, '')}` : `${v.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원`;
+
+let changeJob: Promise<number> | null = null;
+
+/** 적어 둔 새 배당의 주당 금액을 비교해 알린다. 조회에 실패했거나 맞는 일정이 아직 없는 것만 남긴다. `fetchRows`는 테스트가 바꾼다. */
+export function checkDividendChanges(
+  now = Date.now(),
+  fetchRows: (symbol: string, currency: 'KRW' | 'USD') => Promise<ScheduleRow[] | null> = getDividendHistoryRows
+): Promise<number> {
+  changeJob ??= runDividendChanges(now, fetchRows).finally(() => {
+    changeJob = null;
+  });
+  return changeJob;
+}
+
+/** 일정에 지급일·금액이 늦게 올라오는 배당을 다시 찾는 간격 — 종목마다 KIS를 부르므로 30분마다 하지 않는다. */
+const CHANGE_RETRY_MS = 6 * 3600_000;
+/** 조회에 실패했을 때. */
+const CHANGE_ERROR_RETRY_MS = 2 * 3600_000;
+
+async function runDividendChanges(
+  now: number,
+  fetchRows: (symbol: string, currency: 'KRW' | 'USD') => Promise<ScheduleRow[] | null>
+): Promise<number> {
+  const today = kstToday(now);
+  const store = stateStore();
+  const pending = store.read().dividendChangePending ?? [];
+  if (pending.length === 0) return 0;
+  const id = (p: ChangeCandidate) => `${p.symbol}|${p.paidDate}`;
+  const done = new Set<string>();
+  const later = new Map<string, number>();
+  let count = 0;
+  for (const p of pending) {
+    if (p.paidDate < addDays(today, -7) || !getPlanner().alerts.dividendChange) {
+      done.add(id(p));
+      continue;
+    }
+    if (p.retryAt && now < Date.parse(p.retryAt)) continue;
+    let rows: ScheduleRow[] | null;
+    try {
+      rows = await fetchRows(p.symbol, p.currency);
+    } catch {
+      later.set(id(p), CHANGE_ERROR_RETRY_MS);
+      continue;
+    }
+    const change = rows && findDividendChange(rows, p.paidDate);
+    if (change === 'unmatched') {
+      later.set(id(p), CHANGE_RETRY_MS);
+      continue;
+    }
+    done.add(id(p));
+    if (!change) continue;
+    const last = store.read().dividendChangeNotified?.[p.symbol];
+    if (last && Math.abs(change.current / last.perShare - 1) < 0.05) continue;
+    store.update((s) => {
+      const kept = Object.entries(s.dividendChangeNotified ?? {}).filter(([, v]) => v.paidDate >= addDays(today, -400));
+      return { ...s, dividendChangeNotified: { ...Object.fromEntries(kept), [p.symbol]: { perShare: change.current, paidDate: p.paidDate } } };
+    });
+    count++;
+    const up = change.rate > 0;
+    notify(
+      `배당 변화 — ${p.name || p.symbol}`,
+      `주당 배당(세전)이 ${BASIS_TEXT[change.basis]}보다 ${Math.round(Math.abs(change.rate) * 100)}% ${up ? '늘었습니다' : '줄었습니다'}(${perShareText(change.base, p.currency)} → ${perShareText(change.current, p.currency)}). 주식 분할이나 특별배당 때문일 수도 있습니다.`,
+      `주당 배당이 ${BASIS_TEXT[change.basis]}보다 ${up ? '늘었습니다' : '줄었습니다'}.`
+    );
+  }
+  store.update((s) => ({
+    ...s,
+    dividendChangePending: (s.dividendChangePending ?? []).filter((p) => !done.has(id(p))).map((p) => {
+      const wait = later.get(id(p));
+      return wait ? { ...p, retryAt: new Date(now + wait).toISOString() } : p;
+    }),
+  }));
+  return count;
+}
+
+/** 내 종목의 새 중요 공시 — 많으면 묶는다. 제목에는 회사 이름만, 금액은 없다. */
+export function notifyDisclosures(filings: DartFiling[]): number {
+  if (filings.length === 0) return 0;
+  if (filings.length <= 3) {
+    for (const f of filings) {
+      const body = `${f.category}: ${f.reportName}`;
+      notify(`공시 — ${f.corpName || f.symbol}`, body, body);
+    }
+  } else {
+    const names = [...new Set(filings.map((f) => f.corpName || f.symbol))];
+    const body = `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` 외 ${names.length - 4}곳` : ''} — 대시보드의 "내 종목 공시"에서 볼 수 있습니다.`;
+    notify(`공시 ${filings.length}건`, body, body);
+  }
+  return filings.length;
+}
+
+export async function checkDisclosures(now = Date.now()): Promise<number> {
+  if (!getPlanner().alerts.disclosures) return 0;
+  return notifyDisclosures(await checkDartFilings(now));
+}
+
 /** 한국 시간 9~21시, 마지막 백그라운드 동기화에서 4시간이 지났으면 배당 동기화(새 기록은 위 리스너가 알린다). */
 export async function maybeBackgroundDividendSync(now = Date.now()): Promise<boolean> {
-  if (!getPlanner().alerts.dividendReceived) return false;
+  const { dividendReceived, dividendChange } = getPlanner().alerts;
+  if (!dividendReceived && !(dividendChange && isKisConfigured())) return false; // 배당 변화는 KIS 일정 없이는 비교하지 못한다
   const hourKst = kstHour(now);
   if (hourKst < 9 || hourKst >= 21) return false;
   const store = stateStore();
@@ -321,7 +498,7 @@ export async function maybeWeeklySummary(now = Date.now()): Promise<boolean> {
 
 let started = false;
 
-/** startServer가 부른다 — Electron 안에서만 OS 알림, 밖이면 콘솔. 목표가 5분, 유의사항 2시간, 배당 30분마다 확인(첫 확인은 2분 뒤). */
+/** startServer가 부른다 — Electron 안에서만 OS 알림, 밖이면 콘솔. 목표가 5분, 유의사항·마지막 매수일 2시간, 배당 30분, 공시 10분마다 확인(첫 확인은 2분 뒤). */
 export function startAlertSchedule(): void {
   if (started) return;
   started = true;
@@ -333,6 +510,11 @@ export function startAlertSchedule(): void {
     } catch (e) {
       console.warn(`[alerts] 배당 알림 실패: ${(e as Error).message}`);
     }
+    try {
+      if (queueDividendChanges(added)) changes();
+    } catch (e) {
+      console.warn(`[alerts] 배당 변화 알림 실패: ${(e as Error).message}`);
+    }
   });
   const safe = (name: string, fn: () => Promise<unknown>) => () =>
     void fn().catch((e) => console.warn(`[alerts] ${name} 확인 실패: ${(e as Error).message}`));
@@ -340,7 +522,16 @@ export function startAlertSchedule(): void {
   const warnings = safe('매수 유의사항', () => checkNewWarnings());
   const dividends = safe('배당 동기화', () => maybeBackgroundDividendSync());
   const weekly = safe('주간 요약', () => maybeWeeklySummary());
+  const changes = safe('배당 변화', () => checkDividendChanges());
+  const recordDates = safe('배당 마지막 매수일', () => checkRecordDates());
+  const disclosures = safe('공시', () => checkDisclosures());
   setTimeout(() => {
+    changes();
+    recordDates();
+    disclosures();
+    setInterval(changes, 30 * 60_000).unref();
+    setInterval(recordDates, 2 * 3600_000).unref();
+    setInterval(disclosures, 10 * 60_000).unref();
     prices();
     warnings();
     dividends();

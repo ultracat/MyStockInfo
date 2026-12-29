@@ -35,6 +35,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
   - [Brokerage API keys](#brokerage-api-keys)
   - [Setting up a Google API key (OAuth client)](#setting-up-a-google-api-key-oauth-client) — for the Google Sheets integration
   - [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key) — for exchange rates on dollar dividends
+  - [OpenDART API key](#opendart-api-key) — for disclosure notifications
 - [Appendix. Running an Unsigned App for the First Time](#appendix-running-an-unsigned-app-for-the-first-time) — when macOS, Windows or Linux blocks the app
 
 ---
@@ -272,6 +273,15 @@ The **Today's P&L — by stock** ("오늘 손익 — 종목별") card lists the 
 - **Prices** — Actual traded prices, not adjusted prices.
 - **Before the market opens** — You may see the previous trading day's change.
 
+### Disclosures on my stocks
+
+Shows recent disclosures for your Korean holdings and watchlist stocks ("내 종목 공시"). It appears on the Dashboard once you enter an [OpenDART API key](#opendart-api-key) and turn on the **Disclosures on my stocks** notification.
+
+- **Open the original** — click a title to open the DART filing in your browser.
+- **Important only** ("중요한 공시만") — clear the checkbox to also see the rest, such as annual reports and ownership filings.
+- **Range** — builds up from the day you first turn it on. After days when the app was off, it catches up from as far back as 4 days.
+- **ETFs** — ETF disclosures may not appear. Preferred shares show the common-stock company's disclosures.
+
 ### Weight donuts
 
 - **Holdings weights, all accounts** — Shows the top holdings by market value and the rest ("Other"). Click the **number in the middle** (total market value) for a breakdown by stock/account.
@@ -457,6 +467,9 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 | **Estimated** ("추정") | The next dividend of a regular payer, estimated from past schedules | Payable this month |
 
 - **To receive it** — you must hold the stock through the record date. If the payment date isn't set yet, it shows "TBD" ("미정").
+- **Last day to buy** — buy by this day to receive the dividend. It appears in the date column as **매수 …까지** ("buy by …").
+  - For Korea it's 2 trading days before the record date. For the US it's the trading day before the ex-dividend date (US date).
+  - It appears only when the record date has been announced. **무렵** ("around") is added when market holidays or the ex-dividend date can't be confirmed.
 - **Order** — by payment date, then brokerage → account within the same day. A **bold blue line** marks each change of payment date.
 - **Combined lines** — same-day dividends are combined even if you split a stock in one account by memo (personal/company contributions in an IRP, etc.). Different payment dates, as with weekly-distribution ETFs, are listed separately.
 - **When items drop off** — they stay through the payment date, marked **Paid today** ("오늘 지급"), and drop off the next day. If a dividend for the same account and stock is recorded within 3 days either side of the payment date, the item leaves the list and chart right away.
@@ -826,7 +839,7 @@ MyStock's data is stored only on this computer. Make a backup before you change 
 | Item | Without a backup password | With a backup password |
 |---|---|---|
 | Holdings, trade history, dividend records, account nicknames and tax types, watchlist, stock links, asset snapshots, settings (manual exchange rate, etc.), stock name cache | ✅ Included | ✅ Included (not encrypted) |
-| Brokerage API keys, Korea Eximbank exchange rate API key, Google OAuth client and account connection | ❌ Not included | ✅ Included, encrypted with that password |
+| Brokerage API keys, Korea Eximbank exchange rate API key, OpenDART API key, Google OAuth client and account connection | ❌ Not included | ✅ Included, encrypted with that password |
 | Brokerage access tokens (KIS, KB Securities, NH, Kiwoom Securities, LS Securities, DB Securities) | ❌ Never included | ❌ Never included |
 
 - **API keys** — normally locked with this PC's OS keychain. With a backup password they are re-encrypted with that password (scrypt + AES-256-GCM), so **you can restore them on another PC too, as long as you know the password**.
@@ -1015,6 +1028,9 @@ They work only while the app is running. After you close the window they still a
 | **Dividend deposits** | Dividend sync creates a new dividend record (paid in the last 7 days) | Synced every 4 hours between 9:00 and 21:00 Korea time |
 | **Watchlist target prices** | A price set in the [Watchlist](#12-watchlist) detail is reached | Every 5 minutes, only when that market is likely open: domestic on weekday daytime, US on weekday night to early morning |
 | **Weekly summary** | Friday after 18:00 | Once a week |
+| **Last day to buy for a dividend** ("배당 마지막 매수일") | An announced dividend on a holding or watchlist stock, from 2 trading days before the last day to buy through that day. Needs a KIS key. | Every 2 hours between 8:00 and 22:00 Korea time |
+| **Dividend changes** ("배당 변화") | A newly received dividend's per-share amount differs by 20% or more from before. Needs a KIS key. | When a new dividend record is created |
+| **Disclosures on my stocks** ("내 종목 공시") | An important disclosure is filed for a Korean holding or watchlist stock. Needs an [OpenDART API key](#opendart-api-key). | Every 10 minutes, weekdays 7:00–20:00 Korea time |
 | **Purchase cautions on holdings** | A new caution such as an investment warning is attached to a holding. Needs a Toss Securities key. | Every 2 hours |
 
 - **Dividend deposits** — the same dividend is notified only once, even if the brokerage corrects the tax or amount.
@@ -1022,6 +1038,18 @@ They work only while the app is running. After you close the window they still a
 - **Weekly summary** — covers this week's change in assets, dividends received, dividends scheduled next week, and plans with contributions left this month.
   - The change in assets uses the net worth recorded once a day. It's left out if there's no record in the last 7 days, or none from 1–2 weeks ago to compare with.
 - **Purchase cautions** — cautions already attached when you first turn it on aren't notified.
+- **Last day to buy** — notified once per dividend. Dividends estimated from past schedules aren't notified.
+  - Up to 40 watchlist stocks are checked. For Korean stocks, nothing is sent after the regular session closes (15:30) on the last day to buy.
+  - Dividends announced only just before the record date, as with monthly-distribution ETFs, may be notified late or not at all.
+- **Dividend changes** — compared with the dividend from the same time last year, or the previous one if there is none. Based on the pre-tax per-share amount.
+  - Weekly and monthly distributions are notified only when they fall outside the range of the last 6.
+  - A stock split or a special dividend can also look like a change.
+  - You aren't notified when the per-payment amount changed only because the number of payments did, such as a yearly dividend being split into interim dividends.
+  - While this is on, dividends are synced every 4 hours even if dividend deposit notifications are off. If you had turned those off before this feature existed, this one starts off too.
+  - Dividends that arrive all at once when you first connect a brokerage aren't notified.
+- **Disclosures** — covers rights and bonus issues, dividend decisions, capital reductions, mergers and splits, trading halts, delisting and administrative issues, treasury shares, changes of the largest shareholder, embezzlement, supply contracts and similar.
+  - They're picked by title, so some may be missed. Disclosures already filed on the day you first turn it on aren't notified.
+  - See past ones in the [Disclosures on my stocks](#disclosures-on-my-stocks) card on the Dashboard.
 - **Privacy** — notifications appear only on this computer and aren't sent anywhere. To keep stocks and amounts off the lock screen or a shared screen, turn on **Hide stocks and amounts in notifications**. Only the type is shown.
   - While [Hide amounts](#hide-amounts-h) is on, amounts, quantities and prices are left out even if this setting is off.
 
@@ -1068,7 +1096,7 @@ With **Keep running in the tray when the window is closed** ("창을 닫아도 �
 
 ### How your data and API keys are protected
 
-- **Keys and connections** — **API keys, brokerage access tokens, the Korea Eximbank exchange rate API key, and the Google OAuth client and connection** are encrypted with the OS keychain. That is macOS Keychain, Windows Data Protection (DPAPI) or the Linux keyring.
+- **Keys and connections** — **API keys, brokerage access tokens, the Korea Eximbank exchange rate API key, the OpenDART API key, and the Google OAuth client and connection** are encrypted with the OS keychain. That is macOS Keychain, Windows Data Protection (DPAPI) or the Linux keyring.
 - **Linux without a keyring** — the app refuses to save keys rather than leave them in plain text. Access tokens aren't written to disk either, and are fetched again when you restart the app.
 - **Data folder** — only your account on this PC can read and write your **holdings, trades and dividend records**.
 - **Backup files** — ⚠ even with a password, holdings and the like aren't encrypted. Don't send them to anyone ([Data backup/restore](#backing-up-and-restoring-data-bottom-of-the-settings-screen)).
@@ -1495,6 +1523,7 @@ MyStock **ships with no keys built in.** Get the keys for the features you want 
 | Brokerage account queries and dividend sync | Brokerage Open API key | Settings → Register API key | [Brokerage API keys](#brokerage-api-keys) |
 | Google Sheets export/import (experimental) | Google OAuth client (Client ID/Secret) | Settings → Google Sheets integration | [Setting up a Google API key](#setting-up-a-google-api-key-oauth-client) |
 | Monthly average exchange rate for dollar dividends, fallback exchange rate | Korea Eximbank exchange rate API key | Settings → Korea Eximbank exchange rate API key | [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key) |
+| Disclosure notifications for Korean stocks | OpenDART API key | Settings → OpenDART API key | [OpenDART API key](#opendart-api-key) |
 
 > ⚠ API keys (Client Secret, app secret, appSecret) are like passwords. Don't send them to anyone or show them while screen sharing.
 > MyStock stores keys only with this PC's OS-keychain-based encryption, and uses each key only to connect to the service that issued it. Secret values aren't shown again after saving.
@@ -1626,6 +1655,20 @@ Good to know:
 - **May be destroyed after 2 years** — **Keys may be destroyed** once the personal data retention period (2 years) has passed. A destroyed key can't be used again (per Korea Eximbank).
 - **When to get a new key** — If one day you see "This API key was rejected" or dollar dividends are only converted at today's rate, **get a new key** and replace it in Settings.
 - **Don't share it** — You'd share the limit, and the key is in the name of the person it was issued to.
+
+### OpenDART API key
+
+This free key fetches the disclosure list from DART, the Financial Supervisory Service's electronic disclosure system. It's used only for the [Disclosures on my stocks](#disclosures-on-my-stocks) card and notifications.
+
+1. On [OpenDART](https://opendart.fss.or.kr/), open **인증키 신청/관리 → 인증키 신청** (API key application). Menu names may change.
+2. Apply with your email and get the 40-character key. You can view it again under **인증키 관리** (key management).
+3. Paste it into MyStock under **Settings → OpenDART API key** ("OpenDART 인증키") and click **Verify and save**. When the label next to the title changes to **Saved**, you're done.
+
+Good to know:
+
+- **What is sent** — only the key and a date. The app fetches that day's list and picks out your stocks on this PC, so your holdings aren't sent.
+- **Daily limit** — usually 20,000 requests. The app never makes more than 3,000 a day. If OpenDART says the limit is reached, the app pauses until the next day.
+- **Don't share it** — the OpenDART terms of use forbid letting anyone else use your key.
 
 ---
 

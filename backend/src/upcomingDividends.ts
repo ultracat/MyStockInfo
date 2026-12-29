@@ -9,6 +9,8 @@ import { usMarketClosedDays } from './usMarketCalendar';
 import { appStore } from './core/platform';
 import type { BrokerId } from './brokerIds';
 import { krMarketClosedDays } from './krMarketCalendar';
+import { lastBuyDay } from './lastBuyDay';
+import { listWatchlist } from './db/watchlist';
 
 // 다가오는 배당 — 한국투자증권 API로 만든다(토스는 지급 예정 정보를 주지 않는다). 네 종류:
 // 확정은 앞으로 120일, 예상·추정은 **이번 달 지급분까지만** 보여 준다(사용자 결정 — 줄이 너무 많아서).
@@ -56,6 +58,10 @@ export interface UpcomingDividend {
   tax: number | null;
   /** kis-overseas = ICE 일정 + 해외 기간별권리의 주당 금액(미국). */
   source: 'kis-account' | 'ksd-schedule' | 'kis-overseas' | 'history';
+  /** 이 배당을 받으려면 사야 하는 마지막 날(lastBuyDay.ts) — **기준일이 발표된 건만**, 지난 일정으로 짐작한 기준일이면 없다. */
+  lastBuyDate?: string;
+  /** false면 휴장일·배당락일을 확인하지 못해 하루 이틀 다를 수 있다. */
+  lastBuyCertain?: boolean;
 }
 
 /** YYYYMMDD · YYYY/MM/DD · YYYY-MM-DD → YYYY-MM-DD. 예탁원 일정은 기준일이 YYYYMMDD, 지급일이 YYYY/MM/DD로 온다(실측). */
@@ -126,7 +132,7 @@ const PER_SHARE_RECENT = 3;
 
 /** 기준일 간격(일)의 중간값 → 주기. 매주는 `'weekly'`(2026-11-20 — 주간 분배 ETF가 이번 달 뒤로 통째로 빠졌다), 그 밖은 개월 수.
  *  일정하지 않으면 null. */
-function cadenceOf(gapDays: number): number | 'weekly' | null {
+export function cadenceOf(gapDays: number): number | 'weekly' | null {
   if (gapDays >= 6 && gapDays <= 8) return 'weekly';
   if (gapDays >= 25 && gapDays <= 35) return 1;
   if (gapDays >= 80 && gapDays <= 100) return 3;
@@ -141,6 +147,10 @@ export interface PlannedDividend {
   recordDate: string;
   payDate: string | null;
   perShare: number;
+  /** 기준일이 발표된 일정이면 true(금액은 미정일 수 있다) — 지난 일정으로 짐작한 기준일이면 없다. */
+  announced?: true;
+  /** 발표된 배당락일(미국 일정에만 있다). */
+  exDate?: string;
 }
 
 /**
@@ -148,17 +158,18 @@ export interface PlannedDividend {
  * 지급 예정 판정: 지급일이 있으면 지급일 > 오늘, 없으면 기준일 ≥ 오늘. `until`(지급일, 없으면 기준일) 이후는 뺀다.
  */
 export function planSymbolDividends(
-  rows: Array<{ record_date: string; per_sto_divi_amt: string; divi_pay_dt: string }>,
+  rows: ScheduleRow[],
   today: string,
   until: string,
   cal: BusinessDays = {}
 ): PlannedDividend[] {
-  const byRecord = new Map<string, { recordDate: string; payDate: string | null; perShare: number }>();
+  const byRecord = new Map<string, { recordDate: string; payDate: string | null; perShare: number; exDate?: string }>();
   for (const r of rows) {
     const recordDate = parseKsdDate(r.record_date);
     if (!recordDate) continue;
     const per = Number(r.per_sto_divi_amt);
-    const ev = { recordDate, payDate: parseKsdDate(r.divi_pay_dt), perShare: Number.isFinite(per) && per > 0 ? per : 0 };
+    const exDate = parseKsdDate(r.ex_date);
+    const ev = { recordDate, payDate: parseKsdDate(r.divi_pay_dt), perShare: Number.isFinite(per) && per > 0 ? per : 0, ...(exDate ? { exDate } : {}) };
     const prev = byRecord.get(recordDate);
     if (!prev || (!prev.perShare && ev.perShare)) byRecord.set(recordDate, ev); // 같은 기준일 중복은 금액 있는 쪽
   }
@@ -174,8 +185,8 @@ export function planSymbolDividends(
   const out: PlannedDividend[] = [];
   for (const e of events) {
     if (!upcoming(e.recordDate, e.payDate)) continue;
-    if (e.perShare > 0) out.push({ status: 'estimated', source: 'ksd-schedule', ...e });
-    else if (medianPer !== null) out.push({ status: 'projected', source: 'history', ...e, perShare: medianPer });
+    if (e.perShare > 0) out.push({ status: 'estimated', source: 'ksd-schedule', ...e, announced: true });
+    else if (medianPer !== null) out.push({ status: 'projected', source: 'history', ...e, perShare: medianPer, announced: true });
   }
 
   // 예탁원에 아직 없는 다음 배당 — 주기가 일정하고(매주·매달·분기는 3회, 반기·연은 2회 이상) 최근까지 이어진 종목만.
@@ -226,7 +237,7 @@ export function planSymbolDividends(
 export function overseasScheduleRows(
   ice: KisOverseasIceRight[],
   rights: KisOverseasPeriodRight[]
-): Array<{ record_date: string; per_sto_divi_amt: string; divi_pay_dt: string }> {
+): ScheduleRow[] {
   const perByRecord = new Map<string, number>();
   for (const r of rights) {
     const record = parseKsdDate(r.acpl_bass_dt);
@@ -234,14 +245,15 @@ export function overseasScheduleRows(
     if (r.rght_type_cd !== '03' || !record || !(per > 0) || (r.crcy_cd && r.crcy_cd !== 'USD')) continue;
     perByRecord.set(record, per);
   }
-  const rows: Array<{ record_date: string; per_sto_divi_amt: string; divi_pay_dt: string }> = [];
+  const rows: ScheduleRow[] = [];
   const seen = new Set<string>();
   for (const e of ice) {
     if (!(e.ca_title ?? '').includes('배당')) continue;
     const record = parseKsdDate(e.record_dt) ?? parseKsdDate(e.div_lock_dt);
     if (!record || seen.has(record)) continue;
     seen.add(record);
-    rows.push({ record_date: record, per_sto_divi_amt: String(perByRecord.get(record) ?? 0), divi_pay_dt: e.pay_dt ?? '' });
+    const ex = parseKsdDate(e.div_lock_dt); // 배당락일 — 마지막 매수일 계산용(lastBuyDay.ts)
+    rows.push({ record_date: record, per_sto_divi_amt: String(perByRecord.get(record) ?? 0), divi_pay_dt: e.pay_dt ?? '', ...(ex ? { ex_date: ex } : {}) });
   }
   for (const [record, per] of perByRecord) {
     if (!seen.has(record)) rows.push({ record_date: record, per_sto_divi_amt: String(per), divi_pay_dt: '' });
@@ -259,11 +271,12 @@ export function overseasScheduleRows(
 // - 새로고침(`refresh`)은 오늘 이미 받았어도 다시 받는다. 저장본이 아예 없거나 KIS 계좌가 바뀌었으면 기다려서 받는다.
 // - 종목 하나·확정 조회가 실패하면 저장본의 이전 값을 그대로 둔다(일부 실패로 일정이 사라지지 않게).
 
-type ScheduleRow = { record_date: string; per_sto_divi_amt: string; divi_pay_dt: string };
+export type ScheduleRow = { record_date: string; per_sto_divi_amt: string; divi_pay_dt: string; ex_date?: string };
 
 /** 저장 형식 — 저장하는 내용이 바뀌면 올린다. 다르면 저장본을 보여 주되 뒤에서 다시 받는다.
- *  2: 확정 건에 기준일 보유 수량·주당 금액(`cblc_qty`)을 넣음 — 1은 수량 0·주당 null이라 "수량 × 주당"이 비었다. */
-const SNAPSHOT_VERSION = 2;
+ *  2: 확정 건에 기준일 보유 수량·주당 금액(`cblc_qty`)을 넣음 — 1은 수량 0·주당 null이라 "수량 × 주당"이 비었다.
+ *  3: 미국 일정에 배당락일(`ex_date`)을 넣음 — 마지막 매수일 계산용. */
+const SNAPSHOT_VERSION = 3;
 
 export interface UpcomingSnapshot {
   version?: number;
@@ -409,8 +422,9 @@ export function itemsFromSnapshot(
   const usPlans = new Map<string, PlannedDividend[]>();
   // 미국 휴장일은 규칙으로 계산하므로 추정 끝(`until`, 12개월 예상이면 1년 뒤)까지 넉넉히 만든다
   const usCal = usMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30));
-  // 국내: 휴장일 표(설·추석 등, 12개월 예상까지) 위에 KIS 국내휴장일조회 값을 덮는다(받은 날짜는 KIS가 정본, 2026-11-18)
-  const krCal: BusinessDays = { ...krMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30)), ...snap.krCalendar };
+  // 국내: KIS 국내휴장일조회 값 위에 휴장일 표(설·추석 등, 12개월 예상까지)의 쉬는 날을 덮는다 — 한쪽이라도 쉬면 쉬는 날이다.
+  // KIS 값은 영업일(`bzdy_yn`)이라 증시만 쉬는 연말 휴장일이 true로 올 수 있다(2026-12-30 — 예전엔 KIS 값이 표를 덮었다).
+  const krCal: BusinessDays = { ...snap.krCalendar, ...krMarketClosedDays(addDays(today, -420), addDays(until > addDays(today, 150) ? until : today, 30)) };
   // 같은 증권사·계좌·종목의 보유 행은 수량을 합쳐 한 번만 계산한다 — IRP처럼 한 종목을 메모(개인·회사 납입)로 나눈 행이 같은 날짜의
   // 배당 줄을 둘로 만들던 것(2026-12-01 사용자 요청). 지급일이 다른 배당은 그대로 따로 둔다.
   const merged = new Map<string, HoldingRow>();
@@ -435,11 +449,17 @@ export function itemsFromSnapshot(
         grossAmount: usd ? Math.round(p.perShare * h.quantity * 100) / 100 : Math.round(p.perShare * h.quantity),
         tax: deferred(h.broker, h.accountId, usd ? 'USD' : 'KRW') ? 0 : null,
         source: usd ? (p.source === 'ksd-schedule' ? 'kis-overseas' : p.source) : p.source,
+        ...(p.announced ? lastBuyFields({ recordDate: p.recordDate, exDate: p.exDate, currency: usd ? 'USD' : 'KRW' }, snap.krCalendar) : {}),
       });
     }
   }
   const key = (i: UpcomingDividend) => i.payDate ?? i.recordDate ?? '9999';
   return items.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
+function lastBuyFields(e: Parameters<typeof lastBuyDay>[0], krCalendar: BusinessDays): Pick<UpcomingDividend, 'lastBuyDate' | 'lastBuyCertain'> {
+  const { date, certain } = lastBuyDay(e, krCalendar);
+  return { lastBuyDate: date, lastBuyCertain: certain };
 }
 
 /** 1) 확정 — KIS 계좌의 지급 예정 권리. 실패하면 null(이전 값 유지). */
@@ -471,12 +491,12 @@ async function fetchConfirmed(today: string, kisAccountId: string): Promise<Upco
 }
 
 /** 2)·3) 국내 — 종목마다 예탁원 일정을 지난 400일~앞으로 120일(기준일 기준). 실패한 종목은 결과에 없다. */
-async function fetchKrRows(symbols: string[], today: string): Promise<Record<string, ScheduleRow[]>> {
+async function fetchKrRows(symbols: string[], today: string, lookbackDays = 400): Promise<Record<string, ScheduleRow[]>> {
   const out: Record<string, ScheduleRow[]> = {};
   await Promise.all(
     symbols.map(async (symbol) => {
       try {
-        out[symbol] = await fetchKisDividendSchedule(addDays(today, -400), addDays(today, 120), symbol);
+        out[symbol] = await fetchKisDividendSchedule(addDays(today, -lookbackDays), addDays(today, 120), symbol);
       } catch (e) {
         console.warn(`[upcoming-dividends] ${symbol} 배당일정 조회 실패: ${(e as Error).message}`);
       }
@@ -496,7 +516,7 @@ async function fetchKrCalendar(today: string): Promise<BusinessDays | null> {
 }
 
 /** 4) 미국 — 종목마다 ICE 일정 + 기간별권리 주당 금액. 배당 없는 종목은 빈 배열, 실패한 종목은 결과에 없다. */
-async function fetchUsRows(symbols: string[], today: string): Promise<Record<string, ScheduleRow[]>> {
+async function fetchUsRows(symbols: string[], today: string, lookbackDays = 400): Promise<Record<string, ScheduleRow[]>> {
   const out: Record<string, ScheduleRow[]> = {};
   const until = addDays(today, 120);
   await Promise.all(
@@ -508,7 +528,7 @@ async function fetchUsRows(symbols: string[], today: string): Promise<Record<str
           out[symbol] = []; // 배당 없는 종목 — 기간별권리 조회 생략
           return;
         }
-        const rights = await fetchKisOverseasDividendRights(symbol, addDays(today, -400), until);
+        const rights = await fetchKisOverseasDividendRights(symbol, addDays(today, -lookbackDays), until);
         out[symbol] = overseasScheduleRows(ice, rights);
       } catch (e) {
         console.warn(`[upcoming-dividends] ${symbol} 해외 배당 일정 조회 실패: ${(e as Error).message}`);
@@ -675,4 +695,97 @@ export async function getSymbolDividends(symbol: string, currency: 'KRW' | 'USD'
     const history = [...seen.values()].sort((a, b) => (a.recordDate < b.recordDate ? -1 : 1));
     return { currency, history, upcoming: planSymbolDividends(rows, today, until, cal) };
   });
+}
+
+// ---- 알림용: 발표된 기준일·지난 주당 배당(2026-12-30, alerts.ts) ------------------------------------------------------------
+
+export interface AnnouncedDividend {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+  recordDate: string;
+  lastBuyDate: string;
+  lastBuyCertain: boolean;
+  /** 주당 금액 — 미정이거나(국내) 조회하지 못했으면(미국) null. */
+  perShare: number | null;
+}
+
+/** 한 종목의 일정에서 **발표된** 배당 중 아직 살 수 있는 것(마지막 매수일이 오늘 이후). 짐작한 기준일은 넣지 않는다. */
+export function announcedDividends(
+  stock: { symbol: string; name: string; currency: 'KRW' | 'USD' },
+  rows: ScheduleRow[],
+  today: string,
+  krCalendar: BusinessDays = {}
+): AnnouncedDividend[] {
+  const out = new Map<string, AnnouncedDividend>();
+  for (const r of rows) {
+    const recordDate = parseKsdDate(r.record_date);
+    if (!recordDate) continue;
+    const perShare = Number(r.per_sto_divi_amt) > 0 ? Number(r.per_sto_divi_amt) : null;
+    const prev = out.get(recordDate);
+    if (prev) {
+      if (prev.perShare === null) prev.perShare = perShare; // 같은 기준일 중복은 금액 있는 쪽
+      continue;
+    }
+    const { date, certain } = lastBuyDay({ recordDate, exDate: parseKsdDate(r.ex_date), currency: stock.currency }, krCalendar);
+    // 기준일이 아니라 매수일로 거른다 — 미국의 큰 특별배당은 배당락일이 기준일보다 뒤라, 기준일이 지나도 살 수 있다
+    if (date >= today) out.set(recordDate, { ...stock, recordDate, lastBuyDate: date, lastBuyCertain: certain, perShare });
+  }
+  return [...out.values()];
+}
+
+/** 한 번에 일정을 받는 관심종목 수 — KIS를 종목마다 부른다. */
+const MAX_WATCH_SCHEDULES = 40;
+
+/** 보유 종목(저장된 일정)과 관심종목(그 자리에서 조회, 6시간 캐시)의 발표된 기준일. 한국투자증권 키가 없으면 빈 배열. */
+export async function getAnnouncedDividends(): Promise<{ items: AnnouncedDividend[]; krCalendar: BusinessDays }> {
+  if (!isKisConfigured()) return { items: [], krCalendar: {} };
+  await getUpcomingDividends(); // 저장본이 어제 것이면 뒤에서 다시 받기 시작한다
+  if (rebuildJob) await rebuildJob;
+  const today = kstToday();
+  const kisAccountId = await getKisAccountId();
+  const snap = snapshotStore().read();
+  const krCalendar = snap?.krCalendar ?? {};
+  const items: AnnouncedDividend[] = [];
+  const done = new Set<string>();
+  for (const h of currentHoldings(kisAccountId)) {
+    if (h.quantity <= 0 || done.has(h.symbol)) continue;
+    done.add(h.symbol);
+    const usd = h.currency === 'USD';
+    const rows = snap && snap.kisAccountId === kisAccountId ? (usd ? snap.us : snap.kr)[h.symbol] : undefined;
+    if (rows) items.push(...announcedDividends({ symbol: h.symbol, name: h.name, currency: usd ? 'USD' : 'KRW' }, rows, today, krCalendar));
+  }
+  const watch = listWatchlist().filter((w) => !done.has(w.symbol)).slice(0, MAX_WATCH_SCHEDULES);
+  await Promise.all(
+    watch.map(async (w) => {
+      const usd = w.currency ? w.currency === 'USD' : !KR_SYMBOL.test(w.symbol);
+      const rows = await withCache(`watchDividendRows:${w.symbol}`, 6 * 60 * 60 * 1000, () => (usd ? fetchUsScheduleOnly(w.symbol) : fetchSymbolRows(w.symbol, false))).catch(() => null);
+      if (rows) items.push(...announcedDividends({ symbol: w.symbol, name: w.name, currency: usd ? 'USD' : 'KRW' }, rows, today, krCalendar));
+    })
+  );
+  return { items, krCalendar };
+}
+
+const KR_SYMBOL = /^[0-9][0-9A-Z]{5}$/;
+
+/** 미국 관심종목 — 날짜만 필요하므로 ICE 일정 한 번만 부른다(주당 금액 조회는 뺀다). */
+async function fetchUsScheduleOnly(symbol: string): Promise<ScheduleRow[]> {
+  const today = kstToday();
+  return overseasScheduleRows(await fetchKisOverseasIceRights(symbol, addDays(today, -30), addDays(today, 120)), []);
+}
+
+async function fetchSymbolRows(symbol: string, usd: boolean, lookbackDays?: number): Promise<ScheduleRow[]> {
+  const today = kstToday();
+  const rows = (usd ? await fetchUsRows([symbol], today, lookbackDays) : await fetchKrRows([symbol], today, lookbackDays))[symbol];
+  if (!rows) throw new Error('배당 일정을 받지 못했습니다.'); // 실패를 캐시하지 않게
+  return rows;
+}
+
+/**
+ * 배당 변화 비교용 일정(dividendChange.ts) — 지난 900일. 연 배당은 기준일 뒤 넉 달쯤 지나 지급되기도 해서 저장본의 400일로는
+ * 작년 기준일이 빠지고, 지급 횟수가 바뀌었는지 보려면 그 전해까지 필요하다. 통화와 종목코드가 어긋나거나(외화 세금 환급 등) 한국투자증권 키가 없으면 null, 조회에 실패하면 던진다.
+ */
+export async function getDividendHistoryRows(symbol: string, currency: 'KRW' | 'USD'): Promise<ScheduleRow[] | null> {
+  if (!isKisConfigured() || KR_SYMBOL.test(symbol) !== (currency === 'KRW')) return null;
+  return fetchSymbolRows(symbol, currency === 'USD', 900);
 }

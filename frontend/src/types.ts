@@ -197,6 +197,28 @@ export interface UpcomingDividend {
   grossAmount: number;
   tax: number | null;
   source: 'kis-account' | 'ksd-schedule' | 'kis-overseas' | 'history';
+  /** 이 배당을 받으려면 사야 하는 마지막 날 — 기준일이 발표된 건만 있다. */
+  lastBuyDate?: string;
+  /** false면 하루 이틀 다를 수 있다(휴장일·배당락일 확인 못 함). */
+  lastBuyCertain?: boolean;
+}
+
+/** 내 종목의 공시 한 건(OpenDART, 백엔드 dart/dartFilings.ts). */
+export interface DartFiling {
+  receiptNo: string;
+  symbol: string;
+  corpName: string;
+  reportName: string;
+  receivedOn: string;
+  /** 중요 공시의 종류, 아니면 null. */
+  category: string | null;
+}
+export interface DartFilingsStatus {
+  configured: boolean;
+  enabled: boolean;
+  filings: DartFiling[];
+  lastCheckedAt: string | null;
+  error: string | null;
 }
 
 /** 한국투자증권 기간별매매손익(TTTC8715R) 매도 한 줄 — 원. */
@@ -492,6 +514,9 @@ export interface AlertSettings {
   dividendReceived: boolean;
   warnings: boolean;
   weeklySummary: boolean;
+  dividendRecordDate: boolean;
+  dividendChange: boolean;
+  disclosures: boolean;
   hideDetails: boolean;
 }
 export interface SimulationPlan {

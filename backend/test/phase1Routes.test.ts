@@ -90,7 +90,7 @@ test('저장소 GET: 비어 있으면 빈 목록·기본값', async () => {
       highDividendMarks: [],
       otherTaxBaseKrw: {},
       targets: [],
-      alerts: { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, hideDetails: false },
+      alerts: { targetPrice: true, dividendReceived: true, warnings: true, weeklySummary: true, dividendRecordDate: true, dividendChange: true, disclosures: true, hideDetails: false },
       watchTargets: [],
       simulation: null,
       savingsPlans: [],

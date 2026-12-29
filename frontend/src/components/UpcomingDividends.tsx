@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AccountLabel, UpcomingDividend } from '../types';
+import type { AccountLabel, BuyableDividend, UpcomingDividend } from '../types';
 import { BROKER_LABELS } from '../brokers';
 import { findAccountLabel } from '../accountLabels';
 import AccountCell from './AccountCell';
@@ -7,7 +7,7 @@ import { krw, localToday, plain, usdFmt } from '../format';
 import CollapseToggle from './CollapseToggle';
 import Hint from './Hint';
 import StockCell from './StockCell';
-import { sortUpcoming, upcomingDateKey } from '../calc/dividends';
+import { buyableLater, sortUpcoming, upcomingDateKey } from '../calc/dividends';
 
 // 다가오는 배당(백엔드 upcomingDividends.ts) — 한국투자증권 키로만 만든다. 키가 없으면(`available:false`) 카드 자리에
 // "한국투자증권 API 키를 등록하면 보인다"는 안내만 그린다.
@@ -18,6 +18,8 @@ import { sortUpcoming, upcomingDateKey } from '../calc/dividends';
 // 일정은 백엔드에 저장돼 하루 한 번 다시 받는다 — 머리에 받은 시각과 "갱신 중"을, 옆에 새로고침 버튼을 둔다.
 export interface UpcomingDividendsState {
   items: UpcomingDividend[] | null;
+  /** 아직 살 수 있는 발표된 배당(지급이 몇 달 뒤인 것까지) — 따로 보이기만 하고 합계·그래프·달력엔 넣지 않는다. */
+  buyable?: BuyableDividend[];
   available: boolean;
   error: string | null;
   /** 지금 보이는 일정을 받은 시각(ISO). */
@@ -35,7 +37,7 @@ function shortStamp(iso: string): string {
 
 export default function UpcomingDividends({
   accountLabels,
-  state: { items, available, error, builtAt, refreshing },
+  state: { items, buyable, available, error, builtAt, refreshing },
   onRefresh,
 }: {
   accountLabels: AccountLabel[];
@@ -94,7 +96,7 @@ export default function UpcomingDividends({
             종목의 지난 일정으로 짐작한 것입니다(주당 금액은 최근 3회의 중간값, 기준일이 휴일이면 직전 영업일, 지급일은 지난 일정처럼 기준일 뒤 몇 영업일 —
             미국 종목은 미국 증시 정기 휴장일 기준). 확정은 앞으로 120일, 예상·추정은 <strong>이번 달 지급분까지만</strong>{' '}
             보여 줍니다. <strong>매수</strong>는 이 배당을 받으려면 사야 하는 마지막 날입니다(국내는 기준일 2거래일 전, 미국은 배당락일 직전 거래일의 미국 날짜). 기준일이
-            발표된 배당에만 보이고, 휴장일이나 배당락일을 확인하지 못하면 “무렵”을 붙입니다. 줄은 <strong>지급일 순</strong>, 같은 날은 계좌별로 모으고 날짜가 바뀌는 곳에 굵은 선을 긋습니다. 금액은 세전이고(미국 배당은 현지 원천징수 15% 전), 국내는 원화·해외는 달러로 따로 합계를 냅니다.
+            발표된 배당에만 보이고, 휴장일이나 배당락일을 확인하지 못하면 “무렵”을 붙입니다. 지급이 다음 달 이후이거나 미정인 배당은 아래 <strong>매수 기한이 남은 배당</strong>에 따로 보이고 합계에는 넣지 않습니다. 줄은 <strong>지급일 순</strong>, 같은 날은 계좌별로 모으고 날짜가 바뀌는 곳에 굵은 선을 긋습니다. 금액은 세전이고(미국 배당은 현지 원천징수 15% 전), 국내는 원화·해외는 달러로 따로 합계를 냅니다.
             배당 일정은 <strong>하루 한 번</strong> 새로 받아 저장해 두고(그사이엔 저장된 일정 × 지금 보유 수량), 새로 산 종목은
             바로 받아 더합니다 — 지금 다시 받으려면 <strong>새로고침</strong>.
           </Hint>
@@ -106,6 +108,7 @@ export default function UpcomingDividends({
             <>
               <DividendSection title="국내" currency="KRW" rows={domestic} accountLabels={accountLabels} />
               <DividendSection title="해외 (미국)" currency="USD" rows={overseas} accountLabels={accountLabels} />
+              <BuyableSection rows={buyableLater(buyable ?? [], items)} />
             </>
           )}
         </>
@@ -116,6 +119,49 @@ export default function UpcomingDividends({
 
 const money = (currency: 'KRW' | 'USD', v: number) => (currency === 'USD' ? usdFmt.format(v) : `${krw.format(v)}원`);
 const perShareText = (currency: 'KRW' | 'USD', v: number) => (currency === 'USD' ? plain.usd4dp.format(v) : `${plain.krw.format(v)}원`); // 주당 배당은 공개 값
+
+/** 매수 기한이 남은 배당 — 기준일은 발표됐지만 지급이 다음 달 이후라 위 목록에 없는 것(분기·연 배당이 대부분). 합계 없음. */
+function BuyableSection({ rows }: { rows: BuyableDividend[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section style={{ marginTop: 16 }}>
+      <h4 style={{ margin: '0 0 8px' }}>
+        매수 기한이 남은 배당{' '}
+        <span style={{ color: 'var(--text-muted)', fontWeight: 'normal', fontSize: 13 }}>{rows.length}건 · 위 목록에 아직 없는 배당, 합계에 넣지 않음</span>
+      </h4>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>마지막 매수일</th>
+              <th style={{ textAlign: 'left' }}>종목</th>
+              <th>기준일</th>
+              <th>예상 지급일</th>
+              <th>주당 금액(세전)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => (
+              <tr key={`${d.symbol}:${d.recordDate}`}>
+                <td>
+                  {d.lastBuyDate}
+                  {!d.lastBuyCertain && ' 무렵'}
+                  {d.currency === 'USD' && <span className="cell-sub">미국 날짜</span>}
+                </td>
+                <td style={{ textAlign: 'left' }}>
+                  <StockCell symbol={d.symbol} name={d.name} url={null} />
+                </td>
+                <td>{d.recordDate}</td>
+                <td>{d.payDate ?? '미정'}</td>
+                <td>{d.perShare !== null ? perShareText(d.currency, d.perShare) : d.currency === 'USD' ? '금액 확인 안 됨' : '금액 미정'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 /** 국내(원화)·해외(달러) 한 묶음 — 소제목 + 표 + 그 통화의 합계. 통화가 달라 환율로 합치지 않고 묶음마다 따로 합산한다. */
 function DividendSection({

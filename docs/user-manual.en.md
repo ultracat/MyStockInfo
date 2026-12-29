@@ -495,6 +495,8 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 
 - **To receive it** — you must hold the stock through the record date. If the payment date isn't set yet, it shows "TBD" ("미정").
 - **Last day to buy** — buy by this day to receive the dividend. It appears in the date column as **매수 …까지** ("buy by …").
+  - Dividends paid next month or later, or with no payment date yet, are listed separately under **매수 기한이 남은 배당** ("Still time to buy"), below the main list. An example is a dividend with a late-December record date that's paid the following April.
+  - That table is in order of the last day to buy and covers holdings only. It adds nothing to the totals, the 12-month forecast or the dividend calendar.
   - For Korea it's 2 trading days before the record date. For the US it's the trading day before the ex-dividend date (US date).
   - It appears only when the record date has been announced. **무렵** ("around") is added when market holidays or the ex-dividend date can't be confirmed.
 - **Order** — by payment date, then brokerage → account within the same day. A **bold blue line** marks each change of payment date.

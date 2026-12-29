@@ -2,7 +2,7 @@ import { BROKER_LABELS, BROKER_ORDER } from '../brokers';
 import { krw, usdFmt } from '../format';
 import { toKrw } from '../fx';
 import { sortByText, sortByValue } from './sort';
-import type { BrokerId, DividendRecord, MonthlySummaryRow, StoredTrade, UpcomingDividend } from '../types';
+import type { BrokerId, BuyableDividend, DividendRecord, MonthlySummaryRow, StoredTrade, UpcomingDividend } from '../types';
 
 // 배당금 화면의 투자금 계산(순수 함수) — Dividends.tsx에서 옮겼다(2026-11-17, 테스트: frontend/test/dividends.test.ts).
 
@@ -147,6 +147,18 @@ export function sortUpcoming(items: UpcomingDividend[]): UpcomingDividend[] {
       accountCollator.compare(a.accountId, b.accountId) ||
       accountCollator.compare(a.name, b.name)
   );
+}
+
+/**
+ * "매수 기한이 남은 배당" 줄 — 발표됐고 아직 살 수 있지만 지급이 뒤라 목록(`shown`, 이번 달 지급분까지)에 없는 것. 매수일 → 종목명 순.
+ * 목록에 있는 배당은 그 줄의 "매수 …까지"로 이미 보인다.
+ */
+export function buyableLater(buyable: BuyableDividend[], shown: UpcomingDividend[]): BuyableDividend[] {
+  const key = (d: { symbol: string; recordDate: string | null }) => `${d.symbol}|${d.recordDate}`;
+  const inList = new Set(shown.filter((i) => i.lastBuyDate).map(key));
+  return buyable
+    .filter((d) => !inList.has(key(d)))
+    .sort((a, b) => a.lastBuyDate.localeCompare(b.lastBuyDate) || accountCollator.compare(a.name, b.name));
 }
 
 /** 다가오는 배당 한 건의 세후 추정 — 세금이 있으면(확정, ISA·연금의 원화 건은 0) 세전 − 세금, 없으면 국내 15.4%·미국 15% 원천징수 가정. */

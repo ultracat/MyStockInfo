@@ -65,7 +65,7 @@ test('발표된 기준일만 — 지난 일정으로 짐작한 기준일은 매�
   assert.deepEqual(plans.map((p) => [p.recordDate, p.announced]), [['2026-11-19', true], ['2026-12-18', undefined]]);
 });
 
-const ev = (p: Partial<AnnouncedDividend> = {}): AnnouncedDividend => ({ ...stock, recordDate: '2026-11-19', lastBuyDate: '2026-11-17', lastBuyCertain: true, perShare: 100, ...p });
+const ev = (p: Partial<AnnouncedDividend> = {}): AnnouncedDividend => ({ ...stock, recordDate: '2026-11-19', payDate: null, lastBuyDate: '2026-11-17', lastBuyCertain: true, perShare: 100, ...p });
 
 test('마지막 매수일 알림: 배당마다 한 번, 불확실하면 "무렵", 끄면 없음, 많으면 묶음', () => {
   assert.equal(notifyRecordDates([ev()], '2026-11-12'), 0);
@@ -259,4 +259,15 @@ test('배당 변화: 특별배당 한 번은 주기 변화로 보지 않는다 �
   assert.equal(change([...past, row('20260215', 300, '2026/03/10'), row('20260331', 50, '2026/05/20')], '2026-05-20')?.rate, -0.5, '올해 특별배당 + 삭감');
   // 분기 → 반기: 3월·9월을 거르고 회당 두 배
   assert.equal(change([...past, row('20260630', 200, '2026/08/20')], '2026-08-20'), null, '뜸해진 첫 회');
+});
+
+test('마지막 매수일 알림: 지급이 몇 달 뒤이거나 미정이고 금액도 미정인 연말 배당도 알린다', () => {
+  const rows = [row('20251231', 1000, '2026/04/17'), row('20261231', 0, '2027/04/16')];
+  const other = { ...stock, symbol: '543210', name: '가짜화학' };
+  const items = (today: string) => [...announcedDividends(stock, rows, today), ...announcedDividends(other, [row('20261231', 700)], today)];
+  assert.deepEqual(items('2026-12-10').map((d) => [d.lastBuyDate, d.payDate, d.perShare]), [['2026-12-28', '2027-04-16', null], ['2026-12-28', null, 700]]);
+  assert.equal(notifyRecordDates(items('2026-12-10'), '2026-12-10'), 0, '아직 2거래일 전이 아니다');
+  assert.equal(notifyRecordDates(items('2026-12-24'), '2026-12-24'), 2);
+  assert.match(got[0], /가짜전자\|12-28까지 사야 이번 배당을 받습니다\(기준일 12-31, 금액 미정\)/);
+  assert.match(got[1], /가짜화학\|12-28까지 사야 이번 배당을 받습니다\(기준일 12-31\)/);
 });

@@ -9,7 +9,7 @@ import { usMarketClosedDays } from './usMarketCalendar';
 import { appStore } from './core/platform';
 import type { BrokerId } from './brokerIds';
 import { krMarketClosedDays } from './krMarketCalendar';
-import { lastBuyDay } from './lastBuyDay';
+import { canStillBuy, lastBuyDay } from './lastBuyDay';
 import { listWatchlist } from './db/watchlist';
 
 // 다가오는 배당 — 한국투자증권 API로 만든다(토스는 지급 예정 정보를 주지 않는다). 네 종류:
@@ -298,6 +298,9 @@ export interface UpcomingSnapshot {
 
 export interface UpcomingDividendsResult {
   items: UpcomingDividend[];
+  /** 보유 종목의 발표된 배당 중 아직 살 수 있는 것(매수일 순) — 지급이 몇 달 뒤라 `items`에 없는 것도 들어 있다(기준일 12월 말, 지급 4월).
+   *  표시 전용이고 합계·예상·달력·주간 요약은 `items`만 쓴다. KIS 키가 없으면 없다. */
+  buyable?: AnnouncedDividend[];
   available: boolean;
   /** 지금 보여 주는 일정을 받은 시각(ISO) — 없으면 null. */
   builtAt: string | null;
@@ -647,6 +650,11 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
           opts.horizonMonths ? addDays(addMonths(today, opts.horizonMonths), -1) : undefined
         )
       : [],
+    buyable: snap
+      ? heldAnnounced(snap, holdings, today)
+          .filter((d) => canStillBuy(d, Date.now()))
+          .sort((a, b) => (a.lastBuyDate === b.lastBuyDate ? 0 : a.lastBuyDate < b.lastBuyDate ? -1 : 1))
+      : [],
     available: true,
     builtAt: snap?.builtAt ?? null,
     refreshing: rebuildJob !== null,
@@ -704,6 +712,8 @@ export interface AnnouncedDividend {
   name: string;
   currency: 'KRW' | 'USD';
   recordDate: string;
+  /** 지급일 — 미정이면 null. */
+  payDate: string | null;
   lastBuyDate: string;
   lastBuyCertain: boolean;
   /** 주당 금액 — 미정이거나(국내) 조회하지 못했으면(미국) null. */
@@ -722,16 +732,32 @@ export function announcedDividends(
     const recordDate = parseKsdDate(r.record_date);
     if (!recordDate) continue;
     const perShare = Number(r.per_sto_divi_amt) > 0 ? Number(r.per_sto_divi_amt) : null;
+    const payDate = parseKsdDate(r.divi_pay_dt);
     const prev = out.get(recordDate);
     if (prev) {
+      prev.payDate ??= payDate;
       if (prev.perShare === null) prev.perShare = perShare; // 같은 기준일 중복은 금액 있는 쪽
       continue;
     }
     const { date, certain } = lastBuyDay({ recordDate, exDate: parseKsdDate(r.ex_date), currency: stock.currency }, krCalendar);
     // 기준일이 아니라 매수일로 거른다 — 미국의 큰 특별배당은 배당락일이 기준일보다 뒤라, 기준일이 지나도 살 수 있다
-    if (date >= today) out.set(recordDate, { ...stock, recordDate, lastBuyDate: date, lastBuyCertain: certain, perShare });
+    if (date >= today) out.set(recordDate, { ...stock, recordDate, payDate, lastBuyDate: date, lastBuyCertain: certain, perShare });
   }
   return [...out.values()];
+}
+
+/** 보유 종목(종목마다 한 번 — 증권사·계좌가 달라도)의 저장된 일정에서 발표된 배당. */
+function heldAnnounced(snap: Pick<UpcomingSnapshot, 'krCalendar' | 'kr' | 'us'>, holdings: HoldingRow[], today: string): AnnouncedDividend[] {
+  const out: AnnouncedDividend[] = [];
+  const done = new Set<string>();
+  for (const h of holdings) {
+    if (h.quantity <= 0 || done.has(h.symbol)) continue;
+    done.add(h.symbol);
+    const usd = h.currency === 'USD';
+    const rows = (usd ? snap.us : snap.kr)[h.symbol];
+    if (rows) out.push(...announcedDividends({ symbol: h.symbol, name: h.name, currency: usd ? 'USD' : 'KRW' }, rows, today, snap.krCalendar));
+  }
+  return out;
 }
 
 /** 한 번에 일정을 받는 관심종목 수 — KIS를 종목마다 부른다. */
@@ -746,15 +772,9 @@ export async function getAnnouncedDividends(): Promise<{ items: AnnouncedDividen
   const kisAccountId = await getKisAccountId();
   const snap = snapshotStore().read();
   const krCalendar = snap?.krCalendar ?? {};
-  const items: AnnouncedDividend[] = [];
-  const done = new Set<string>();
-  for (const h of currentHoldings(kisAccountId)) {
-    if (h.quantity <= 0 || done.has(h.symbol)) continue;
-    done.add(h.symbol);
-    const usd = h.currency === 'USD';
-    const rows = snap && snap.kisAccountId === kisAccountId ? (usd ? snap.us : snap.kr)[h.symbol] : undefined;
-    if (rows) items.push(...announcedDividends({ symbol: h.symbol, name: h.name, currency: usd ? 'USD' : 'KRW' }, rows, today, krCalendar));
-  }
+  const holdings = currentHoldings(kisAccountId);
+  const done = new Set(holdings.filter((h) => h.quantity > 0).map((h) => h.symbol));
+  const items = snap && snap.kisAccountId === kisAccountId ? heldAnnounced(snap, holdings, today) : [];
   const watch = listWatchlist().filter((w) => !done.has(w.symbol)).slice(0, MAX_WATCH_SCHEDULES);
   await Promise.all(
     watch.map(async (w) => {

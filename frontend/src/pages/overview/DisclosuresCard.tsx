@@ -9,14 +9,9 @@ import type { DartFilingsStatus } from '../../types';
 const COLLAPSED_ROWS = 5;
 const REFRESH_MS = 2 * 60_000; // 백엔드가 10분마다 확인해 저장한 것을 읽기만 한다(밖으로 나가는 요청 없음)
 
-/**
- * 대시보드 "내 종목 공시" — 보유·관심종목의 최근 공시(OpenDART). 인증키가 없거나 알림을 껐으면 그리지 않는다.
- * 제목은 https 링크 — 시스템 브라우저로 열린다(electron main.ts의 setWindowOpenHandler).
- */
-export function DisclosuresCard() {
+/** 공시 상태 — 카드와 화면 위 바로가기가 같이 쓴다. 인증키가 없거나 알림을 껐으면 null(카드도 바로가기도 없음). */
+export function useDisclosures(): DartFilingsStatus | null {
   const [status, setStatus] = useState<DartFilingsStatus | null>(null);
-  const [all, setAll] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const load = useRef(() => api.getDartFilings().then(setStatus).catch(() => {})).current;
   useEffect(() => void load(), [load]);
   useResumeRefresh(load, RESUME_REFRESH_MS);
@@ -26,8 +21,16 @@ export function DisclosuresCard() {
     const timer = setInterval(() => void load(), REFRESH_MS);
     return () => clearInterval(timer);
   }, [active, load]);
+  return status?.configured && status.enabled ? status : null;
+}
 
-  if (!status?.configured || !status.enabled) return null;
+/**
+ * 대시보드 "내 종목 공시" — 보유·관심종목의 최근 공시(OpenDART). 인증키가 없거나 알림을 껐으면 그리지 않는다.
+ * 제목은 https 링크 — 시스템 브라우저로 열린다(electron main.ts의 setWindowOpenHandler).
+ */
+export function DisclosuresCard({ status }: { status: DartFilingsStatus }) {
+  const [all, setAll] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const matched = all ? status.filings : status.filings.filter((f) => f.category !== null);
   const rows = showMore ? matched : matched.slice(0, COLLAPSED_ROWS);
   return (
@@ -65,7 +68,7 @@ export function DisclosuresCard() {
                     <StockCell symbol={f.symbol} name={f.corpName} url={null} />
                   </td>
                   <td style={{ textAlign: 'left', whiteSpace: 'normal' }}>
-                    <a href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${f.receiptNo}`} target="_blank" rel="noreferrer">
+                    <a className="stock-link" href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${f.receiptNo}`} target="_blank" rel="noreferrer">
                       {f.reportName}
                     </a>
                     {f.category && <span className="cell-sub">{f.category}</span>}

@@ -203,6 +203,19 @@ export interface UpcomingDividend {
   lastBuyCertain?: boolean;
 }
 
+/** 보유 종목의 발표된 배당 중 아직 살 수 있는 것 — 지급이 몇 달 뒤인 것까지(백엔드 `AnnouncedDividend`). */
+export interface BuyableDividend {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+  recordDate: string;
+  payDate: string | null;
+  lastBuyDate: string;
+  lastBuyCertain: boolean;
+  /** 주당 금액(세전) — 국내는 미정이면, 미국은 확인하지 못했으면 null. */
+  perShare: number | null;
+}
+
 /** 내 종목의 공시 한 건(OpenDART, 백엔드 dart/dartFilings.ts). */
 export interface DartFiling {
   receiptNo: string;

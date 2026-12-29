@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buyableLater,
   brokerDividendSums,
   brokerLines,
   buildAvgCostMap,
@@ -11,7 +12,7 @@ import {
   sortUpcoming,
   upcomingMonthlyRows,
 } from '../src/calc/dividends';
-import type { DividendRecord, StoredTrade, UpcomingDividend } from '../src/types';
+import type { BuyableDividend, DividendRecord, StoredTrade, UpcomingDividend } from '../src/types';
 
 let seq = 0;
 const trade = (symbol: string, side: 'BUY' | 'SELL', quantity: number, executedAt: string): StoredTrade => ({
@@ -102,6 +103,14 @@ test('다가오는 배당 순서: 지급일(미정은 뒤) → 증권사 순서 
     out.map((i) => `${i.broker}/${i.accountId}/${i.payDate}/${i.name}`),
     ['kb/b/2026-12-01/A', 'kb/a/2026-12-20/가', 'kb/a/2026-12-20/나', 'toss/z/2026-12-31/A', 'kb/a/null/가']
   );
+});
+
+test('매수 기한이 남은 배당: 목록에 이미 있는 배당은 빼고 매수일 → 종목명 순', () => {
+  const b = (p: Partial<BuyableDividend>): BuyableDividend =>
+    ({ symbol: 'A', name: 'A', currency: 'KRW', recordDate: '2026-12-31', payDate: '2027-04-16', lastBuyDate: '2026-12-28', lastBuyCertain: true, perShare: null, ...p });
+  const shown = [{ symbol: 'C', recordDate: '2026-12-15', lastBuyDate: '2026-12-11' }] as UpcomingDividend[];
+  const out = buyableLater([b({ name: '나' }), b({ symbol: 'B', name: '가' }), b({ symbol: 'C', recordDate: '2026-12-15', lastBuyDate: '2026-12-11' }), b({ symbol: 'C', name: '다', recordDate: '2026-12-17', lastBuyDate: '2026-12-15' })], shown);
+  assert.deepEqual(out.map((d) => `${d.name}/${d.lastBuyDate}`), ['다/2026-12-15', '가/2026-12-28', '나/2026-12-28']);
 });
 
 test('증권사별 줄: 달러가 있으면 원화/달러/합계(환산) 3줄, 배당은 지급월 환율, 투자금은 오늘 환율', () => {

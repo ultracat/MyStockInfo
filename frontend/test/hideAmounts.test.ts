@@ -327,6 +327,7 @@ const PLAIN_ALLOWED = new Set([
   'frontend/src/components/UpcomingDividends.tsx', // 주당 배당
   'frontend/src/pages/Dashboard.tsx', // 적용 환율
   'frontend/src/pages/Watchlist.tsx', // 관심종목 시세
+  'mobile/src/view/watchlist.ts', // 관심종목 시세·목표가
   'frontend/src/pages/analysis/SimulationCard.tsx', // 입력칸 글자(가리면 저장 값이 깨진다)
   'frontend/src/pages/overview/InsightCards.tsx', // 환율
   'frontend/src/pages/watchlist/DailyPriceChart.tsx', // 일봉 시세·거래량
@@ -347,6 +348,7 @@ const TOFIXED_ALLOWED = new Set([
   'frontend/src/components/KisStockInsights.tsx', // PER·PBR 배수
   'frontend/src/pages/Rebalance.tsx', // 목표 비중(%) 입력칸 초안
   'frontend/src/pages/analysis/AnalysisCards.tsx', // 베타·상관계수·유효 종목 수
+  'mobile/src/view/watchlist.ts', // 관심종목 시세·목표가
   'frontend/src/pages/analysis/SimulationCard.tsx', // SVG 좌표
   'frontend/src/pages/watchlist/CompareChart.tsx', // SVG 좌표
   'frontend/src/pages/watchlist/DailyPriceChart.tsx', // SVG 좌표·시세 축

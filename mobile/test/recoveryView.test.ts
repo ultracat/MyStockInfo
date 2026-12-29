@@ -65,4 +65,5 @@ test('조용히 비운 캐시는 PC 값의 출처가 파일일 때만 알린다 
 
 test('초기화 안내는 시트뿐 아니라 파일에서 가져온 기록도 지운다고 말한다', () => {
   assert.match(RESET_HELP, /시트나 파일에서 가져온/);
+  assert.match(RESET_HELP, /관심종목/);
 });

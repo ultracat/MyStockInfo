@@ -135,7 +135,7 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
 - **기본 시트**(`spreadsheetId`·`spreadsheetUrl`·`spreadsheetUnconfirmed`) — 화면별 `exportDataType`·`importDataType`만. 탭은 Holdings·Trades·Dividends
   세 개만 만들고/채운다(`MAIN_TAB_TITLES`). 1단계(내보내기 탭 추가) 때 잠깐 6탭을 만들게 했던 것을 되돌렸다 — 이미 생긴 탭은 지우지 않는다.
 - **휴대폰용 시트**(`mobileSpreadsheetId`·`mobileSpreadsheetUrl`·`mobileSpreadsheetUnconfirmed`, 제목 `MOBILE_SPREADSHEET_TITLE`="MyStock (휴대폰용)") —
-  `exportAll()`·`exportAllIfChanged()`(자동)만. 6탭 전부. 처음 쓸 때 저장된 ID → 이름 정확히 일치 검색(drive.file) → 새로 만들기 순으로 찾는다
+  `exportAll()`·`exportAllIfChanged()`(자동)만. 모든 탭. 처음 쓸 때 저장된 ID → 이름 정확히 일치 검색(drive.file) → 새로 만들기 순으로 찾는다
   (`ensureSpreadsheet(target)` 하나를 `MAIN_SHEET`·`MOBILE_SHEET` 대상으로 같이 쓴다). 이름 검색은 `name = '…'` 정확 일치라 두 시트가 서로를 찾지 않는다.
   Drive `appProperties` 표식은 쓰지 않는다 — 사용자가 휴대폰용 시트 이름을 바꾸고 저장된 ID까지 잃으면(다른 계정 확인 실패 등) 새로 만든다.
 - **자동 내보내기는 기본 시트를 읽지도 쓰지도 않는다.** 잠금(`withSheetsLock`)은 두 시트 작업 전부를 한 줄로 세운다.
@@ -184,6 +184,13 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
 (`mobile/src/sheets/fxMonthlyRoute.ts`). 내용 비교 해시에 들어간다: 지난 달 값은 캐시로 고정이지만 **이번 달 평균은 날마다 바뀌어** 이번 달 달러 배당이 있으면
 하루 한 번쯤 자동 내보내기가 더 돈다. 테스트는 `_setMonthlyAvgRateSourceForTest`로 가짜 환율을 넣는다. 옛 휴대폰용 시트에는 다음 전체 내보내기 때 `ensureTabsExist`가 탭을 더한다.
 
+**`Watchlist` 탭(2026-12-30)** — 폰의 관심종목 화면용. `order,symbol,name,market,currency,addedAt,targetAbove,targetBelow`(목표가는 `planner.json` `watchTargets`에서 관심종목에 있는 것만).
+- `order`(1부터)를 컬럼으로 둔 이유: 자동 내보내기 해시가 행을 정렬해 견주므로, 행 순서만으로는 순서 변경을 알아채지 못한다. 메모는 화면에 쓰지 않아 넣지 않는다.
+- **양방향 호환(schemaVersion 1 그대로)**: 옛 폰은 아는 탭만 읽는다(시트는 `READ_TABS`, 파일은 `parsePhoneFileContent`가 모르는 탭을 버림). 새 폰이 탭 없는 옛 시트·파일을 읽으면 로컬 목록을 두고 PC 앱 업데이트를 안내한다.
+- 자동 내보내기의 "내보낼 데이터가 하나도 없으면 쓰지 않는다" 판정에서 **이 탭은 뺀다** — 관심종목만 있는 PC가 보유·매매·배당이 든 시트를 빈 탭으로 덮지 않게.
+- 감시 파일에 `watchlist.json`·`planner.json`을 더했다. 다른 계획(배당 목표 등)만 바뀌면 해시가 같아 쓰지 않는다.
+- ⚠ 남은 한계: 옛 버전 PC가 같은 휴대폰용 시트에 내보내면 `Watchlist` 탭은 건드리지 않으므로 전 내용이 새 Meta 시각과 함께 남는다(자동 내보내기는 PC 한 대에서만 켜는 것이 규칙).
+
 ## 자동 내보내기 (2026-12-22, `google/autoExport.ts`)
 
 - **트리거는 저장소 쓰기 한 곳** — `jsonStore.ts`의 `onJsonStoreWrite`. 보는 파일은 `holdings`·`trades`·`dividends`·`accountLabels`·
@@ -219,7 +226,7 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
 
 휴대폰용 시트는 PC에 본인 OAuth 클라이언트, 폰에 테스트 사용자·7일 만료가 걸려 있어 대부분의 사용자가 쓰기 어렵다. 그래서 같은 내용을 파일 하나로 옮기는 길을 더했다.
 
-- **내용은 시트와 같다** — `sheetsSync.ts` `buildPhoneFileTabs()`가 `buildExportPayload()`(휴대폰용 시트의 7개 탭 값, 보유 탭의 `name` 포함)에 시트처럼
+- **내용은 시트와 같다** — `sheetsSync.ts` `buildPhoneFileTabs()`가 `buildExportPayload()`(휴대폰용 시트의 8개 탭 값, 보유 탭의 `name` 포함)에 시트처럼
   Meta `exportedAt`을 끼워 넣는다. 새 직렬화를 만들지 않았다 — 탭을 더하면 파일에도 저절로 들어간다. 로컬 저장소만 읽으므로 **Google 연결이 없어도 된다**
   (시트 잠금 `withSheetsLock`도 잡지 않는다). 토스 계좌 목록 조회와 월평균 환율 조회는 시트 내보내기와 똑같이 돈다(실패해도 내보내기는 된다 — 토스 계좌가 순번으로 남는다).
 - **항상 암호화**(평문 내보내기 없음 — 파일에 보유·계좌번호가 들어 있고 메신저·클라우드로 옮겨진다). 암호 8자 이상 → PBKDF2-SHA256 **600,000회**(무작위 16바이트 salt)

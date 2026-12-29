@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { TODAY_PNL_LABEL, todayPnl as todayPnlOf } from '@frontend/calc/todayPnl';
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
 import { useAmountMemo } from '@frontend/hideAmounts';
@@ -9,8 +9,8 @@ import { KeyStatusGate } from '../KeyStatusGate';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
+import { PullIndicator } from '../components/PullIndicator';
 import { MonthBarsChart, NetWorthLineChart, StackedShareBar, TopHoldingsList } from '../components/DashboardCharts';
-import { usePullToRefresh } from '../usePullToRefresh';
 import { monthlyDividendBars, stackedShares, topHoldings } from '../view/dashboard';
 import {
   brokerSlices,
@@ -212,22 +212,6 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
         </>
       )}
     </section>
-  );
-}
-
-/**
- * 끌어서 새로고침 표시기 — 당기는 상태는 이 작은 컴포넌트 안에만 둔다(손가락이 움직일 때마다 대시보드 전체를 다시 그리지 않게; 높이는
- * usePullToRefresh가 요소에 직접 쓴다). [새로고침] 버튼으로 시작한 새로고침에는 펼치지 않는다.
- */
-function PullIndicator({ onRefresh, busy }: { onRefresh: () => Promise<void>; busy: boolean }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const { phase } = usePullToRefresh(ref, () => void onRefresh(), busy);
-  return (
-    <div ref={ref} className={`m-pull m-pull-${phase}`} aria-live="polite">
-      {phase === 'pulling' && '당겨서 새로고침'}
-      {phase === 'ready' && '놓으면 새로고침'}
-      {phase === 'refreshing' && '새로고침 중…'}
-    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import type { Transport, TransportResponse } from '@frontend/api';
-import type { BrokerSummary, CredentialStatus } from '@frontend/types';
-import { DEMO_LIVE_BROKERS, DEMO_USD_KRW, demoAccounts, demoOverview, demoUpcoming } from './demoData';
+import type { BrokerSummary, CredentialStatus, WatchlistEntry } from '@frontend/types';
+import { DEMO_LIVE_BROKERS, DEMO_USD_KRW, demoAccounts, demoOverview, demoUpcoming, demoWatchPrices } from './demoData';
 
 // 예시 모드의 전송 — 화면(frontend/src/api.ts)의 요청을 받아:
 //  - **읽기(GET)가 아니면 아무것도 하지 않는다**: 안쪽(코어 라우트)으로 넘기지 않고 403으로 답한다 → 예시 중에는 저장·삭제·동기화·키 저장이 일어나지 않는다.
@@ -56,6 +56,10 @@ export function createDemoTransport(inner: Transport, now: () => Date = () => ne
       // 달마다 조금씩 다른 가짜 월평균 환율(달러 배당 환산용) — 달 문자열로 정해져 늘 같은 값.
       const months = (query.get('months') ?? '').split(',').filter((m) => /^\d{4}-\d{2}$/.test(m));
       return ok(Object.fromEntries(months.map((m) => [m, { rate: 1340 + ((Number(m.slice(0, 4)) * 12 + Number(m.slice(5))) % 9) * 6, sampleCount: 20 }])));
+    }
+    if (pathname === '/watchlist' && query.get('quotes') === '1') {
+      const res = await inner(method, '/watchlist?prices=0', body);
+      return res.status === 200 ? ok({ entries: demoWatchPrices(res.json as WatchlistEntry[]), tossError: null }) : res;
     }
     if (pathname === '/dividends/upcoming') return ok({ items: demoUpcoming(now()), available: true, builtAt: now().toISOString(), refreshing: false });
 

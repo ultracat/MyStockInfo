@@ -9,7 +9,7 @@ import { DemoBanner } from './demo/DemoBanner';
 import { DemoSettings } from './demo/DemoSettings';
 import { isDemoRun } from './demo/demoSession';
 import { Dividends } from './pages/Dividends';
-import { Holdings } from './pages/Holdings';
+import { HoldingsTab } from './pages/HoldingsTab';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
 import { sheetsSync } from './sheets/useSheetsSync';
@@ -22,12 +22,14 @@ import {
   isTextEntry,
   keyboardInset,
   keyboardOpen,
+  scrollKey,
   TAB_LABELS,
   TAB_ORDER,
+  type HoldingsSegment,
   type MobileTab,
 } from './view/shell';
 
-// 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개. 라우터 없이 상태로 전환한다.
+// 앱 셸 — 위에 "다른 기기에서 사용 중" 배너(데스크톱 RevokedBanner 그대로), 가운데 화면, 아래 탭 4개(매매내역·관심종목은 보유 탭 안의 칸 — pages/HoldingsTab.tsx). 라우터 없이 상태로 전환한다.
 // 데스크톱 App.tsx처럼 한 번 연 화면은 지우지 않고 숨겨 두고(PageActivity로 보이는 화면만 활성 — 숨은 화면은 폴링을 멈추고
 // 다시 보일 때 useResumeRefresh가 갱신), 스크롤 위치는 화면마다 적어 두었다가 돌아오면 되돌린다.
 //
@@ -43,9 +45,8 @@ function autoSyncSheets(): void {
 /** 화면은 다른 탭으로 옮길 수 있다(예: 키가 없을 때 보유 화면의 "설정으로" 버튼). 쓰지 않는 화면은 props를 받지 않아도 된다. */
 type PageProps = { goTo: (tab: MobileTab) => void };
 
-const PAGES: Record<Exclude<MobileTab, 'settings'>, (props: PageProps) => ReactNode> = {
+const PAGES: Record<Exclude<MobileTab, 'settings' | 'holdings'>, (props: PageProps) => ReactNode> = {
   overview: Overview,
-  holdings: Holdings,
   dividends: Dividends,
 };
 
@@ -60,32 +61,60 @@ function TabSlot({ active, children }: { active: boolean; children: ReactNode })
 export function Shell({ initialTab }: { initialTab: MobileTab }) {
   const [tab, setTab] = useState<MobileTab>(initialTab);
   const [visited, setVisited] = useState<MobileTab[]>([initialTab]);
+  // 보유 탭에서 보는 칸 — 탭을 옮겼다 돌아와도 그대로다.
+  const [segment, setSegment] = useState<HoldingsSegment>('holdings');
   const [settingsFormOpen, setSettingsFormOpen] = useState(false);
   const [closeFormSignal, setCloseFormSignal] = useState(0);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const scrollByTab = useRef<Partial<Record<MobileTab, number>>>({});
+  const scrollByTab = useRef<Record<string, number>>({});
 
   // 최신 상태를 탭 전환·뒤로 가기 리스너가 읽게(리스너는 한 번만 등록한다).
-  const stateRef = useRef({ tab, settingsFormOpen });
-  stateRef.current = { tab, settingsFormOpen };
+  const stateRef = useRef({ tab, segment, settingsFormOpen });
+  stateRef.current = { tab, segment, settingsFormOpen };
 
-  const goTo = useCallback((next: MobileTab) => {
-    const current = stateRef.current.tab;
-    if (current === next) return;
-    scrollByTab.current[current] = contentRef.current?.scrollTop ?? 0;
-    setVisited((v) => (v.includes(next) ? v : [...v, next]));
-    setTab(next);
+  const saveScroll = useCallback(() => {
+    const { tab: t, segment: s } = stateRef.current;
+    scrollByTab.current[scrollKey(t, s)] = contentRef.current?.scrollTop ?? 0;
   }, []);
 
+  const showSegment = useCallback(
+    (next: HoldingsSegment) => {
+      if (stateRef.current.segment === next) return;
+      saveScroll();
+      setSegment(next);
+    },
+    [saveScroll],
+  );
+
+  const goTo = useCallback((next: MobileTab) => {
+    if (stateRef.current.tab === next) return;
+    saveScroll();
+    setVisited((v) => (v.includes(next) ? v : [...v, next]));
+    setTab(next);
+  }, [saveScroll]);
+
+  /** 화면 안 버튼(대시보드의 상위 종목 등)으로 옮길 때 — 보유 탭은 늘 보유종목 칸으로 연다. */
+  const goToFromPage = useCallback(
+    (next: MobileTab) => {
+      goTo(next);
+      if (next === 'holdings') setSegment('holdings');
+    },
+    [goTo],
+  );
+
+  const viewKey = scrollKey(tab, segment);
   useEffect(() => {
-    contentRef.current?.scrollTo(0, scrollByTab.current[tab] ?? 0);
-  }, [tab]);
+    contentRef.current?.scrollTo(0, scrollByTab.current[viewKey] ?? 0);
+  }, [viewKey]);
 
   useBackButton(() => {
-    const { tab: current, settingsFormOpen: formOpen } = stateRef.current;
-    switch (backAction(current, formOpen)) {
+    const { tab: current, segment: currentSegment, settingsFormOpen: formOpen } = stateRef.current;
+    switch (backAction(current, formOpen, currentSegment)) {
       case 'closeForm':
         setCloseFormSignal((n) => n + 1);
+        break;
+      case 'toHoldingsList':
+        showSegment('holdings');
         break;
       case 'toOverview':
         goTo('overview');
@@ -147,8 +176,10 @@ export function Shell({ initialTab }: { initialTab: MobileTab }) {
               <DemoSettings />
             ) : id === 'settings' ? (
               <Settings onFormOpenChange={setSettingsFormOpen} closeFormSignal={closeFormSignal} />
+            ) : id === 'holdings' ? (
+              <HoldingsTab goTo={goToFromPage} segment={segment} onSegment={showSegment} />
             ) : (
-              <TabPage id={id} goTo={goTo} />
+              <TabPage id={id} goTo={goToFromPage} />
             )}
           </TabSlot>
         ))}
@@ -189,7 +220,7 @@ function EyeIcon({ off }: { off: boolean }) {
   );
 }
 
-function TabPage({ id, goTo }: { id: Exclude<MobileTab, 'settings'> } & PageProps) {
+function TabPage({ id, goTo }: { id: keyof typeof PAGES } & PageProps) {
   const Page = PAGES[id];
   return <Page goTo={goTo} />;
 }

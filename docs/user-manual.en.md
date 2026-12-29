@@ -968,7 +968,7 @@ This puts your PC data in a sheet for your phone. It is **off** by default.
 | ID for the phone app | ❌ Don't use the **Spreadsheet ID** ("스프레드시트 ID") further up the card | ✅ The **phone sheet** ID |
 | Old holdings of brokerages without a key | Included (in CSV exports too) | Left out, including brokerages whose key you deleted |
 
-- **When it exports** — about 30 seconds after your holdings, trades, dividends, account nicknames or net worth history change. It's skipped if the content is the same as last time.
+- **When it exports** — about 30 seconds after your holdings, trades, dividends, account nicknames, net worth history, watchlist or target prices change. It's skipped if the content is the same as last time.
 - **Holdings left out** — old holdings of brokerages without a key are left out so totals match the PC's screens. CSV-managed brokerages and KB Securities stay in.
 - **Importing from the "MyStock" sheet** — this keeps working with automatic export on. The imported data reaches the phone sheet 30 seconds later.
 - **If it fails** — the card shows the last automatic export time or the error. A failed run is retried once after 5 minutes.
@@ -988,7 +988,7 @@ Without a Google account or an OAuth client, export your data as **one passphras
 > - A short or obvious passphrase can be guessed. Use a long one that others can't guess.
 > - **Don't keep the file and the passphrase in the same place (the same chat or email).** Delete the file when you're done.
 
-- **Contents** — **the same** as the phone sheet: holdings with stock names, trades, dividends, account nicknames, monthly net worth records and exchange rates. The holdings left out are also the same as for the [phone sheet](#automatic-export-viewing-on-your-phone).
+- **Contents** — **the same** as the phone sheet: holdings with stock names, trades, dividends, account nicknames, monthly net worth records, exchange rates, and the watchlist with target prices. The holdings left out are also the same as for the [phone sheet](#automatic-export-viewing-on-your-phone).
 - **API keys** — **not in the file.** To query live on the phone, enter keys in the phone's Settings separately.
 - **Passphrase** — **not stored anywhere**: not on the PC, in the file or on the phone. If you forget it the file can't be opened, so export again.
 - **Encryption** — AES-256-GCM. The key is derived from the passphrase by PBKDF2-SHA256 with 600,000 iterations.
@@ -1245,7 +1245,7 @@ Like the PC app, it works without a server. Your API keys and data are stored on
 ### A look at the screens
 
 - **Dashboard** ("대시보드") — total market value and P&L, holding weights, monthly dividends and net worth over time.
-- **Holdings** ("보유") — holdings and P&L by brokerage and account.
+- **Holdings** ("보유") — holdings and P&L by brokerage and account. The switch at the top opens [Trade History and Watchlist](#trade-history-and-watchlist).
 - **Dividends** ("배당") — dividends received by year, and upcoming dividends.
 - **Settings** ("설정") — connect brokerage keys and PC data, and turn on screen protection.
 
@@ -1258,6 +1258,27 @@ Taken on an Android emulator with sample data. You can see the same screens in t
 | Dividends | Upcoming dividends | Settings | Amounts hidden |
 |---|---|---|---|
 | <img src="images/16-mobile-dividends.png" width="200" alt="Mobile Dividends — yearly total and monthly chart"> | <img src="images/16-mobile-dividends-b.png" width="200" alt="Mobile Dividends — upcoming dividends"> | <img src="images/16-mobile-settings.png" width="200" alt="Mobile Settings — brokerages and Google Sheets"> | <img src="images/16-mobile-hide-amounts.png" width="200" alt="Mobile with amounts hidden — amounts shown as dots"> |
+
+### Trade History and Watchlist
+
+Switch between **보유종목 · 매매내역 · 관심종목** (Holdings · Trade History · Watchlist) at the top of the **Holdings** ("보유") tab. Both new screens are view-only. Add, edit and delete in the PC app, then [import to the phone again](#viewing-your-pc-data-on-the-phone).
+
+**Trade History** ("매매내역")
+
+- **How current it is** — the phone doesn't ask brokerages for trades. The PC's export time is shown above the list.
+- **Period covered** — for API brokerages, only the years you opened on the PC's Trade History screen. If recent trades are missing, open Trade History on the PC to fetch them, then export again.
+- **Finding trades** — filter by brokerage, account and buy/sell, and search by stock name or code.
+- **Monthly totals** — executed amounts of the filtered trades, split into buys and sells. Won and dollars are shown separately. Fees and taxes aren't included.
+- **Realized gains** — not on the phone. If buys from a year you never opened are missing, the cost would be wrong. See them in the PC app.
+
+**Watchlist** ("관심종목")
+
+- **List and target prices** — the same order and targets as in the PC app. Memos aren't imported.
+- **Current price and change** — fetched with the keys on this phone. Toss Securities covers Korean and overseas stocks. With only Korea Investment & Securities, you get Korean stocks only.
+- **When Toss Securities doesn't work** — if you also entered a Korea Investment & Securities key, Korean stocks use its prices. Toss Securities works [only on Wi-Fi with a registered IP](#toss-securities-works-only-on-wi-fi-whose-ip-you-registered).
+- **Values that couldn't be fetched** — the last price you received stays, with its time. If there is none, you see "-".
+- **Refreshing** — prices load when you open the screen or come back to it. Tap **Refresh** ("새로고침") or pull down to load them right away.
+- **If you see "Update the PC app and export again"** ("PC 앱을 업데이트하고 다시 내보내 주세요") — the PC app is an older version that can't export the watchlist. A list you received earlier stays.
 
 ### Install and first run
 
@@ -1325,7 +1346,7 @@ If you have Xcode on a Mac, you can install straight from the source without the
 
 You can see the screens before you get any brokerage keys. Tap **예시 데이터로 둘러보기** (look around with sample data) in the first-run guide or under **Settings → 둘러보기** (look around).
 
-- **Everything is made up** — well-known public stocks with fake quantities, prices and account numbers. They fill the **Dashboard**, **Holdings** and **Dividends** (received and upcoming).
+- **Everything is made up** — well-known public stocks with fake quantities, prices and account numbers. They fill the **Dashboard**, **Holdings** (with Trade History and Watchlist) and **Dividends** (received and upcoming).
 - **A bar is always shown** — at the top of every tab: "예시 데이터 — 실제 계좌가 아닙니다" (sample data — not a real account) with an **끝내기** (End) button.
 - **Nothing is connected or saved** — the app doesn't connect to brokerages or Google, and doesn't read or write the phone's storage. Keys and records you already have are only hidden, not changed.
 - **Display settings are the exception** — if you change one such as **Hide amounts** during the sample, it stays that way afterwards.
@@ -1367,7 +1388,7 @@ Turn it off for a moment when you need a screenshot. It applies immediately.
 
 - **Just a brokerage's keys** — delete them in **Settings**. Revoking or reissuing the key on the brokerage's portal is a separate step.
 - **The Google sheet connection** — tap **Disconnect** under **Settings → Google Sheets**. Data already imported stays. Remove the app's access to your Google account in your Google Account settings (Security → Third-party apps & services).
-- **Just the records (keys stay)** — tap **Reset this device's data (keep keys)** ("이 기기 데이터 초기화(키 유지)") under **Settings → This device's data**. It deletes imported holdings, trades and dividends, and the values fetched so far. It asks once more; ⚠ this cannot be undone.
+- **Just the records (keys stay)** — tap **Reset this device's data (keep keys)** ("이 기기 데이터 초기화(키 유지)") under **Settings → This device's data**. It deletes imported holdings, trades, dividends and watchlist, and the values fetched so far. It asks once more; ⚠ this cannot be undone.
   - Brokerage keys and the Google connection (including the sheet address) stay. A connected sheet is imported again next time.
   - Records imported from a file come back only if you import the file again.
   - Use it too for data left behind after disconnecting the sheet.
@@ -1501,6 +1522,8 @@ The phone app reads the data the PC app exported to Google Sheets. Set up [Googl
 #### What comes from the sheet
 
 - **Made the same as on the PC** — holdings and trades of accounts you manage yourself (CSV), dividend records, account nicknames, monthly net worth records (net worth over time), and monthly average rates for dollar dividends.
+- **Watchlist** — the list and target prices. Current prices are fetched on the phone.
+- **API brokerages' trades** — shown only on the [Trade History](#trade-history-and-watchlist) screen.
 - **API brokerages' holdings** — kept aside and used only when the phone has no key or can't query. See [PC basis and last fetched](#pc-basis-and-last-fetched).
 
 #### How often it updates
@@ -1532,14 +1555,14 @@ The Toss Securities Open API accepts queries only from IPs registered in the WTS
 
 - **Mobile data doesn't work** — LTE/5G keeps changing IP, so it can't be registered. It is blocked even if you were already connected.
 - **Where it works** — connect to Wi-Fi whose IP you registered, such as at home or work.
-- **When it's blocked** — the dashboard and holdings screens show the reason. Holdings are shown from [last fetched or PC basis](#pc-basis-and-last-fetched) values instead.
+- **When it's blocked** — the dashboard, holdings and watchlist screens show the reason. Holdings are shown from [last fetched or PC basis](#pc-basis-and-last-fetched) values instead.
 - **Other brokerages** — Korea Investment & Securities and others have no such limit and work on mobile data. Kiwoom needs allowed addresses registered in its portal, so it can be blocked the same way.
 
 ### What doesn't work yet
 
 - **Automatic dividend sync** — the phone doesn't fetch dividend records from brokerages.
 - **Editing** — entering dividends or trades, CSV import, account nicknames and other edits are done in the PC app.
-- **Other screens** — trade history, analysis, watchlist and others aren't there yet.
+- **Other screens** — analysis, returns by stock and others aren't there yet.
 
 ---
 

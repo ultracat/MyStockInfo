@@ -474,3 +474,12 @@ test('KB 동기화: 종목명 조회가 던져도 동기화는 성공한다', as
     cache.get = get;
   }
 });
+
+test('GET /api/watchlist: ?prices=0은 저장된 그대로, 키가 없으면 현재가·등락률은 null(0이 아니다)', async () => {
+  const entry = { symbol: 'FAKE', name: 'Fake Corp', market: 'US', currency: 'USD', addedAt: '2026-01-02T00:00:00.000Z' };
+  seed('watchlist.json', [entry]);
+  assert.deepEqual((await request('GET', '/api/watchlist?prices=0')).body, [entry]);
+  const r = await request('GET', '/api/watchlist');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, [{ ...entry, lastPrice: null, changeRate: null }]);
+});

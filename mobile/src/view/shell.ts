@@ -9,6 +9,18 @@ export const TAB_ORDER: readonly MobileTab[] = ['overview', 'holdings', 'dividen
 
 export const TAB_LABELS: Record<MobileTab, string> = { overview: '대시보드', holdings: '보유', dividends: '배당', settings: '설정' };
 
+/** 보유 탭 안의 칸 — 매매내역·관심종목은 하단 탭을 늘리지 않고 여기에 둔다(작은 폰에서 여섯 탭은 좁다). */
+export type HoldingsSegment = 'holdings' | 'trades' | 'watchlist';
+
+export const SEGMENT_ORDER: readonly HoldingsSegment[] = ['holdings', 'trades', 'watchlist'];
+
+export const SEGMENT_LABELS: Record<HoldingsSegment, string> = { holdings: '보유종목', trades: '매매내역', watchlist: '관심종목' };
+
+/** 스크롤 위치를 적어 두는 단위 — 보유 탭은 칸마다 따로. */
+export function scrollKey(tab: MobileTab, segment: HoldingsSegment): string {
+  return tab === 'holdings' ? `holdings:${segment}` : tab;
+}
+
 /** 키를 넣은(연결됨) 증권사 수 — 상태를 못 받았으면 0. */
 export function configuredCount(status: CredentialStatus | null): number {
   return status ? Object.values(status).filter(Boolean).length : 0;
@@ -24,14 +36,15 @@ export function initialTab(configured: number, sheet: { shownBrokers: number; re
   return sheet.records > 0 ? 'dividends' : 'settings';
 }
 
-export type BackAction = 'closeForm' | 'toOverview' | 'minimize';
+export type BackAction = 'closeForm' | 'toHoldingsList' | 'toOverview' | 'minimize';
 
 /**
- * Android 뒤로 가기 — 보이는 설정 화면의 키 입력 폼이 열려 있으면 닫고, 대시보드가 아니면 대시보드로, 대시보드면 앱 최소화.
+ * Android 뒤로 가기 — 보이는 설정 화면의 키 입력 폼이 열려 있으면 닫고, 보유 탭의 매매내역·관심종목이면 보유종목으로, 대시보드가 아니면 대시보드로, 대시보드면 앱 최소화.
  * `settingsFormOpen`은 설정 탭이 숨어 있어도 참일 수 있다(한 번 연 탭은 숨겨 둔다) — 그땐 보이지 않는 폼을 닫지 않는다.
  */
-export function backAction(tab: MobileTab, settingsFormOpen: boolean): BackAction {
+export function backAction(tab: MobileTab, settingsFormOpen: boolean, segment: HoldingsSegment = 'holdings'): BackAction {
   if (tab === 'settings' && settingsFormOpen) return 'closeForm';
+  if (tab === 'holdings' && segment !== 'holdings') return 'toHoldingsList';
   return tab === 'overview' ? 'minimize' : 'toOverview';
 }
 

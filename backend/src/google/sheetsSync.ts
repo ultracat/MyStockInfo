@@ -13,6 +13,8 @@ import { KNOWN_BROKERS } from '../knownBrokers';
 import { upcomingHoldings } from '../upcomingDividends';
 import { listAccountLabels } from '../db/accountLabels';
 import { listSnapshots } from '../db/portfolioSnapshots';
+import { getPlanner } from '../db/planner';
+import { listWatchlist } from '../db/watchlist';
 import { notifyIfTokenRevoked } from '../core/errors';
 import { getSettings } from '../db/settings';
 import { resolveUsdKrwRate } from '../exchangeRateResolver';
@@ -34,6 +36,7 @@ import {
   SHEET_TAB_TITLES,
   PHONE_SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
+  WATCHLIST_SHEET_HEADER,
   type SheetDataType,
   type SheetTab,
 } from './sheetSchemas';
@@ -324,6 +327,24 @@ function snapshotsToRows(): string[][] {
   ]);
 }
 
+/** 관심종목 — 등록 순서대로, 목표가는 계획(planner.json)에서 붙인다. */
+function watchlistToRows(): string[][] {
+  const targets = new Map(getPlanner().watchTargets.map((t) => [t.symbol.toUpperCase(), t]));
+  return listWatchlist().map((w, i) => {
+    const target = targets.get(w.symbol.toUpperCase());
+    return [
+      numStr(i + 1),
+      w.symbol,
+      w.name,
+      w.market ?? '',
+      w.currency ?? '',
+      w.addedAt,
+      numOrEmpty(target?.above ?? null),
+      numOrEmpty(target?.below ?? null),
+    ];
+  });
+}
+
 /** PC 화면이 쓰는 환율과 같은 순서(설정의 수동 환율 → 실시간 중간값). 알 수 없으면 빈칸 — 내보내기는 막지 않는다. */
 async function exportUsdKrwRate(): Promise<string> {
   const manual = getSettings().usdKrwRate;
@@ -438,6 +459,7 @@ async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; 
     accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
     snapshots: [PHONE_SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
     fxMonthly: [FX_MONTHLY_SHEET_HEADER, ...(await fxMonthlyToRows())],
+    watchlist: [WATCHLIST_SHEET_HEADER, ...watchlistToRows()],
     meta: [
       META_SHEET_HEADER,
       ['schemaVersion', String(SHEET_SCHEMA_VERSION)],
@@ -466,7 +488,7 @@ export interface ExportAllResult {
   exportedAt: string;
 }
 
-/** 전체 내보내기 — 7개 탭을 통째로 덮어쓴다. 대상을 주지 않으면 휴대폰용 시트(없으면 찾거나 만든다).
+/** 전체 내보내기 — 8개 탭을 통째로 덮어쓴다. 대상을 주지 않으면 휴대폰용 시트(없으면 찾거나 만든다).
  *  사용자가 직접 고치는 기본 "MyStock" 시트에는 쓰지 않는다. */
 export function exportAll(target?: { spreadsheetId: string; spreadsheetUrl: string }): Promise<ExportAllResult> {
   return withSheetsLock(async () => {
@@ -496,7 +518,7 @@ async function writeAll(
   // Meta를 먼저 exportedAt 빈칸("내보내는 중")으로 덮고, 데이터 탭을 다 쓴 뒤에만 시각을 채운다 — 중간에 실패하거나
   // 쓰는 도중에 폰이 읽어도 옛 시각의 Meta와 새/빈 탭이 섞여 "다 쓴 내보내기"로 보이지 않는다.
   await writeMeta('');
-  for (const tab of [...SHEET_DATA_TYPES, 'accountLabels', 'snapshots', 'fxMonthly'] as const) {
+  for (const tab of [...SHEET_DATA_TYPES, 'accountLabels', 'snapshots', 'fxMonthly', 'watchlist'] as const) {
     await sheetsApi.writeValues(spreadsheetId, SHEET_TAB_TITLES[tab], payload[tab]);
   }
   const exportedAt = new Date().toISOString();

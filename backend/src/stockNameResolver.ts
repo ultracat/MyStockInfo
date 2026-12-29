@@ -1,8 +1,9 @@
 import { platform } from './core/platform';
 import { notifyIfTokenRevoked } from './core/errors';
-import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured } from '@ultracat/korea-broker-api';
+import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured, isBrokerApiError } from '@ultracat/korea-broker-api';
 
-const KR_SYMBOL_RE = /^\d{6}$/;
+/** 국내 종목코드 — 여섯 글자, 첫 글자는 숫자. 새로 상장하는 종목·ETF는 영문이 섞인다(0005A0 꼴). 해외 심볼은 숫자로 시작하는 여섯 글자가 없다. */
+export const KR_SYMBOL_RE = /^[0-9][0-9A-Z]{5}$/;
 
 export interface ResolveStockNamesResult {
   /** Keyed by `symbol.toUpperCase()`. */
@@ -78,7 +79,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
     toFetch = stillUnresolved;
   }
 
-  // 2) 한국투자증권 — 국내 6자리 종목코드만, 건별 조회.
+  // 2) 한국투자증권 — 국내 6글자 종목코드만, 건별 조회.
   if (toFetch.length > 0 && isKisConfigured()) {
     const stillUnresolved: string[] = [];
     for (const symbol of toFetch) {
@@ -102,7 +103,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
     toFetch = stillUnresolved;
   }
 
-  // 3) KB증권 — 국내 6자리 종목코드만, 건별 조회(권한 없으면 fetchKbStockName이 null).
+  // 3) KB증권 — 국내 6글자 종목코드만, 건별 조회(권한 없으면 fetchKbStockName이 null).
   if (toFetch.length > 0 && isKbConfigured()) {
     const stillUnresolved: string[] = [];
     for (const symbol of toFetch) {
@@ -132,6 +133,24 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
 export interface ResolveStockPricesResult {
   /** Keyed by `symbol.toUpperCase()`. */
   pricesBySymbol: Record<string, number>;
+  /** 토스 현재가 조회의 첫 오류(밀려남이 있으면 그것) — 실패가 없었으면 없는 필드. */
+  tossError?: unknown;
+  /** KIS가 종목과 상관없이 안 돼(토큰·네트워크·시간 초과·호출 한도) 중간에 멈췄다 — `kisWhenTossFailed`일 때만. */
+  kisDown?: true;
+}
+
+/**
+ * KIS 오류가 그 종목만의 것인지 — 업무 응답(`rt_cd`)이 온 오류면 다음 종목은 될 수 있다. 토큰 발급 실패(`rt_cd` 없음)·네트워크 오류·시간 초과·
+ * 게이트웨이 오류(`EGW…` — 토큰·호출 한도)는 다음 종목도 똑같이 실패하고, 종목마다 토큰 발급(1분에 1건)을 다시 시도하게 된다.
+ */
+export function isKisSymbolError(err: unknown): boolean {
+  if (!isBrokerApiError(err)) return false;
+  try {
+    const body = JSON.parse(err.body) as { rt_cd?: unknown; msg_cd?: unknown } | null;
+    return typeof body?.rt_cd === 'string' && !String(body.msg_cd ?? '').startsWith('EGW');
+  } catch {
+    return false;
+  }
 }
 
 /** Symbol → 현재가 조회 — 보유종목 CSV 가져오기에서 사용자가 안 채운
@@ -143,18 +162,23 @@ export interface ResolveStockPricesResult {
  *  가져오면 그냥 0으로 저장한다.
  *
  *  **토스 우선, 미연동이면 한국투자증권으로 대체**(`fetchKisDomesticPrice`) —
- *  다만 KIS의 국내주식현재가 조회는 국내(KR) 6자리 종목코드만 지원한다(해외는
+ *  다만 KIS의 국내주식현재가 조회는 국내(KR) 6글자 종목코드만 지원한다(해외는
  *  거래소코드가 필요한데 이 앱이 그 정보를 안 갖고 있어서 지원 안 함, 상세는
  *  `kisClient.ts`의 `fetchKisDomesticPrice` 주석 참고) — 그래서 토스가 없고
  *  KIS만 있는 경우, 해외 심볼은 여전히 현재가를 못 채운다(0으로 남음).
  *
  *  `kisWhenTossRevoked`: 토스가 다른 기기에 밀려난 동안에도 국내 종목은 KIS로 확인한다 — 창 없이 도는 목표가 알림(alerts.ts)만 켠다.
- *  화면(관심종목·가져오기)은 끊김 배너가 뜨고 등락률 등 나머지도 토스가 필요해 예전 동작 그대로 둔다. */
-export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossRevoked?: boolean } = {}): Promise<ResolveStockPricesResult> {
+ *  화면(관심종목·가져오기)은 끊김 배너가 뜨고 등락률 등 나머지도 토스가 필요해 예전 동작 그대로 둔다.
+ *  `kisWhenTossFailed`: 밀려남뿐 아니라 토스 조회가 실패했을 때(허용 IP 밖 등)도 국내 종목을 KIS로 채운다 — 휴대폰 관심종목만 켠다.
+ *  토스를 더 부르지는 않는다. KIS가 종목과 상관없이 안 되면(`isKisSymbolError`가 아니면) 거기서 멈춘다. 토스 오류는 `tossError`로 돌려주고 여기서 로그로 남기지 않는다(부르는 쪽이 가려서 남긴다). */
+export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossRevoked?: boolean; kisWhenTossFailed?: boolean } = {}): Promise<ResolveStockPricesResult> {
   const pricesBySymbol: Record<string, number> = {};
   if (symbols.length === 0) return { pricesBySymbol };
 
   const upperSymbols = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
+  let tossError: unknown;
+  let kisDown = false;
+  const result = (): ResolveStockPricesResult => ({ pricesBySymbol, ...(tossError === undefined ? {} : { tossError }), ...(kisDown ? { kisDown } : {}) });
 
   if (isTossConfigured()) {
     let revoked = false;
@@ -166,14 +190,17 @@ export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossR
           pricesBySymbol[item.symbol.toUpperCase()] = item.lastPrice;
         }
       } catch (err) {
+        tossError ??= err;
         if (notifyIfTokenRevoked(err)) {
+          tossError = err; // 앞 묶음의 다른 오류보다 밀려남을 알린다(배너·다시 연결)
           revoked = true; // 다시 연결 전까지 남은 묶음도 같은 오류다
           break;
         }
-        console.error('[stockPriceResolver] 토스 현재가 조회 실패:', err);
+        if (!opts.kisWhenTossFailed) console.error('[stockPriceResolver] 토스 현재가 조회 실패:', err);
       }
     }
-    if (!revoked || !opts.kisWhenTossRevoked) return { pricesBySymbol };
+    const useKis = (revoked && opts.kisWhenTossRevoked) || (tossError !== undefined && opts.kisWhenTossFailed);
+    if (!useKis) return result();
   }
 
   if (isKisConfigured()) {
@@ -181,12 +208,16 @@ export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossR
       if (symbol in pricesBySymbol || !KR_SYMBOL_RE.test(symbol)) continue; // 이미 받았거나 해외 심볼은 KIS로 조회 불가 — 스킵
       try {
         const price = await fetchKisDomesticPrice(symbol);
-        if (price !== null) pricesBySymbol[symbol] = price;
+        if (price !== null && price > 0) pricesBySymbol[symbol] = price;
       } catch (err) {
         console.error('[stockPriceResolver] KIS 현재가 조회 실패:', err);
+        if (opts.kisWhenTossFailed && !isKisSymbolError(err)) {
+          kisDown = true;
+          break;
+        }
       }
     }
   }
 
-  return { pricesBySymbol };
+  return result();
 }

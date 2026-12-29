@@ -11,6 +11,10 @@ The installers (an Android APK and an unsigned IPA for iOS) are published on [Gi
 - **Dashboard summary card**: "총자산" (total assets) is now **총 평가금액** (total market value), as on the PC. The calculation is unchanged. Total assets on the PC is a different figure that adds cash and manual assets.
 - **When every brokerage query fails**: holdings received earlier stay on screen with their time instead of being cleared.
 - **PC data**: the app receives and stores the total-assets records newly added to the phone sheet and file. They aren't shown yet. Sheets and files made by an older PC app still work.
+- **Trade History** — open it from the switch at the top of the **Holdings** tab. Trades exported by the PC are listed newest first and grouped by month. Filter by brokerage, account and buy/sell, or search for a stock. Each month shows buy and sell totals (won and dollars separately).
+  API brokerages' trades are now imported too. The phone doesn't ask brokerages for them, so the PC's export time is shown.
+- **Watchlist** — shows the list and target prices from the PC, with current prices and changes fetched with the keys on the phone. When Toss Securities doesn't work (on mobile data, for example), Korean stocks use the Korea Investment & Securities key instead. If a price can't be refreshed, the last one stays with its time; if there is none, you see "-". **The PC app must also be a version that exports the watchlist** — with an older one, you are asked to update it.
+- **Back button** — from Trade History or Watchlist, Back first returns to the holdings list.
 
 ## Mobile 0.1.0 — 2026-12-28
 

@@ -11,6 +11,7 @@ const TAB_LABELS: Record<SheetTab, string> = {
   accountLabels: '계좌 별칭',
   snapshots: '월별 흐름',
   fxMonthly: '배당 월평균 환율',
+  watchlist: '관심종목',
   meta: 'Meta',
 };
 

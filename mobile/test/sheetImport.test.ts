@@ -9,19 +9,31 @@ import {
   SNAPSHOTS_SHEET_HEADER,
   PHONE_SNAPSHOTS_SHEET_HEADER,
   TRADES_SHEET_HEADER,
+  WATCHLIST_SHEET_HEADER,
   createMemoryPlatform,
   listAccountLabels,
   listDividends,
   listHoldings,
   listSnapshots,
   listTrades,
+  listWatchlist,
   replaceAllAccountLabels,
   replaceAllHoldings,
   replaceAllDividends,
   setPlatform,
   type SheetTab,
 } from '@mystock/backend/core';
-import { applySheetSnapshot, normalizeSheetDate, readSheetFallback, readSheetFxMonthly, SHEET_FALLBACK_FILE } from '../src/sheets/sheetImport';
+import { readPcTrades } from '../src/sheets/pcTrades';
+import {
+  applySheetSnapshot,
+  normalizeSheetDate,
+  readSheetFallback,
+  readSheetFxMonthly,
+  readSheetTrades,
+  readSheetWatchlist,
+  SHEET_FALLBACK_FILE,
+  WATCHLIST_MAX,
+} from '../src/sheets/sheetImport';
 import type { SheetSnapshot } from '../src/sheets/sheetsClient';
 
 // 시트 → 폰 저장소 반영. 계좌·금액·종목은 가짜 값.
@@ -99,7 +111,7 @@ test('정상 시트: 배당·별칭·스냅숏 통째 교체, CSV 증권사 보�
   assert.equal(kb.profitLossAmount, 100);
   assert.equal(kb.marketValue, 300);
 
-  assert.deepEqual(listTrades().map((t) => t.id), ['t1']); // API 증권사 매매는 받지 않는다
+  assert.deepEqual(listTrades().map((t) => t.id), ['t1']); // API 증권사 매매는 여기 넣지 않는다(sheetTrades.json)
   const divs = listDividends();
   assert.equal(divs.length, 1);
   assert.equal(divs[0].accountId, '1'); // 토스 표시 번호 → 별칭의 accountSeq
@@ -356,4 +368,103 @@ test('스냅숏의 총자산: 새 PC의 시트에서는 받고, 빈칸·잘못�
   assert.deepEqual(listSnapshots().map((s) => s.totalAssetsKrw), [undefined, 5000, undefined]);
   applySheetSnapshot(fullSheet());
   assert.equal('totalAssetsKrw' in listSnapshots()[0], false);
+});
+
+// ---------- 매매내역(API 증권사)·관심종목 ----------
+
+const trade = (broker: string, id: string, extra: Record<string, string> = {}) => ({
+  broker,
+  accountId: broker === 'toss' ? '111-22-333333' : '123-45-678901',
+  symbol: '000002',
+  name: '가짜화학',
+  side: 'SELL',
+  quantity: '2',
+  price: '100',
+  amount: '200',
+  currency: 'KRW',
+  executedAt: '2026-01-02',
+  id,
+  ...extra,
+});
+const watch = (order: number, symbol: string, extra: Record<string, string> = {}) => ({
+  order: String(order),
+  symbol,
+  name: `가짜 ${symbol}`,
+  market: 'KOSPI',
+  currency: 'KRW',
+  addedAt: '2026-01-02T00:00:00.000Z',
+  ...extra,
+});
+const watchTab = (rows: Array<Record<string, string>>) => tab(WATCHLIST_SHEET_HEADER, rows);
+
+test('API 증권사 매매는 매매내역 화면용 파일로 — 계좌는 별칭의 내부 id로 되돌리고, 화면은 CSV 증권사 매매와 합쳐 읽는다', () => {
+  applySheetSnapshot(fullSheet());
+  assert.deepEqual(readSheetTrades()?.trades.map((t) => [t.broker, t.accountId, t.id]), [['toss', '1', 't2']]);
+  const pc = readPcTrades();
+  assert.equal(pc.exportedAt, EXPORTED_AT);
+  assert.deepEqual(pc.trades.map((t) => t.id).sort(), ['t1', 't2']);
+  assert.equal(pc.dropped, 0);
+});
+
+test('API 증권사 매매의 틀린 행은 빼고 센다 — CSV 증권사 매매는 그대로 받는다', () => {
+  const r = applySheetSnapshot(fullSheet({ trades: tab(TRADES_SHEET_HEADER, [trade('kb', 'c1'), trade('toss', 'a1'), trade('toss', 'a2', { quantity: '0' })]) }));
+  assert.deepEqual(r.ok && r.skipped, []);
+  assert.deepEqual(listTrades().map((t) => t.id), ['c1']);
+  assert.deepEqual(readPcTrades().trades.map((t) => t.id), ['c1', 'a1']);
+  assert.equal(readPcTrades().dropped, 1);
+});
+
+test('CSV 증권사 매매에 틀린 행이 있으면 매매 탭 전체를 건너뛴다 — 두 저장소와 기준 시각이 모두 그대로', () => {
+  applySheetSnapshot(fullSheet());
+  const later = '2026-12-23T06:05:00.000Z';
+  const r = applySheetSnapshot(fullSheet({ meta: meta({ exportedAt: later }), trades: tab(TRADES_SHEET_HEADER, [trade('kb', 'x', { quantity: '0' }), trade('toss', 'y')]) }));
+  assert.deepEqual(r.ok && r.skipped, [{ tab: 'trades', reason: 'rows', rows: [1] }]);
+  assert.deepEqual(readPcTrades().trades.map((t) => t.id).sort(), ['t1', 't2']);
+  assert.equal(readPcTrades().exportedAt, EXPORTED_AT);
+});
+
+test('관심종목: order 순서로 통째 교체하고 목표가는 따로 — 머리글만 있으면 빈 목록이다', () => {
+  const r = applySheetSnapshot(fullSheet({ watchlist: watchTab([watch(2, 'fake', { currency: 'USD', targetAbove: '15.5' }), watch(1, '000001'), watch(3, 'FAKE')]) }));
+  assert.deepEqual(r.ok && r.skipped, []);
+  assert.deepEqual(listWatchlist().map((w) => w.symbol), ['000001', 'FAKE']); // 같은 종목은 앞의 것만
+  assert.deepEqual(readSheetWatchlist(), { exportedAt: EXPORTED_AT, targets: [{ symbol: 'FAKE', above: 15.5, below: null }] });
+
+  applySheetSnapshot(fullSheet({ watchlist: [WATCHLIST_SHEET_HEADER] }));
+  assert.deepEqual(listWatchlist(), []);
+});
+
+test('관심종목 탭이 없는 옛 PC의 내보내기: 있던 목록을 지우지 않고 빠졌다는 것만 적는다 — 건너뛴 탭으로 치지 않고, 같은 내보내기는 다시 쓰지 않는다', () => {
+  applySheetSnapshot(fullSheet({ watchlist: watchTab([watch(1, '000001', { targetBelow: '90' })]) }));
+  const later = '2026-12-23T06:05:00.000Z';
+  const old = fullSheet({ meta: meta({ exportedAt: later }) });
+  const r = applySheetSnapshot(old);
+  assert.deepEqual(r, { ok: true, exportedAt: later, usdKrwRate: 1400.5, skipped: [] });
+  assert.deepEqual(listWatchlist().map((w) => w.symbol), ['000001']);
+  assert.deepEqual(readSheetWatchlist(), { exportedAt: EXPORTED_AT, targets: [{ symbol: '000001', above: null, below: 90 }], missingAt: later });
+  const again = applySheetSnapshot(old, undefined, { unchangedIf: later });
+  assert.equal(again.ok && again.unchanged, true);
+
+  // PC 앱을 업데이트해 다시 내보내면 안내가 사라진다
+  applySheetSnapshot(fullSheet({ watchlist: watchTab([watch(1, '000003')]) }));
+  assert.equal(readSheetWatchlist()?.missingAt, undefined);
+});
+
+test('관심종목: 형식이 틀린 행·빈 탭·너무 많은 행이면 탭을 건너뛰고 목록을 지킨다', () => {
+  applySheetSnapshot(fullSheet({ watchlist: watchTab([watch(1, '000001')]) }));
+  const cases: Array<[string[][], 'rows' | 'other']> = [
+    [watchTab([watch(1, 'A B')]), 'rows'],
+    [watchTab([watch(1, '000001', { order: '' })]), 'rows'],
+    [watchTab([watch(1, '000001', { targetAbove: '0' })]), 'rows'],
+    [watchTab([watch(1, '000001', { targetBelow: 'abc' })]), 'rows'],
+    [watchTab(Array.from({ length: WATCHLIST_MAX + 1 }, (_, i) => watch(i + 1, `S${i}`))), 'rows'],
+    [[], 'other'],
+    [[['order', 'symbol']], 'other'],
+  ];
+  for (const [rows, kind] of cases) {
+    const r = applySheetSnapshot(fullSheet({ watchlist: rows }));
+    assert.ok(r.ok);
+    assert.deepEqual(r.skipped.map((s) => s.tab), ['watchlist']);
+    if (kind === 'rows') assert.equal(r.skipped[0].reason, 'rows');
+    assert.deepEqual(listWatchlist().map((w) => w.symbol), ['000001']);
+  }
 });

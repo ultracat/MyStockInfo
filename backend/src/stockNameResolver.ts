@@ -2,7 +2,8 @@ import { platform } from './core/platform';
 import { notifyIfTokenRevoked } from './core/errors';
 import { tossDisplayName, fetchTossPrices, fetchTossStockInfo, isTossConfigured, fetchKisDomesticPrice, fetchKisStockName, isKisConfigured, fetchKbStockName, isKbConfigured, isBrokerApiError } from '@ultracat/korea-broker-api';
 
-const KR_SYMBOL_RE = /^\d{6}$/;
+/** 국내 종목코드 — 여섯 글자, 첫 글자는 숫자. 새로 상장하는 종목·ETF는 영문이 섞인다(0005A0 꼴). 해외 심볼은 숫자로 시작하는 여섯 글자가 없다. */
+export const KR_SYMBOL_RE = /^[0-9][0-9A-Z]{5}$/;
 
 export interface ResolveStockNamesResult {
   /** Keyed by `symbol.toUpperCase()`. */
@@ -78,7 +79,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
     toFetch = stillUnresolved;
   }
 
-  // 2) 한국투자증권 — 국내 6자리 종목코드만, 건별 조회.
+  // 2) 한국투자증권 — 국내 6글자 종목코드만, 건별 조회.
   if (toFetch.length > 0 && isKisConfigured()) {
     const stillUnresolved: string[] = [];
     for (const symbol of toFetch) {
@@ -102,7 +103,7 @@ export async function resolveStockNames(symbols: string[]): Promise<ResolveStock
     toFetch = stillUnresolved;
   }
 
-  // 3) KB증권 — 국내 6자리 종목코드만, 건별 조회(권한 없으면 fetchKbStockName이 null).
+  // 3) KB증권 — 국내 6글자 종목코드만, 건별 조회(권한 없으면 fetchKbStockName이 null).
   if (toFetch.length > 0 && isKbConfigured()) {
     const stillUnresolved: string[] = [];
     for (const symbol of toFetch) {
@@ -161,7 +162,7 @@ export function isKisSymbolError(err: unknown): boolean {
  *  가져오면 그냥 0으로 저장한다.
  *
  *  **토스 우선, 미연동이면 한국투자증권으로 대체**(`fetchKisDomesticPrice`) —
- *  다만 KIS의 국내주식현재가 조회는 국내(KR) 6자리 종목코드만 지원한다(해외는
+ *  다만 KIS의 국내주식현재가 조회는 국내(KR) 6글자 종목코드만 지원한다(해외는
  *  거래소코드가 필요한데 이 앱이 그 정보를 안 갖고 있어서 지원 안 함, 상세는
  *  `kisClient.ts`의 `fetchKisDomesticPrice` 주석 참고) — 그래서 토스가 없고
  *  KIS만 있는 경우, 해외 심볼은 여전히 현재가를 못 채운다(0으로 남음).
@@ -207,7 +208,7 @@ export async function resolveStockPrices(symbols: string[], opts: { kisWhenTossR
       if (symbol in pricesBySymbol || !KR_SYMBOL_RE.test(symbol)) continue; // 이미 받았거나 해외 심볼은 KIS로 조회 불가 — 스킵
       try {
         const price = await fetchKisDomesticPrice(symbol);
-        if (price !== null) pricesBySymbol[symbol] = price;
+        if (price !== null && price > 0) pricesBySymbol[symbol] = price;
       } catch (err) {
         console.error('[stockPriceResolver] KIS 현재가 조회 실패:', err);
         if (opts.kisWhenTossFailed && !isKisSymbolError(err)) {

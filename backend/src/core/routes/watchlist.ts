@@ -6,7 +6,7 @@ import {
   isTossConfigured,
 } from '@ultracat/korea-broker-api';
 import { listWatchlist, type WatchlistEntry } from '../../db/watchlist';
-import { isKisSymbolError, resolveStockPrices } from '../../stockNameResolver';
+import { isKisSymbolError, KR_SYMBOL_RE, resolveStockPrices } from '../../stockNameResolver';
 import { toErrorReply } from '../errors';
 import { ok, type RouteDef } from '../http';
 
@@ -34,7 +34,7 @@ async function tossChangeRates(
       const sym = e.symbol.toUpperCase();
       const last = pricesBySymbol[sym];
       if (!last) return void (changeRateBySymbol[sym] = null);
-      // 국내 6자리는 KIS 기준가가 있으면 그것 — 토스 일봉 종가는 NXT 시간외 마지막 가격이라 KRX 기준가와 다르다(2026-11-18 대조).
+      // 국내 종목은 KIS 기준가가 있으면 그것 — 토스 일봉 종가는 NXT 시간외 마지막 가격이라 KRX 기준가와 다르다(2026-11-18 대조).
       const kisBase = await kisBaseOf(sym);
       const prev = kisBase ?? (await fetchTossPreviousClose(sym, times.get(sym) ?? null));
       changeRateBySymbol[sym] = prev ? last / prev - 1 : null;
@@ -43,10 +43,8 @@ async function tossChangeRates(
   return changeRateBySymbol;
 }
 
-const DOMESTIC_SYMBOL_RE = /^\d{6}$/;
-
 async function kisBaseNow(symbol: string): Promise<number | null> {
-  return DOMESTIC_SYMBOL_RE.test(symbol) && isKisConfigured() ? fetchKisDomesticBasePrice(symbol).catch(() => null) : null;
+  return KR_SYMBOL_RE.test(symbol) && isKisConfigured() ? fetchKisDomesticBasePrice(symbol).catch(() => null) : null;
 }
 
 function withQuotes(entries: WatchlistEntry[], prices: Record<string, number>, changeRates: Record<string, number | null>) {
@@ -87,7 +85,7 @@ async function domesticAndTossRates(
   if (isKisConfigured() && !kisDown) {
     for (const { symbol } of entries) {
       const sym = symbol.toUpperCase();
-      if (!prices[sym] || !DOMESTIC_SYMBOL_RE.test(sym)) continue;
+      if (!prices[sym] || !KR_SYMBOL_RE.test(sym)) continue;
       try {
         bases.set(sym, await fetchKisDomesticBasePrice(sym));
       } catch (err) {

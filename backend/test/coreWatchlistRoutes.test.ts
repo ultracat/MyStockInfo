@@ -186,3 +186,14 @@ test('한 종목만의 KIS 업무 오류는 그 종목만 비우고 계속한다
   assert.deepEqual(r.entries.map((e) => e.lastPrice), [null, 1100, 1100, 1100, 1100]);
   assert.ok(r.entries.slice(1).every((e) => e.changeRate !== null));
 });
+
+test('영문이 섞인 국내 종목코드(0005A0 꼴)도 KIS로 받는다 — 휴대폰·데스크톱 모두. 해외 심볼은 부르지 않는다', async () => {
+  await keys.kis();
+  replaceAllWatchlist([entry('0005A0'), entry('FAKEAB', 'USD')]);
+  const r = await quotes();
+  assert.deepEqual(r.entries.map((e) => e.lastPrice), [1100, null]);
+  assert.ok(Math.abs(r.entries[0].changeRate! - 0.1) < 1e-9);
+  assert.equal(kisQuoteCalls(), 2); // 0005A0의 현재가와 기준가뿐
+  const desktopRows = (await get('')).json as Quotes['entries'];
+  assert.deepEqual(desktopRows.map((e) => e.lastPrice), [1100, null]);
+});

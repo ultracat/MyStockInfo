@@ -25,6 +25,7 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Fixed**: when a single brokerage failed, the whole Dashboard was replaced by the error message. What was received now stays visible, with a notice above it. If every brokerage fails, holdings received earlier stay on screen with their time.
 - **Watchlist in the phone sheet and phone file**: the phone Google sheet and the phone file now include your watchlist (order, stock name, market) and target prices. Automatic export also runs when the watchlist or a target price changes.
   Memos and current prices aren't included. The new phone app shows them under **Holdings → Watchlist**; older phone apps ignore them and work as before.
+- **Stock codes with letters**: with only a Korea Investment & Securities key (no Toss Securities key), names and prices are now looked up for Korean stocks whose codes contain letters, such as `0005A0`.
 
 ## v1.8.0 — 2026-12-28
 

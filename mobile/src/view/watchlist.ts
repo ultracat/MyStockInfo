@@ -117,7 +117,7 @@ function priceReason(rows: readonly WatchRow[], status: CredentialStatus | null,
   if (status && !status.toss && !status.kis) return '현재가는 이 휴대폰에 토스증권이나 한국투자증권 키를 넣으면 보입니다.';
   if (status && !status.toss) {
     const missing = rows.filter((r) => r.lastPrice === null || r.stale || (r.changeRate ?? null) === null);
-    const isDomestic = (r: WatchRow) => /^\d{6}$/.test(r.symbol);
+    const isDomestic = (r: WatchRow) => /^[0-9][0-9A-Z]{5}$/.test(r.symbol);
     return [
       missing.some((r) => !isDomestic(r)) ? '한국투자증권 키로는 국내 종목의 시세만 보입니다. 해외 종목은 토스증권 키가 필요합니다.' : null,
       missing.some(isDomestic) ? '한국투자증권에서 일부 시세를 받지 못했습니다. 잠시 뒤 새로고침해 주세요.' : null,

@@ -111,3 +111,13 @@ test('단가 0으로 들어온 주식을 돈으로 센 종목은 이름을 적�
   const html = renderToStaticMarkup(createElement(TwrResultView, { result: { ...result, freeShares: [unit] }, benches: [], accountLabels: [] }));
   assert.match(html, /단가 0으로 들어온 주식.*가짜A/);
 });
+
+test('차트 말풍선은 가장 넓을 때(200px)도 차트 밖으로 나가지 않는다', async () => {
+  const { tooltipSide } = await loadChart();
+  for (const width of [260, 420, 980])
+    for (let cx = 52; cx <= width; cx += 7) {
+      const { left, transform } = tooltipSide(cx, width);
+      const start = transform === 'none' ? left : left - 200;
+      assert.ok(start >= 0 && start + 200 <= width, `${width}px에서 ${cx}`);
+    }
+});

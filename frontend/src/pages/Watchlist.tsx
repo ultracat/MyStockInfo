@@ -11,7 +11,7 @@ import { usePlanner } from '../usePlanner';
 import StockCell from '../components/StockCell';
 import SortButton, { ariaSort } from '../components/SortButton';
 import Hint from '../components/Hint';
-import { sortWatchRows, targetGap, type WatchSortKey } from '../calc/watchlist';
+import { sortWatchRows, targetGapText, type WatchSortKey } from '../calc/watchlist';
 
 function formatPrice(entry: WatchlistEntry): string {
   if (entry.lastPrice === null) return '-';
@@ -210,9 +210,7 @@ export default function Watchlist() {
                                 .join(' · ')}
                               {hit && ' · 도달'}
                             </span>
-                            {!hit && targetGap(p, t) !== null && (
-                              <span className="cell-sub">{formatRatePct(targetGap(p, t), false)} 남음</span>
-                            )}
+                            {!hit && p !== null && <span className="cell-sub">{targetGapText(p, t, e.currency)}</span>}
                           </>
                         );
                       })()}

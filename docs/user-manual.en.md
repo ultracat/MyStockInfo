@@ -738,6 +738,7 @@ In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for 
 
 - **Clear targets** ("목표 지우기") — empties all targets you've entered. It takes effect when saved.
 - **Stocks without a target** — left as "Hold" ("유지") and untouched. **Only stocks with targets are balanced against each other.** Those with a weight under 1% are collapsed under the table (**Expand**).
+- **Current weight** ("현재 비중") — stocks with a target are measured **against each other**; stocks without one, against the **total market value**. When both exist, the table shows them in two groups.
 - **If targets don't add up to 100%** — they're scaled proportionally to 100% for the calculation.
 - **To match** — the difference from the target amount (buy or sell), with the approximate quantity at the current price. The bottom row adds up buys and sells separately.
 - **Cash target (%)** ("현금 목표(%)") — if you set it, the **won cash** of all accounts is balanced like one more stock. Dollar cash and manual assets aren't used. Leave it empty to keep cash out of the calculation. If the cash is unknown, the cash target is left out and the screen says so. Money already deposited is part of the cash, so enter only money you haven't deposited yet as the **additional investment**.

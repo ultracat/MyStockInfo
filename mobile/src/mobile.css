@@ -704,6 +704,11 @@ button.m-chip.active {
 }
 
 /* 매매·관심종목 줄의 셋째 줄 */
+/* 줄이 바뀌어도 "8.47% 남음"처럼 한 덩어리는 끊지 않는다 */
+.m-nowrap {
+  white-space: nowrap;
+}
+
 .m-line-extra {
   margin-top: 0.125rem;
   font-size: calc(0.8125rem * var(--text-scale, 1));

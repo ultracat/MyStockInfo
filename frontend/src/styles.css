@@ -312,6 +312,34 @@ body {
   margin-bottom: 16px;
 }
 
+/* 대시보드 요약 카드 여섯 개 — 폭에 따라 6·3·2·1칸으로만 나눠 마지막 줄에 하나만 남지 않게 한다(카드 수를 바꾸면 칸 수도 같이). */
+.summary-grid-box {
+  container-type: inline-size;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* 매입·평가 타일은 보유 종목 화면용 최소 폭을 인라인으로 갖는다(components/PurchaseMarketTile.tsx) — 여기서는 칸 폭을 따른다 */
+.summary-grid > .stat-tile {
+  min-width: 0 !important;
+}
+@container (min-width: 660px) {
+  .summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 1400px) {
+  .summary-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container (max-width: 360px) {
+  .summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .stat-tile {
   background: var(--surface-1);
   border: 1px solid var(--border);
@@ -331,6 +359,7 @@ body {
 .stat-tile .value {
   font-size: 20px;
   font-weight: 600;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 
@@ -388,6 +417,14 @@ td {
 .cell-sub.cell-fullname {
   max-width: 240px;
   white-space: normal;
+}
+
+/* 리밸런싱 표 — 비중 기준이 다른 두 묶음의 머리 줄. */
+.num2 tr.basis-row > td {
+  text-align: left;
+  white-space: normal;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* 표의 계좌 칸(components/AccountCell.tsx) — 위 계좌번호, 아래 작은 별칭. 줄바꿈 없이, 긴 별칭만 줄인다. */
@@ -709,6 +746,8 @@ button.ghost:disabled {
      가장자리에 잘리는 경우가 많았다 — max-width로 폭을 제한해 필요하면 줄바꿈
      되게 한다(짧은 내용은 지금처럼 한 줄 그대로 유지됨). */
   white-space: normal;
+  /* 오른쪽 끝에서 남은 폭만큼 좁아지지 않게 — 폭은 내용대로, 최대 200px */
+  width: max-content;
   max-width: 200px;
   text-align: center;
   z-index: 10;

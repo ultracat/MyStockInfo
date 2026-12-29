@@ -93,19 +93,20 @@ export function TotalAssetsCard({
                 <thead>
                   <tr>
                     <th>이름</th>
-                    <th>종류</th>
-                    <th style={{ textAlign: 'right' }}>금액</th>
-                    <th>기준일</th>
+                    <th style={{ textAlign: 'right' }}>
+                      금액<span className="cell-sub">기준일</span>
+                    </th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
                   {assets.map((a) => (
                     <tr key={a.id}>
-                      <td>{a.name}</td>
-                      <td>{MANUAL_ASSET_LABELS[a.kind]}</td>
-                      <td style={{ textAlign: 'right' }}>{`${a.kind === 'LOAN' && a.amountKrw > 0 ? '-' : ''}${formatKrwValue(a.amountKrw)}`}</td>
-                      <td>{a.updatedOn}</td>
+                      <td>
+                        {a.name}
+                        <span className="cell-sub">{MANUAL_ASSET_LABELS[a.kind]}</span>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>{`${a.kind === 'LOAN' && a.amountKrw > 0 ? '-' : ''}${formatKrwValue(a.amountKrw)}`}<span className="cell-sub">{a.updatedOn}</span></td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <button
                           type="button"

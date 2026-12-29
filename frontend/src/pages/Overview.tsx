@@ -151,7 +151,8 @@ export default function Overview() {
         </div>
       )}
 
-      <div className="summary-row">
+      <div className="summary-grid-box">
+      <div className="summary-row summary-grid">
         <PurchaseMarketTile
           purchase={{ krw: totalPurchaseKrw }}
           market={{ krw: totalMarketKrw, note: plRate === null ? undefined : `매입 대비 ${formatRatePct(plRate)}` }}
@@ -214,6 +215,7 @@ export default function Overview() {
           {!!total.loanKrw && <div style={tileNote}>대출 -{formatKrwValue(total.loanKrw)}</div>}
           {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 총자산 카드 참고</div>}
         </div>
+      </div>
       </div>
 
       <div id="ov-today" className="section-anchor" />

@@ -45,7 +45,8 @@ test('watchCard: 현재가를 모르면 "-"이고 0원·등락률·남은 비율
 test('watchCard: 목표가까지 남은 비율과 도달, 위·아래 둘 다', () => {
   const near = watchCard(entry(), { symbol: '000001', above: 1100, below: 800 });
   assert.equal(near.targetText, '목표가 1,100원 이상 · 800원 이하');
-  assert.match(near.gapText!, /남음$/);
+  assert.match(near.gapText!, /^1,100원까지 [\d.]+% 남음$/); // 둘이면 가까운 쪽이 어느 것인지
+  assert.match(watchCard(entry(), { symbol: '000001', above: 1100, below: null }).gapText!, /^[\d.]+% 남음$/);
   assert.equal(near.reached, false);
   const hit = watchCard(entry(), { symbol: '000001', above: 1000, below: null });
   assert.equal(hit.gapText, '도달');

@@ -143,7 +143,7 @@ export function Watchlist({ goTo }: { goTo: (tab: MobileTab) => void }) {
                   {c.targetText && (
                     <div className="m-line-extra text-muted">
                       {c.targetText}
-                      {c.gapText && <> · {c.reached ? <strong>{c.gapText}</strong> : c.gapText}</>}
+                      {c.gapText && <> · <span className="m-nowrap">{c.reached ? <strong>{c.gapText}</strong> : c.gapText}</span></>}
                     </div>
                   )}
                   {c.staleText && <div className="m-line-extra text-muted">{c.staleText}</div>}

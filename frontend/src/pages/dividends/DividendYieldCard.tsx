@@ -73,6 +73,9 @@ export function DividendYieldCard({ records, rateFor }: { records: DividendRecor
               </button>
             </p>
           )}
+          {holdings && holdings.fxRate === null && holdings.lines.some((h) => h.currency === 'USD') && (
+            <p className="text-critical">환율을 가져오지 못해 달러 종목은 뺐습니다.</p>
+          )}
           {!rows ? (
             !error && <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
           ) : rows.length === 0 ? (

@@ -27,6 +27,15 @@ export function cumulativePoints(monthly: Array<number | null>): number[] {
   return out;
 }
 
+const TOOLTIP_SPACE = 212; // 최대 폭 200px(styles.css .tooltip) + 띄움 12px
+
+/** 말풍선 자리 — 오른쪽에 다 들어가면 오른쪽, 아니면 왼쪽. 좁아서 둘 다 안 되면 왼쪽 끝에 붙여 차트 밖으로 나가지 않게 한다. */
+export function tooltipSide(cx: number, width: number): { left: number; transform: string } {
+  if (cx + TOOLTIP_SPACE <= width) return { left: cx + 12, transform: 'none' };
+  if (cx >= TOOLTIP_SPACE) return { left: cx - 12, transform: 'translate(-100%, 0)' };
+  return { left: 0, transform: 'none' };
+}
+
 /** 위: 누적 수익률 선(내 것·지수), 아래: 내 월간 수익률 막대. 값은 마우스를 올리거나 카드의 달별 표에서. */
 export default function TwrChart({ months, benches }: { months: TwrMonth[]; benches: TwrSeries[] }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -116,7 +125,7 @@ export default function TwrChart({ months, benches }: { months: TwrMonth[]; benc
           )}
         </svg>
         {h && hover !== null && (
-          <div className="tooltip" style={{ left: x(hover) + col / 2, top: TOP, transform: `translate(${hover < months.length / 2 ? '12px' : 'calc(-100% - 12px)'}, 0)`, textAlign: 'left' }}>
+          <div className="tooltip" style={{ ...tooltipSide(x(hover) + col / 2, width), top: TOP, textAlign: 'left' }}>
             <b>{h.month}</b>
             {series.map((s, i) => (
               <div key={s.label}>

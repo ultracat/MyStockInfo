@@ -28,6 +28,7 @@ import type {
   KisRealizedRow,
   KisStockDetail,
   TossAccountCashFlows,
+  BuyableDividend,
   UpcomingDividend,
   DartFilingsStatus,
   PlannerState,
@@ -206,6 +207,12 @@ export const api = {
       `/market-info/exchange-rate/monthly-avg?months=${encodeURIComponent(months.join(','))}`
     ),
 
+  // 날짜별 원/달러 매매기준율(고시가 없는 날은 직전 영업일) — 시간가중 수익률의 월말 평가·매매일 환산. 한 번에 100일까지.
+  getUsdKrwRatesOn: (dates: string[]) =>
+    request<Record<string, { rate: number; asOf: string } | null>>(
+      `/market-info/exchange-rate/usd-krw-on?dates=${encodeURIComponent(dates.join(','))}`
+    ),
+
   listDividends: () => request<DividendRecord[]>('/dividends'),
   addDividend: (input: Omit<DividendRecord, 'id'>) =>
     request<DividendRecord>('/dividends', { method: 'POST', body: JSON.stringify(input) }),
@@ -346,7 +353,7 @@ export const api = {
   // 일정은 백엔드에 저장돼 하루 한 번 다시 받는다 — `refreshing`이면 뒤에서 받는 중(잠시 뒤 다시 부른다), `refresh`는 지금 다시 받기.
   // `months`를 주면 예상·추정을 이번 달 말이 아니라 그만큼 뒤까지(앞으로 12개월 예상 배당 카드).
   getUpcomingDividends: (refresh = false, months?: number) =>
-    request<{ items: UpcomingDividend[]; available: boolean; builtAt: string | null; refreshing: boolean }>(
+    request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; refreshing: boolean }>(
       `/dividends/upcoming?${new URLSearchParams({ ...(refresh ? { refresh: 'true' } : {}), ...(months ? { months: String(months) } : {}) })}`
     ),
   // 계획·목표 값 — 보낸 필드만 바뀐다(db/planner.ts).

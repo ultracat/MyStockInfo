@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Hint from '../../components/Hint';
 import { applyManualAssetDraft, cashNotes, MANUAL_ASSET_LABELS, type ManualAssetDraft, type TotalAssets } from '../../calc/totalAssets';
+import { useMaskedInput } from '../../hideAmounts';
 import { formatKrwValue, localToday } from '../../format';
 import type { ManualAsset, ManualAssetKind } from '../../types';
 
@@ -20,6 +21,7 @@ export function TotalAssetsCard({
   onSave: (next: ManualAsset[]) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<ManualAssetDraft>(EMPTY);
+  const amountInput = useMaskedInput(draft.amount);
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -91,19 +93,20 @@ export function TotalAssetsCard({
                 <thead>
                   <tr>
                     <th>이름</th>
-                    <th>종류</th>
-                    <th style={{ textAlign: 'right' }}>금액</th>
-                    <th>기준일</th>
+                    <th style={{ textAlign: 'right' }}>
+                      금액<span className="cell-sub">기준일</span>
+                    </th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
                   {assets.map((a) => (
                     <tr key={a.id}>
-                      <td>{a.name}</td>
-                      <td>{MANUAL_ASSET_LABELS[a.kind]}</td>
-                      <td style={{ textAlign: 'right' }}>{`${a.kind === 'LOAN' && a.amountKrw > 0 ? '-' : ''}${formatKrwValue(a.amountKrw)}`}</td>
-                      <td>{a.updatedOn}</td>
+                      <td>
+                        {a.name}
+                        <span className="cell-sub">{MANUAL_ASSET_LABELS[a.kind]}</span>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>{`${a.kind === 'LOAN' && a.amountKrw > 0 ? '-' : ''}${formatKrwValue(a.amountKrw)}`}<span className="cell-sub">{a.updatedOn}</span></td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <button
                           type="button"
@@ -145,7 +148,7 @@ export function TotalAssetsCard({
             </label>
             <label className="mini-field">
               금액(원)
-              <input value={draft.amount} inputMode="numeric" onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="예: 10,000,000" style={{ width: 160 }} />
+              <input {...amountInput} inputMode="numeric" onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="예: 10,000,000" style={{ width: 160 }} />
             </label>
             <button type="button" className="ghost" onClick={submit} disabled={saving}>
               {draft.id ? '수정 저장' : '자산 추가'}

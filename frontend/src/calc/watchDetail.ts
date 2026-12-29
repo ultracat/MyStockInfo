@@ -2,6 +2,7 @@
 // 내 매매 표시, "만약 샀다면", 배당수익률. 화면(pages/watchlist/)은 그리기만 한다. 테스트: frontend/test/watchDetail.test.ts.
 import type { DailyCandle, StoredTrade, SymbolDividendEvent } from '../types';
 import { formatLocalDate } from '../format';
+import { toKrw } from '../fx';
 
 /** 날짜 문자열(YYYY-MM-DD)을 `days`일 옮긴다(로컬 날짜 계산 — 시간대와 상관없이 달력 날짜만 옮긴다). */
 export function shiftDate(date: string, days: number): string {
@@ -165,6 +166,18 @@ export interface WhatIf {
 }
 
 /** 원화 `amountKrw`로 지금 몇 주(정수)를 사고, 내 전체 평가금액(`portfolioKrw`, 원화 환산)에서 비중이 얼마가 되는지. */
+/** "만약 지금 산다면"의 내 전체 평가금액 — 보유를 모르거나(모두 실패) 환율이 없어 못 바꾸는 종목이 있으면 null(0원으로 보면 비중이 100%가 된다). */
+export function portfolioTotalKrw(all: { holdingsUnknown: boolean; lines: { marketValue: number; currency: string | null }[]; fxRate: number | null } | null): number | null {
+  if (!all || all.holdingsUnknown) return null;
+  let total = 0;
+  for (const l of all.lines) {
+    const v = toKrw(l.marketValue, l.currency, all.fxRate);
+    if (v === null) return null;
+    total += v;
+  }
+  return total;
+}
+
 export function whatIfBuy(amountKrw: number, priceKrw: number, portfolioKrw: number | null): WhatIf | null {
   if (!(amountKrw > 0) || !(priceKrw > 0)) return null;
   const shares = Math.floor(amountKrw / priceKrw);

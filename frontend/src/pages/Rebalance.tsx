@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { CASH_TARGET_SYMBOL, currentWeights, rebalance } from '../calc/rebalance';
 import { cashNotes, summarizeCash, type CashSummary } from '../calc/totalAssets';
@@ -95,6 +95,10 @@ export default function Rebalance() {
   const isSmall = (r: { targetPct: number | null; currentPct: number; symbol: string }) =>
     r.targetPct === null && r.currentPct < SMALL_PCT && !(draft[r.symbol] ?? '').trim();
   const smallCount = result ? result.rows.filter(isSmall).length : 0;
+  // 목표가 있는 줄과 없는 줄은 "현재 비중"의 기준이 다르다 — 둘 다 있으면 나눠 보이고 합계 줄에 100%라고 쓰지 않는다.
+  const targeted = result ? result.rows.filter((r) => r.targetPct !== null) : [];
+  const mixed = result !== null && targeted.length > 0 && targeted.length < result.rows.length;
+  const targetBasis = `목표를 적은 ${hasCashTarget && !result?.cashIgnored ? '종목·현금' : '종목'}끼리${extraCashKrw > 0 ? '(추가 투자금 포함)' : ''} 100%`;
   const shownRows = result ? (showSmall ? result.rows : result.rows.filter((r) => !isSmall(r))) : [];
 
   const addSymbol = () => {
@@ -200,8 +204,19 @@ export default function Rebalance() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shownRows.map((r) => (
-                    <tr key={r.symbol}>
+                  {shownRows.map((r, i) => (
+                    <Fragment key={r.symbol}>
+                    {mixed && i === 0 && (
+                      <tr className="basis-row">
+                        <td colSpan={6}>목표 있음 — 현재 비중은 {targetBasis} 기준</td>
+                      </tr>
+                    )}
+                    {mixed && r.targetPct === null && shownRows[i - 1]?.targetPct !== null && (
+                      <tr className="basis-row">
+                        <td colSpan={6}>목표 없음 — 현재 비중은 전체 평가금액 기준</td>
+                      </tr>
+                    )}
+                    <tr>
                       <td style={{ textAlign: 'left' }}>
                         {r.symbol === CASH_TARGET_SYMBOL ? <>현금<span className="cell-sub">원화 예수금</span></> : <StockCell symbol={r.symbol} name={r.name} url={null} />}
                       </td>
@@ -226,6 +241,7 @@ export default function Rebalance() {
                       </td>
                       <td>{r.buyOnlyKrw > 0 ? won(r.buyOnlyKrw) : '-'}</td>
                     </tr>
+                    </Fragment>
                   ))}
                   {smallCount > 0 && (
                     <tr className="group-toggle-row">
@@ -242,7 +258,7 @@ export default function Rebalance() {
                   <tr>
                     <td style={{ fontWeight: 600, textAlign: 'left' }}>합계 ({stockCount}종목{stockCount < result.rows.length ? ' + 현금' : ''})</td>
                     <td style={{ fontWeight: 600 }}>{won(result.rows.reduce((a, r) => a + r.valueKrw, 0))}</td>
-                    <td>100%</td>
+                    <td>{mixed || (targeted.length > 0 && extraCashKrw > 0) ? '-' : '100%'}</td>
                     <td>{draftTargets.length > 0 ? `${result.targetSum.toFixed(1)}%` : '-'}</td>
                     <td>
                       {(() => {

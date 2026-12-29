@@ -14,7 +14,7 @@ import {
 import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote } from '../calc/todayPnl';
 import { DividendCards } from './overview/DividendCards';
 import { TodayPnlCard } from './overview/TodayPnlCard';
-import { DisclosuresCard } from './overview/DisclosuresCard';
+import { DisclosuresCard, useDisclosures } from './overview/DisclosuresCard';
 import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
 import { useOverviewData } from './overview/useOverviewData';
@@ -40,6 +40,7 @@ export default function Overview() {
   const { holdings, dividends, trades, accountLabels, toKrw, dividendFxRateFor } = data;
   const { planner, error: plannerError, update: updatePlanner, reload: reloadPlanner } = usePlanner();
   const [year, setYear] = useState(new Date().getFullYear());
+  const disclosures = useDisclosures();
 
   // 배당 팝업의 "총 주식갯수"(오늘 기준 보유수량) — 종목별 상세 집계의 수량을 그대로 쓴다.
   const qtyBySymbol = useMemo(
@@ -132,6 +133,7 @@ export default function Overview() {
         items={[
           ...(holdings.length > 0 ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
           { id: 'ov-assets', label: '총자산' },
+          ...(disclosures ? [{ id: 'ov-disclosures', label: '내 종목 공시' }] : []),
           { id: 'ov-holdings', label: '보유종목 비중' },
           { id: 'ov-sector', label: '섹터 비중' },
           { id: 'ov-dividends', label: '배당금' },
@@ -151,7 +153,8 @@ export default function Overview() {
         </div>
       )}
 
-      <div className="summary-row">
+      <div className="summary-grid-box">
+      <div className="summary-row summary-grid">
         <PurchaseMarketTile
           purchase={{ krw: totalPurchaseKrw }}
           market={{ krw: totalMarketKrw, note: plRate === null ? undefined : `매입 대비 ${formatRatePct(plRate)}` }}
@@ -215,6 +218,7 @@ export default function Overview() {
           {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 총자산 카드 참고</div>}
         </div>
       </div>
+      </div>
 
       <div id="ov-today" className="section-anchor" />
       <TodayPnlCard pnl={todayPnl} />
@@ -228,7 +232,12 @@ export default function Overview() {
           void recaptureTotalAssets(saved.manualAssets);
         }}
       />
-      <DisclosuresCard />
+      {disclosures && (
+        <>
+          <div id="ov-disclosures" className="section-anchor" />
+          <DisclosuresCard status={disclosures} />
+        </>
+      )}
       <div id="ov-holdings" className="section-anchor" />
       <HoldingsCards
         holdings={holdings}

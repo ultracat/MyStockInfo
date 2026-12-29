@@ -195,7 +195,7 @@ export function SimulationCard({
           {chart && (
             <svg viewBox={`0 0 ${chart.W} ${chart.H}`} style={{ width: '100%', maxWidth: 900, height: 'auto' }} role="img" aria-label="자산 추이(보통 시나리오와 비관·낙관 범위)">
               {chart.yTicks.map((t) => (
-                <g key={t.label}>
+                <g key={t.y}>
                   <line x1={chart.L} x2={chart.W - 10} y1={t.y} y2={t.y} stroke={t.y === chart.baseY ? 'var(--baseline)' : 'var(--gridline)'} />
                   <text x={chart.L - 6} y={t.y + 4} textAnchor="end" fontSize={11} fill="var(--text-muted)">
                     {t.label}
@@ -203,7 +203,7 @@ export function SimulationCard({
                 </g>
               ))}
               {chart.xTicks.map((t) => (
-                <text key={t.label} x={t.x} y={chart.H - 4} textAnchor="middle" fontSize={11} fill="var(--text-muted)">
+                <text key={t.x} x={t.x} y={chart.H - 4} textAnchor="middle" fontSize={11} fill="var(--text-muted)">
                   {t.label}
                 </text>
               ))}

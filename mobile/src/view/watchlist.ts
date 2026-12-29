@@ -1,5 +1,5 @@
 import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
-import { targetGap } from '@frontend/calc/watchlist';
+import { targetGap, targetGapText } from '@frontend/calc/watchlist';
 import { formatMonthDayTime, formatPriceIn, formatRatePct, pcBasisText } from '@frontend/format';
 import type { CredentialStatus, WatchlistEntry, WatchlistQuotes } from '@frontend/types';
 import type { SheetWatchlist, WatchTargetPrice } from '../sheets/sheetImport';
@@ -50,7 +50,7 @@ export interface WatchCard {
   tone: Tone;
   subText: string;
   targetText: string | null;
-  /** "도달" 또는 "3.2% 남음" — 현재가를 모르면 null. */
+  /** "도달" 또는 "3.2% 남음"(목표가 둘이면 "200,000원까지 3.2% 남음") — 현재가를 모르면 null. */
   gapText: string | null;
   reached: boolean;
   /** 예전 값이면 받은 시각 — 지금 값이면 null. */
@@ -75,7 +75,7 @@ export function watchCard(e: WatchRow, target: WatchTargetPrice | undefined): Wa
     tone: rate === null || rate === 0 ? 'flat' : rate > 0 ? 'good' : 'critical',
     subText: [e.symbol, e.market].filter(Boolean).join(' · '),
     targetText: targets.length > 0 ? `목표가 ${targets.join(' · ')}` : null,
-    gapText: gap === null ? null : reached ? '도달' : `${formatRatePct(gap, false)} 남음`,
+    gapText: gap === null ? null : reached ? '도달' : targetGapText(e.lastPrice, target, e.currency),
     reached,
     staleText: e.stale ? `${(e.pricedAt && formatMonthDayTime(e.pricedAt)) ?? '예전'}에 받은 시세` : null,
   };

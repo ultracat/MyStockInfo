@@ -106,7 +106,7 @@ test('현금 목표: 예수금을 함께 맞추고, 전체 평가금액에는 �
   assert.deepEqual([cash.valueKrw, cash.currentPct, cash.diffKrw, cash.diffShares], [400, 40, -200, null]);
   assert.equal(r.rows.find((x) => x.symbol === 'A')!.diffKrw, 200);
   const pct = currentWeights(r.rows);
-  assert.deepEqual([pct.A, pct[CASH_TARGET_SYMBOL], pct.B].map((v) => Math.round(v * 10) / 10), [42.9, 28.6, 28.6]);
+  assert.deepEqual([pct.A, pct[CASH_TARGET_SYMBOL], pct.B].map((v) => Math.round(v * 10) / 10), [42.8, 28.6, 28.6]);
 });
 
 test('예수금을 모르면 현금 목표를 빼고 계산하고 알린다', () => {
@@ -116,4 +116,18 @@ test('예수금을 모르면 현금 목표를 빼고 계산하고 알린다', ()
   // "현재 비중으로 채우기"가 적어 둔 현금 목표를 지우지 않는다
   assert.deepEqual(currentWeights(r.rows, 20), { A: 80, [CASH_TARGET_SYMBOL]: 20 });
   assert.deepEqual(currentWeights(r.rows), { A: 100 });
+});
+
+test('현재 비중으로 채우기 — 목표가 일부만 있어도 합이 100%이고, 작은 종목도 0%가 되지 않는다', () => {
+  const total = (o: Record<string, number>) => Math.round(Object.values(o).reduce((a, v) => a + v, 0) * 10) / 10;
+  // 셋이 똑같으면 33.3 × 3 = 99.9였다
+  const thirds = currentWeights(rebalance([h('A', 100), h('B', 100), h('C', 100)], [], null).rows);
+  assert.equal(total(thirds), 100);
+  // 목표 있는 종목과 없는 종목의 currentPct는 기준이 달라 그대로 더하면 100%를 넘었다
+  const mixed = currentWeights(rebalance([h('A', 600), h('B', 400)], [w('A', 50)], null).rows);
+  assert.deepEqual(mixed, { A: 60, B: 40 });
+  const tiny = currentWeights(rebalance([h('A', 99_990), h('B', 10)], [], null).rows);
+  assert.deepEqual(tiny, { A: 99.9, B: 0.1 });
+  assert.equal(total(currentWeights(rebalance([h('A', 1), h('B', 1), h('C', 1)], [w(CASH_TARGET_SYMBOL, 15.5)], null).rows, 15.5)), 100);
+  assert.deepEqual(currentWeights([]), {});
 });

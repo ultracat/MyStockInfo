@@ -116,16 +116,22 @@ export function rebalance(
 }
 
 /**
- * "현재 비중으로 채우기" — 현금 목표가 있으면 현금까지 합친 금액 기준으로 모두 다시 계산한다(종목과 현금의 기준이 섞이지 않게).
+ * "현재 비중으로 채우기"의 목표(%, 소수 한 자리) — 보유한 것 전체를 하나의 기준으로 다시 나눈다(`currentPct`는 목표 유무에 따라 기준이 다르다).
+ * 현금 목표가 있으면 현금도 넣는다. 반올림으로 생긴 차이는 가장 큰 종목에 더해 합이 꼭 100%다. 아주 작은 종목도 0.0%(= 다 팔기)가 되지 않게 0.1%로 둔다.
  * `keepCashPct`는 예수금을 몰라 현금 줄이 없을 때 적혀 있던 현금 목표 — 그대로 두고 종목은 나머지를 나눠 갖는다.
  */
 export function currentWeights(rows: RebalanceRow[], keepCashPct: number | null = null): Record<string, number> {
-  const held = rows.filter((r) => r.currentPct > 0);
-  const withCash = rows.some((r) => r.symbol === CASH_TARGET_SYMBOL);
+  const held = rows.filter((r) => r.valueKrw > 0);
   const sum = held.reduce((s, r) => s + r.valueKrw, 0);
-  if (!withCash && keepCashPct !== null) {
-    const rest = Math.max(0, 100 - keepCashPct) / 100;
-    return { ...Object.fromEntries(held.map((r) => [r.symbol, r.currentPct * rest])), [CASH_TARGET_SYMBOL]: keepCashPct };
+  const keep = held.some((r) => r.symbol === CASH_TARGET_SYMBOL) ? null : keepCashPct;
+  const cashTenths = keep === null ? 0 : Math.round(keep * 10);
+  const total = Math.max(0, 1000 - cashTenths); // 0.1% 단위
+  const tenths = new Map(held.map((r) => [r.symbol, total > 0 ? Math.max(1, Math.round((r.valueKrw / sum) * total)) : 0]));
+  const biggest = [...held].sort((a, b) => b.valueKrw - a.valueKrw)[0];
+  if (biggest) {
+    const rest = total - [...tenths.values()].reduce((s, v) => s + v, 0);
+    tenths.set(biggest.symbol, Math.max(0, tenths.get(biggest.symbol)! + rest));
   }
-  return Object.fromEntries(held.map((r) => [r.symbol, withCash ? (r.valueKrw / sum) * 100 : r.currentPct]));
+  if (keep !== null) tenths.set(CASH_TARGET_SYMBOL, cashTenths);
+  return Object.fromEntries([...tenths].map(([symbol, v]) => [symbol, v / 10]));
 }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
+import { fetchEximbankUsdKrwRatesOnDates } from '../fx/eximbankClient';
 import { getActiveWarnings, getIndexMonthlyCloses, getSectorsFor } from '../marketInsights';
 
 export const marketInfoRouter = Router();
@@ -21,6 +22,12 @@ marketInfoRouter.get('/warnings', asyncRoute(async (req, res) => {
 marketInfoRouter.get('/index-monthly', asyncRoute(async (req, res) => {
   const months = Math.min(60, Math.max(1, Number(req.query.months) || 12));
   res.json(await getIndexMonthlyCloses(months));
+}));
+
+// 날짜별 원/달러 매매기준율(그날 고시가 없으면 직전 영업일) — 분석 화면의 시간가중 수익률. 한 번에 100일까지(나머지는 화면이 나눠 부른다).
+marketInfoRouter.get('/exchange-rate/usd-krw-on', asyncRoute(async (req, res) => {
+  const dates = [...new Set(symbolsQuery(req.query.dates))].filter((d) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d)).slice(0, 100);
+  res.json(await fetchEximbankUsdKrwRatesOnDates(dates));
 }));
 
 // 종목 → 토스 대분류 섹터(대시보드의 "섹터 비중"). 하루 한 번 전체 표를 만들어 디스크에 둔다(첫 호출은 수십 초).

@@ -18,11 +18,12 @@ import { usePlanner } from '../usePlanner';
 import type { AccountTaxType, AccountTaxTypeEntry, BrokerId } from '../types';
 import { useOverviewData } from './overview/useOverviewData';
 import { BenchmarkCard, CostCard, DiversificationCard, RiskCard } from './analysis/AnalysisCards';
+import { TwrCard } from './analysis/TwrCard';
 import { SimulationCard } from './analysis/SimulationCard';
 import SectionNav from '../components/SectionNav';
 
 /**
- * 분석 — 벤치마크 대비 성과, 위험 지표, 분산 현황, 비용 분석, 은퇴·목표 시뮬레이션(calc/analysis.ts·simulation.ts).
+ * 분석 — 벤치마크 대비 성과, 시간가중 수익률(다 판 종목 포함, calc/timeWeighted.ts), 위험 지표, 분산 현황, 비용 분석, 은퇴·목표 시뮬레이션(calc/analysis.ts·simulation.ts).
  * 데이터는 대시보드와 같은 `useOverviewData`(모든 증권사·계좌 보유, 매매내역, 배당, 월별 종가, 국내 지수)를 쓰고, 미국 벤치마크(SPY·QQQ)
  * 월말 종가와 계좌 세금 유형만 따로 받는다.
  */
@@ -104,17 +105,20 @@ export default function Analysis() {
           {data.refreshing ? '불러오는 중...' : '새로고침'}
         </button>
       </div>
-      {data.error && <p className="text-critical">{data.error}</p>}
-      {data.loading ? (
+      {data.error && <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>{data.error}</p>}
+      {data.unconvertedUsdHoldings && <p className="text-critical">환율을 가져오지 못해 달러 보유가 평가금액에서 빠졌습니다.</p>}
+      {/* 보유를 모르면(모두 실패) 오류와 새로고침만 — 0원으로 비중·시뮬레이션을 계산하지 않는다 */}
+      {data.error && !data.lastLoadedAt ? null : data.loading ? (
         <div className="card">
           <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
         </div>
       ) : (
         <>
-          {/* 카드가 다섯 개라 화면이 길다 — 실현손익·배당금처럼 맨 위에 바로가기(2026-12-01 사용자 요청) */}
+          {/* 카드가 여섯 개라 화면이 길다 — 실현손익·배당금처럼 맨 위에 바로가기(2026-12-01 사용자 요청) */}
           <SectionNav
             items={[
               { id: 'an-benchmark', label: '벤치마크 대비 성과' },
+              { id: 'an-twr', label: '시간가중 수익률' },
               { id: 'an-risk', label: '위험 지표' },
               { id: 'an-diversification', label: '분산 현황' },
               { id: 'an-cost', label: '비용 분석' },
@@ -124,6 +128,15 @@ export default function Analysis() {
           {data.loadingClosePrices && <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>월별 종가를 받는 중입니다 — 성과·위험 지표가 곧 채워집니다.</p>}
           <div id="an-benchmark" className="section-anchor" />
           <BenchmarkCard rows={benchRows} benchKeys={Object.keys(benches)} />
+          <div id="an-twr" className="section-anchor" />
+          <TwrCard
+            holdings={holdings}
+            holdingGaps={data.holdingGaps}
+            trades={trades}
+            dividends={dividends}
+            accountLabels={data.accountLabels}
+            toKrw={toKrw}
+          />
           <div id="an-risk" className="section-anchor" />
           <RiskCard risk={risk} holdingRows={hRisk.rows} matrix={hRisk.matrix} />
           <div id="an-diversification" className="section-anchor" />

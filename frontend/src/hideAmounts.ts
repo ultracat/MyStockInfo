@@ -1,5 +1,5 @@
-import { useMemo, useSyncExternalStore, type DependencyList } from 'react';
-import { isHidingAmounts, setHideAmounts, subscribeHideAmounts } from './format';
+import { useMemo, useState, useSyncExternalStore, type DependencyList } from 'react';
+import { AMOUNT_MASK, isHidingAmounts, setHideAmounts, subscribeHideAmounts } from './format';
 
 // 금액 가리기 — 켜짐/꺼짐 상태의 저장·복원과 React 연결. 가리는 일 자체는 format.ts의 포맷터가 한다.
 //
@@ -68,6 +68,16 @@ export function isHideAmountsShortcut(e: { metaKey: boolean; ctrlKey: boolean; a
 /** 지금 가리는 중인지 — 바뀌면 다시 그린다. */
 export function useHideAmounts(): boolean {
   return useSyncExternalStore(subscribeHideAmounts, isHidingAmounts, isHidingAmounts);
+}
+
+/**
+ * 저장된 금액을 불러와 고치는 입력칸 — 가리는 중이면 고치는 동안(포커스)에만 값이 보인다. CSS(`.hide-amounts input`)가 이미 점으로 가리지만
+ * 자릿수는 남으므로 글자까지 바꾼다. `text`는 실제 값이라 저장에는 그것을 쓴다.
+ */
+export function useMaskedInput(text: string): { value: string; onFocus: () => void; onBlur: () => void } {
+  const hiding = useHideAmounts();
+  const [focused, setFocused] = useState(false);
+  return { value: hiding && !focused && text ? AMOUNT_MASK : text, onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
 }
 
 /**

@@ -198,11 +198,49 @@ export function holdingsFallbackLines(
   ];
 }
 
-/** 사고팔 금액을 계산할 보유(리밸런싱) — 모두 실패해 보유를 모르면 null(빈 보유로 계산하면 예수금만으로 틀린 금액이 나온다). */
-export function holdingsForCalc(all: AllHoldings): { lines: HoldingLine[] | null; error: string | null } {
+/** 계산·보고서에 쓸 보유(리밸런싱·보고서·배당수익률) — 모두 실패해 보유를 모르면 null(빈 보유로 계산하면 0원이나 틀린 금액이 나온다). `unknownOutcome`은 그때의 문장 끝. */
+export function holdingsForCalc(all: AllHoldings, unknownOutcome = '불러오지 못해 계산하지 않았습니다.'): { lines: HoldingLine[] | null; error: string | null } {
   return all.holdingsUnknown
-    ? { lines: null, error: holdingsFailureMessage(all, '불러오지 못해 계산하지 않았습니다.') }
+    ? { lines: null, error: holdingsFailureMessage(all, unknownOutcome) }
     : { lines: all.lines, error: holdingsFailureMessage(all) };
+}
+
+type LoadGaps = Pick<AllHoldings, 'failedBrokers' | 'failedAccounts' | 'partialAccounts'>;
+
+/** 화면에 지금 보이는 보유 — `gaps`는 그것을 받을 때 빠진 증권사·계좌, `at`은 받은 시각. */
+export interface ShownHoldings {
+  brokers: BrokerId[];
+  gaps: LoadGaps;
+  at: Date;
+}
+
+/**
+ * 새로 받은 결과로 화면을 바꿀지 — 앞서 받은 보유를 계속 들고 있는 화면(대시보드·분석의 overviewStore, 종목별 수익)이 같이 쓴다.
+ * - `new`: 받은 것으로 바꾼다(일부가 빠졌으면 `message`가 그 안내).
+ * - `kept`: 모두 실패했다 — 앞서 받은 보유를 시각과 함께 그대로 둔다. 실패한 증권사의 보유뿐일 때만(그 사이 없어진 증권사의 보유가 남지 않게).
+ *   보이는 보유에 처음부터 없던 증권사는 계속 "합계에서 빠졌습니다"로 알린다.
+ * - `unknown`: 모두 실패했고 보여 줄 것이 없다 — 0원으로 보이지 않는다.
+ */
+export function decideShown(all: AllHoldings, shown: ShownHoldings | null): { state: 'new' | 'kept' | 'unknown'; message: string | null } {
+  if (!all.holdingsUnknown) return { state: 'new', message: holdingsFailureMessage(all) };
+  const unknown = { state: 'unknown' as const, message: holdingsFailureMessage(all, '불러오지 못했습니다.') };
+  if (!shown) return unknown;
+  const brokersIn = (g: Pick<LoadGaps, 'failedBrokers' | 'failedAccounts'>) => new Set<BrokerId>([...g.failedBrokers, ...g.failedAccounts.map((f) => f.broker)]);
+  const failing = brokersIn(all);
+  if (!shown.brokers.every((b) => failing.has(b))) return unknown;
+  const missing = new Set([...brokersIn(shown.gaps)].filter((b) => !shown.brokers.includes(b)));
+  const reasonsOf = (pick: (b: BrokerId) => boolean) => Object.fromEntries(Object.entries(all.failedReasons ?? {}).filter(([b]) => pick(b as BrokerId)));
+  const kept = holdingsFailureMessage(
+    {
+      failedBrokers: all.failedBrokers.filter((b) => !missing.has(b)),
+      failedAccounts: all.failedAccounts.filter((f) => !missing.has(f.broker)),
+      failedReasons: reasonsOf((b) => !missing.has(b)),
+    },
+    `불러오지 못해 앞서 받은 보유를 보여 줍니다 — ${lastLiveText(shown.at.toISOString())}.`
+  );
+  if (!kept) return unknown;
+  const left = holdingsFailureMessage({ ...shown.gaps, failedReasons: reasonsOf((b) => missing.has(b)) });
+  return { state: 'kept', message: left ? `${kept}\n${left}` : kept };
 }
 
 /** 일부 증권사·계좌를 못 받았을 때 화면에 띄울 문구(합계에서 빠졌다는 안내) — 다 받았으면 null. `outcome`은 그래서 어떻게 했는지(문장 끝). */
@@ -260,7 +298,8 @@ export function loadAllHoldings(opts: { forceRefresh?: boolean; skipCache?: bool
   const gen = generation;
   const p: Promise<AllHoldings> = fetchAllHoldings({ forceRefresh: opts.forceRefresh })
     .then((value) => {
-      if (gen === generation) cached = { at: Date.now(), value };
+      // 모두 실패한 결과는 다시 쓰지 않는다 — 다음 화면이나 "다시 시도"가 바로 다시 받게
+      if (gen === generation && !value.holdingsUnknown) cached = { at: Date.now(), value };
       return value;
     })
     .finally(() => {

@@ -460,6 +460,7 @@ test('키를 삭제하면 그 보유를 버리고 빠졌다고 알리지 않는�
     await api.clearCredential('toss');
     const s = getOverviewState();
     assert.deepEqual([s.totalMarketKrw, s.cash.krwUnknown, s.error], [200, [], null]);
+    assert.deepEqual(s.holdingGaps.failedBrokers, ['toss']); // 버린 보유는 0주가 아니라 모름 — 시간가중 수익률이 다 판 것으로 세지 않게
   });
 });
 

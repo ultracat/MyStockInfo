@@ -63,6 +63,7 @@ export function useOverviewData() {
     handleRefresh,
     whenActive,
     holdings: s.holdings,
+    holdingGaps: s.holdingGaps,
     totalPurchaseKrw: s.totalPurchaseKrw,
     totalMarketKrw: s.totalMarketKrw,
     unconvertedUsdHoldings: s.unconvertedUsdHoldings,

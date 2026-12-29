@@ -495,6 +495,8 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 
 - **To receive it** — you must hold the stock through the record date. If the payment date isn't set yet, it shows "TBD" ("미정").
 - **Last day to buy** — buy by this day to receive the dividend. It appears in the date column as **매수 …까지** ("buy by …").
+  - Dividends paid next month or later, or with no payment date yet, are listed separately under **매수 기한이 남은 배당** ("Still time to buy"), below the main list. An example is a dividend with a late-December record date that's paid the following April.
+  - That table is in order of the last day to buy and covers holdings only. It adds nothing to the totals, the 12-month forecast or the dividend calendar.
   - For Korea it's 2 trading days before the record date. For the US it's the trading day before the ex-dividend date (US date).
   - It appears only when the record date has been announced. **무렵** ("around") is added when market holidays or the ex-dividend date can't be confirmed.
 - **Order** — by payment date, then brokerage → account within the same day. A **bold blue line** marks each change of payment date.
@@ -670,8 +672,33 @@ Check your portfolio by the numbers in **Analysis** ("분석") in the sidebar. I
 
 Compares your 1-, 3- and 6-month and year-to-date returns with **KOSPI, KOSDAQ, S&P 500 (SPY) and Nasdaq-100 (QQQ)**.
 
-- **Your return** — the same monthly approximation as the dashboard's "Monthly return — compared with indices", excluding new money. The last 12 months are recalculated from the trade history of your current holdings, so stocks you've sold completely are left out.
+- **Your return** — the same monthly approximation as the dashboard's "Monthly return — compared with indices", excluding new money. The last 12 months are recalculated from the trade history of your current holdings, so stocks you've sold completely are left out (the time-weighted return below includes them).
 - **S&P 500 and Nasdaq-100** — dollar-based ETF returns. The exchange rate isn't reflected.
+
+### Time-weighted return (including stocks you've sold)
+
+Shows **how much the stocks you picked rose**, without the effect of adding or taking out money ("시간가중 수익률"). Stocks you've sold completely count too. The [deposit-based annualized return (XIRR)](#deposit-based-invested-principal-and-return) is the return on your own money, including when and how much you moved, so the two differ.
+
+1. Choose a period: **12 months, this year, 3 years or all** ("12개월·올해·3년·전체"). A period you open for the first time takes a while, because month-end closes and exchange rates are downloaded.
+2. Turn off **Include dividends** ("배당 포함") to see the price-only return. Dividends are after tax.
+3. Expand **Stocks left out** ("계산에서 뺀 종목") and **Monthly table** ("달별 표") to check the basis.
+
+- **An estimate** — uses the actual month-end close (not adjusted prices) and your trade prices. Prices on the days in between are assumed to change at a steady rate, and daily returns are multiplied together. A month can be less accurate when a large amount moved on a day when other stocks' prices were estimated; the card names those months.
+- **Dividends** — counted on the day they were paid. A dividend above 10% of what you held that day may belong to shares you had already sold. It then goes on the nearest earlier day, within 180 days, when it was 10% or less. If there is no such day, it stays on the payment day for a stock you still hold, or goes on the day you held the most for a stock you've sold completely. If the day is before the chosen period, the dividend is left out and the count is shown.
+- **Buys at a price of 0** — treated as a stock split or bonus issue if the price fell in line with the added shares. Otherwise they count as money coming in at that day's market price, and the card names the stocks. A bonus issue with a very small ratio may not be recognized.
+- **Annualized** ("연환산") — shown only for periods of a year (365 days) or longer. Months with no holdings count toward the period, which lowers it. "12 months" runs through the current month, so it is usually slightly under a year.
+- **What's included** — stocks and ETFs only, not the cash in your accounts. Recorded fees and taxes are deducted.
+- **Dollar stocks** — converted at the month-end and trade-date rates, so currency moves are part of the return. Without a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key), dollar stocks are left out.
+- **Indices** — KOSPI is compared for up to the last 5 years. The S&P 500 is SPY converted to won; without exchange rates it is labeled as dollar-based. Indices don't include dividends. If you first bought mid-month, only your return starts on that day; the index covers the whole month.
+- **Months that couldn't be calculated** — if only some exchange rates arrived, that month is left blank and no cumulative return is shown. Click **Download missing data again** ("못 받은 자료 다시 받기"). With many dollar trades, the "전체" (all) period can use up the Korea Eximbank daily request limit. Rates already received are saved, so click again the next day to continue.
+
+| Why it was left out | What to do |
+|---|---|
+| Quantity differs from holdings, or more sold than bought | Look up earlier years on the Trades screen. Stocks transferred in or split can't be calculated. |
+| No saved trade history | For CSV brokerages, import the trade history. |
+| No month-end close | A Toss Securities key is needed. Delisted stocks may have no close. |
+| Trade prices and closes differ by a split ratio | Treated as a split after you sold. Large moves that don't look like a split stay in, and the card names the stocks. |
+| No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
 ### Risk metrics
 
@@ -713,6 +740,7 @@ In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for 
 
 - **Clear targets** ("목표 지우기") — empties all targets you've entered. It takes effect when saved.
 - **Stocks without a target** — left as "Hold" ("유지") and untouched. **Only stocks with targets are balanced against each other.** Those with a weight under 1% are collapsed under the table (**Expand**).
+- **Current weight** ("현재 비중") — stocks with a target are measured **against each other**; stocks without one, against the **total market value**. When both exist, the table shows them in two groups.
 - **If targets don't add up to 100%** — they're scaled proportionally to 100% for the calculation.
 - **To match** — the difference from the target amount (buy or sell), with the approximate quantity at the current price. The bottom row adds up buys and sells separately.
 - **Cash target (%)** ("현금 목표(%)") — if you set it, the **won cash** of all accounts is balanced like one more stock. Dollar cash and manual assets aren't used. Leave it empty to keep cash out of the calculation. If the cash is unknown, the cash target is left out and the screen says so. Money already deposited is part of the cash, so enter only money you haven't deposited yet as the **additional investment**.
@@ -732,6 +760,7 @@ View a **monthly** or **yearly** report in **Reports** ("보고서") in the side
 - **Change in net worth** — based on the net worth the app records once a day.
 - **Top 10 holdings** — values **at the time the report is made**. Holdings at the end of last month aren't recalculated.
 - **Exchange rate** — dollars are converted at that month's average rate, or the rate on the report date if not available.
+- **When some brokerages fail** — the missing ones are named in the top 10 holdings, in the PDF too. Click **Try again** ("다시 시도") to fetch them again.
 - **PDF appearance** — only the report is saved, without the sidebar or buttons. It uses light colors even in dark mode.
 - ⚠ **Privacy** — the PDF contains your account amounts and stocks as they are. Be careful when sending it to others.
 
@@ -970,6 +999,7 @@ This puts your PC data in a sheet for your phone. It is **off** by default.
 
 - **When it exports** — about 30 seconds after your holdings, trades, dividends, account nicknames, net worth history, watchlist or target prices change. It's skipped if the content is the same as last time.
 - **Holdings left out** — old holdings of brokerages without a key are left out so totals match the PC's screens. CSV-managed brokerages and KB Securities stay in.
+- **Total assets** — only the daily recorded **sum** is included. The manual asset list and broker cash aren't.
 - **Importing from the "MyStock" sheet** — this keeps working with automatic export on. The imported data reaches the phone sheet 30 seconds later.
 - **If it fails** — the card shows the last automatic export time or the error. A failed run is retried once after 5 minutes.
 - **If your sign-in expired** — automatic export never opens a sign-in window. Click **Disconnect** ("연결 해제") and connect again.
@@ -988,7 +1018,7 @@ Without a Google account or an OAuth client, export your data as **one passphras
 > - A short or obvious passphrase can be guessed. Use a long one that others can't guess.
 > - **Don't keep the file and the passphrase in the same place (the same chat or email).** Delete the file when you're done.
 
-- **Contents** — **the same** as the phone sheet: holdings with stock names, trades, dividends, account nicknames, monthly net worth records, exchange rates, and the watchlist with target prices. The holdings left out are also the same as for the [phone sheet](#automatic-export-viewing-on-your-phone).
+- **Contents** — **the same** as the phone sheet: holdings with stock names, trades, dividends, account nicknames, net worth records (total assets as a sum only), exchange rates, and the watchlist with target prices. The holdings left out are also the same as for the [phone sheet](#automatic-export-viewing-on-your-phone).
 - **API keys** — **not in the file.** To query live on the phone, enter keys in the phone's Settings separately.
 - **Passphrase** — **not stored anywhere**: not on the PC, in the file or on the phone. If you forget it the file can't be opened, so export again.
 - **Encryption** — AES-256-GCM. The key is derived from the passphrase by PBKDF2-SHA256 with 600,000 iterations.
@@ -1193,7 +1223,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 | "US balance of 1 KIS account" | Only that account's US stocks. Domestic is shown. |
 
 - **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
-- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice.
+- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 
 ### When "Exchange rate not applied" appears
@@ -1253,7 +1283,7 @@ Taken on an Android emulator with sample data. You can see the same screens in t
 
 | Dashboard | Dashboard (scrolled) | Dashboard (bottom) | Holdings |
 |---|---|---|---|
-| <img src="images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — total assets, P&amp;L, top holdings"> | <img src="images/16-mobile-dashboard-b.png" width="200" alt="Mobile Dashboard — weight by brokerage"> | <img src="images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> |
+| <img src="images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — stock market value (labelled '총자산' in this older image), P&amp;L, top holdings"> | <img src="images/16-mobile-dashboard-b.png" width="200" alt="Mobile Dashboard — weight by brokerage"> | <img src="images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> |
 
 | Dividends | Upcoming dividends | Settings | Amounts hidden |
 |---|---|---|---|

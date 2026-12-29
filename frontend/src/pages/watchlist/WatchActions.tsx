@@ -4,7 +4,7 @@ import { holdingsFailureMessage, loadAllHoldings } from '../../allHoldings';
 import { krw, qtyFmt } from '../../format';
 import { effectiveRate, toKrw } from '../../fx';
 import { loadUsdKrwRates } from '../../fxLoader';
-import { whatIfBuy, type WhatIf } from '../../calc/watchDetail';
+import { portfolioTotalKrw, whatIfBuy, type WhatIf } from '../../calc/watchDetail';
 import type { WatchlistEntry } from '../../types';
 
 // 관심종목 상세의 입력이 있는 칸("만약 지금 산다면"·메모) — 2026-11-26 WatchDetail.tsx에서 옮겼다(동작 그대로).
@@ -25,20 +25,9 @@ export function WhatIfSection({ last, currency }: { last: number | null; currenc
       const priceKrw = toKrw(last, currency, fx);
       if (priceKrw === null) return setWhatIf({ result: null, note: '환율을 구하지 못해 달러 가격을 원화로 바꿀 수 없습니다.' });
       const all = await loadAllHoldings().catch(() => null);
-      let total: number | null = null;
-      if (all) {
-        total = 0;
-        for (const l of all.lines) {
-          const v = toKrw(l.marketValue, l.currency, all.fxRate);
-          if (v === null) {
-            total = null;
-            break;
-          }
-          total += v;
-        }
-      }
+      const total = portfolioTotalKrw(all);
       // 증권사 전체뿐 아니라 계좌 하나만 실패해도 합계가 줄어 비중이 크게 나온다(allHoldings.ts failedAccounts).
-      const failed = all && holdingsFailureMessage(all) ? ' 일부 증권사·계좌 보유를 불러오지 못해 비중은 그만큼 크게 나옵니다.' : '';
+      const failed = all && total !== null && holdingsFailureMessage(all) ? ' 일부 증권사·계좌 보유를 불러오지 못해 비중은 그만큼 크게 나옵니다.' : '';
       setWhatIf({ result: whatIfBuy(amt, priceKrw, total), note: (total === null ? '내 전체 평가금액을 구하지 못해 비중은 빼고 보여 줍니다.' : '') + failed || null });
     } finally {
       setWhatIfBusy(false);

@@ -320,6 +320,7 @@ test('소스: 숫자에 toLocaleString을 쓰지 않는다(날짜만 허용)', (
 // 가리지 않는 포맷터(`plain.*`·`formatPriceIn`)를 쓰는 파일 — 공개 값(시세·환율·시가총액·거래량·주당 배당)과 입력칸 글자뿐.
 // 새 파일을 넣을 때는 그 값이 "내 돈"(보유 금액·수량·손익·배당 받은 돈)이 아닌지 확인한다.
 const PLAIN_ALLOWED = new Set([
+  'frontend/src/calc/watchlist.ts', // 목표가(시세)
   'frontend/src/format.ts',
   'frontend/src/components/HoldingsTable.tsx', // 현재가
   'frontend/src/components/KisStockInsights.tsx', // 공개 종목 정보(NAV·EPS·시가총액)

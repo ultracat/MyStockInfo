@@ -138,6 +138,10 @@ function upsertInto(next: StoredTrade[], index: Map<string, number>, entry: Stor
 // 부풀려져 발견, 2026-10-19). 지금은 내보내기에 `id`가 들어가지만, `id` 없는 옛
 // 파일을 다시 가져오는 경우까지 막으려고 "같은 거래"를 내용으로도 식별한다.
 // 수수료/세금/종목명은 경로마다 채워지는 정도가 달라서 비교에서 뺐다.
+// 증권사 응답이 표준코드(`KR7005930003`)로 오고 CSV는 6자리(`005930`)인 경우(KB)가 있어 비교할 때만 6자리로 맞춘다 — 저장값은 그대로다.
+const KR_ISIN_RE = /^KR7([0-9][0-9A-Z]{5})\d{3}$/;
+const comparableSymbol = (symbol: string) => symbol.toUpperCase().replace(KR_ISIN_RE, '$1');
+
 function fingerprint(t: {
   broker: BrokerId;
   accountId: string;
@@ -147,7 +151,7 @@ function fingerprint(t: {
   price: number;
   executedAt: string;
 }): string {
-  return [t.broker, t.accountId, t.symbol.toUpperCase(), t.side, t.quantity, t.price, t.executedAt].join('\u0000');
+  return [t.broker, t.accountId, comparableSymbol(t.symbol), t.side, t.quantity, t.price, t.executedAt].join('\u0000');
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -9,13 +9,19 @@ import { API_BROKER_IDS } from '../../brokers';
 import { subscribeCredentialChange } from '../../brokerSession';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { currentYear, localToday } from '../../format';
-import { fetchPreviousYear, kbPreviousYearRange, previousYearLog, previousYearOf } from './previousYear';
+import {
+  fetchPreviousYear,
+  kbPreviousYearDone,
+  kbPreviousYearKey,
+  kbPreviousYearRange,
+  previousYearComplete,
+  previousYearLog,
+  previousYearOf,
+  previousYearRun,
+  recordPreviousYear,
+  type TradesResult,
+} from './previousYear';
 
-/** 지난해 채우기의 세션 상태 — 화면을 다시 만들어도 되풀이하지 않게 모듈에 둔다. KB는 성공한 `계좌|연도`(앱을 켤 때마다 한 번 — 백업을
- *  복원해 저장된 거래가 옛것으로 돌아가도 다시 채운다: 연동 계좌는 CSV로도, 연도를 골라서도 못 채운다). */
-const kbPreviousYearDone = new Set<string>();
-let previousYearStartedAt = 0;
-/** 지난해 채우기가 실패했을 때 다시 해 보는 간격. */
 const PREVIOUS_YEAR_RETRY_MS = 60 * 60_000;
 
 /** 위쪽 증권사 select의 값 — 개별 브로커 하나 또는 "전체"(여러 브로커/계좌를
@@ -40,7 +46,14 @@ export function useTradesData(year: number) {
   const [trades, setTrades] = useState<TradeRecord[]>([]);
   // 지금 보이는 조회에서 못 받은 시장(해외 체결 실패 — KIS·NH·DB)과, 지난해 마지막 거래를 채우지 못한 증권사 안내.
   const [failedMarkets, setFailedMarkets] = useState<string[]>([]);
-  const [previousYearFailed, setPreviousYearFailed] = useState<BrokerId[]>([]);
+  const [previousYearGaps, setPreviousYearGaps] = useState<{ failed: BrokerId[]; partial: BrokerId[] }>({ failed: [], partial: [] });
+  // 화면의 첫 조회(매매내역까지)가 끝났나 — 지난해 채우기는 그 뒤에 시작한다(같은 증권사의 호출 한도를 보이는 화면보다 먼저 쓰지 않게).
+  const [firstQueryDone, setFirstQueryDone] = useState(false);
+  // 선택이 바뀌어 목록을 비울 때 — 부분 결과 안내도 그 목록의 것이라 같이 지운다.
+  const clearTrades = () => {
+    setTrades([]);
+    setFailedMarkets([]);
+  };
 
   // 지금 화면의 선택(증권사·계좌·연도) — 늦게 온 비동기 응답(KB 동기화·다시 보일 때 갱신)이 그 사이 다른 증권사·계좌로
   // 옮긴 화면을 덮어쓰지 않게, 응답을 반영하기 직전에 이 ref와 요청 때의 선택을 비교한다(클로저는 요청 때 값을 붙잡고 있다).
@@ -155,14 +168,17 @@ export function useTradesData(year: number) {
         // 목록이 비어 있으면(CSV 전용 브로커에 아직 아무 것도 안 넣은 경우) 아래
         // 매매내역 조회 effect가 accountId===null이라 아예 안 돌아서, 이 reset이
         // 없으면 화면에 이전 브로커의 표가 그대로 남아있게 된다.
-        setTrades([]);
+        clearTrades();
         // 계좌 목록도 같이 지운다 — 받는 중이거나 실패한 동안 이전 브로커의 계좌를 골라 새 브로커로 조회하지 않게.
         setAccounts([]);
 
         // "전체"는 계좌 개념이 없다(여러 브로커/계좌를 한 화면에서 합쳐서 봄) —
         // 계좌 목록 조회 자체를 건너뛴다. 차트/목록은 allTrades(마운트 시 이미
         // 받아온 로컬 저장소 전체)를 그대로 쓴다.
-        if (selectedBroker === 'ALL') return;
+        if (selectedBroker === 'ALL') {
+          setFirstQueryDone(true);
+          return;
+        }
 
         // CSV 전용 브로커(KB/삼성/미래에셋)는 listAccounts API가 없다 — 로컬
         // 저장소(trades-store)에 실제로 CSV로 넣어둔 accountId를 계좌 목록처럼 쓴다.
@@ -174,8 +190,12 @@ export function useTradesData(year: number) {
         if (cancelled || accountListVersion.current !== version) return;
         setAccounts(accs);
         if (accs.length > 0) setAccountId(accs[0].id);
+        else setFirstQueryDone(true); // 고를 계좌가 없어 매매내역 조회가 없다
       } catch (e) {
-        if (!cancelled) setError((e as Error).message);
+        if (!cancelled) {
+          setError((e as Error).message);
+          setFirstQueryDone(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -192,7 +212,7 @@ export function useTradesData(year: number) {
         if (c.broker === null || c.broker === 'kb') getKbLinkStatus().then(setKbLink).catch(() => {});
         const current = selectionRef.current.broker;
         if (current === 'ALL' || (c.broker !== null && c.broker !== current)) return; // 목록은 다시 보일 때 맞춘다
-        setTrades([]);
+        clearTrades();
         setAccounts([]);
         setAccountId(null);
         setError(null);
@@ -262,7 +282,7 @@ export function useTradesData(year: number) {
         problems.push(`KB증권 최신 매매내역을 가져오지 못했습니다: ${(e as Error).message}`);
       }
       const lastYear = previousYearOf(localToday());
-      const doneKey = `${linkedId}|${lastYear}`;
+      const doneKey = kbPreviousYearKey(linkedId, localToday());
       if (!kbPreviousYearDone.has(doneKey)) {
         try {
           const stored = await api.listTradesStore({ broker: 'kb', accountId: linkedId });
@@ -312,7 +332,7 @@ export function useTradesData(year: number) {
           const from = `${year}-01-01`;
           const to = year === currentYear() ? localToday() : `${year}-12-31`;
           const data = await api.getTradeHistory(selectedBroker, accountId, from, to);
-          if (year === previousYearOf(localToday()) && !data.failedMarkets?.length) previousYearLog.set(selectedBroker, accountId, localToday());
+          noteYearFetched(selectedBroker, accountId, year, data);
           if (!cancelled) {
             setTrades(data.trades);
             setFailedMarkets(data.failedMarkets ?? []);
@@ -326,41 +346,59 @@ export function useTradesData(year: number) {
       } catch (e) {
         if (!cancelled) setError((e as Error).message);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setFirstQueryDone(true);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBroker, accountId, year]);
 
-  // API 증권사의 지난해 마지막 거래를 뒤에서 채운다(previousYear.ts) — 계좌마다 1월 초엔 하루 한 번, 그 뒤엔 한 번. "전체" 보기와
-  // 실현손익·세금이 저장소만 보므로 연도를 직접 고르지 않아도 채워져야 한다. 모의투자 계좌는 목록에 없다(includePaper 없음).
-  async function fillPreviousYear(list: BrokerSummary[] = brokers) {
-    const targets = list.filter((b) => b.configured && API_BROKER_IDS.includes(b.id)).map((b) => b.id);
-    if (targets.length === 0 || Date.now() - previousYearStartedAt < PREVIOUS_YEAR_RETRY_MS) return;
-    previousYearStartedAt = Date.now();
-    const { fetched, failed } = await fetchPreviousYear({
-      brokers: targets,
-      today: localToday(),
-      listAccounts: (b) => api.listAccounts(b),
-      fetchTrades: (b, id, from, to) => api.getTradeHistory(b, id, from, to),
-      log: previousYearLog,
-    });
-    setPreviousYearFailed(failed);
-    if (fetched > 0) await refreshAllTrades().catch(() => {});
+  // API 증권사의 지난해 마지막 거래를 뒤에서 채운다(previousYear.ts) — "전체" 보기와 실현손익·세금이 저장소만 보므로 연도를 직접
+  // 고르지 않아도 채워져야 한다. 모의투자 계좌는 목록에 없다(includePaper 없음).
+  async function fillPreviousYear() {
+    const targets = brokers.filter((b) => b.configured && API_BROKER_IDS.includes(b.id)).map((b) => b.id);
+    const key = targets.join(',');
+    const recent = previousYearRun.targets === key && Date.now() - previousYearRun.startedAt < PREVIOUS_YEAR_RETRY_MS;
+    if (targets.length === 0 || previousYearRun.running || recent) return;
+    Object.assign(previousYearRun, { running: true, startedAt: Date.now(), targets: key });
+    try {
+      const { fetched, failed, partial } = await fetchPreviousYear({
+        brokers: targets,
+        today: localToday(),
+        listAccounts: (b) => api.listAccounts(b),
+        fetchTrades: (b, id, from, to) => api.getTradeHistory(b, id, from, to),
+        log: previousYearLog,
+      });
+      setPreviousYearGaps({ failed, partial });
+      if (fetched > 0) await refreshAllTrades().catch(() => {});
+    } finally {
+      previousYearRun.running = false;
+    }
   }
 
-  // 화면의 첫 조회가 끝난 뒤에 시작한다 — 같은 증권사의 호출 한도를 보이는 화면보다 먼저 쓰지 않게.
+  // 사용자가 연도를 골라 지난해를 직접 받은 것도 기록한다 — 그 증권사 계좌를 모두 다 받았으면 안내를 지운다. 모의투자는 저장하지 않으므로 뺀다.
+  function noteYearFetched(broker: BrokerId, accId: string, yr: number, res: TradesResult) {
+    const today = localToday();
+    if (yr !== previousYearOf(today) || res.stored === false || accounts.find((a) => a.id === accId)?.paper) return;
+    recordPreviousYear(previousYearLog, broker, accId, today, !res.failedMarkets?.length);
+    if (selectionRef.current.broker !== broker) return; // `accounts`가 이 증권사의 목록일 때만 판단한다
+    if (!previousYearComplete(previousYearLog, broker, accounts.filter((a) => !a.paper).map((a) => a.id), today)) return;
+    setPreviousYearGaps((g) => ({ failed: g.failed.filter((b) => b !== broker), partial: g.partial.filter((b) => b !== broker) }));
+  }
+
   useEffect(() => {
-    if (!loading) void fillPreviousYear();
+    if (firstQueryDone) void fillPreviousYear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, brokers]);
+  }, [firstQueryDone, brokers]);
 
   // 메뉴를 옮겼다 돌아오면 지금 화면(선택한 증권사·계좌·연도·표)을 그대로 둔 채 뒤에서 다시 받는다(pageActivity.tsx).
   // 선택을 초기화하는 위 effect들은 다시 돌리지 않는다. 실패하면 이전 값을 유지한다.
-  useResumeRefresh(async ({ dataChanged }) => {
-    void fillPreviousYear(); // 켜 둔 채 해가 바뀌었거나 앞서 실패했다
+  async function refreshVisible(dataChanged: boolean) {
     refreshAllTrades().catch(() => {});
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     if (dataChanged || !selectedBroker) {
@@ -386,6 +424,7 @@ export function useTradesData(year: number) {
       if (API_BROKER_IDS.includes(broker)) {
         const to = yr === currentYear() ? localToday() : `${yr}-12-31`;
         const data = await api.getTradeHistory(broker, accId, `${yr}-01-01`, to);
+        noteYearFetched(broker, accId, yr, data);
         if (isSelected(broker, accId, yr)) {
           setTrades(data.trades);
           setFailedMarkets(data.failedMarkets ?? []);
@@ -398,6 +437,10 @@ export function useTradesData(year: number) {
     } catch {
       // 이전 화면 유지
     }
+  }
+  useResumeRefresh(async ({ dataChanged }) => {
+    await refreshVisible(dataChanged);
+    if (firstQueryDone) await fillPreviousYear(); // 켜 둔 채 해가 바뀌었거나 앞서 실패했다 — 보이는 조회가 끝난 뒤에
   }, RESUME_REFRESH_MS);
 
   // ---- 카드가 저장소를 바꾼 뒤 화면을 맞추는 경로(예전 Trades.tsx의 각 핸들러 뒷부분 그대로)
@@ -434,7 +477,7 @@ export function useTradesData(year: number) {
       if (nextAccountId) {
         setTrades(stored.filter((t) => t.accountId === nextAccountId).map(mapStoredTrade));
       } else {
-        setTrades([]);
+        clearTrades();
       }
     }
   }
@@ -493,7 +536,7 @@ export function useTradesData(year: number) {
     accountLabels,
     trades,
     failedMarkets,
-    previousYearFailed,
+    previousYearGaps,
     allTrades,
     effectiveFxRate,
     kbSyncing,

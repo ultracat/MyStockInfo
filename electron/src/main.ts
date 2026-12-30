@@ -208,6 +208,7 @@ function createWindow() {
   //    **이중으로 곱해져** 똑같은 100%인데 화면이 커 보인다. 매 로드마다 1로 되돌린다.
   mainWindow.webContents.on('did-finish-load', () => {
     mainWindow?.webContents.setZoomFactor(1);
+    if (mainWindow) void logWhenDrawn(mainWindow);
   });
 
   if (app.isPackaged) {
@@ -263,6 +264,21 @@ function createWindow() {
     event.preventDefault();
     if (url.startsWith('http://') || url.startsWith('https://')) shell.openExternal(url).catch((err) => console.error('[electron] 외부 링크 열기 실패:', err));
   });
+}
+
+/** 화면이 실제로 그려졌는지(왼쪽 메뉴가 있는지) 로그에 남긴다 — 파일은 읽었는데 흰 화면인 고장(CSP·퓨즈·번들 문제는 설치본에서만 난다)을
+ *  로그로 구분하고, 릴리스 빌드의 실행 확인(scripts/launch-check.cjs)이 이 줄을 기다린다 — 문구를 바꾸면 그쪽도 같이. */
+async function logWhenDrawn(win: BrowserWindow) {
+  for (let i = 0; i < 40; i++) {
+    if (win.isDestroyed()) return;
+    const drawn: unknown = await win.webContents.executeJavaScript("!!document.querySelector('.sidebar')").catch(() => false);
+    if (drawn === true) {
+      console.log('[electron] 화면이 그려졌습니다.');
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!win.isDestroyed()) console.error('[electron] 화면이 그려지지 않았습니다(20초).');
 }
 
 /** 창을 앞으로 가져온다. 닫아서 없어졌으면(트레이 상주·mac) 새로 연다. */

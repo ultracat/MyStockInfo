@@ -40,9 +40,37 @@ test('redactLogLine: 이 PC의 홈이 아닌 Windows 사용자 폴더 — 이름
   assert.equal(redactLogLine('abc: hi C:\\x', 'C:\\'), 'abc: hi C:\\x');
 });
 
+test('redactLogLine: 홈은 바로 뒤에 무엇이 붙어도 가린다 — 마침표·조사는 남기고, 이름이 더 이어지면 그것까지', () => {
+  const cases: [home: string, line: string, expected: string][] = [
+    ['C:\\Users\\Hong Gildong', 'cannot open C:\\Users\\Hong Gildong.', 'cannot open ~.'],
+    ['C:\\Users\\Hong Gildong', 'cannot open C:\\Users\\Hong Gildong. 다시 시도', 'cannot open ~. 다시 시도'],
+    ['C:\\Users\\Hong Gildong', 'C:\\Users\\Hong Gildong-old\\x', '~\\x'],
+    ['C:\\Users\\Hong Gildong', 'C:\\Users\\Hong Gildong- 실패', '~- 실패'],
+    ['C:\\Users\\Hong Gildong', 'C:\\Users\\Hong Gildong2\\AppData\\x', '~\\AppData\\x'],
+    ['C:\\Users\\홍 길동', 'C:\\Users\\홍 길동에서 실패', '~에서 실패'],
+    ['C:\\Users\\홍 길동', 'C:\\Users\\홍 길동.', '~.'],
+    ['C:\\Users\\홍 길동', 'C:\\Users\\홍 길동순\\x', '~\\x'],
+    ['C:\\Users\\Hong', 'C:\\Users\\Hong Gildong\\AppData\\x', '~\\AppData\\x'],
+    ['C:\\Users\\Hong', 'file:///C:/Users/Hong%20Gildong/x', 'file:///~/x'],
+    ['C:\\Users\\hong', 'C%3A%5CUsers%5Chong%5CAppData', '~%5CAppData'],
+    ['D:\\Profiles\\gildong', 'open D:\\Profiles\\gildong.', 'open ~.'],
+    ['D:\\Profiles\\gildong', 'open D:\\Profiles\\gildong\\AppData', 'open ~\\AppData'],
+    ['\\\\srv\\home\\gildong', 'open \\\\srv\\home\\gildong\\AppData\\x', 'open ~\\AppData\\x'],
+    ['\\\\srv\\home\\gildong', "path: '\\\\\\\\srv\\\\home\\\\gildong\\\\x'", "path: '~\\\\x'"],
+    ['\\\\srv\\home\\gildong', 'at file://srv/home/gildong/a.js', 'at file:~/a.js'],
+    ['\\\\srv\\home\\gildong', '\\\\SRV\\home\\Gildong에서 실패', '~에서 실패'],
+    ['/Users/hong', '/Users/hong. 끝', '~. 끝'],
+    ['/Users/hong', '/Users/hong2/x', '~/x'],
+    ['/Users/hong', '/Users/hong 읽기 실패, 재시도 1/3', '~ 읽기 실패, 재시도 1/3'],
+    ['/Users/a@b', '/Users/a%40b/x /Users/a@b/x', '~/x ~/x'],
+    ['/Users/홍길동', `${'/Users/홍길동'.normalize('NFD')}/x`, '~/x'],
+  ];
+  for (const [home, line, expected] of cases) assert.equal(redactLogLine(line, home), expected, line);
+});
+
 test('redactLogLine: 역슬래시·경로가 아주 긴 줄도 금방 끝난다(시간이 제곱으로 늘지 않는다)', () => {
-  for (const home of ['C:\\Users\\hong.gildong', '/Users/x']) {
-    for (const line of ['\\'.repeat(200_000), ('C:' + '\\'.repeat(100_000)).repeat(2), 'C:\\Users\\a '.repeat(20_000)]) {
+  for (const home of ['C:\\Users\\a', 'C:\\Users\\hong.gildong', '\\\\srv\\home\\a', '/Users/x']) {
+    for (const line of ['\\'.repeat(200_000), ('C:' + '\\'.repeat(100_000)).repeat(2), 'C:\\Users\\a '.repeat(20_000), '\\\\srv\\home\\a '.repeat(20_000), 'C:\\Users\\a' + 'b'.repeat(200_000), '/'.repeat(200_000)]) {
       const start = performance.now();
       redactLogLine(line, home);
       assert.ok(performance.now() - start < 1000, `${home} ${line.slice(0, 12)}…`);

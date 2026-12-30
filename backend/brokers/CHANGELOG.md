@@ -8,6 +8,7 @@
 
 - 추가: `hasUsableTossToken({ minRemainingMs })` — 지금 키의 토스 토큰이 메모리에 있고 만료 전인지 알려 준다. 발급도 네트워크도 하지 않는다
 - 추가: `getTradeHistory` 옵션 `onFailedMarkets`(타입 `TradeHistoryOpts`) — 해외 매매내역만 실패해 국내만 돌려줄 때 `['US']`로 한 번 부른다(KIS·NH·DB). 돌려주는 값과 옵션을 주지 않았을 때의 동작은 그대로다
+- 추가: `fetchDbDomesticBalance` — DB증권 국내 잔고만 조회한다(합계와 종목, 증권사 응답 필드 그대로)
 
 ## 0.5.1 — 2026-12-30
 

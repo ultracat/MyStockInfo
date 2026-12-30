@@ -41,7 +41,7 @@ Only those among the 93 confirmed in practice to be callable without an account 
 
 - `SSQM2952` (account asset valuation, `/api/v1/ssqm2952`) — holdings + valuation. Maps `is_cd`/`is_nm`/`hld_q`/`byng_amt`/`now_prc`/
   `byng_avr_prc`/`val_amt`/`val_pl`/`val_yld`/`crncy_cd` to `HoldingPosition` (`val_yld` is assumed to follow the same convention as KIS's `evlu_pfls_rt`
-  and divided by 100). The only input needed is `excg_mktpr_ccd` (exchange quote classification code, required).
+  and divided by 100). The only input needed is `excg_mktpr_ccd` (exchange quote classification code, required). Rows with zero quantity (`hld_q`) are left out.
 - `SWQA2301` (account ledger transaction history, `/api/v1/swqa2301`) — trade history. It was the only candidate that supports period queries via `strt_dt`/`end_dt`
   (`SSQM2341`, for the same purpose, was rejected in practice without `ordr_dt` (a single date), so it doesn't suit period queries).
   `inq_clsf5`/`inq_clsf6` are set to `'1'` so the server filters to buys/sells only, and side is determined from the Korean text "매수" (buy)/"매도" (sell)

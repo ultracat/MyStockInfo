@@ -4,6 +4,10 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## Unreleased
+
+- Fixed: balance rows with zero quantity (for example a stock fully sold that day) are no longer returned as positions — KIS domestic (`TTTC8434R`) and `fetchKbPortfolio` (`SSQM2952`). Same rule as the other brokers; totals and cash are unchanged
+
 ## 0.5.0 — 2026-12-28
 
 - Added: `HoldingPosition.previousClose` (previous trading day's close per share, actual traded price) and `HoldingPosition.dailyProfitLossAmount` (the day's P/L as the broker reports it) —

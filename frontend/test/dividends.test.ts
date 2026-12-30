@@ -7,8 +7,10 @@ import {
   buildAvgCostMap,
   grandTotal,
   investedAsOf,
+  investedFailures,
   investedOfPortfolios,
   quantityBySymbol,
+  replaceBrokerLabels,
   excludeReceived,
   sortUpcoming,
   upcomingLoadNotice,
@@ -138,6 +140,24 @@ test('증권사별 줄: 달러가 있으면 원화/달러/합계(환산) 3줄, �
   // 환율이 없는 달의 달러 배당이 있으면 배당 합계는 "환율 미적용"
   const noFx = brokerDividendSums([rec({ currency: 'USD', amount: 2 })], () => null);
   assert.equal(grandTotal(noFx, { toss: { krw: 1, usd: 0 } }, null, false).dividendText, '환율 미적용');
+});
+
+test('증권사별 줄: 투자금을 못 받았으면 합계(환산)도 0원이 아니라 이유를 적는다', () => {
+  const sums = brokerDividendSums([rec({ currency: 'USD', amount: 2 })], () => 1000);
+  for (const text of ['조회 실패', '불러오는 중...']) {
+    assert.deepEqual(brokerLines(sums, {}, 1500, () => text).map((l) => [l.invested, l.yieldText]), [[text, '-'], [text, '-'], [text, '-']]);
+  }
+});
+
+test('투자금 실패: 배당이 없는 증권사도 이름과 이유를 알린다', () => {
+  assert.deepEqual(investedFailures({}), []);
+  assert.deepEqual(investedFailures({ toss: '가짜 오류' }), [{ broker: 'toss', text: '토스증권: 가짜 오류' }]);
+});
+
+test('계좌번호: 새로 받은 증권사만 바꾸고 나머지는 전에 받은 것을 둔다', () => {
+  const l = (broker: 'toss' | 'kis', accountNumber: string) => ({ broker, accountId: '1', accountNumber });
+  const prev = [l('toss', '123-45-678901'), l('kis', '123-45-678902')];
+  assert.deepEqual(replaceBrokerLabels(prev, 'kis', [l('kis', '123-45-678903')]), [prev[0], l('kis', '123-45-678903')]);
 });
 
 test('보유수량: 전체면 증권사 합, 특정 증권사면 그 증권사만', () => {

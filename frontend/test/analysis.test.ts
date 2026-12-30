@@ -207,7 +207,10 @@ test('분산: 증권사가 준 평가금액을 쓴다 — 대시보드 합계와
 
 test('비용·연말 절세: 환율이 없으면 0원으로 세지 않고 몇 건인지 알린다', () => {
   const [y] = costByYear([trade({ amount: 900, currency: 'USD', commission: 1 }), trade({ amount: 5000, commission: 5 })], [rec({ currency: 'USD', tax: 2 })], () => null);
-  assert.deepEqual([y.tradedKrw, y.commissionKrw, y.unconverted], [5000, 5, 2]);
+  assert.deepEqual([y.tradedKrw, y.commissionKrw, y.unconvertedTrades, y.unconvertedDividends], [5000, 5, 1, 1]);
+  // 거래는 원화뿐이면 배당 환율이 없어도 거래 쪽은 0건(진짜 0원)
+  const [k] = costByYear([trade({ amount: 5000, commission: 0 })], [rec({ currency: 'USD', tax: 2 })], () => null);
+  assert.deepEqual([k.commissionKrw, k.unconvertedTrades, k.unconvertedDividends], [0, 0, 1]);
   const usd = { broker: 'toss', accountId: 'gen', symbol: 'L', name: 'L', currency: 'USD', profitLossAmount: -1000 } as StoredHolding;
   assert.equal(yearEndPlan(0, [usd, usd], () => true, null).unconverted, 1);
   assert.equal(yearEndPlan(0, [usd], () => true, 1400).unconverted, 0);

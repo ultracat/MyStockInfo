@@ -45,9 +45,9 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
     [plans, allTrades, rates, fxRate]
   );
 
-  const save = async (next: SavingsPlan[]) => {
+  const save = async (change: (latest: SavingsPlan[]) => SavingsPlan[]) => {
     try {
-      await update({ savingsPlans: next });
+      await update((latest) => ({ savingsPlans: change(latest.savingsPlans) }));
       setMsg(null);
       return true;
     } catch (e) {
@@ -63,7 +63,7 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
     const name = allTrades.find((t) => t.symbol === symbol)?.name ?? symbol;
     void run(async () => {
       // 저장에 실패하면 입력을 그대로 둔다
-      if (await save([...plans.filter((p) => p.symbol !== symbol), { symbol, name, monthlyKrw: Math.round(monthly), startMonth: form.start }])) {
+      if (await save((latest) => [...latest.filter((p) => p.symbol !== symbol), { symbol, name, monthlyKrw: Math.round(monthly), startMonth: form.start }])) {
         setForm((f) => ({ ...f, symbol: '', monthly: '' }));
       }
     });
@@ -114,7 +114,7 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
                     {s.plannedKrw > 0 && ` (${Math.round((s.boughtKrw / s.plannedKrw) * 100)}%)`} · 연속 달성 {s.streak}개월 · 이번 달 남은 금액{' '}
                     <b>{won(s.thisMonthRemainingKrw)}</b>
                   </span>
-                  <button type="button" className="ghost" onClick={() => void save(plans.filter((p) => p.symbol !== s.plan.symbol))}>
+                  <button type="button" className="ghost" onClick={() => void save((latest) => latest.filter((p) => p.symbol !== s.plan.symbol))}>
                     삭제
                   </button>
                 </div>

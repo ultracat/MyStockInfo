@@ -423,7 +423,7 @@ test('API 증권사 매매가 한 행도 온전하지 않으면 앞서 받은 �
 
   applySheetSnapshot(fullSheet());
   const again = applySheetSnapshot(broken);
-  assert.deepEqual(again.ok && again.skipped, [{ tab: 'trades', reason: 'rows', rows: [2, 3] }]);
+  assert.deepEqual(again.ok && again.skipped, [{ tab: 'trades', reason: 'apiRows', rows: [2, 3] }]);
   assert.deepEqual(readPcTrades().trades.map((t) => t.id), ['c1', 't2']); // CSV는 새로 받고 API는 이전 것
 });
 

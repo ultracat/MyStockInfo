@@ -31,7 +31,10 @@ export function AlertsCard() {
             <input
               type="checkbox"
               checked={planner.alerts[it.key]}
-              onChange={(e) => void update({ alerts: { ...planner.alerts, [it.key]: e.target.checked } }).catch(() => {})}
+              onChange={(e) => {
+                const on = e.target.checked;
+                void update((latest) => ({ alerts: { ...latest.alerts, [it.key]: on } })).catch(() => {});
+              }}
             />
             <span>
               {it.label}

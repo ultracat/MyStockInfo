@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { API_BROKER_IDS } from '../../brokers';
-import { buildAvgCostMap, investedOfPortfolios, type BrokerInvested, type BrokerSymbolCost } from '../../calc/dividends';
+import { buildAvgCostMap, investedOfPortfolios, replaceBrokerLabels, type BrokerInvested, type BrokerSymbolCost } from '../../calc/dividends';
 import type { AccountLabel, BrokerId, StoredTrade } from '../../types';
 
 /**
@@ -47,6 +47,9 @@ export function useInvestedByBroker() {
 
             if (API_BROKER_IDS.includes(b.id)) {
               const accounts = await api.listAccounts(b.id);
+              // 잔고·매매내역이 뒤에서 실패해도 계좌번호는 쓸 수 있게 바로 적는다.
+              const labels: AccountLabel[] = accounts.map((a) => ({ broker: b.id, accountId: a.id, accountNumber: a.accountNumber }));
+              if (!cancelled) setApiAccountLabels((prev) => replaceBrokerLabels(prev, b.id, labels));
               const portfolios = await Promise.all(accounts.map((a) => api.getPortfolio(b.id, a.id)));
               const { invested, error } = investedOfPortfolios(portfolios);
               const avgCosts = buildAvgCostMap(portfolios.flatMap((p) => p.positions));
@@ -57,7 +60,6 @@ export function useInvestedByBroker() {
                 avgCosts,
                 trades,
                 error,
-                labels: accounts.map((a) => ({ broker: b.id, accountId: a.id, accountNumber: a.accountNumber })),
               };
             }
 
@@ -76,10 +78,9 @@ export function useInvestedByBroker() {
               avgCosts,
               trades,
               error: null as string | null,
-              labels: [] as AccountLabel[],
             };
           } catch (e) {
-            return { id: b.id, invested: null, avgCosts: null, trades: [] as StoredTrade[], error: (e as Error).message, labels: [] as AccountLabel[] };
+            return { id: b.id, invested: null, avgCosts: null, trades: [] as StoredTrade[], error: (e as Error).message };
           }
         })
       );
@@ -99,7 +100,6 @@ export function useInvestedByBroker() {
       setInvestedErrors(errors);
       setAvgCostByBroker(avgCosts);
       setTradesByBroker(trades);
-      setApiAccountLabels(results.flatMap((r) => r.labels));
       setInvestedLoading(false);
     })();
 

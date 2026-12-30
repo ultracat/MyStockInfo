@@ -7,6 +7,7 @@ import {
   brokerLines as brokerLinesOf,
   grandTotal as grandTotalOf,
   investedAsOf,
+  investedFailures,
   type BrokerInvested,
   type YearFilter,
 } from '../calc/dividends';
@@ -256,6 +257,11 @@ export default function Dividends() {
           <div className="value">{grandTotal.yieldText}</div>
         </div>
       </div>
+      {investedFailures(investedErrors).map((f) => (
+        <p key={f.broker} className="text-critical" style={{ fontSize: 13 }}>
+          투자금 조회 실패 — {f.text}
+        </p>
+      ))}
 
       <div id="div-monthly" className="section-anchor" />
       <DividendSummaryCard

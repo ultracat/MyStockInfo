@@ -54,7 +54,7 @@ import SectionNav from '../components/SectionNav';
  */
 export default function RealizedGains() {
   // 받기(매매·배당·별칭·세금 유형·보유·planner·환율)는 realized/useRealizedGainsData.ts.
-  const { allTrades, loading, error, effectiveFxRate, monthlyRateFor, allDividends, accountLabels, taxTypes, holdings, plannerState } =
+  const { allTrades, loading, error, effectiveFxRate, fxSettled, monthlyRateFor, allDividends, accountLabels, taxTypes, holdings, plannerState } =
     useRealizedGainsData();
 
   // 올해 — 모듈 상수로 두면 앱을 켜 둔 채 해가 바뀌어도 옛 연도로 남아서 렌더마다 계산한다(2026-11-26).
@@ -180,6 +180,7 @@ export default function RealizedGains() {
         holdings={holdings}
         isGeneral={isGeneralAccount}
         usdRate={effectiveFxRate}
+        fxSettled={fxSettled}
         dividendIncomeKrw={thisYearDividendKrw}
         year={thisYear}
       />

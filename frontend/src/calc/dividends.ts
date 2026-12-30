@@ -312,7 +312,7 @@ export function brokerLines(
       broker: brokerId,
       label: '　합계(환산)',
       muted: true,
-      invested: fxRate ? `${krw.format(Math.round(investedTotalKrw))}원` : '환율 미적용',
+      invested: !inv ? placeholder : fxRate ? `${krw.format(Math.round(investedTotalKrw))}원` : '환율 미적용',
       dividend: !dividendFxMissing ? `${krw.format(Math.round(dividend.krwTotal))}원` : '환율 미적용',
       yieldText: pct(totalYield),
     });
@@ -336,6 +336,16 @@ export function investedOfPortfolios(
     },
     error: null,
   };
+}
+
+/** 투자금을 못 받은 증권사와 이유 — 그해 배당이 없는 증권사는 표에 줄이 없어 여기서만 보인다. */
+export function investedFailures(errors: Partial<Record<BrokerId, string>>): { broker: BrokerId; text: string }[] {
+  return BROKER_ORDER.flatMap((broker) => (errors[broker] ? [{ broker, text: `${BROKER_LABELS[broker]}: ${errors[broker]}` }] : []));
+}
+
+/** 계좌 목록을 새로 받은 증권사의 계좌번호만 바꾼다 — 실패한 증권사는 전에 받은 것을 둔다. */
+export function replaceBrokerLabels(prev: AccountLabel[], broker: BrokerId, next: AccountLabel[]): AccountLabel[] {
+  return [...prev.filter((l) => l.broker !== broker), ...next];
 }
 
 /**

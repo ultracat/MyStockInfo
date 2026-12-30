@@ -93,7 +93,8 @@ the app imports it only by package name (`@ultracat/korea-broker-api`·`/util`) 
   The real storage location is Electron userData (`app.getPath('userData')`); `backend/data/` is a fallback for standalone runs outside Electron (dev/tests) — excluded in `.gitignore`.
 - **The commit author is the repo owner alone** (`ultracat <ultracat.lcw@gmail.com>`) — don't add Claude co-author trailers. External changes go
   fork → PR (`.github/CODEOWNERS` assigns reviewers). **The repo is public** (switched 2026-11-09). Settings applied:
-  - Protection rules for `main`/`v*`·`mobile-v*` tags (rulesets, defined in `.github/rulesets/*.json`) — `main` requires PR·review, no force push·deletion; tags cannot be created·updated·deleted.
+  - Protection rules for `main`/`v*` tags (rulesets, defined in `.github/rulesets/*.json`) — `main` requires PR·review, no force push·deletion; tags cannot be created·updated·deleted.
+    `tags.json` also covers `mobile-v*` (2026-12-31), which takes effect only once that JSON is applied to GitHub (command below).
     **The admin role always bypasses**, so the owner can push·tag `main` directly. When editing the JSON, also update GitHub with
     `gh api -X PUT repos/ultracat/MyStockInfo/rulesets/<id> --input <json>` (editing the file alone changes nothing).
   - External contributors' PRs need owner approval before Actions run; secret scanning + push protection; private vulnerability reporting; Actions default token read-only (only the release job has `contents: write`).

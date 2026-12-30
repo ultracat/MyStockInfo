@@ -5,29 +5,12 @@
 // 규칙: **설정의 수동 환율이 있으면 그것, 없으면 실시간**. 실시간은 백엔드가 토스→한국수출입은행 순으로 시도해 주고
 // 못 받으면 `{rate:null}` — 이때 화면은 "환율 미적용"으로 합산을 생략한다(틀린 숫자를 보여 주지 않으려고).
 
+// 고르기·환산은 백엔드의 하루 한 번 순자산 기록과 같은 코드(backend/src/shared/netWorth.ts).
+export { effectiveRate, pickLiveRate, toKrw } from '../../backend/src/shared/netWorth';
+
 export interface LiveRateResponse {
   rate: number | null;
   midRate?: number | null;
-}
-
-/** 실시간 응답 → 쓸 값. 토스는 매수·매도 사이의 중간값(midRate)을 함께 주므로 있으면 그것을 쓴다. */
-export function pickLiveRate(live: LiveRateResponse | null | undefined): number | null {
-  if (!live || !live.rate) return null;
-  return live.midRate ?? live.rate;
-}
-
-/** 수동 환율이 있으면 우선. 0·음수·NaN은 없는 것으로 본다. */
-export function effectiveRate(manual: number | null | undefined, live: number | null | undefined): number | null {
-  const ok = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
-  if (ok(manual)) return manual;
-  if (ok(live)) return live;
-  return null;
-}
-
-/** 원화 환산 — 원화는 그대로, 달러는 환율이 없으면 null(합산 생략). */
-export function toKrw(amount: number, currency: string | null | undefined, rate: number | null): number | null {
-  if (currency === 'USD') return rate ? amount * rate : null;
-  return amount;
 }
 
 /** 지급월("YYYY-MM") 평균 환율 — 그 달을 못 구했으면 대체 환율(오늘/수동). */

@@ -15,6 +15,18 @@ export function markBrokerRevokedNotified(broker: ApiBrokerId): boolean {
 /** 토큰을 버릴 때(다시 연결·키 저장·삭제) — 다음에 또 밀려나면 다시 알린다. */
 export function clearBrokerRevokedNotice(broker: ApiBrokerId): void {
   notified.delete(broker);
+  resets++;
+}
+
+/** 지금 밀려나 있다고 아는 증권사가 있나 — 토큰이나 증권사는 건드리지 않는다. */
+export function hasRevokedBroker(): boolean {
+  return notified.size > 0;
+}
+
+let resets = 0;
+/** 토큰을 버린 횟수(다시 연결·키 저장·삭제) — 긴 조회 앞뒤로 견줘 그 사이 계좌가 바뀌었을 수 있는지 본다(dailyNetWorth.ts). */
+export function brokerResetCount(): number {
+  return resets;
 }
 
 /** 화면 오류 문구와 OS 알림 본문이 같은 문장을 쓴다. */

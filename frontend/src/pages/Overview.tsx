@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PurchaseMarketTile from '../components/PurchaseMarketTile';
 import { currentYear, formatKrwValue, formatRatePct, formatSignedKrw, ratioOf } from '../format';
 import { HELD_DIVIDEND_HELP, HELD_DIVIDEND_SCOPE, yearDividendBasis } from '../calc/dividendBasis';
@@ -21,7 +21,8 @@ import { useOverviewData } from './overview/useOverviewData';
 import { FxEffectCard, LookThroughCard } from './overview/InsightCards';
 import { totalAssets } from '../calc/totalAssets';
 import { usePlanner } from '../usePlanner';
-import { recaptureTotalAssets } from './overview/overviewStore';
+import { lastLiveText } from '../lastLive';
+import { recaptureTotalAssets, showStoredFirst } from './overview/overviewStore';
 import { TotalAssetsCard } from './overview/TotalAssetsCard';
 import SectionNav from '../components/SectionNav';
 
@@ -37,6 +38,8 @@ import SectionNav from '../components/SectionNav';
  */
 export default function Overview() {
   const data = useOverviewData();
+  // 첫 받기(증권사마다 계좌·보유 조회)가 끝날 때까지 저장된 보유를 먼저 보인다 — 휴대폰 화면은 부르지 않는다
+  useEffect(() => void showStoredFirst(), []);
   const { holdings, dividends, trades, accountLabels, toKrw, dividendFxRateFor } = data;
   const { planner, error: plannerError, update: updatePlanner, reload: reloadPlanner } = usePlanner();
   const [year, setYear] = useState(new Date().getFullYear());
@@ -73,7 +76,9 @@ export default function Overview() {
   const indexComparisonRows = useMemo(() => indexComparisonRowsOf(monthlyAmountRows, data.indexCloses), [monthlyAmountRows, data.indexCloses]);
   const hasIndexData = Object.values(data.indexCloses).some((l) => l.length > 0);
 
-  if (data.loading) return <p>불러오는 중...</p>;
+  const { storedView } = data;
+  if (data.loading && !storedView) return <p>불러오는 중...</p>;
+  const busy = data.refreshing || data.loading;
   const errorNotice = data.error && (
     <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
       {data.error}
@@ -86,14 +91,14 @@ export default function Overview() {
         if (!planner) reloadPlanner(); // 직접 입력 자산을 못 받았으면 같이 다시 받는다
         void data.handleRefresh();
       }}
-      disabled={data.refreshing}
+      disabled={busy}
     >
-      {data.refreshing ? '새로고침 중...' : '새로고침'}
+      {busy ? '새로고침 중...' : '새로고침'}
     </button>
   );
   // 보유를 모를 때(한 번도 못 받음 — 증권사가 모두 실패)만 오류로 화면을 대신한다. 0원으로 보이지 않게.
   // 일부 증권사만 실패했거나 새로고침이 실패했으면 받은 값은 보이고 위에 알린다.
-  if (errorNotice && !data.lastLoadedAt)
+  if (errorNotice && !data.lastLoadedAt && !storedView)
     return (
       <div>
         {errorNotice}
@@ -131,7 +136,7 @@ export default function Overview() {
       {/* 카드가 많아 화면이 길다 — 분석·실현손익처럼 맨 위에 바로가기(2026-12-01 사용자 요청). 섹터·순자산 앵커는 카드 컴포넌트 안에 있다 */}
       <SectionNav
         items={[
-          ...(holdings.length > 0 ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
+          ...(holdings.length > 0 && !storedView ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
           { id: 'ov-assets', label: '총자산' },
           ...(disclosures ? [{ id: 'ov-disclosures', label: '내 종목 공시' }] : []),
           { id: 'ov-holdings', label: '보유종목 비중' },
@@ -145,6 +150,12 @@ export default function Overview() {
         ]}
       />
 
+      {storedView && (
+        <div className="notice" role="status">
+          <b>저장된 보유입니다 — {lastLiveText(storedView.at?.toISOString() ?? '')}.</b>{' '}
+          {busy ? '새 값을 받는 중입니다. 다 받으면 저절로 바뀝니다.' : '새 값을 받지 못했습니다. 지금 금액과 다를 수 있습니다.'}
+        </div>
+      )}
       {errorNotice}
       {data.unconvertedUsdHoldings && (
         <div className="notice">
@@ -169,10 +180,10 @@ export default function Overview() {
         </div>
         <div className="stat-tile">
           <TileLabel badge="오늘">{TODAY_PNL_LABEL}</TileLabel>
-          {todayPnl.totalKrw === null ? (
+          {storedView || todayPnl.totalKrw === null ? (
             <>
               <div className="value" style={{ color: 'var(--text-muted)' }}>—</div>
-              <div style={tileNote}>{todayPnlEmptyText(todayPnl)}</div>
+              <div style={tileNote}>{storedView ? '새 값을 받은 뒤 계산합니다' : todayPnlEmptyText(todayPnl)}</div>
             </>
           ) : (
             <>
@@ -221,7 +232,7 @@ export default function Overview() {
       </div>
 
       <div id="ov-today" className="section-anchor" />
-      <TodayPnlCard pnl={todayPnl} />
+      {!storedView && <TodayPnlCard pnl={todayPnl} />}
       <div id="ov-assets" className="section-anchor" />
       <TotalAssetsCard
         total={total}

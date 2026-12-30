@@ -253,6 +253,8 @@ export const api = {
     ),
   /** 저장소 행 중 지금 보유만(키를 지운 증권사·옛 계좌 행 제외) — 계산하는 화면은 이걸 쓴다. */
   listCurrentHoldings: () => request<StoredHolding[]>('/holdings-store/current'),
+  /** 이 PC에 저장된 지금 보유(증권사를 부르지 않는다) — 데스크톱 대시보드의 첫 화면. 휴대폰에는 없는 경로다. */
+  getStoredHoldings: () => request<{ rows: StoredHolding[]; fetchedAt: string | null }>('/stored-holdings'),
   importHoldingsStore: (
     records: {
       broker: BrokerId;

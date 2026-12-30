@@ -1,4 +1,5 @@
 import { appStore } from '../core/platform';
+import { isUsdCashNone } from '../shared/netWorth';
 import type { BrokerId } from '../brokerIds';
 
 /**
@@ -27,12 +28,6 @@ export function listCashBalances(): CashBalanceRecord[] {
   return store().read();
 }
 
-/**
- * 해외 잔고를 받았는데 달러 줄이 없으면 "달러 예수금 없음"인 증권사(해외 조회 실패는 `failedMarkets`로 따로 온다). 토스·키움은 null이
- * 조회 실패일 수 있어 앞의 값을 남긴다.
- */
-const USD_ROW_OPTIONAL: readonly BrokerId[] = ['kis', 'nh', 'ls', 'db'];
-
 /** 성공한 보유 조회의 예수금을 남긴다 — 통화마다 따로, 못 받은 통화는 앞의 값을 그대로 둔다. */
 export function recordCashBalance(
   broker: BrokerId,
@@ -44,7 +39,7 @@ export function recordCashBalance(
   const amountOf = (v: number | null): CashAmount | null => (typeof v === 'number' && Number.isFinite(v) ? { amount: v, fetchedAt: at } : null);
   const krw = amountOf(got.cashBalanceKrw);
   const usd = amountOf(got.cashBalanceUsd);
-  const usdGone = usd === null && USD_ROW_OPTIONAL.includes(broker) && !got.failedMarkets?.length;
+  const usdGone = usd === null && isUsdCashNone(broker, { ...got, cashBalanceUsd: null });
   store().update((cur) => {
     const prev = cur.find((r) => r.broker === broker && r.accountId === accountId);
     const next: CashBalanceRecord = { broker, accountId, krw: krw ?? prev?.krw ?? null, usd: usd ?? (usdGone ? null : (prev?.usd ?? null)) };

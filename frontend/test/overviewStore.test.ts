@@ -477,3 +477,79 @@ test('받는 도중에 키가 바뀌면 늦게 온 옛 계좌의 보유를 남�
     assert.equal(count('POST /portfolio-snapshots'), 0);
   });
 });
+
+// ---- 저장된 보유 먼저 보이기(데스크톱 대시보드) ----
+const FETCHED_AT = '2026-12-30T05:05:00.000Z';
+const storedRow = { broker: 'toss', accountId: '1', symbol: '111110', name: '가짜', market: 'KR', currency: 'KRW', quantity: 1, lastPrice: 80, purchaseAmount: 90, marketValue: 80, profitLossAmount: -10 };
+/** 저장된 보유 라우트를 더한다. `hold`가 풀릴 때까지 토스 계좌 목록(실시간)을 붙잡는다. */
+async function withStored(opts: { fail?: boolean; rows?: unknown[] }, run: (release: () => void, posts: string[]) => Promise<void>) {
+  const { showStoredFirst } = await import('../src/pages/overview/overviewStore');
+  let release = () => {};
+  const hold = new Promise<void>((r) => (release = r));
+  const posts: string[] = [];
+  await withToss(() => !!opts.fail, async () => {
+    const inner = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+      if (path === '/stored-holdings') return Response.json({ rows: opts.rows ?? [storedRow], fetchedAt: FETCHED_AT });
+      if (path === '/accounts/toss') await hold;
+      if (path === '/portfolio-snapshots' && init?.method === 'POST') posts.push(String(init.body));
+      return inner(input, init);
+    }) as typeof fetch;
+    const live = reloadOverview({ maxAgeMs: 30_000 });
+    await showStoredFirst();
+    await run(() => release(), posts);
+    release();
+    await live;
+    await new Promise((r) => setTimeout(r, 20));
+  });
+}
+
+test('저장된 보유를 먼저 보이고 새로 받으면 바꾼다 — 저장된 값으로는 순자산을 기록하지 않는다', async () => {
+  await withStored({}, async (release, posts) => {
+    const s = getOverviewState();
+    assert.equal(s.storedView?.at?.toISOString(), FETCHED_AT);
+    assert.deepEqual([s.loading, s.lastLoadedAt, s.totalMarketKrw], [true, null, 80]);
+    assert.deepEqual([s.cash.krw, !!s.cash.staleKrw.toss], [900, true], '예수금도 마지막 값으로 표시');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(posts, []);
+    release();
+    await reloadOverview({ maxAgeMs: 30_000 });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(getOverviewState().storedView, null);
+    assert.equal(getOverviewState().totalMarketKrw, 100);
+    assert.equal(posts.length, 1);
+    assert.equal(JSON.parse(posts[0]).totalMarketValueKrw, 100);
+  });
+});
+
+test('새로 받기가 모두 실패하면 저장된 보유를 남기고 알린다 — 기록하지 않고, 받은 시각도 두지 않는다', async () => {
+  await withStored({ fail: true }, async (release, posts) => {
+    release();
+    await reloadOverview({ maxAgeMs: 30_000 });
+    await new Promise((r) => setTimeout(r, 20));
+    const s = getOverviewState();
+    assert.ok(s.storedView);
+    assert.deepEqual([s.loading, s.lastLoadedAt, s.totalMarketKrw, s.loadingClosePrices], [false, null, 80, false]);
+    assert.match(s.error ?? '', /토스증권.*앞서 받은 보유를 보여 줍니다/);
+    assert.deepEqual(posts, []);
+  });
+});
+
+test('저장된 보유를 보이는 중 키가 바뀌면 버린다', async () => {
+  const { credentialsChanged } = await import('../src/brokerSession');
+  await withStored({}, async () => {
+    credentialsChanged({ broker: 'toss', configured: true });
+    assert.equal(getOverviewState().storedView, null);
+    assert.deepEqual(getOverviewState().holdings, []);
+    assert.equal(getOverviewState().loading, true);
+  });
+});
+
+test('저장된 보유가 없거나 이미 새로 받았으면 저장된 보유를 보이지 않는다', async () => {
+  await withStored({ rows: [] }, async () => assert.equal(getOverviewState().storedView, null));
+  const { showStoredFirst } = await import('../src/pages/overview/overviewStore');
+  calls.length = 0;
+  await showStoredFirst(); // 앞에서 다 받았다
+  assert.deepEqual(calls, []);
+});

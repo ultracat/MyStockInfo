@@ -60,6 +60,7 @@ export function useOverviewData() {
     error: s.error,
     refreshing: s.refreshing,
     lastLoadedAt: s.lastLoadedAt,
+    storedView: s.storedView,
     handleRefresh,
     whenActive,
     holdings: s.holdings,

@@ -82,6 +82,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 
 ## Change together
 
+- Net-worth, FX and cash math lives in `backend/src/shared/netWorth.ts` (imported by relative path, re-exported from `fx.ts`, `calc/overview.ts`, `calc/totalAssets.ts`) — the backend's daily record uses it too.
 - `src/types.ts` ↔ `backend/brokers/src/types.ts` (keep the shapes), `src/brokers.ts` ↔ `backend/src/knownBrokers.ts`, `src/marketInsights.ts` ↔ backend `src/marketInsights.ts`.
 - `src/dividendOwnership.ts` ↔ `isDividendSyncOwned` in backend `rowOwnership.ts` (must match).
 - Screen zoom: `useZoom.ts` ↔ `electron/notes/로그-알림-줌.md`, section `화면 줌` (menu zoom removed, `setVisualZoomLevelLimits(1,1)`, `setZoomFactor(1)` — without them the two zooms multiply).

@@ -23,6 +23,9 @@ export const BROKER_ORDER: BrokerId[] = ['toss', 'kis', 'nh', 'kiwoom', 'ls', 'd
  *  실시간 조회 vs 로컬 저장소 조회를 분기한다. */
 export const API_BROKER_IDS: BrokerId[] = ['toss', 'kis', 'nh', 'kiwoom', 'ls', 'db'];
 
+/** 안내 문구에 넣을 증권사 이름들 — 증권사가 늘어도 문구가 어긋나지 않게 목록에서 만든다. */
+export const brokerNames = (ids: readonly BrokerId[]): string => ids.map((id) => BROKER_LABELS[id]).join('·');
+
 /** API_BROKER_IDS의 여집합 — CSV(또는 수동 입력)로만 데이터를 관리하는 브로커.
  *  Settings.tsx(계좌 별칭 등록 대상)/Trades.tsx(매매내역 수동 입력 대상)가 이걸
  *  쓴다. 토스/KIS는 실시간 API로 실제 계좌/체결 내역이 들어오므로 수동 입력 대상이

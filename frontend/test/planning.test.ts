@@ -289,6 +289,7 @@ test('리밸런싱: 환율이 없으면 가진 달러 종목은 목표까지 빼
   assert.deepEqual(r.unconverted, ['U']);
   assert.deepEqual(r.rows.map((x) => [x.symbol, x.targetPct, x.diffKrw]), [['A', 50, 0], ['B', 50, 0]]); // 팔아서 U를 사라고 하지 않는다
   assert.equal(r.targetSum, 50);
+  assert.equal(r.allTargetSum, 100); // 저장한 목표는 100% — "100%가 아님" 경고를 띄우지 않는다
   assert.equal(rebalance(holdings, targets, 1000).rows.find((x) => x.symbol === 'U')!.diffKrw, 0);
   assert.ok(rebalance([h('A', 500)], [w('A', 50), w('N', 50)], null).rows.some((x) => x.symbol === 'N' && x.diffKrw === 250));
 });

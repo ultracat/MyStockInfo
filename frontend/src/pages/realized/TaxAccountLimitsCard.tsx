@@ -61,9 +61,10 @@ export function TaxAccountLimitsCard({
 }) {
   const [message, setMessage] = useState<string | null>(null);
   const [limitDraft, setLimitDraft] = useState<Record<string, string>>({});
+  const savedLimits = planner ? JSON.stringify(planner.taxLimits) : null; // 내용이 바뀔 때만 — 납입액을 저장해도 입력 중인 한도가 지워지지 않게
   useEffect(() => {
-    if (planner) setLimitDraft(Object.fromEntries(Object.entries(planner.taxLimits).map(([k, v]) => [k, String(v)])));
-  }, [planner]);
+    if (savedLimits !== null) setLimitDraft(Object.fromEntries(Object.entries(JSON.parse(savedLimits) as TaxLimits).map(([k, v]) => [k, String(v)])));
+  }, [savedLimits]);
 
   const plans = useMemo(() => planner?.taxAccounts ?? [], [planner]);
   const isa = useMemo(

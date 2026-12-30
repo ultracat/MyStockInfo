@@ -8,6 +8,7 @@ import { DartKeyCard } from './settings/DartKeyCard';
 import { AppBehaviorCard } from './settings/AppBehaviorCard';
 import { ApiKeyCard } from './settings/ApiKeyCard';
 import { BackupCard } from './settings/BackupCard';
+import { BROKER_LABELS } from '../brokers';
 import { BrokerStatusCard } from './settings/BrokerStatusCard';
 import { EximbankKeyCard } from './settings/EximbankKeyCard';
 import { FxRateCard } from './settings/FxRateCard';
@@ -78,9 +79,16 @@ export default function Settings() {
     void refreshAccounts().catch(() => {});
   }
 
+  // 키는 다시 볼 수 없어 되돌리려면 새로 입력해야 한다 — 한 번 묻는다. 받아 둔 매매내역·배당 기록은 남는다.
   async function onClearCredential(b: BrokerId) {
-    await api.clearCredential(b);
-    await afterCredentialChange();
+    if (!window.confirm(`${BROKER_LABELS[b]} 연결을 해제할까요? 저장한 API 키를 이 PC에서 지웁니다. 다시 연결하려면 키를 새로 입력해야 합니다. 이미 받은 기록은 남습니다.`)) return;
+    notify.clear();
+    try {
+      await api.clearCredential(b);
+      await afterCredentialChange();
+    } catch (e) {
+      notify.fail(errorText(e));
+    }
   }
 
   return (

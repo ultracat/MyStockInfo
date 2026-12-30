@@ -42,7 +42,7 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
     try {
       await api.upsertAccountLabel(b, accountId, { label, accountNumber });
       notify.ok('저장되었습니다.');
-      await refreshAccounts();
+      await refreshAccounts(key);
     } catch (e) {
       notify.fail(errorText(e));
     }
@@ -52,7 +52,7 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
     notify.clear();
     try {
       await api.deleteAccountLabel(b, accountId);
-      await refreshAccounts();
+      await refreshAccounts(accountLabelKey(b, accountId));
     } catch (e) {
       notify.fail(errorText(e));
     }
@@ -83,7 +83,7 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
         CSV 전용 브로커(KB증권/삼성증권/미래에셋증권)는 한 증권사 안에 계좌가 여러 개일 수 있습니다
         (예: 종합위탁계좌, 연금저축, IRP). 여기서 계좌번호에 별칭을 붙이면 보유종목/매매내역/배당금
         화면에서 계좌를 구분해 보여줍니다. <strong>세금 유형</strong>에 ISA/연금저축/IRP를
-        지정하면(토스/KIS 계좌 포함) 실현손익 화면의 양도소득세 계산에서 그 계좌의 매도
+        지정하면(API로 연결한 계좌 포함) 실현손익 화면의 양도소득세 계산에서 그 계좌의 매도
         내역이 빠지고 별도로 분리해 보여줍니다 — 이 계좌들은 일반 해외주식 양도소득세
         (22%)와 완전히 다른 과세 체계가 적용되기 때문입니다. 토스증권은 Open API가 실제
         계좌번호 대신 내부 ID(예: 1)만 알려주므로, 계좌번호 칸에 실제 계좌번호를 입력하고

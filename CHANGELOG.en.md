@@ -47,6 +47,15 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Fixed — no exchange rate**: Rebalancing treated dollar stocks you hold as ₩0 and told you to buy them, and **Fill with current weights** erased their targets. Reports no longer show realized gains and tax as ₩0; they list the stocks and dollar amounts left out, in the PDF too.
 - **Fixed — report PDF**: it could be saved before the monthly average rates arrived. If the rates can't be downloaded, the report now says so.
 - **Year of overseas gains**: the card and the yearly report now say that years are split by trade date, while tax follows the settlement date, so a year-end sale may belong to the next year.
+- **Fixed — Holdings error screen**: when a query fails, the brokerage picker and **Refresh** stay visible, and the error goes away once data arrives again. Trade History also recovers by itself when you return to it.
+- **Fixed — after changing or deleting an API key**: Holdings and Trade History no longer keep the old account's data. The new key's accounts load right away; if the key was deleted, the screen moves to another brokerage. Dividends also syncs with a new key right away.
+- **Fixed — screens that were slow to reflect imports and rate changes**: Rebalancing, Reports and the dividend yield card use imported holdings right away. A changed manual exchange rate applies right away to Dividends, Holdings, Trade History and Realized P&L that were already open.
+- **Fixed — lost input**: saving another setting no longer clears unsaved target weights, simulation inputs or tax limits. Saving one account nickname keeps what you typed for the others, and a savings plan keeps your input if saving fails.
+- **Fixed — adding a dividend record**: a double click saves only one record. Saving right after changing the stock code no longer stores the previous stock's name (also when editing a record).
+- **Fixed — target total in Rebalancing**: targets that add up to 100% no longer show the "not 100%" mark when some were left out for lack of an exchange rate or cash balance.
+- **Fixed — alerts for stocks removed from the watchlist**: target price alerts stop once you remove the stock.
+- **Fixed — dividend income card**: the amount left until the comprehensive taxation threshold is now calculated pre-tax, like the ratio. The wrong hint to enter pre-tax amounts is gone (records take the after-tax amount and the tax separately).
+- **Confirmation before removing**: **Disconnect** for brokerages and Google, deleting the OAuth client, and deleting a watchlist stock now ask once.
 
 ## v1.8.0 — 2026-12-28
 

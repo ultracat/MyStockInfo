@@ -7,6 +7,7 @@ import { resolveCash, type AccountCash } from './calc/totalAssets';
 import { pcBasisText } from './format';
 import { lastLiveText, type FallbackSource } from './lastLive';
 import { subscribeCredentialChange } from './brokerSession';
+import { subscribeDataChange } from './pageActivity';
 import type { BrokerId, StoredHolding } from './types';
 import { ipNotAllowedHint, isIpNotAllowed, objectParticle } from './brokerErrors';
 
@@ -287,6 +288,8 @@ export function resetAllHoldingsCache(): void {
 }
 // 키를 바꾸면 30초 안에도 옛 계좌의 보유를 다시 쓰지 않는다
 subscribeCredentialChange(resetAllHoldingsCache);
+// 가져오기·수정·환율 변경 뒤에도 마찬가지 — 화면마다 `skipCache`를 챙기지 않아도 되게 여기서 버린다
+subscribeDataChange(resetAllHoldingsCache);
 
 /**
  * `forceRefresh`: 백엔드 캐시까지 건너뜀(새로고침 버튼). `skipCache`: 이 모듈의 30초 재사용만 건너뜀 — 데이터가 바뀐 뒤(CSV 가져오기 등)

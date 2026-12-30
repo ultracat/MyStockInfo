@@ -16,13 +16,13 @@ export function DividendIncomeCard({ year, summary }: { year: number; summary: D
         배당금은 매매차익과 다른 소득(배당소득)이라 위 양도소득세에 합산되지 않고, 지급될 때
         원천징수(국내 15.4%, 미국 주식은 현지 15%)로 끝납니다. 다만 이자·배당소득이 연{' '}
         {formatKrwValue(FINANCIAL_INCOME_THRESHOLD_KRW)}을 넘으면 초과분이 금융소득종합과세 대상이
-        됩니다. 배당금 화면에 입력한 금액 기준이며(세전 금액으로 입력해야 기준과 정확히 비교됨),
-        달러 배당은 지급월 평균 환율로 환산합니다. ISA/연금저축/IRP 계좌 배당과, 위 "국내 상장
+        됩니다. 합계는 배당금 화면에 적은 <strong>세후</strong> 금액이고, 기준과는 거기에 적어 둔 세금을 더한 <strong>세전</strong> 금액으로
+        비교합니다(세금을 비워 둔 기록은 세후 금액만 들어가 실제보다 적게 나옵니다). 달러 배당은 지급월 평균 환율로 환산합니다. ISA/연금저축/IRP 계좌 배당과, 위 "국내 상장
         종목 매도"의 해외·기타 ETF 매매차익(배당소득으로 과세)은 포함하지 않습니다.
       </Hint>
       <div className="summary-row">
         <div className="stat-tile">
-          <div className="label">{year}년 배당소득 합계(일반계좌, 원화 환산)</div>
+          <div className="label">{year}년 배당소득 합계(일반계좌, 세후, 원화 환산)</div>
           <div className="value">{formatKrwValue(summary.convertedKrw)}</div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
             {summary.count}건 · 원화 {formatKrwValue(summary.krwTotal)} · 달러{' '}
@@ -31,7 +31,7 @@ export function DividendIncomeCard({ year, summary }: { year: number; summary: D
           </div>
         </div>
         <div className="stat-tile">
-          <div className="label">금융소득종합과세 기준 대비</div>
+          <div className="label">금융소득종합과세 기준 대비(세전)</div>
           <div className={`value ${dividendRatio >= 1 ? 'text-critical' : ''}`}>
             {(dividendRatio * 100).toFixed(1)}%
           </div>
@@ -53,8 +53,8 @@ export function DividendIncomeCard({ year, summary }: { year: number; summary: D
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
             {dividendRatio >= 1
-              ? `기준 초과 ${formatKrwValue(summary.convertedKrw - FINANCIAL_INCOME_THRESHOLD_KRW)} — 종합과세 대상`
-              : `기준까지 ${formatKrwValue(FINANCIAL_INCOME_THRESHOLD_KRW - summary.convertedKrw)} 남음 (이자소득 별도)`}
+              ? `기준 초과 ${formatKrwValue(summary.grossKrw - FINANCIAL_INCOME_THRESHOLD_KRW)} — 종합과세 대상`
+              : `기준까지 ${formatKrwValue(FINANCIAL_INCOME_THRESHOLD_KRW - summary.grossKrw)} 남음 (이자소득 별도)`}
           </div>
         </div>
       </div>

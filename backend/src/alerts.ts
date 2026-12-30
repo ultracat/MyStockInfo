@@ -26,6 +26,7 @@ import { onDividendsAdded, syncAllDividends } from './dividendSyncAll';
 import { listDividends, type DividendRecord } from './db/dividends';
 import { listSnapshots, type SnapshotRecord } from './db/portfolioSnapshots';
 import { listTrades } from './db/tradesStore';
+import { listWatchlist } from './db/watchlist';
 import { resolveUsdKrwRate } from './exchangeRateResolver';
 import { getAnnouncedDividends, getDividendHistoryRows, getUpcomingDividends, listCurrentHoldings, type AnnouncedDividend, type BusinessDays, type ScheduleRow } from './upcomingDividends';
 import { canStillBuy, inLastBuyNoticeWindow } from './lastBuyDay';
@@ -168,8 +169,11 @@ function sessionDate(symbol: string, now: number): string {
 /** 관심종목 목표가 — 장이 열려 있을 만한 종목만, 조건마다 장 하루에 한 번. 돌려준 값은 알린 건수. */
 export async function checkTargetPrices(now = Date.now()): Promise<number> {
   const { alerts, watchTargets: all } = getPlanner();
-  const watchTargets = all.filter((w) => marketMaybeOpen(w.symbol, now)).slice(0, MAX_PRICE_CHECKS);
-  if (!alerts.targetPrice || watchTargets.length === 0) return 0;
+  if (!alerts.targetPrice) return 0;
+  // 관심종목에서 지운 종목은 알리지 않는다 — 목표가는 계획에 남지만 화면에서 고치거나 끌 곳이 없다(다시 추가하면 되살아난다).
+  const watched = new Set(listWatchlist().map((e) => e.symbol.toUpperCase()));
+  const watchTargets = all.filter((w) => watched.has(w.symbol.toUpperCase()) && marketMaybeOpen(w.symbol, now)).slice(0, MAX_PRICE_CHECKS);
+  if (watchTargets.length === 0) return 0;
   const { pricesBySymbol } = await resolveStockPrices(watchTargets.map((w) => w.symbol), { kisWhenTossRevoked: true });
   const store = stateStore();
   const state = store.read();

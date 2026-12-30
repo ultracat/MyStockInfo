@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
-import { effectiveRate } from '../../fx';
-import { loadUsdKrwRates } from '../../fxLoader';
+import { useFxRates } from '../../useFxRates';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, StoredTrade, TradeRecord } from '../../types';
 import { mapStoredTrade, type DisplayTrade } from '../../calc/trades';
-import { accountAfterAdd, accountAfterImport, forcedLinkedAccount } from '../../calc/accountSelection';
+import { accountAfterAdd, accountAfterImport, brokerAfterCredentialChange, forcedLinkedAccount } from '../../calc/accountSelection';
 import { API_BROKER_IDS } from '../../brokers';
+import { subscribeCredentialChange } from '../../brokerSession';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { currentYear, localToday } from '../../format';
 
@@ -24,6 +24,8 @@ export function useTradesData(year: number) {
   const [error, setError] = useState<string | null>(null);
   const [brokers, setBrokers] = useState<BrokerSummary[]>([]);
   const [selectedBroker, setSelectedBroker] = useState<BrokerSelection | null>(null);
+  // 같은 증권사를 계좌 목록부터 다시 받을 때 올린다(아래 계좌 목록 effect).
+  const [retry, setRetry] = useState(0);
   const [accounts, setAccounts] = useState<BrokerAccount[]>([]);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
@@ -96,23 +98,7 @@ export function useTradesData(year: number) {
   // 선택된 브로커와 무관하게 한 번만 가져온다(KIS만 보고 있어도 나중에
   // 토스로 전환할 수 있으므로) — getUsdKrwRate가 토스→한국수출입은행 순으로
   // 처리해준다(backend/notes/환율.md의 "환율 조회" 절 참고).
-  const [manualFxRate, setManualFxRate] = useState<number | null>(null);
-  const [liveFxRate, setLiveFxRate] = useState<number | null>(null);
-  const effectiveFxRate = effectiveRate(manualFxRate, liveFxRate);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      // 수동·실시간을 동시에 받는다(fxLoader.ts) — 실패해도 던지지 않고 null. 규칙은 fx.ts의 effectiveRate.
-      const { manual, live } = await loadUsdKrwRates();
-      if (cancelled) return;
-      setManualFxRate(manual);
-      if (live !== null) setLiveFxRate(live);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const effectiveFxRate = useFxRates();
 
   useEffect(() => {
     let cancelled = false;
@@ -127,6 +113,7 @@ export function useTradesData(year: number) {
         const firstConfigured = list.find((b) => b.configured);
         if (!firstConfigured) {
           setError('연동된 증권사가 없습니다. 설정 화면에서 먼저 API 키를 등록해주세요.');
+          setLoading(false);
           return;
         }
         setSelectedBroker(firstConfigured.id);
@@ -185,7 +172,37 @@ export function useTradesData(year: number) {
     return () => {
       cancelled = true;
     };
-  }, [selectedBroker]);
+  }, [selectedBroker, retry]);
+
+  // 보고 있던 증권사의 키가 바뀌거나 지워졌다 — 옛 계좌의 매매내역을 비우고 다시 받거나 쓸 수 있는 증권사로 옮긴다(useHoldings와 같은 규칙).
+  useEffect(
+    () =>
+      subscribeCredentialChange((c) => {
+        if (c.broker === null || c.broker === 'kb') getKbLinkStatus().then(setKbLink).catch(() => {});
+        const current = selectionRef.current.broker;
+        if (current === 'ALL' || (c.broker !== null && c.broker !== current)) return; // 목록은 다시 보일 때 맞춘다
+        setTrades([]);
+        setAccounts([]);
+        setAccountId(null);
+        setError(null);
+        setLoading(true);
+        api
+          .listBrokers()
+          .then((list) => {
+            if (selectionRef.current.broker !== current) return; // 그 사이 다른 증권사를 골랐다
+            setBrokers(list);
+            const next = brokerAfterCredentialChange(list, current);
+            if (next === current) setRetry((n) => n + 1);
+            else setSelectedBroker(next);
+          })
+          .catch((e) => {
+            if (selectionRef.current.broker !== current) return;
+            setError((e as Error).message);
+            setLoading(false);
+          });
+      }),
+    []
+  );
 
   // KB증권의 API 연동 계좌를 계좌 목록에 합쳐 넣고, 기본 선택 계좌로 강제한다 —
   // Dashboard.tsx와 같은 이유(위 effect는 로컬 저장소에 이미 있는 accountId만
@@ -285,8 +302,21 @@ export function useTradesData(year: number) {
   useResumeRefresh(async ({ dataChanged }) => {
     refreshAllTrades().catch(() => {});
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
-    if (dataChanged) api.listBrokers().then(setBrokers).catch(() => {});
-    if (!selectedBroker || selectedBroker === 'ALL' || !accountId) return;
+    if (dataChanged || !selectedBroker) {
+      api
+        .listBrokers()
+        .then((list) => {
+          setBrokers(list);
+          const first = list.find((b) => b.configured);
+          if (!selectionRef.current.broker && first) setSelectedBroker(first.id); // 처음에 증권사를 못 골랐다 — 위 effect들이 불러온다
+        })
+        .catch(() => {});
+    }
+    if (!selectedBroker || selectedBroker === 'ALL') return;
+    if (!accountId) {
+      if (API_BROKER_IDS.includes(selectedBroker)) setRetry((n) => n + 1); // 계좌 목록부터 실패했다 — 처음부터 다시
+      return;
+    }
     const broker = selectedBroker;
     const accId = accountId;
     const yr = year;
@@ -300,6 +330,7 @@ export function useTradesData(year: number) {
         const data = (await api.listTradesStore({ broker, accountId: accId })).map(mapStoredTrade);
         if (isSelected(broker, accId, yr)) setTrades(data);
       }
+      if (isSelected(broker, accId, yr)) setError(null); // 앞선 실패가 풀렸다
     } catch {
       // 이전 화면 유지
     }

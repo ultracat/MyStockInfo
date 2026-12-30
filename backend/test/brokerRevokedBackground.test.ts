@@ -10,6 +10,7 @@ import { syncAllDividends } from '../src/dividendSyncAll';
 import { clearBrokerRevokedNotice } from '../src/brokerRevokedNotice';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
 import { updatePlanner } from '../src/db/planner';
+import { upsertWatchlistEntry } from '../src/db/watchlist';
 
 // 창 없이 트레이에만 있을 때 토스 토큰이 다른 기기에 밀려나면 백그라운드 확인(목표가·매수 유의사항·배당 동기화)이 스스로 "연결 끊김"을
 // 알려야 한다 — 화면 요청(라우트)이 없으니 core/errors.ts의 409 경로가 돌지 않는다. 키·종목·값은 가짜다.
@@ -54,10 +55,16 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
 }) as typeof fetch;
 process.on('exit', () => (globalThis.fetch = realFetch));
 
+/** 관심종목에 넣고 그 종목의 목표가만 둔다 — 관심종목에 없는 목표가는 알리지 않는다. */
+function watchTarget(t: { symbol: string; above: number; below: null }): void {
+  upsertWatchlistEntry({ symbol: t.symbol, name: t.symbol, market: null, currency: null, addedPrice: null });
+  updatePlanner({ watchTargets: [t] });
+}
+
 let seq = 0;
 /** 토큰을 하나 받은 뒤 휴대폰이 같은 키로 새로 발급한 것처럼 만든다. */
 async function pushedOut(): Promise<number> {
-  updatePlanner({ watchTargets: [{ symbol: '000010', above: 1000, below: null }] });
+  watchTarget({ symbol: '000010', above: 1000, below: null });
   await checkTargetPrices(MONDAY_10);
   assert.deepEqual(notices, [], '연결돼 있는 동안은 조용하다');
   tossValid = 'other-device-token';
@@ -78,7 +85,7 @@ beforeEach(async () => {
 
 test('목표가 확인 중 밀려나면 연결 끊김을 한 번 알린다 — 다시 발급하지 않는다', async () => {
   const before = await pushedOut();
-  updatePlanner({ watchTargets: [{ symbol: '000020', above: 50, below: null }] });
+  watchTarget({ symbol: '000020', above: 50, below: null });
   assert.equal(await checkTargetPrices(MONDAY_10), 0);
   assert.equal(await checkTargetPrices(MONDAY_10 + 300_000), 0);
   assert.deepEqual(notices, [REVOKED]);
@@ -119,7 +126,7 @@ test('밀려난 동안 국내 목표가는 한국투자증권 시세로 확인�
   await setCredentialFields('kis', { appKey: `kis-${seq}`, appSecret: 'secret', accountNumber: '12345678', accountProductCode: '01' });
   await pushedOut();
   assert.deepEqual(kisPriceCalls, [], '토스가 되는 동안은 KIS를 부르지 않는다');
-  updatePlanner({ watchTargets: [{ symbol: '000040', above: 50, below: null }] });
+  watchTarget({ symbol: '000040', above: 50, below: null });
   assert.equal(await checkTargetPrices(MONDAY_10), 1);
   assert.deepEqual(kisPriceCalls, ['000040']);
   assert.deepEqual(notices.map((n) => n[0]), ['연결 끊김 — 토스증권', '목표가 도달 — 000040']);
@@ -142,10 +149,10 @@ test('다른 증권사 동기화가 끝나기 전에 다시 연결하면 뒤늦�
   assert.ok(errors.some((e) => e.broker === 'toss'));
   assert.equal(notices.length, 1, '다시 연결한 뒤 옛 끊김을 알리지 않는다');
 
-  updatePlanner({ watchTargets: [{ symbol: '000050', above: 1000, below: null }] });
+  watchTarget({ symbol: '000050', above: 1000, below: null });
   await checkTargetPrices(MONDAY_10); // 새 토큰으로 연결
   tossValid = 'other-device-token-2';
-  updatePlanner({ watchTargets: [{ symbol: '000051', above: 1000, below: null }] });
+  watchTarget({ symbol: '000051', above: 1000, below: null });
   await checkTargetPrices(MONDAY_10);
   assert.deepEqual(notices, [REVOKED, REVOKED], '두 번째 끊김도 알린다');
 });

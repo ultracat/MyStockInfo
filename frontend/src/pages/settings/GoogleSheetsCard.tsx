@@ -82,6 +82,7 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
   }
 
   async function onDeleteClient() {
+    if (!window.confirm('OAuth 클라이언트를 지울까요? Google 연결도 끊어집니다. 시트에 있는 내용은 그대로 남습니다.')) return;
     setClientNote(null);
     try {
       await api.deleteGoogleClient();
@@ -115,6 +116,7 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
   }
 
   async function onDisconnect() {
+    if (!window.confirm('Google 연결을 해제할까요? 자동 내보내기도 멈춥니다. 시트에 있는 내용은 그대로 남습니다.')) return;
     notify.clear();
     try {
       await api.disconnectGoogle();

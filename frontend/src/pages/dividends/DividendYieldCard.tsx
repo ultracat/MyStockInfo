@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../../allHoldings';
 import CollapseToggle from '../../components/CollapseToggle';
 import { dividendYields } from '../../calc/insights';
 import { krw, localToday } from '../../format';
+import { RESUME_REFRESH_MS, useResumeRefresh } from '../../pageActivity';
 import type { DividendRecord } from '../../types';
 import Hint from '../../components/Hint';
 import StockCell from '../../components/StockCell';
@@ -18,24 +19,25 @@ export function DividendYieldCard({ records, rateFor }: { records: DividendRecor
   const [collapsed, setCollapsed] = useState(true);
   const [holdings, setHoldings] = useState<{ lines: HoldingLine[]; fxRate: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  // 다 받았으면 다시 받지 않는다. 못 받은 증권사가 있으면 다시 펼치거나 "다시 시도"를 누를 때 또 받는다.
-  const complete = holdings !== null && error === null;
-  useEffect(() => {
-    if (collapsed || complete) return;
-    let alive = true;
-    loadAllHoldings({ forceRefresh: attempt > 0 })
+  const lastLoad = useRef(0);
+  const load = useCallback((forceRefresh = false) => {
+    const id = ++lastLoad.current;
+    loadAllHoldings({ forceRefresh })
       .then((all) => {
-        if (!alive) return;
+        if (id !== lastLoad.current) return;
         const { lines, error: e } = holdingsForCalc(all);
         setHoldings(lines && { lines, fxRate: all.fxRate });
         setError(e);
       })
-      .catch((e) => alive && setError((e as Error).message));
-    return () => {
-      alive = false;
-    };
-  }, [collapsed, complete, attempt]);
+      .catch((e) => id === lastLoad.current && setError((e as Error).message));
+  }, []);
+  // 펼칠 때마다, 그리고 펼친 채 화면을 다시 볼 때 받는다(30초 안이고 바뀐 것이 없으면 loadAllHoldings가 받은 것을 다시 쓴다).
+  useEffect(() => {
+    if (!collapsed) load();
+  }, [collapsed, load]);
+  useResumeRefresh(() => {
+    if (!collapsed) load();
+  }, RESUME_REFRESH_MS);
   const rows = useMemo(() => {
     if (!holdings) return null;
     const conv = (v: number, currency: string | null) => (currency === 'USD' ? (holdings.fxRate ? v * holdings.fxRate : null) : v);
@@ -66,7 +68,7 @@ export function DividendYieldCard({ records, rateFor }: { records: DividendRecor
                 onClick={() => {
                   setError(null);
                   setHoldings(null);
-                  setAttempt((n) => n + 1);
+                  load(true);
                 }}
               >
                 다시 시도

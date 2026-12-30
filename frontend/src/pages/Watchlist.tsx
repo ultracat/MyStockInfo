@@ -10,6 +10,7 @@ import WatchDetail from './watchlist/WatchDetail';
 import { usePlanner } from '../usePlanner';
 import StockCell from '../components/StockCell';
 import SortButton, { ariaSort } from '../components/SortButton';
+import { useSaveLock } from '../saveLock';
 import Hint from '../components/Hint';
 import { sortWatchRows, targetGapText, type WatchSortKey } from '../calc/watchlist';
 
@@ -35,7 +36,7 @@ export default function Watchlist() {
   const [error, setError] = useState<string | null>(null);
 
   const [symbol, setSymbol] = useState('');
-  const [adding, setAdding] = useState(false);
+  const { saving: adding, run } = useSaveLock();
   const [addError, setAddError] = useState<string | null>(null);
 
   // 표 정렬(2026-11-20) — 기본은 등록 순서. 목표가 열은 "가장 가까운 목표까지 남은 %"로, 처음 누르면 가까운 순서.
@@ -81,11 +82,9 @@ export default function Watchlist() {
   // 메뉴를 옮겼다 돌아오면 목록(현재가)을 그대로 둔 채 뒤에서 다시 받는다(pageActivity.tsx) — 실패하면 이전 값 유지.
   useResumeRefresh(() => api.listWatchlist().then(setEntries).catch(() => {}), RESUME_REFRESH_MS);
 
-  async function onAdd(e: React.FormEvent) {
-    e.preventDefault();
+  async function onAdd() {
     const trimmed = symbol.trim();
     if (!trimmed) return;
-    setAdding(true);
     setAddError(null);
     try {
       await api.addWatchlist(trimmed);
@@ -93,12 +92,12 @@ export default function Watchlist() {
       await refresh();
     } catch (err) {
       setAddError((err as Error).message);
-    } finally {
-      setAdding(false);
     }
   }
 
   async function onRemove(sym: string) {
+    const name = entries.find((e) => e.symbol === sym)?.name ?? sym;
+    if (!window.confirm(`관심종목에서 "${name}"을(를) 삭제할까요? 적어 둔 메모가 지워지고 목표가 알림도 멈춥니다.`)) return;
     try {
       await api.removeWatchlist(sym);
       if (selectedSymbol === sym) setSelectedSymbol(null);
@@ -116,7 +115,10 @@ export default function Watchlist() {
       {error && <p className="text-critical">{error}</p>}
 
       <div className="card">
-        <form onSubmit={onAdd} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          void run(onAdd);
+        }} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div className="form-row" style={{ marginBottom: 0 }}>
             <label>종목코드</label>
             <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="예: AAPL, 005930" />

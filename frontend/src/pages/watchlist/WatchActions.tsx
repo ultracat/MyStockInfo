@@ -72,10 +72,8 @@ export function WatchMemo({ entry, onEntryChange }: { entry: WatchlistEntry; onE
   const { symbol } = entry;
   const [memo, setMemo] = useState(entry.memo ?? '');
   const [memoMsg, setMemoMsg] = useState<string | null>(null);
-  useEffect(() => {
-    setMemo(entry.memo ?? '');
-    setMemoMsg(null);
-  }, [symbol, entry.memo]);
+  // 안내 문구는 지우지 않는다 — 저장하면 entry.memo가 바뀌어 "저장했습니다"가 뜨자마자 사라졌다(종목을 바꾸면 화면이 새로 만들어진다).
+  useEffect(() => setMemo(entry.memo ?? ''), [symbol, entry.memo]);
   const saveMemo = async () => {
     try {
       onEntryChange({ ...entry, ...(await api.setWatchlistMemo(symbol, memo.trim() || null)) });

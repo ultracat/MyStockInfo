@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { BROKER_LABELS } from '../../brokers';
-import { markDataChanged } from '../../pageActivity';
+import { markDataChanged, useWhenActive } from '../../pageActivity';
+import { subscribeCredentialChange } from '../../brokerSession';
 import type { BrokerId } from '../../types';
 import { DIVIDEND_SYNC_BROKERS, isDividendRowSyncOwned } from '../../dividendOwnership';
 
@@ -15,7 +16,11 @@ export function useDividendSync(refresh: () => Promise<void>) {
   const [dividendSyncing, setDividendSyncing] = useState(false);
   const [dividendSyncNotice, setDividendSyncNotice] = useState<string | null>(null);
 
+  // 동기화는 한 번에 하나만 — 다시 보일 때 갱신과 키 변경 뒤 동기화가 겹칠 수 있다.
+  const running = useRef(false);
   async function runDividendSync(manual: boolean) {
+    if (running.current) return;
+    running.current = true;
     setDividendSyncing(true);
     if (manual) setDividendSyncNotice(null);
     try {
@@ -34,28 +39,32 @@ export function useDividendSync(refresh: () => Promise<void>) {
     } catch (e) {
       setDividendSyncNotice(`배당 동기화 실패: ${(e as Error).message}`);
     } finally {
+      running.current = false;
       setDividendSyncing(false);
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
+  // 동기화하는 증권사 — 처음 열 때와 설정에서 키를 넣거나 지운 뒤(다시 보일 때) 새로 읽는다.
+  const lastList = useRef(0);
+  function loadOwned() {
+    const id = ++lastList.current;
     api
       .listBrokers()
       .then((brokers) => {
-        const owned = new Set(
-          brokers.filter((b) => DIVIDEND_SYNC_BROKERS.includes(b.id) && b.configured).map((b) => b.id)
-        );
-        if (cancelled || owned.size === 0) return;
+        if (id !== lastList.current) return;
+        const owned = new Set(brokers.filter((b) => DIVIDEND_SYNC_BROKERS.includes(b.id) && b.configured).map((b) => b.id));
         setSyncOwnedBrokers(owned);
-        void runDividendSync(false);
+        if (owned.size > 0) void runDividendSync(false);
       })
       .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }
+  const loadOwnedRef = useRef(loadOwned);
+  loadOwnedRef.current = loadOwned;
+  const whenActive = useWhenActive();
+  useEffect(() => {
+    loadOwnedRef.current();
+    return subscribeCredentialChange(() => whenActive('sync-owned', () => loadOwnedRef.current()));
+  }, [whenActive]);
 
   // 한 행이 API 동기화 소유인가 — 한국투자증권·LS증권은 원화 배당만 API로 오므로 **달러 배당은 직접 입력**한다
   // (규칙은 dividendOwnership.ts 한 곳 — 백엔드 rowOwnership.ts의 isDividendSyncOwned와 같다).

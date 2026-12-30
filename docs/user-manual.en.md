@@ -173,6 +173,7 @@ See [6. Dividends](#6-dividends) for how to record dividends.
    | KB Securities | appKey, appSecret | Enter the account number linked to the API |
 
 5. Click **Save** ("저장"). Keys are stored only on this computer with OS-keychain-based encryption, and are used only to connect to that brokerage.
+6. To remove a key, click **Disconnect** ("연결 해제") in the **Brokerage connection status** table. Trades and dividend records already received stay.
 
 **Notes by brokerage**
 - **Kiwoom Securities** — You must **register the IP of the PC running MyStock** in the Kiwoom portal before queries work. If your internet IP changes, register it again.
@@ -601,7 +602,7 @@ In the **Regular investment plan** ("적립식 계획") card at the top of the T
 - **Realized gains on overseas-listed stocks (regular accounts)** — shown with **estimated tax** (22% after the ₩2.5 million basic deduction). ⚠ Years are split by **trade date**. Tax follows the settlement date, so a year-end sale may belong to the next year.
 - **Sales excluded from the 22% calculation** — domestically listed stocks and sales in ISA, pension savings and IRP accounts are shown separately. Set an account's tax type in [Settings](#2-connecting-your-brokerages-settings).
 - **Exchange rate** — with a Korea Eximbank exchange rate API key, **that month's average rate** is used, not the rate on the trade date.
-- **Dividend income** — shown separately from capital gains, with its ratio to the comprehensive financial income taxation threshold (₩20 million a year).
+- **Dividend income** — shown separately from capital gains, with its ratio to the comprehensive financial income taxation threshold (₩20 million a year). The total is after tax; the ratio and the amount left are pre-tax, adding the tax you recorded.
 - **Sales with no buy record** — left out of the calculation because their cost is unknown.
 - **Sales table** — acquisition cost is under the sale amount, and return is under P&L. Sort by date, stock, sale amount, P&L or return. The total is at the bottom.
 
@@ -778,7 +779,7 @@ Use **Watchlist** ("관심종목") in the sidebar to follow the price of stocks 
 
 1. Enter a **stock code** and click **Add** ("추가").
 2. Click a stock's row to open its [detail](#stock-detail) below. Tab and Enter also work.
-3. To remove a stock, click **Delete** ("삭제") on the right.
+3. To remove a stock, click **Delete** ("삭제") on the right. Its memo is deleted and its target price alerts stop.
 
 Reading the list:
 
@@ -1227,6 +1228,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 | "US balance of 1 KIS account" | Only that account's US stocks. Domestic is shown. |
 
 - **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
+- **Holdings screen** — if the selected brokerage fails, the error appears at the top. Holdings received earlier stay with their time. Choose another brokerage or click **Refresh** ("새로고침").
 - **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 

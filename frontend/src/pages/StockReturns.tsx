@@ -2,7 +2,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { api } from '../api';
 import { effectiveRate, monthlyRateOr, toKrw as fxToKrw } from '../fx';
 import { decideShown, loadAllHoldings, type ShownHoldings } from '../allHoldings';
+import { brokerNames } from '../brokers';
 import { subscribeCredentialChange } from '../brokerSession';
+import { DIVIDEND_SYNC_BROKERS, USD_MANUAL_DIVIDEND_BROKERS } from '../dividendOwnership';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import type { BrokerId, DividendRecord } from '../types';
 import { useStockLinkResolver } from '../components/StockNameLink';
@@ -359,8 +361,9 @@ export default function StockReturns() {
             <Hint>
               전체 증권사·계좌의 보유종목을 종목 단위로 합치고, 같은 종목의 배당 기록을 전부 더한 누적배당금을 함께
               보여줍니다. 모든 금액은 원화 환산값입니다 — 달러 보유분은 지금 환율, 달러 배당금은 지급월 평균 환율로
-              환산합니다. 배당금은 배당금 화면의 기록(세후)이 전부입니다 — 토스증권·한국투자증권은 API로 자동 동기화되고, 그
-              밖의 증권사는 직접 기록한 내역만 반영됩니다(기록하지 않은 배당은 0으로 나옵니다).
+              환산합니다. 배당금은 배당금 화면의 기록(세후)이 전부입니다 — API 키를 등록한 {brokerNames(DIVIDEND_SYNC_BROKERS)}은 자동으로
+              동기화되고({brokerNames(USD_MANUAL_DIVIDEND_BROKERS)}의 달러 배당은 직접 입력), 그 밖의 증권사는 직접 기록한 내역만 반영됩니다(기록하지 않은
+              배당은 0으로 나옵니다).
             </Hint>
             {totals.unconverted && (
               <p className="text-critical" style={{ fontSize: 13 }}>

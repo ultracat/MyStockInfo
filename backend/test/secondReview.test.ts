@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
 import { clearCredential, setCredentialFields } from '../src/credentials';
 import { listDividends } from '../src/db/dividends';
+import { removeWatchlistEntry, upsertWatchlistEntry } from '../src/db/watchlist';
 import { listTrades, migrateKrwTradeSymbols, replaceAllTrades, upsertFromImport, type ImportTradeInput } from '../src/db/tradesStore';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
 import { updatePlanner } from '../src/db/planner';
@@ -270,12 +271,16 @@ test('5. 키 파일이 손상돼도 다시 저장·지우기·비밀번호 백�
 test('6. 미국 목표가: 한국 자정을 넘겨도 같은 장에서는 한 번, 다음 장에서는 다시', async () => {
   await setCredentialFields('toss', { clientId: 'fake', clientSecret: 'fake' });
   updatePlanner({ watchTargets: [{ symbol: 'FAKE', above: 100, below: null }] });
+  upsertWatchlistEntry({ symbol: 'FAKE', name: '가짜', market: null, currency: 'USD', addedPrice: null });
   setNotifier(() => {});
   const at = (t: string) => checkTargetPrices(Date.parse(`${t}:00+09:00`));
   assert.equal(await at('2026-12-16T23:55'), 1);
   assert.equal(await at('2026-12-17T00:00'), 0);
   assert.equal(await at('2026-12-17T07:00'), 0);
   assert.equal(await at('2026-12-17T21:00'), 1);
+  // 관심종목에서 지우면 목표가가 계획에 남아 있어도 알리지 않는다
+  removeWatchlistEntry('FAKE');
+  assert.equal(await at('2026-12-18T21:00'), 0);
 });
 
 test('7. 공시·매수 유의사항: 키를 지운 증권사의 옛 보유 행은 보지 않는다', async () => {

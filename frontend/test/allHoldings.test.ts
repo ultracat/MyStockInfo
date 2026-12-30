@@ -99,3 +99,12 @@ test('모두 실패한 결과는 재사용하지 않는다 — 다음에 부르�
     globalThis.fetch = realFetch;
   }
 });
+
+test('데이터가 바뀌면(가져오기·수정·환율 변경) 30초 안에도 다시 받는다', async () => {
+  const { markDataChanged } = await import('../src/pageActivity');
+  await loadAllHoldings();
+  quantity = 7;
+  assert.notEqual((await loadAllHoldings()).lines[0].quantity, 7); // 바뀐 줄 모르면 재사용
+  markDataChanged();
+  assert.equal((await loadAllHoldings()).lines[0].quantity, 7);
+});

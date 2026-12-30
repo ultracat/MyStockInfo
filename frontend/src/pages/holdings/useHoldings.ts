@@ -4,14 +4,14 @@ import { effectiveRate } from '../../fx';
 import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from '../../fxLoader';
 import { failedFallbackAfterProbe, holdingsFallbackFor, probeLiveRecovery, type HoldingsFallback, type HoldingsFallbackReason } from '../../allHoldings';
 import { fallbackChanged, fallbackView, refreshedFallback, stillFallbackNotice, type ActiveFallback } from '../../calc/holdingsFallback';
-import { accountAfterImport, forcedLinkedAccount } from '../../calc/accountSelection';
+import { accountAfterImport, brokerAfterCredentialChange, forcedLinkedAccount } from '../../calc/accountSelection';
 import { ALL_ACCOUNTS, buildPortfolioFromStored, mergePortfolios } from '../../calc/portfolio';
 import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import type { AccountLabel, BrokerAccount, BrokerId, BrokerSummary, DividendRecord, PortfolioOverview, StoredHolding } from '../../types';
 import type { FallbackSource } from '../../lastLive';
 import { API_BROKER_IDS } from '../../brokers';
 import { holdingsRefreshTarget } from '../../calc/holdingsRefresh';
-import { useOnReconnected } from '../../brokerSession';
+import { subscribeCredentialChange, useOnReconnected } from '../../brokerSession';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { anyMarketOpen, useMarketStatus } from '../../marketInsights';
 
@@ -128,6 +128,7 @@ export function useHoldings() {
         const firstConfigured = list.find((b) => b.configured);
         if (!firstConfigured) {
           setError('연동된 증권사가 없습니다. 설정 화면에서 먼저 API 키를 등록해주세요.');
+          setLoading(false);
           return;
         }
         setSelectedBroker(firstConfigured.id);
@@ -211,6 +212,42 @@ export function useHoldings() {
       cancelled = true;
     };
   }, [selectedBroker, liveRetry]);
+
+  // 보고 있던 증권사의 키가 바뀌거나 지워졌다 — 옛 계좌의 보유를 바로 비우고 증권사 목록을 다시 받아, 그 증권사를 처음부터 다시 받거나
+  // (키가 지워졌으면) 쓸 수 있는 증권사로 옮긴다. 예전엔 옛 보유가 남았다가 다음 조회의 오류로 끝났다.
+  useEffect(
+    () =>
+      subscribeCredentialChange((c) => {
+        if (c.broker === null || c.broker === 'kb') getKbLinkStatus().then(setKbLink).catch(() => {});
+        const current = selectionRef.current.broker;
+        if (c.broker !== null && c.broker !== current) return; // 다른 증권사 — 목록은 다시 보일 때 맞춘다
+        setPortfolio(null);
+        setFetchedFor(null);
+        setLastFetchedAt(null);
+        setAccounts([]);
+        setAccountId(null);
+        setFallback(null);
+        setError(null);
+        setRefreshNotice(null);
+        setLoading(true);
+        api
+          .listBrokers()
+          .then((list) => {
+            if (selectionRef.current.broker !== current) return; // 그 사이 다른 증권사를 골랐다
+            brokersRef.current = list;
+            setBrokers(list);
+            const next = brokerAfterCredentialChange(list, current, (b) => holdingsFallbackFor(b, 'no-key') !== null);
+            if (next === current) setLiveRetry((n) => n + 1); // 위 증권사 effect가 계좌 목록부터 다시 받는다
+            else setSelectedBroker(next);
+          })
+          .catch((e) => {
+            if (selectionRef.current.broker !== current) return;
+            setError((e as Error).message);
+            setLoading(false);
+          });
+      }),
+    []
+  );
 
   /** 대체 보유로 들어간다 — 계좌 목록은 PC 행의 계좌들. */
   function enterFallback(
@@ -297,7 +334,7 @@ export function useHoldings() {
   // 시각을 기록해서, 수동 새로고침 버튼의 쿨다운 판단 기준으로도 같이 쓴다.
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   // 지금 portfolio가 어느 선택(증권사·계좌)에서 받은 것인지 — 계좌만 바꾸면 portfolio를 비우지 않아(증권사 바꿀 때만 비움) 새 계좌를 받기 전·못 받았을 때
-  // 옛 계좌 행이 남는다. 휴대폰 보유 화면이 그 행을 새 계좌 것처럼 보이지 않게 쓴다(데스크톱 화면은 쓰지 않음).
+  // 옛 계좌 행이 남는다. 화면이 그 행을 새 계좌 것처럼 보이지 않게 쓴다(Dashboard.tsx, 휴대폰 view/holdings.ts).
   const [fetchedFor, setFetchedFor] = useState<{ broker: BrokerId; accountId: string } | null>(null);
 
   // CSV 전용 브로커는 로컬 저장소를 그 자리에서 PortfolioOverview 모양으로 합성한다
@@ -444,6 +481,7 @@ export function useHoldings() {
             : await api.getPortfolio(selectedBroker!, accountId!, opts);
         if (cancelled) return;
         gotOnce = true;
+        setRefreshNotice(null); // "몇 초 후 다시 시도" 안내는 새로 받았으면 끝난 이야기다
         setPortfolio(data);
         setLastFetchedAt(Date.now());
         setFetchedFor({ broker: selectedBroker!, accountId: accountId! });
@@ -490,13 +528,14 @@ export function useHoldings() {
   const markRefreshed = useResumeRefresh(async ({ dataChanged }) => {
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api.listDividends().then(setDividends).catch(() => {});
-    reloadLiveRateIfMissing();
+    if (dataChanged) reloadRates(); // 설정에서 수동 환율을 바꿨을 수 있다
+    else reloadLiveRateIfMissing();
     if (fallbackRef.current) {
       await retryLiveFromFallback();
       return;
     }
     try {
-      if (dataChanged) {
+      if (dataChanged || !selectedBroker) {
         // 설정에서 키를 등록·해제했거나 CSV를 가져왔을 수 있다 — 증권사·계좌 목록만 맞춘다(지금 선택은 남아 있으면 유지).
         const list = await api.listBrokers();
         setBrokers(list);
@@ -538,6 +577,7 @@ export function useHoldings() {
         setLastFetchedAt(Date.now());
         setFetchedFor({ broker, accountId: accId });
       }
+      if (isSelected(broker, accId)) setError(null); // 앞선 실패가 풀렸다
     } catch {
       // 이전 화면 유지
     }
@@ -591,9 +631,15 @@ export function useHoldings() {
   // 새로고침 뒤에도 "환율 미적용"이 남았다(2026-12-22 실기기와 PC 번갈아 쓰기). 받는 사이 증권사를 옮겼으면 버린다. 실패는 조용히.
   function reloadLiveRateIfMissing() {
     if (liveFxRate !== null && fxFallback === null) return; // 대체 환율이면 실시간을 다시 시도한다
+    reloadRates();
+  }
+
+  function reloadRates() {
     const b = selectionRef.current.broker;
     void loadUsdKrwRates().then((rates) => {
-      if (rates.live === null || selectionRef.current.broker !== b) return;
+      if (selectionRef.current.broker !== b) return;
+      setManualFxRate(rates.manual);
+      if (rates.live === null) return;
       setLiveFxRate(rates.live);
       setFxFallback(fxFallbackOf(rates));
     });
@@ -742,9 +788,9 @@ export function useHoldings() {
     fallback: fallbackView(fallback, selectedBroker),
     /** 환율이 대체 환율(PC 기준 또는 마지막 조회)이면 그 시각·출처. */
     fxFallback,
-    /** 마지막으로 보유를 받은 시각(ms) — 휴대폰이 새로고침 실패 때 "마지막 실시간 조회"로 보인다. 데스크톱은 쓰지 않는다. */
+    /** 마지막으로 보유를 받은 시각(ms) — 새로고침이 실패했을 때 화면이 "언제 받은 값인지" 알린다. */
     lastFetchedAt,
-    /** `portfolio`(와 `lastFetchedAt`)를 받은 증권사·계좌 — 휴대폰이 지금 선택과 다르면 옛 행을 보이지 않는다. 데스크톱은 쓰지 않는다. */
+    /** `portfolio`(와 `lastFetchedAt`)를 받은 증권사·계좌 — 지금 선택과 다르면 화면이 옛 행을 보이지 않는다. */
     fetchedFor,
     accountLabels,
     dividends,

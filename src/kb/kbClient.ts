@@ -249,10 +249,10 @@ export function marketFromCurrency(currency: string): 'KR' | 'US' | null {
 // 그대로(trim만) symbol에 넣는다. 실제 보유종목이 들어오면 반드시 재검증할 것.
 /**
  * Fetches the holdings of the single account bound to the KB app key (TR `SSQM2952`, account asset valuation). Numbers are parsed from strings;
- * `market` is derived from the currency (KRW → KR, USD → US), `profitLossRate` is a fraction (API percentage / 100). Not cached.
+ * `market` is derived from the currency (KRW → KR, USD → US), `profitLossRate` is a fraction (API percentage / 100). Rows with zero quantity are left out. Not cached.
  * Field mapping is not yet verified with non-empty real data.
  *
- * KB 앱키에 묶인 계좌 하나의 보유 종목(SSQM2952 계좌자산평가). 시장은 통화로 정하고, 수익률은 백분율을 100으로 나눈다.
+ * KB 앱키에 묶인 계좌 하나의 보유 종목(SSQM2952 계좌자산평가). 시장은 통화로 정하고, 수익률은 백분율을 100으로 나눈다. 수량 0 줄은 뺀다.
  *
  * @throws BrokerCredentialsMissingError when no KB credentials are stored.
  * @throws KbApiError when the request fails, the response is not JSON, or it has no `dataBody`.
@@ -263,7 +263,10 @@ export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
   });
   const rows = res.dataBody?.Record1 ?? [];
 
-  return rows.map((r) => {
+  // 수량 0 줄(전량 매도한 종목 등)은 보유가 아니다 — 다른 증권사 어댑터와 같은 규칙. hld_q는 실제 값으로 검증하지 못한 필드라
+  // **값이 있고 정말 0일 때만** 뺀다(없거나 숫자가 아니면 그 줄을 남긴다 — 필드 이름이 달라도 보유가 통째로 사라지지 않게).
+  const isZero = (v: unknown) => strFromKb(v) !== '' && Number(strFromKb(v)) === 0;
+  return rows.filter((r) => !isZero(r.hld_q)).map((r) => {
     const purchaseAmount = numFromKb(r.byng_amt);
     const marketValue = numFromKb(r.val_amt);
     return {

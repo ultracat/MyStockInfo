@@ -73,6 +73,7 @@ Put new functions in the right file and don't touch the entry files (`export *` 
   The error is a plain `Error`, not `KisApiError` (`isBrokerApiError` doesn't match it).
   - **The stock balance (`TTTC8434R`) has continuation too** (`CTX_AREA_FK100/NK100` + `tr_cont` M/F → next request `N`, official spec and examples) — it used to fetch only the first page, so in accounts
     with many holdings the missing ones could look "sold". It now pages to the end and uses the summary (`output2`) from the first page.
+    A stock fully sold that day can remain with `hldg_qty` 0 — it is left out of the positions (totals and cash come from `output2`, so they don't change).
   - Market holidays (`CTCA0903R`): caching a partially fetched range as today's would leave those dates "unknown" for a day — on the cap or a repeated key it throws **without writing the cache**.
   - Dividend schedule (`HHKDB669102C0`) responses carry no continuation key (only the request CTS), so repeats can't be detected — it throws at a 10-page cap (shorten the period or pass a symbol).
 

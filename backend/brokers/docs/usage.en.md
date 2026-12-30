@@ -342,6 +342,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | Name | Kind | Description |
 |---|---|---|
 | `isTossConfigured` | function | Returns whether Toss credentials are stored (sync existence check — nothing is decrypted). |
+| `hasUsableTossToken` | function | Returns whether an unexpired Toss token for the current credentials is held in memory (`minRemainingMs` sets how long it must still be valid). Never issues a token or uses the network — for background jobs that must not invalidate a token in use elsewhere. |
 | `fetchTossPrices` | function | Fetches current prices for KR and US symbols in one call (up to 200, not account-scoped); cached 5 seconds. |
 | `fetchTossStockInfo` | function | Fetches basic stock information (names etc.) for KR and US symbols in one call (up to 200, not account-scoped). |
 | `fetchTossExchangeRate` | function | Fetches the Toss exchange rate for a currency pair (e.g. USD→KRW) as numbers; cached 30 seconds. |

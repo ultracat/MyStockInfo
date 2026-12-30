@@ -3,6 +3,7 @@ export { fetchTossCashFlows, type TossAccountCashFlowsBase } from './tossCashFlo
 export { tossDisplayName, fetchTossDailyCandles, fetchTossExchangeRate, fetchTossIndicatorDailyCandles, fetchTossMarketCalendar, fetchTossPreviousClose, fetchTossPrices, fetchTossSectorEtfs, fetchTossSectorStocks, fetchTossSectors, fetchTossStockInfo, fetchTossStockWarnings, isTossConfigured } from './tossClient';
 export { fetchTossDividendCandidates, tossHeldShareClass } from './tossDividendSync';
 export { fetchTossLatestMonthlyCloses, fetchTossMonthlyClosesBack, tossMonthlyCloseList, type DailyCandle as TossDailyCandle, type MonthlyCloseMap, type MonthlyClosePrice } from './tossMonthlyClose';
+export { hasUsableTossToken } from './tossCore';
 export type { TossExchangeRateResponse } from './tossCore';
 export type { TossIndicatorCandle, TossSector, TossStockWarning } from './tossMarketInfo';
 export type { TossPriceItem } from './tossQuotes';

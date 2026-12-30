@@ -332,6 +332,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | 이름 | 종류 | 설명 |
 |---|---|---|
 | `isTossConfigured` | 함수 | 토스증권 자격증명이 저장돼 있는지(동기, 있는지만 보고 복호화하지 않음). |
+| `hasUsableTossToken` | 함수 | 지금 키의 토스 토큰이 메모리에 있고 만료 전인지(`minRemainingMs`로 남은 시간 지정). 발급도 네트워크도 하지 않습니다 — 새 발급으로 다른 곳의 토큰을 무효로 만들지 않으려는 백그라운드 작업용. |
 | `fetchTossPrices` | 함수 | 국내·미국 종목 현재가를 한 번에(최대 200개, 계좌 무관) 받습니다. 5초 캐시. |
 | `fetchTossStockInfo` | 함수 | 국내·미국 종목 기본 정보(종목명 등)를 한 번에(최대 200개, 계좌 무관) 받습니다. |
 | `fetchTossExchangeRate` | 함수 | 통화쌍(예: USD→KRW)의 토스 환율을 숫자로 받습니다. 30초 캐시. |

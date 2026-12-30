@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createApp } from './server';
 import { startAutoBackupSchedule } from './autoBackup';
 import { setNotificationClickHandler, startAlertSchedule } from './alerts';
+import { startDailyNetWorthSchedule } from './dailyNetWorth';
 import { startAutoExport } from './google/autoExport';
 import type { DesktopShell } from './desktopSettings';
 
@@ -35,6 +36,8 @@ export function startServer(
     // OS 알림(목표가·배당 입금·매수 유의사항, alerts.ts) — 마찬가지로 실제 앱 실행에서만.
     if (options.desktop) setNotificationClickHandler(options.desktop.showWindow);
     startAlertSchedule();
+    // 오늘 순자산 기록이 없으면 평일 장 마감 뒤 한 번(dailyNetWorth.ts) — 실제 앱 실행에서만.
+    startDailyNetWorthSchedule();
     // 데이터가 바뀌면 Google Sheets로 자동 내보내기(연결돼 있을 때만, google/autoExport.ts).
     startAutoExport();
   });

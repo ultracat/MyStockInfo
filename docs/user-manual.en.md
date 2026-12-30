@@ -247,6 +247,14 @@ That includes MyStock running elsewhere or your own program. MyStock doesn't rec
 >
 > It goes away for good when you press **Close the guide and show the dashboard** ("안내 닫고 대시보드 보기") or once a key or record exists.
 
+### When you first open it
+
+When the app starts, you see your **saved holdings** first. New values load meanwhile and replace them on their own.
+
+- **"저장된 보유입니다 — 마지막 조회 …"** (saved holdings — last fetched …) — the values this PC last received from your brokerages. If the times differ by brokerage, the oldest is shown.
+- **Today's P&L** — calculated once the new values arrive.
+- **If new values can't be loaded** — the saved holdings stay on screen with their time. They aren't recorded as net worth.
+
 ### Top cards
 
 The % under each amount is **relative to the total purchase amount (the money invested in your current holdings)**. Only **Today's P&L** is relative to the previous day's market value.
@@ -335,6 +343,8 @@ Shows recent disclosures for your Korean holdings and watchlist stocks ("내 종
 - **Monthly return — compared with indices** — The table under the "Cumulative return" card shows your return each month next to the **KOSPI and KOSDAQ**. A Toss API key is required. Your return is an approximation that excludes new money invested that month. US indices aren't compared.
 - **Net worth trend** — Scaled to the recorded range, lowest to highest. It doesn't start at 0, so read the amount ticks on the left to judge the size.
   - **Stocks / Total assets** ("주식 / 총자산") — switch with the buttons. The total-assets line starts on its first recorded day. Earlier days aren't filled in.
+  - **When it is recorded** — each time you open the Dashboard, that day's record is rewritten. On weekdays when you don't open it, the app records once after 3:40 PM Korea time if it is running, even with the window closed to the tray.
+  - **Days not recorded automatically** — skipped if any brokerage can't be queried or Toss Securities is in use on another device. The app tries again every hour.
   - **Days total assets are recorded** — only days when stocks and the won and dollar cash of every API brokerage were all freshly received. If the "missing", "last fetched" or "dollar cash unknown" message from the table above is shown, total assets aren't recorded.
   - **Right after a trade** — until settlement (usually 2 business days), cash doesn't reflect the trade. Total assets may be recorded too high or too low by the traded amount meanwhile.
   - **When you change manual assets** — the line moves by that amount from that day.
@@ -1135,7 +1145,7 @@ Set these in the **App behavior** ("앱 동작") card in Settings. This card's s
 
 #### Keep running in the tray when the window is closed
 
-With **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"), the app stays in the tray (the menu bar on macOS). It keeps running the checks for [notifications](#notifications) at their set intervals. The screen's auto-refresh (brokerage queries) doesn't run.
+With **Keep running in the tray when the window is closed** ("창을 닫아도 트레이에서 계속 실행"), the app stays in the tray (the menu bar on macOS). It keeps running the checks for [notifications](#notifications) and the once-a-day net worth record. The screen's auto-refresh (brokerage queries) doesn't run.
 
 | | Default | When you close the window |
 |---|---|---|
@@ -1236,7 +1246,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 
 - **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
 - **Holdings screen** — if the selected brokerage fails, the error appears at the top. Holdings received earlier stay with their time. Choose another brokerage or click **Refresh** ("새로고침").
-- **When every brokerage fails** — holdings received earlier stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
+- **When every brokerage fails** — holdings received earlier, or saved on this PC, stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 
 ### When "Exchange rate not applied" appears

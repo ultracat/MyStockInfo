@@ -1,5 +1,6 @@
 // 대시보드(Overview.tsx) 계산 — 화면 파일에서 순수 함수로 뺐다(2026-11-17). 환율은 함수로 받는다:
 // `toKrw`(오늘/수동 환율, USD인데 환율이 없으면 null), `rateFor(month)`(배당 지급월 평균 환율, 없으면 오늘 환율 대체).
+import { holdingValue } from '../../../backend/src/shared/netWorth';
 import { tradesInOrder } from './tradeOrder';
 import { accountParts, findAccountLabel } from '../accountLabels';
 import { BROKER_LABELS, BROKER_ORDER } from '../brokers';
@@ -43,10 +44,7 @@ export interface FlatHolding {
   dailyProfitLossAmount?: number | null;
 }
 
-/** 보유 한 줄의 평가금액(원화 환산 전) — `marketValue`가 있으면 그것, 없으면 수량 × 현재가. */
-export function holdingValue(h: Pick<FlatHolding, 'quantity' | 'lastPrice' | 'marketValue'>): number {
-  return h.marketValue ?? h.quantity * h.lastPrice;
-}
+export { holdingValue };
 
 /** 종목별 금액 → 상위 5 + "기타 N종목"(회색) 도넛 조각. 0 이하는 뺀다. */
 export function topNSlices(bySymbol: Map<string, { name: string; valueKrw: number }>): DonutSlice[] {

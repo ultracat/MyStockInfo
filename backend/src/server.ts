@@ -5,6 +5,7 @@ import { ensureDesktopPlatform } from './desktopPlatform';
 import cors from 'cors';
 import { settingsRouter } from './routes/settings';
 import { holdingsStoreRouter } from './routes/holdingsStore';
+import { storedHoldingsRouter } from './routes/storedHoldings';
 import { dividendsRouter } from './routes/dividends';
 import { marketInfoRouter } from './routes/marketInfo';
 import { tradesRouter } from './routes/trades';
@@ -90,6 +91,7 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/report', reportRouter);
   app.use('/api/dart', dartRouter);
   app.use('/api/holdings-store', holdingsStoreRouter);
+  app.use('/api/stored-holdings', storedHoldingsRouter);
   app.use('/api/dividends', dividendsRouter);
   app.use('/api/market-info', marketInfoRouter);
   app.use('/api/kis', kisReportsRouter);

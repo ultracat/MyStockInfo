@@ -1,18 +1,17 @@
 import { appStore } from '../core/platform';
 
-/** 하루에 한 번(앱 진입 시) 프론트가 이미 계산해둔 전체 브로커/계좌 합산
- *  KRW 환산 총액을 그대로 받아 기록해두는 시계열 — 서버가 이 합산을 다시
- *  계산하지 않는다(Overview.tsx가 이미 하고 있는 걸 중복 구현하지 않으려는
- *  의도, `frontend/notes/페이지-대시보드-보유종목.md`의 Overview.tsx 절 참고). "매월 보유종목 투자금
- *  대비 수익률" 카드(매매내역에서 수량만 재구성하는 근사치)와 달리, 이건 그
- *  날 실제로 계산된 값을 그대로 남겨두는 거라 완전히 정확하지만 이 기능을 쓰기
- *  시작한 날부터만 쌓인다(과거 소급 불가). */
+/** 전체 브로커/계좌를 합친 KRW 총액을 날마다 한 줄씩 남기는 시계열. 적는 곳은 둘이다(2026-12-31):
+ *  - 화면(대시보드·분석) — 보유를 다 받을 때마다 오늘 줄을 덮어쓴다(frontend `overviewStore.ts` → POST).
+ *  - 백엔드(`dailyNetWorth.ts`) — 평일 장 마감 뒤, **오늘 줄이 없을 때만** 한 번.
+ *  둘 다 `shared/netWorth.ts`의 같은 계산과 같은 "온전하지 않으면 적지 않는다" 규칙을 쓴다. 예전엔 "서버가 이 합산을 다시 계산하지 않는다"였는데
+ *  대시보드를 열지 않은 날이 비어서 바꿨다(사용자 승인). "매월 보유종목 투자금 대비 수익률" 카드(매매내역에서 수량만 재구성하는 근사치)와 달리
+ *  그날 실제로 계산된 값이라 정확하지만, 기록을 시작한 날부터만 쌓인다(과거 소급 불가). */
 export interface SnapshotRecord {
   date: string; // YYYY-MM-DD
   totalMarketValueKrw: number;
   totalPurchaseAmountKrw: number;
   totalProfitLossKrw: number;
-  /** 총자산(주식 + 예수금 + 직접 입력 자산 − 대출) — **온전히 아는 날만** 있다(2026-12-30부터, 소급하지 않는다). 규칙은 frontend `calc/totalAssets.ts`. */
+  /** 총자산(주식 + 예수금 + 직접 입력 자산 − 대출) — **온전히 아는 날만** 있다(2026-12-30부터, 소급하지 않는다). 규칙은 `shared/netWorth.ts`. */
   totalAssetsKrw?: number;
 }
 

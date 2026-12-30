@@ -3,7 +3,7 @@ import { API_BROKER_IDS, BROKER_LABELS } from './brokers';
 import { fxFallbackOf, loadUsdKrwRates, type FxFallback } from './fxLoader';
 import { effectiveRate } from './fx';
 import { marketLabel } from './calc/portfolio';
-import { resolveCash, type AccountCash } from './calc/totalAssets';
+import { liveCashOf, resolveCash, type AccountCash } from './calc/totalAssets';
 import { pcBasisText } from './format';
 import { lastLiveText, type FallbackSource } from './lastLive';
 import { subscribeCredentialChange } from './brokerSession';
@@ -35,12 +35,6 @@ export interface HoldingLine {
  * 환율(수동 우선, fxLoader.ts)도 같이 받아 돌려준다 — 호출부가 원화로 합칠 때 쓴다.
  */
 // 리밸런싱·보고서·배당수익률 카드가 각자 부르므로 진행 중인 요청을 같이 쓰고 30초 동안 결과를 재사용한다(새로고침이면 건너뜀) — 2026-11-17 UI 점검.
-/**
- * 해외 잔고를 받았는데(`failedMarkets` 없음) 달러가 null이면 "달러 줄 없음"인 증권사 — 백엔드 db/cashBalances.ts의 USD_ROW_OPTIONAL과 같다.
- * 토스는 null이 조회 실패이고, 키움은 둘을 구분할 수 없어 넣지 않는다.
- */
-const USD_ROW_OPTIONAL: readonly BrokerId[] = ['kis', 'nh', 'ls', 'db'];
-
 export interface AllHoldings {
   lines: HoldingLine[];
   /** 수동 우선 적용 환율(`effectiveRate`). */
@@ -212,7 +206,8 @@ type LoadGaps = Pick<AllHoldings, 'failedBrokers' | 'failedAccounts' | 'partialA
 export interface ShownHoldings {
   brokers: BrokerId[];
   gaps: LoadGaps;
-  at: Date;
+  /** null이면 모름(저장된 보유에 조회 시각이 없다). */
+  at: Date | null;
 }
 
 /**
@@ -237,7 +232,7 @@ export function decideShown(all: AllHoldings, shown: ShownHoldings | null): { st
       failedAccounts: all.failedAccounts.filter((f) => !missing.has(f.broker)),
       failedReasons: reasonsOf((b) => !missing.has(b)),
     },
-    `불러오지 못해 앞서 받은 보유를 보여 줍니다 — ${lastLiveText(shown.at.toISOString())}.`
+    `불러오지 못해 앞서 받은 보유를 보여 줍니다 — ${lastLiveText(shown.at?.toISOString() ?? '')}.`
   );
   if (!kept) return unknown;
   const left = holdingsFailureMessage({ ...shown.gaps, failedReasons: reasonsOf((b) => missing.has(b)) });
@@ -356,12 +351,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
         })
       )
     );
-    accounts.forEach((a, i) => {
-      const p = ps[i];
-      const usd = p?.cashBalanceUsd ?? null;
-      const usdNone = p !== null && usd === null && USD_ROW_OPTIONAL.includes(b) && !p.failedMarkets?.length;
-      liveCash.push({ broker: b, accountId: a.id, krw: p?.cashBalanceKrw ?? null, usd, ...(usdNone ? { usdNone } : {}) });
-    });
+    accounts.forEach((a, i) => void liveCash.push(liveCashOf(b, a.id, ps[i])));
     const got = ps.filter((p): p is NonNullable<typeof p> => p !== null);
     return {
       rows: got.flatMap((p) => p.positions.map((pos) => ({ ...pos, accountId: p.accountId }))),

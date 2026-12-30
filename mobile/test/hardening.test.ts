@@ -31,6 +31,8 @@ const IOS_APP = 'ios/App/App';
 test('capacitor.config: 플러그인 호출 로그를 끄고(loggingBehavior none) CapacitorHttp 전역 패치를 끈다', () => {
   assert.equal(capacitorConfig.loggingBehavior, 'none');
   assert.equal(capacitorConfig.plugins?.CapacitorHttp?.enabled, false);
+  // enabled: false만으로는 Android가 응답 쿠키를 디스크에 남긴다 — 플러그인 등록 자체를 끈다.
+  assert.equal(capacitorConfig.plugins?.CapacitorCookies?.disabled, true);
   assert.equal(capacitorConfig.android?.allowMixedContent, false);
   assert.equal(capacitorConfig.appId, 'io.github.ultracat.mystock');
   assert.equal(capacitorConfig.webDir, 'dist');
@@ -90,6 +92,12 @@ test('Android Google 권한 플러그인: 시트 읽기 scope 하나만 허용�
   assert.match(java, /raw == null \|\| raw\.length\(\) != 1 \|\| !ALLOWED_SCOPE\.equals\(raw\.optString\(0, ""\)\)/);
   // 리프레시 토큰·서버 인증 코드를 요청하지 않는다.
   assert.doesNotMatch(java, /requestOfflineAccess/);
+});
+
+test('Android 쿠키: 예전 버전이 남긴 쿠키를 한 번 지운다', () => {
+  const activity = stripLineComments(read(`${ANDROID_MAIN}/java/io/github/ultracat/mystock/MainActivity.java`));
+  assert.match(activity, /cookies\.removeAllCookies\(/);
+  assert.match(activity, /putBoolean\("cookies_cleared", true\)/);
 });
 
 // Java는 이 테스트 환경(Node)에서 실행할 수 없다 — 소스의 핵심 줄을 글자로 고정한다. 동작 확인은 노트 "앱 잠금·화면 가리기"의 점검 목록(기기).

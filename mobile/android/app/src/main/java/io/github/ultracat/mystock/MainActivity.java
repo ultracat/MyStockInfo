@@ -1,6 +1,8 @@
 package io.github.ultracat.mystock;
 
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.webkit.CookieManager;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
@@ -19,7 +21,19 @@ public class MainActivity extends BridgeActivity {
         // WebView를 만들지 못한 기기에서는 Capacitor가 브리지 없이 안내 화면만 띄운다 — 그때는 건너뛴다.
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().setBackgroundColor(getColor(R.color.app_background));
+            clearOldCookies();
         }
         EdgeToEdge.enable(this);
+    }
+
+    /** 0.2.0까지 Capacitor가 WebView 저장소에 남긴 증권사 응답 쿠키를 한 번 지운다 — 이제는 쿠키를 받지 않는다(capacitor.config.ts CapacitorCookies). */
+    private void clearOldCookies() {
+        SharedPreferences prefs = getSharedPreferences("mystock_migrations", MODE_PRIVATE);
+        if (prefs.getBoolean("cookies_cleared", false)) return;
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.removeAllCookies((removed) -> {
+            cookies.flush();
+            prefs.edit().putBoolean("cookies_cleared", true).apply();
+        });
     }
 }

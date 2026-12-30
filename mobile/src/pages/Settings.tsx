@@ -4,9 +4,9 @@ import { api } from '@frontend/api';
 import { BROKER_LABELS } from '@frontend/brokers';
 import { usePageActive } from '@frontend/pageActivity';
 import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@frontend/pages/settings/credentialForm';
-import { CHECKING_TEXT, checkNotice, runCredentialCheck, type CredentialCheck } from '@frontend/pages/settings/credentialCheck';
+import { CHECKING_TEXT, createCheckTracker, runCredentialCheck, type CredentialCheck } from '@frontend/pages/settings/credentialCheck';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
-import { brokerStatusRows, mobileHint } from '../view/settings';
+import { brokerStatusRows, mobileHint, settledMessage, type SettingsMessage } from '../view/settings';
 import { DemoEntryCard } from '../demo/DemoEntryCard';
 import { AppLockCard } from './AppLockCard';
 import { DeviceDataCard } from './DeviceDataCard';
@@ -19,8 +19,6 @@ import { secureStoreName } from '../view/platform';
 // - 보안 저장 상태(`/settings/secure-storage`)를 부르지 않는다 — 모바일은 보안 저장소 플러그인(src/platform/secureCredentials.ts)이라 그 라우트가 없다.
 //   키 안내 문구는 암호화를 단정하지 않는다(Keystore 초기화가 실패하면 플러그인이 평문으로 대체 — mobile/CLAUDE.md).
 // - 연결 끊기 확인은 window.confirm 대신 같은 자리의 확인 단계(WebView에서 confirm을 쓰지 않는다).
-
-type Message = { kind: 'ok' | 'info' | 'fail'; text: string } | null;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -35,8 +33,9 @@ export function Settings({
   const [status, setStatus] = useState<CredentialStatus | null>(null);
   const [specs, setSpecs] = useState<Record<BrokerId, CredentialFieldSpec[]> | null>(null);
   const [info, setInfo] = useState<Partial<Record<BrokerId, Record<string, string>>>>({});
-  const [message, setMessage] = useState<Message>(null);
+  const [message, setMessage] = useState<SettingsMessage>(null);
   const [checks, setChecks] = useState<Partial<Record<BrokerId, CredentialCheck>>>({});
+  const [tracker] = useState(createCheckTracker);
   const [selected, setSelected] = useState<BrokerId | null>(null);
 
   async function refresh() {
@@ -80,23 +79,26 @@ export function Settings({
   }
 
   async function afterCleared(broker: BrokerId) {
+    tracker.forget(broker);
     setSelected(null);
     setMessage(null);
     setChecks(({ [broker]: _gone, ...rest }) => rest);
     await refresh().catch((e) => setMessage({ kind: 'fail', text: errorText(e) }));
   }
 
-  // 키를 저장한 뒤 — 연결을 한 번만 확인한다(데스크톱과 같은 라우트·문구). 기다리는 사이 다른 증권사를 열거나 폼을 닫아 문구가 바뀌었으면
-  // 결과 문구로 덮지 않는다(목록의 상태 글에는 남는다).
+  // 키를 저장한 뒤 — 연결을 한 번만 확인한다(데스크톱과 같은 라우트·문구). 기다리는 사이 다른 증권사를 열거나 저장해 문구가 바뀌었으면
+  // 결과 문구로 덮지 않는다(목록 줄에는 상태와 실패 이유가 남는다). 같은 증권사를 다시 저장하거나 끊었으면 결과를 버린다.
   async function afterSaved(broker: BrokerId) {
+    const epoch = tracker.begin(broker);
     setSelected(null);
-    setMessage({ kind: 'info', text: CHECKING_TEXT });
+    setMessage({ kind: 'info', text: `${BROKER_LABELS[broker]} — ${CHECKING_TEXT}`, broker });
     setChecks(({ [broker]: _old, ...rest }) => rest);
     const loaded = refresh().catch((e) => setMessage({ kind: 'fail', text: errorText(e) }));
     const check = await runCredentialCheck(() => api.verifyCredential(broker));
     await loaded;
+    if (!tracker.finish(broker, epoch)) return;
     setChecks((prev) => ({ ...prev, [broker]: check }));
-    setMessage((m) => (m?.kind === 'info' ? { kind: check.ok ? 'ok' : 'fail', text: checkNotice(BROKER_LABELS[broker], check) } : m));
+    setMessage((m) => settledMessage(m, broker, check));
   }
 
   return (
@@ -148,6 +150,7 @@ export function Settings({
                       <span>
                         {row.label}
                         {row.accountText && <span className="m-row-sub text-muted">{row.accountText}</span>}
+                        {row.failure && <span className="m-row-sub text-critical">확인 실패: {row.failure}</span>}
                       </span>
                       <span className={row.state === 'verified' ? 'text-good' : 'text-muted'}>{row.text}</span>
                     </button>

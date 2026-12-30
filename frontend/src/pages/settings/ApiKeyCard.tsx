@@ -3,7 +3,7 @@ import { api } from '../../api';
 import { BROKER_LABELS, BROKER_ORDER } from '../../brokers';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../../types';
 import CardNotice from '../../components/CardNotice';
-import { errorText, useCardNotice } from './notify';
+import { errorText, type CardNoticeState } from './notify';
 import { CHECKING_TEXT, checkNotice, type CredentialCheck } from './credentialCheck';
 import { initialBroker, missingFieldLabels, missingFieldsMessage } from './credentialForm';
 import Hint from '../../components/Hint';
@@ -13,16 +13,18 @@ import Hint from '../../components/Hint';
 export function ApiKeyCard({
   fieldSpecs,
   secureStorage,
+  notice: { notice, notify },
   onSaved,
   status,
 }: {
   fieldSpecs: Record<BrokerId, CredentialFieldSpec[]> | null;
   secureStorage: SecureStorageStatus | null;
-  onSaved: (broker: BrokerId) => Promise<CredentialCheck>;
+  notice: CardNoticeState;
+  /** null이면 확인하는 사이 연결을 해제한 것 — 결과를 보이지 않는다. */
+  onSaved: (broker: BrokerId) => Promise<CredentialCheck | null>;
   /** 연결 상태 — 처음 열 때 아직 연결 안 된 증권사를 고르는 데만 쓴다. */
   status?: CredentialStatus | null;
 }) {
-  const { notice, notify } = useCardNotice();
   const [saving, setSaving] = useState(false);
   const [broker, setBroker] = useState<BrokerId>('toss');
   // 처음엔 아직 연결 안 된 증권사를 고른다(credentialForm.ts initialBroker). 사용자가 한 번 고르면(또는 이미 한 번 정했으면) 건드리지 않는다.
@@ -55,7 +57,7 @@ export function ApiKeyCard({
       setFieldValues({});
       notify.info(CHECKING_TEXT);
       const check = await onSaved(broker);
-      (check.ok ? notify.ok : notify.fail)(checkNotice(BROKER_LABELS[broker], check));
+      if (check) (check.ok ? notify.ok : notify.fail)(checkNotice(BROKER_LABELS[broker], check));
     } catch (e) {
       notify.fail(errorText(e));
     } finally {

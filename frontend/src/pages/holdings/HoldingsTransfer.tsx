@@ -220,10 +220,10 @@ export function HoldingsTransferButtons({ t }: { t: ReturnType<typeof useHolding
             className="ghost"
             onClick={onImportClick}
             disabled={importing}
-            title="CSV에 포함된 계좌(broker+accountId)의 기존 보유 종목을 전부 덮어씁니다."
           >
             {importing ? '가져오는 중...' : 'CSV 가져오기'}
           </button>
+          <p className="menu-note">CSV를 가져오면 파일에 든 계좌의 기존 보유 종목을 전부 덮어씁니다.</p>
           <input ref={fileInputRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={onImportFile} />
           <button
             className="ghost"

@@ -1,4 +1,4 @@
-import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, fetchKbPortfolio, type ApiBrokerId, type CredentialFieldSpec, type MonthlyClosePrice } from '@ultracat/korea-broker-api';
+import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, fetchDbDomesticBalance, fetchKbPortfolio, type ApiBrokerId, type CredentialFieldSpec, type MonthlyClosePrice } from '@ultracat/korea-broker-api';
 import { resolveUsdKrwRate } from '../../exchangeRateResolver';
 import { fetchTossMonthlyClosePrices } from '../../tossMonthlyClose';
 import { fetchEximbankMonthlyAvgUsdKrwRate } from '../../fx/eximbankClient';
@@ -40,7 +40,9 @@ async function verifyCredential(broker: ApiBrokerId): Promise<number> {
   }
   const adapter = getBrokerAdapter(broker);
   const accounts = await adapter.listAccounts({ forceRefresh: true, includePaper: true });
-  if (broker === 'kis' || broker === 'db') await adapter.getPortfolio(accounts[0].id, { forceRefresh: true });
+  if (broker === 'kis') await adapter.getPortfolio(accounts[0].id, { forceRefresh: true });
+  // DB는 국내 잔고 하나만 — getPortfolio는 예수금·해외 잔고도 함께 불러, 토큰 발급이 실패하면 속도 제한에 밀린 요청이 뒤늦게 또 발급한다(1분에 한 번).
+  if (broker === 'db') await fetchDbDomesticBalance({ forceRefresh: true });
   return accounts.length;
 }
 

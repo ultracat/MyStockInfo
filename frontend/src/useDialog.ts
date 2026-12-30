@@ -13,7 +13,7 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 
 /**
  * `dialogRef`는 창 상자(`tabIndex={-1}`도 준다 — 창 안 빈 곳을 눌러도 키 입력이 창에 남게), `onKeyDown`은 창을 감싼 요소에.
- * `initialFocus`가 없으면 창 안 첫 칸으로 포커스한다. 키를 처리했으면 `onKeyDown`이 true.
+ * `initialFocus`가 없으면 창 안 첫 칸으로 포커스한다. 키를 처리했으면(한글 조합 중이라 무시할 때도) `onKeyDown`이 true.
  */
 export function useDialog({ open, onEscape, initialFocus }: { open: boolean; onEscape: () => void; initialFocus?: React.RefObject<HTMLElement | null> }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -28,7 +28,13 @@ export function useDialog({ open, onEscape, initialFocus }: { open: boolean; onE
     };
   }, [open, initialFocus]);
 
+  // 포커스가 있던 칸이 사라지면(검색 결과를 눌러 목록이 요약으로 바뀜 등) 포커스가 body로 빠져 Esc가 창에 닿지 않는다 — 창으로 되돌린다.
+  useEffect(() => {
+    if (open && document.activeElement === document.body) dialogRef.current?.focus({ preventScroll: true });
+  });
+
   const onKeyDown = (e: React.KeyboardEvent): boolean => {
+    if (e.nativeEvent.isComposing) return true; // 한글 조합 중의 Esc·Enter·Tab은 입력기의 것이다
     if (e.key === 'Escape') {
       e.preventDefault();
       onEscape();

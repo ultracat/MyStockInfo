@@ -1,5 +1,5 @@
 import { BROKER_LABELS, BROKER_ORDER } from '@frontend/brokers';
-import { credentialStateText, type CredentialCheck } from '@frontend/pages/settings/credentialCheck';
+import { checkNotice, credentialStateText, type CredentialCheck } from '@frontend/pages/settings/credentialCheck';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 
 // 모바일 설정 화면 계산 — 데스크톱 BrokerStatusCard와 같은 규칙(입력칸 없음 = CSV 전용, 계좌 정보는 account 칸만)을 좁은 화면 목록 줄로.
@@ -12,6 +12,16 @@ export interface BrokerStatusRow {
   text: string;
   /** 비밀 아닌 계좌 칸(kind: 'account') 중 값이 있는 것 — "계좌번호: … · 상품코드: …". 없으면 null. */
   accountText: string | null;
+  /** 연결 확인에 실패한 이유 — 위쪽 문구가 다른 일로 바뀌어도 여기 남는다. */
+  failure: string | null;
+}
+
+export type SettingsMessage = { kind: 'ok' | 'info' | 'fail'; text: string; broker?: BrokerId } | null;
+
+/** 연결 확인이 끝났을 때의 위쪽 문구 — 그 증권사의 "확인하는 중"일 때만 바꾼다(다른 증권사를 저장했거나 폼을 열었으면 그대로). */
+export function settledMessage(current: SettingsMessage, broker: BrokerId, check: CredentialCheck): SettingsMessage {
+  if (current?.kind !== 'info' || current.broker !== broker) return current;
+  return { kind: check.ok ? 'ok' : 'fail', text: checkNotice(BROKER_LABELS[broker], check), broker };
 }
 
 export function brokerStatusRows(
@@ -23,13 +33,15 @@ export function brokerStatusRows(
   return BROKER_ORDER.map((broker) => {
     const fields = specs[broker] ?? [];
     const label = BROKER_LABELS[broker];
-    if (fields.length === 0) return { broker, label, state: 'csv', text: 'CSV 전용', accountText: null };
+    if (fields.length === 0) return { broker, label, state: 'csv', text: 'CSV 전용', accountText: null, failure: null };
     const values = info[broker];
     const parts = values ? fields.filter((f) => f.kind === 'account' && values[f.key]).map((f) => `${f.label}: ${values[f.key]}`) : [];
     const accountText = parts.length > 0 ? parts.join(' · ') : null;
     const configured = status?.[broker] === true;
-    const state = !configured ? 'missing' : checks[broker]?.ok ? 'verified' : 'saved';
-    return { broker, label, state, text: credentialStateText(configured, checks[broker]), accountText };
+    const check = configured ? checks[broker] : undefined;
+    const failure = check && !check.ok ? check.reason.replace(/\s*\n\s*/g, ' ') : null;
+    const state = !configured ? 'missing' : check?.ok ? 'verified' : 'saved';
+    return { broker, label, state, text: credentialStateText(configured, check), accountText, failure };
   });
 }
 

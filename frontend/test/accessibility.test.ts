@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CardNotice from '../src/components/CardNotice';
 import { warningPeriod } from '../src/components/warningPeriod';
-import { nextFocusIndex } from '../src/useDialog';
+import { nextFocusIndex, useDialog } from '../src/useDialog';
 
 const SRC = path.join(import.meta.dirname, '..', 'src');
 const files = fs.readdirSync(SRC, { recursive: true, encoding: 'utf-8' }).filter((f) => f.endsWith('.tsx'));
@@ -51,4 +51,22 @@ test('warningPeriod: 올해는 월.일, 다른 해는 연도까지, 끝이 없�
   assert.equal(warningPeriod([w('2026-12-20', '2027-01-10')], '투자경고', '2027-01-02'), '2026.12.20~01.10');
   assert.equal(warningPeriod([w('2026-12-01', null), w('2026-12-05', null, 'VI')], '투자경고', '2026-12-31'), '12.01~');
   assert.equal(warningPeriod([w(null, null)], '투자경고', '2026-12-31'), '');
+});
+
+test('useDialog: Esc는 닫되 한글 조합 중에는 무시한다', () => {
+  let closed = 0;
+  let onKeyDown!: ReturnType<typeof useDialog>['onKeyDown'];
+  renderToStaticMarkup(
+    createElement(function Probe() {
+      ({ onKeyDown } = useDialog({ open: true, onEscape: () => closed++ }));
+      return null;
+    })
+  );
+  const key = (k: string, isComposing: boolean) => ({ key: k, nativeEvent: { isComposing }, preventDefault() {} }) as unknown as React.KeyboardEvent;
+  assert.equal(onKeyDown(key('Escape', true)), true);
+  assert.equal(onKeyDown(key('Enter', true)), true, '조합을 끝내는 Enter가 결과를 고르지 않게');
+  assert.equal(closed, 0);
+  assert.equal(onKeyDown(key('Enter', false)), false);
+  assert.equal(onKeyDown(key('Escape', false)), true);
+  assert.equal(closed, 1);
 });

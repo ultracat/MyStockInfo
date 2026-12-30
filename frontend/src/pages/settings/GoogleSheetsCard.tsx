@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import type { SecureStorageStatus } from '../../types';
-import { errorText, type Notify } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, useCardNotice, type CardNoticeValue } from './notify';
 import Hint from '../../components/Hint';
 import { usePageActive } from '../../pageActivity';
 import { formatLocalDateTime } from '../../format';
@@ -14,13 +15,14 @@ const STATUS_POLL_MS = 10_000;
 // 연결한다(보유종목/매매내역/배당금 화면은 연결된 상태를 전제로 내보내기/가져오기 버튼만 낸다). connectGoogle()은 시스템
 // 브라우저에서 로그인 플로우를 시작만 시키고 즉시 응답하므로, 완료 여부는
 // 재귀 setTimeout으로 status를 폴링해 확인한다.
-export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: SecureStorageStatus | null; notify: Notify }) {
+export function GoogleSheetsCard({ secureStorage }: { secureStorage: SecureStorageStatus | null }) {
+  const { notice, notify } = useCardNotice();
   const [googleStatus, setGoogleStatus] = useState<Awaited<ReturnType<typeof api.getGoogleStatus>> | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [editing, setEditing] = useState(false);
-  const [clientNote, setClientNote] = useState<{ kind: 'good' | 'error'; text: string } | null>(null);
+  const [clientNote, setClientNote] = useState<CardNoticeValue | null>(null);
   const [copyNote, setCopyNote] = useState<{ which: 'main' | 'mobile'; text: string } | null>(null);
   const idInput = useRef<HTMLInputElement>(null);
   const mobileIdInput = useRef<HTMLInputElement>(null);
@@ -146,8 +148,9 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
       {googleStatus && (!googleStatus.hasClientCredentials || editing) ? (
         <div>
           <div className="form-row">
-            <label>Client ID</label>
+            <label htmlFor="google-client-id">Client ID</label>
             <input
+              id="google-client-id"
               autoComplete="off"
               spellCheck={false}
               value={clientId}
@@ -156,8 +159,9 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
             />
           </div>
           <div className="form-row">
-            <label>Client Secret</label>
+            <label htmlFor="google-client-secret">Client Secret</label>
             <input
+              id="google-client-secret"
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -188,11 +192,7 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
           </p>
         )
       )}
-      {clientNote && (
-        <p className={clientNote.kind === 'good' ? 'text-good' : 'text-critical'} style={{ fontSize: 13 }}>
-          {clientNote.text}
-        </p>
-      )}
+      <CardNotice notice={clientNote} />
 
       {googleStatus?.hasClientCredentials &&
         !editing &&
@@ -280,13 +280,14 @@ export function GoogleSheetsCard({ secureStorage, notify }: { secureStorage: Sec
             <button className="primary" onClick={onConnect} disabled={connecting || blocked} title={blockedTitle}>
               {connecting ? '브라우저에서 로그인을 완료해주세요...' : 'Google 계정 연결'}
             </button>
-            {!connecting && googleStatus.connectStatus === 'error' && googleStatus.connectError && (
+            {!connecting && notice?.kind !== 'error' && googleStatus.connectStatus === 'error' && googleStatus.connectError && (
               <p className="text-critical" style={{ fontSize: 13 }}>
                 {googleStatus.connectError}
               </p>
             )}
           </div>
         ))}
+      <CardNotice notice={notice} />
     </div>
   );
 }

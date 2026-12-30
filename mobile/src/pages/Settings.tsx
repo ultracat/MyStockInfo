@@ -4,6 +4,7 @@ import { api } from '@frontend/api';
 import { BROKER_LABELS } from '@frontend/brokers';
 import { usePageActive } from '@frontend/pageActivity';
 import { missingFieldLabels, missingFieldsMessage, trimmedFields } from '@frontend/pages/settings/credentialForm';
+import { CHECKING_TEXT, checkNotice, runCredentialCheck, type CredentialCheck } from '@frontend/pages/settings/credentialCheck';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 import { brokerStatusRows, mobileHint } from '../view/settings';
 import { DemoEntryCard } from '../demo/DemoEntryCard';
@@ -19,7 +20,7 @@ import { secureStoreName } from '../view/platform';
 //   키 안내 문구는 암호화를 단정하지 않는다(Keystore 초기화가 실패하면 플러그인이 평문으로 대체 — mobile/CLAUDE.md).
 // - 연결 끊기 확인은 window.confirm 대신 같은 자리의 확인 단계(WebView에서 confirm을 쓰지 않는다).
 
-type Message = { kind: 'ok' | 'fail'; text: string } | null;
+type Message = { kind: 'ok' | 'info' | 'fail'; text: string } | null;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -35,6 +36,7 @@ export function Settings({
   const [specs, setSpecs] = useState<Record<BrokerId, CredentialFieldSpec[]> | null>(null);
   const [info, setInfo] = useState<Partial<Record<BrokerId, Record<string, string>>>>({});
   const [message, setMessage] = useState<Message>(null);
+  const [checks, setChecks] = useState<Partial<Record<BrokerId, CredentialCheck>>>({});
   const [selected, setSelected] = useState<BrokerId | null>(null);
 
   async function refresh() {
@@ -77,17 +79,31 @@ export function Settings({
     setSelected(broker);
   }
 
-  async function afterChange(text: string | null) {
+  async function afterCleared(broker: BrokerId) {
     setSelected(null);
-    setMessage(text ? { kind: 'ok', text } : null);
+    setMessage(null);
+    setChecks(({ [broker]: _gone, ...rest }) => rest);
     await refresh().catch((e) => setMessage({ kind: 'fail', text: errorText(e) }));
+  }
+
+  // 키를 저장한 뒤 — 연결을 한 번만 확인한다(데스크톱과 같은 라우트·문구). 기다리는 사이 다른 증권사를 열거나 폼을 닫아 문구가 바뀌었으면
+  // 결과 문구로 덮지 않는다(목록의 상태 글에는 남는다).
+  async function afterSaved(broker: BrokerId) {
+    setSelected(null);
+    setMessage({ kind: 'info', text: CHECKING_TEXT });
+    setChecks(({ [broker]: _old, ...rest }) => rest);
+    const loaded = refresh().catch((e) => setMessage({ kind: 'fail', text: errorText(e) }));
+    const check = await runCredentialCheck(() => api.verifyCredential(broker));
+    await loaded;
+    setChecks((prev) => ({ ...prev, [broker]: check }));
+    setMessage((m) => (m?.kind === 'info' ? { kind: check.ok ? 'ok' : 'fail', text: checkNotice(BROKER_LABELS[broker], check) } : m));
   }
 
   return (
     <section className="m-page">
       <h1 className="m-page-title">설정</h1>
       {message && (
-        <p role={message.kind === 'fail' ? 'alert' : 'status'} className={message.kind === 'fail' ? 'text-critical' : 'text-good'}>
+        <p role={message.kind === 'fail' ? 'alert' : 'status'} className={`m-message ${message.kind === 'fail' ? 'text-critical' : message.kind === 'ok' ? 'text-good' : 'text-muted'}`}>
           {message.text}
         </p>
       )}
@@ -96,13 +112,13 @@ export function Settings({
           key={selected}
           broker={selected}
           fields={specs[selected] ?? []}
-          connected={status?.[selected] === true}
+          saved={status?.[selected] === true}
           onCancel={() => {
             setMessage(null);
             setSelected(null);
           }}
-          onSaved={() => afterChange('저장되었습니다.')}
-          onCleared={() => afterChange(null)}
+          onSaved={() => void afterSaved(selected)}
+          onCleared={() => afterCleared(selected)}
           onError={(text) => setMessage({ kind: 'fail', text })}
           onClearMessage={() => setMessage(null)}
         />
@@ -120,7 +136,7 @@ export function Settings({
             )
           ) : (
             <ul className="m-list">
-              {brokerStatusRows(status, specs, info).map((row) => (
+              {brokerStatusRows(status, specs, info, checks).map((row) => (
                 <li key={row.broker}>
                   {row.state === 'csv' ? (
                     <div className="m-row">
@@ -133,7 +149,7 @@ export function Settings({
                         {row.label}
                         {row.accountText && <span className="m-row-sub text-muted">{row.accountText}</span>}
                       </span>
-                      <span className={row.state === 'connected' ? 'text-good' : 'text-muted'}>{row.text}</span>
+                      <span className={row.state === 'verified' ? 'text-good' : 'text-muted'}>{row.text}</span>
                     </button>
                   )}
                 </li>
@@ -156,7 +172,7 @@ export function Settings({
 function CredentialForm({
   broker,
   fields,
-  connected,
+  saved,
   onCancel,
   onSaved,
   onCleared,
@@ -165,9 +181,9 @@ function CredentialForm({
 }: {
   broker: BrokerId;
   fields: CredentialFieldSpec[];
-  connected: boolean;
+  saved: boolean;
   onCancel: () => void;
-  onSaved: () => Promise<void>;
+  onSaved: () => void;
   onCleared: () => Promise<void>;
   onError: (text: string) => void;
   onClearMessage: () => void;
@@ -189,7 +205,7 @@ function CredentialForm({
     try {
       await api.setCredential(broker, trimmedFields(fields, values));
       setValues({});
-      await onSaved();
+      onSaved();
     } catch (err) {
       onError(errorText(err));
     } finally {
@@ -214,9 +230,9 @@ function CredentialForm({
     <form className="m-form" onSubmit={onSubmit}>
       <h2 className="m-section-title">
         {BROKER_LABELS[broker]}
-        {connected && <span className="text-good"> 연결됨</span>}
+        {saved && <span className="text-muted"> 키 저장됨</span>}
       </h2>
-      {connected && <p className="text-muted">다시 입력하면 저장된 키가 바뀝니다.</p>}
+      {saved && <p className="text-muted">다시 입력하면 저장된 키가 바뀝니다.</p>}
       {fields.map((f) => (
         <label className="m-field" key={f.key}>
           <span>{f.label}</span>
@@ -240,7 +256,7 @@ function CredentialForm({
           취소
         </button>
       </div>
-      {connected &&
+      {saved &&
         (confirmingClear ? (
           <div className="m-confirm" role="group">
             <span>정말 지울까요?</span>

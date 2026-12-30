@@ -104,8 +104,9 @@ export default function Trades() {
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <div className="form-row">
-          <label>증권사</label>
+          <label htmlFor="trades-broker">증권사</label>
           <select
+            id="trades-broker"
             value={selectedBroker ?? ''}
             onChange={(e) => {
               // Dashboard.tsx와 같은 이유로 accountId를 같은 커밋에서 동기적으로 리셋한다.
@@ -124,8 +125,9 @@ export default function Trades() {
 
         {!isAllMode && accounts.length > 1 && selectedBroker && (
           <div className="form-row">
-            <label>계좌</label>
+            <label htmlFor="trades-account">계좌</label>
             <select
+              id="trades-account"
               value={accountId ?? ''}
               onChange={(e) => {
                 data.userPickedAccountRef.current = true;
@@ -145,8 +147,9 @@ export default function Trades() {
         )}
 
         <div className="form-row">
-          <label>보기</label>
+          <label htmlFor="trades-view">보기</label>
           <select
+            id="trades-view"
             value={viewMode}
             onChange={(e) => {
               setViewMode(e.target.value as ViewMode);
@@ -158,8 +161,9 @@ export default function Trades() {
         </div>
 
         <div className="form-row">
-          <label>연도</label>
+          <label htmlFor="trades-year">연도</label>
           <select
+            id="trades-year"
             value={year}
             onChange={(e) => {
               setYear(Number(e.target.value));
@@ -175,8 +179,9 @@ export default function Trades() {
 
         {viewMode === 'month' && (
           <div className="form-row">
-            <label>월</label>
+            <label htmlFor="trades-month">월</label>
             <select
+              id="trades-month"
               value={month}
               onChange={(e) => {
                 setMonth(Number(e.target.value));

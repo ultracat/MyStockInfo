@@ -120,9 +120,10 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
                 </div>
                 <div className="savings-months">
                   {s.months.map((m) => (
-                    <div key={m.month} className={`savings-month savings-${m.state}`} title={`${m.month} 매수 ${won(m.boughtKrw)}`}>
+                    <div key={m.month} className={`savings-month savings-${m.state}`}>
                       <span>{m.month.slice(2).replace('-', '.')}</span>
                       <span>{STATE_LABEL[m.state]}</span>
+                      {m.boughtKrw > 0 && <span>{won(m.boughtKrw)}</span>}
                     </div>
                   ))}
                 </div>

@@ -164,8 +164,14 @@ export default function WatchDetail({ entry, entries, onEntryChange }: { entry: 
                 <div style={{ position: 'absolute', left: `calc(${r52.position * 100}% - 5px)`, top: -3, width: 10, height: 12, borderRadius: 3, background: 'var(--series-1)' }} />
               </div>
               <div style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span title={r52.lowDate}>최저 {price(r52.low, currency)}</span>
-                <span title={r52.highDate}>최고 {price(r52.high, currency)}</span>
+                <span>
+                  최저 {price(r52.low, currency)}
+                  <span className="cell-sub">{r52.lowDate}</span>
+                </span>
+                <span style={{ textAlign: 'right' }}>
+                  최고 {price(r52.high, currency)}
+                  <span className="cell-sub">{r52.highDate}</span>
+                </span>
               </div>
             </>
           ) : (

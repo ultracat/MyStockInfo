@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
-import { errorText, type Notify } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, useCardNotice } from './notify';
 import Hint from '../../components/Hint';
 
 /** "USD/KRW 환율" 카드 — 수동 환율(있으면 실시간보다 우선, fx.ts의 effectiveRate). */
-export function FxRateCard({ notify }: { notify: Notify }) {
+export function FxRateCard() {
+  const { notice, notify } = useCardNotice();
   const [fxRate, setFxRate] = useState('');
 
   useEffect(() => {
@@ -12,9 +14,7 @@ export function FxRateCard({ notify }: { notify: Notify }) {
       .getFxRate()
       .then((fx) => setFxRate(fx.usdKrwRate ? String(fx.usdKrwRate) : ''))
       .catch((e) => notify.fail(errorText(e)));
-    // 처음 열 때 한 번 — notify는 매 렌더 새로 만들어지지만 같은 일을 한다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [notify]);
 
   async function onSave() {
     notify.clear();
@@ -42,12 +42,13 @@ export function FxRateCard({ notify }: { notify: Notify }) {
         원화라 이 설정이 필요 없습니다.)
       </Hint>
       <div className="form-row">
-        <label>1 USD = ? KRW (선택 — 비워두면 실시간 조회)</label>
-        <input type="number" min="0" step="0.01" value={fxRate} onChange={(e) => setFxRate(e.target.value)} />
+        <label htmlFor="fx-rate">1 USD = ? KRW (선택 — 비워두면 실시간 조회)</label>
+        <input id="fx-rate" type="number" min="0" step="0.01" value={fxRate} onChange={(e) => setFxRate(e.target.value)} />
       </div>
       <button className="primary" onClick={onSave}>
         저장
       </button>
+      <CardNotice notice={notice} />
     </div>
   );
 }

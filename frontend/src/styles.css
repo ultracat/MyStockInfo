@@ -4,7 +4,7 @@
   --surface-2: #f9f9f7;
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
-  --text-muted: #898781;
+  --text-muted: #6f6d68;
   --gridline: #e1e0d9;
   --baseline: #c3c2b7;
   --border: rgba(11, 11, 11, 0.1);
@@ -14,6 +14,9 @@
   --series-4: #eda100; /* categorical slot 4 (yellow) */
   --series-5: #e87ba4; /* categorical slot 5 (magenta) */
   --series-6: #4a3aa7; /* categorical slot 6 (violet) — Overview.tsx 도넛 차트(보유종목/배당금 비중)가 slot 1~6을 씀, "기타"는 --baseline */
+  /* 글자·버튼용 파랑 — 그래프 색(--series-1)은 흰 글자·밝은 바탕에서 4.5:1에 못 미친다(frontend/test/contrast.test.ts). */
+  --accent-text: #2670cb;
+  --accent-fill: #2670cb;
   --good: #006300; /* profit text */
   --critical: #d03b3b; /* loss text */
 }
@@ -35,6 +38,8 @@
     --series-4: #c98500;
     --series-5: #d55181;
     --series-6: #9085e9;
+    --accent-text: #3987e5;
+    --accent-fill: #2670cb;
     --good: #0ca30c;
     --critical: #e66767;
   }
@@ -159,7 +164,7 @@ body {
 /* 새 버전 알림 링크(App.tsx) — 메뉴 맨 아래, 눈에 띄게. */
 /* 금액 가리는 중 — 켜져 있음을 사이드바에서 바로 알 수 있게(상태 색 --good/--critical은 손익 전용이라 쓰지 않는다). */
 .nav-item.amounts-hidden {
-  color: var(--series-1);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -175,7 +180,7 @@ body {
 }
 
 .nav-item.active {
-  background: var(--series-1);
+  background: var(--accent-fill);
   color: white;
 }
 
@@ -624,7 +629,7 @@ th {
 }
 
 button.primary {
-  background: var(--series-1);
+  background: var(--accent-fill);
   color: white;
   border: none;
   border-radius: 6px;
@@ -834,7 +839,7 @@ button.ghost:disabled {
   --surface-2: #f9f9f7;
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
-  --text-muted: #898781;
+  --text-muted: #6f6d68;
   --gridline: #e1e0d9;
   --baseline: #c3c2b7;
   --border: rgba(11, 11, 11, 0.1);
@@ -844,6 +849,9 @@ button.ghost:disabled {
   --series-4: #eda100; /* categorical slot 4 (yellow) */
   --series-5: #e87ba4; /* categorical slot 5 (magenta) */
   --series-6: #4a3aa7; /* categorical slot 6 (violet) — Overview.tsx 도넛 차트(보유종목/배당금 비중)가 slot 1~6을 씀, "기타"는 --baseline */
+  /* 글자·버튼용 파랑 — 그래프 색(--series-1)은 흰 글자·밝은 바탕에서 4.5:1에 못 미친다(frontend/test/contrast.test.ts). */
+  --accent-text: #2670cb;
+  --accent-fill: #2670cb;
   --good: #006300; /* profit text */
   --critical: #d03b3b; /* loss text */
   }
@@ -1040,7 +1048,7 @@ button.ghost:disabled {
   border: none;
   padding: 0;
   font-size: 12px;
-  color: var(--series-1);
+  color: var(--accent-text);
   cursor: pointer;
 }
 .hint-toggle:hover {
@@ -1163,7 +1171,7 @@ a.stock-link {
 }
 a.stock-link:hover,
 a.stock-link:focus-visible {
-  color: var(--series-1);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -1240,4 +1248,38 @@ a.stock-link:focus-visible {
 .name-tip-below-end::after {
   top: calc(100% + 4px);
   right: 0;
+}
+
+/* 카드 안 결과 문구(components/CardNotice.tsx) — 누른 버튼 바로 아래. */
+.card-notice {
+  margin: 8px 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.card-notice-info {
+  color: var(--text-secondary);
+}
+
+/* 메뉴 안의 짧은 안내(Google 버튼이 막힌 이유 등). */
+.menu-note {
+  margin: 0;
+  max-width: 260px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 접은 사이드바의 메뉴 이름(components/SidebarTip.tsx). */
+.sidebar-tip {
+  position: fixed;
+  z-index: 30;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
 }

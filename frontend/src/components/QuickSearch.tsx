@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../api';
 import { BROKER_LABELS } from '../brokers';
 import { buildStockIndex, searchStocks, type StockIndexEntry } from '../calc/stockSearch';
+import { useDialog } from '../useDialog';
 import { formatRatePct, krw, localToday, ratioOf, usdFmt } from '../format';
 
 type Target = 'dashboard' | 'dividends' | 'trades' | 'watchlist' | 'stockReturns';
@@ -19,24 +20,18 @@ export function QuickSearch({ open, onClose, onNavigate }: { open: boolean; onCl
   const [cursor, setCursor] = useState(0);
   const [picked, setPicked] = useState<StockIndexEntry | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
-
-  // 닫으면 연 자리(버튼·입력칸)로 포커스를 돌려준다(2026-11-17 접근성 점검)
-  useEffect(() => {
-    if (open) returnFocus.current = document.activeElement as HTMLElement | null;
-    else if (returnFocus.current) {
-      returnFocus.current.focus?.();
-      returnFocus.current = null;
-    }
-  }, [open]);
+  // 포커스 가두기·Esc·닫은 뒤 포커스 되돌리기(2026-11-17 접근성 점검)는 useDialog가 한다. Esc는 고른 종목이 있으면 목록으로.
+  const { dialogRef, onKeyDown: onDialogKey } = useDialog({
+    open,
+    onEscape: () => (picked ? setPicked(null) : onClose()),
+    initialFocus: inputRef,
+  });
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
     setPicked(null);
     setCursor(0);
-    setTimeout(() => inputRef.current?.focus(), 0);
     let alive = true;
     Promise.all([api.listHoldingsStore(), api.listWatchlistEntries().catch(() => []), api.listDividends(), api.listTradesStore()])
       .then(([h, w, d, t]) => alive && setIndex(buildStockIndex(h, w, d, t)))
@@ -50,22 +45,8 @@ export function QuickSearch({ open, onClose, onNavigate }: { open: boolean; onCl
 
   if (!open) return null;
   const onKey = (e: React.KeyboardEvent) => {
-    // Tab은 창 안에서만 돈다(뒤의 사이드바로 빠지지 않게)
-    if (e.key === 'Tab' && dialogRef.current) {
-      const f = [...dialogRef.current.querySelectorAll<HTMLElement>('input, button:not([disabled])')];
-      if (f.length) {
-        const i = f.indexOf(document.activeElement as HTMLElement);
-        const next = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : i === f.length - 1 ? 0 : i + 1;
-        e.preventDefault();
-        f[next].focus();
-      }
-      return;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      if (picked) setPicked(null);
-      else onClose();
-    } else if (!picked && e.key === 'ArrowDown') {
+    if (onDialogKey(e)) return;
+    if (!picked && e.key === 'ArrowDown') {
       e.preventDefault();
       setCursor((c) => Math.min(c + 1, Math.max(0, results.length - 1)));
     } else if (!picked && e.key === 'ArrowUp') {
@@ -83,7 +64,7 @@ export function QuickSearch({ open, onClose, onNavigate }: { open: boolean; onCl
 
   return createPortal(
     <div className="modal-overlay" onClick={onClose} onKeyDown={onKey}>
-      <div className="modal-content quick-search" ref={dialogRef} role="dialog" aria-modal="true" aria-label="종목 검색" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-content quick-search" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="종목 검색" onClick={(e) => e.stopPropagation()}>
         <input
           ref={inputRef}
           value={query}

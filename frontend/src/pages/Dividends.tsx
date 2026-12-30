@@ -232,8 +232,8 @@ export default function Dividends() {
       )}
 
       <div className="form-row">
-        <label>연도</label>
-        <select value={year} onChange={(e) => setYear(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}>
+        <label htmlFor="dividends-year">연도</label>
+        <select id="dividends-year" value={year} onChange={(e) => setYear(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}>
           <option value="ALL">전체</option>
           {yearOptions.map((y) => (
             <option key={y} value={y}>

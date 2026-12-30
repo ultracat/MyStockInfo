@@ -200,8 +200,8 @@ export function DividendAddCard({
         }}>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             <div className="form-row">
-              <label>증권사</label>
-              <select value={broker} onChange={(e) => setBroker(e.target.value as BrokerId)}>
+              <label htmlFor="dividend-add-broker">증권사</label>
+              <select id="dividend-add-broker" value={broker} onChange={(e) => setBroker(e.target.value as BrokerId)}>
                 {BROKER_ORDER.filter((id) => canAddDividendManually(syncOwnedBrokers, id)).map((id) => (
                   <option key={id} value={id}>
                     {BROKER_LABELS[id]}
@@ -211,22 +211,24 @@ export function DividendAddCard({
               </select>
             </div>
             <div className="form-row">
-              <label>계좌 (선택)</label>
+              <label htmlFor="dividend-add-account">계좌 (선택)</label>
               <input
+                id="dividend-add-account"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 placeholder="한 증권사에 계좌가 여러 개일 때만"
               />
             </div>
             <div className="form-row">
-              <label>종목코드</label>
-              <input value={symbol} onChange={(e) => onSymbolChange(e.target.value)} placeholder="예: AAPL, 005930" />
+              <label htmlFor="dividend-add-symbol">종목코드</label>
+              <input id="dividend-add-symbol" value={symbol} onChange={(e) => onSymbolChange(e.target.value)} placeholder="예: AAPL, 005930" />
             </div>
             <div className="form-row">
-              <label>종목명</label>
+              <label htmlFor="dividend-add-name">종목명</label>
               {manualNameEntry ? (
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input
+                    id="dividend-add-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="예: 애플"
@@ -257,8 +259,8 @@ export function DividendAddCard({
               )}
             </div>
             <div className="form-row">
-              <label>통화</label>
-              <select value={currency} onChange={(e) => setCurrency(e.target.value as DividendCurrency)}>
+              <label htmlFor="dividend-add-currency">통화</label>
+              <select id="dividend-add-currency" value={currency} onChange={(e) => setCurrency(e.target.value as DividendCurrency)}>
                 <option value="KRW" disabled={manualDividendUsdOnly(syncOwnedBrokers, broker)}>
                   원화 (KRW)
                 </option>
@@ -266,12 +268,13 @@ export function DividendAddCard({
               </select>
             </div>
             <div className="form-row">
-              <label>배당금 · 세후 ({currency === 'USD' ? '$' : '원'})</label>
-              <input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <label htmlFor="dividend-add-amount">배당금 · 세후 ({currency === 'USD' ? '$' : '원'})</label>
+              <input id="dividend-add-amount" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <div className="form-row">
-              <label>세금 (선택)</label>
+              <label htmlFor="dividend-add-tax">세금 (선택)</label>
               <input
+                id="dividend-add-tax"
                 type="number"
                 min="0"
                 step="0.01"
@@ -281,12 +284,12 @@ export function DividendAddCard({
               />
             </div>
             <div className="form-row">
-              <label>지급일</label>
-              <input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
+              <label htmlFor="dividend-add-date">지급일</label>
+              <input id="dividend-add-date" type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
             </div>
             <div className="form-row">
-              <label>메모 (선택)</label>
-              <input value={memo} onChange={(e) => setMemo(e.target.value)} />
+              <label htmlFor="dividend-add-memo">메모 (선택)</label>
+              <input id="dividend-add-memo" value={memo} onChange={(e) => setMemo(e.target.value)} />
             </div>
           </div>
           <button type="submit" className="primary" disabled={saving}>

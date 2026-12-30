@@ -151,8 +151,9 @@ export default function Dashboard() {
 
       {configuredBrokers.length > 1 && (
         <div className="form-row">
-          <label>증권사</label>
+          <label htmlFor="holdings-broker">증권사</label>
           <select
+            id="holdings-broker"
             value={selectedBroker ?? ''}
             onChange={(e) => {
               // Reset accountId in the same commit as selectedBroker, not in
@@ -180,8 +181,9 @@ export default function Dashboard() {
 
       {accounts.length > 1 && (
         <div className="form-row">
-          <label>계좌</label>
+          <label htmlFor="holdings-account">계좌</label>
           <select
+            id="holdings-account"
             value={accountId ?? ''}
             onChange={(e) => {
               userPickedAccountRef.current = true;
@@ -308,8 +310,8 @@ export default function Dashboard() {
               );
             if (isCurrentBrokerApi && selectedBroker === 'toss' && portfolio.cashBalanceKrw !== null)
               parts.push(
-                <span key="cash" title="토스증권 예수금은 매수 가능 금액(미수 미발생 기준) API 값이라, 매도 후 정산 전 금액이 있으면 실제 예수금과 조금 다를 수 있습니다.">
-                  토스증권 예수금은 "매수 가능 금액" 기준 ⓘ
+                <span key="cash">
+                  토스증권 예수금은 "매수 가능 금액"이라, 매도 후 정산 전 금액이 있으면 실제 예수금과 조금 다를 수 있습니다
                 </span>
               );
             if (parts.length === 0) return null;

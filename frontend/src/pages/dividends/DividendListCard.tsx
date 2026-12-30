@@ -259,8 +259,9 @@ export function DividendListCard({
           {dividendSyncNotice && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dividendSyncNotice}</span>}
           <DividendTransferBar listFilteredRecords={listFilteredRecords} listBroker={listBroker} refresh={refresh} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
-            <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>증권사</label>
+            <label htmlFor="dividend-list-broker" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>증권사</label>
             <select
+              id="dividend-list-broker"
               value={listBroker}
               onChange={(e) => {
                 setListBroker(e.target.value as BrokerFilter);
@@ -304,8 +305,9 @@ export function DividendListCard({
             <div />
           )}
           <div className="form-row" style={{ margin: 0 }}>
-            <label>표시 개수</label>
+            <label htmlFor="dividend-list-page-size">표시 개수</label>
             <select
+              id="dividend-list-page-size"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(e.target.value === 'ALL' ? 'ALL' : (Number(e.target.value) as PageSize));

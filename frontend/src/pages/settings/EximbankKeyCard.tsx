@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import type { SecureStorageStatus } from '../../types';
 import Hint from '../../components/Hint';
+import CardNotice from '../../components/CardNotice';
+import type { CardNoticeValue } from './notify';
 
-/** "한국수출입은행 환율 인증키" 카드 — 키 값은 받아 오지 않고(서버가 안 줌) 저장 여부만 안다. 결과 문구는 카드 안에
- *  (카드가 아래쪽이라 화면 맨 위 공용 안내는 안 보인다). */
+/** "한국수출입은행 환율 인증키" 카드 — 키 값은 받아 오지 않고(서버가 안 줌) 저장 여부만 안다. 결과 문구는 카드 안에. */
 export function EximbankKeyCard({ secureStorage }: { secureStorage: SecureStorageStatus | null }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [keyInput, setKeyInput] = useState('');
   const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState<{ kind: 'good' | 'warn' | 'error'; text: string } | null>(null);
+  const [note, setNote] = useState<CardNoticeValue | null>(null);
 
   useEffect(() => {
     api
@@ -67,8 +68,9 @@ export function EximbankKeyCard({ secureStorage }: { secureStorage: SecureStorag
         뒤에는 화면에 다시 보여 주지 않습니다.
       </p>
       <div className="form-row">
-        <label>{configured ? '새 인증키로 바꾸기' : '인증키'}</label>
+        <label htmlFor="eximbank-key">{configured ? '새 인증키로 바꾸기' : '인증키'}</label>
         <input
+          id="eximbank-key"
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -90,14 +92,7 @@ export function EximbankKeyCard({ secureStorage }: { secureStorage: SecureStorag
           지우기
         </button>
       )}
-      {note && (
-        <p
-          className={note.kind === 'good' ? 'text-good' : note.kind === 'error' ? 'text-critical' : undefined}
-          style={{ fontSize: 13, color: note.kind === 'warn' ? 'var(--text-muted)' : undefined }}
-        >
-          {note.text}
-        </p>
-      )}
+      <CardNotice notice={note} />
     </div>
   );
 }

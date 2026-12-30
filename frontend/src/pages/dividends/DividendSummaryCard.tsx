@@ -80,8 +80,8 @@ export function DividendSummaryCard({
             </div>
             {view === 'past' && (
               <>
-                <label style={{ fontSize: 13, color: 'var(--text-secondary)' }}>증권사</label>
-                <select value={chartBroker} onChange={(e) => setChartBroker(e.target.value as BrokerFilter)}>
+                <label htmlFor="dividend-summary-broker" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>증권사</label>
+                <select id="dividend-summary-broker" value={chartBroker} onChange={(e) => setChartBroker(e.target.value as BrokerFilter)}>
                   <option value="ALL">전체</option>
                   {brokerOptions.map((id) => (
                     <option key={id} value={id}>

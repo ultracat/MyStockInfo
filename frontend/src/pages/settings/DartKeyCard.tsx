@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import type { SecureStorageStatus } from '../../types';
 import Hint from '../../components/Hint';
-import { errorText } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, type CardNoticeValue } from './notify';
 
 /** "OpenDART 인증키" 카드 — "내 종목 공시" 알림용. 키 값은 받아 오지 않고 저장 여부만 안다(EximbankKeyCard와 같은 방식). */
 export function DartKeyCard({ secureStorage }: { secureStorage: SecureStorageStatus | null }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [keyInput, setKeyInput] = useState('');
   const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState<{ kind: 'good' | 'warn' | 'error'; text: string } | null>(null);
+  const [note, setNote] = useState<CardNoticeValue | null>(null);
 
   useEffect(() => {
     api
@@ -64,8 +65,9 @@ export function DartKeyCard({ secureStorage }: { secureStorage: SecureStorageSta
         저장할 때 한 번 조회해 키가 맞는지 확인합니다. 키는 OS 키체인으로 암호화해 이 PC에만 저장하고, 다시 보여 주지 않습니다.
       </p>
       <div className="form-row">
-        <label>{configured ? '새 인증키로 바꾸기' : '인증키'}</label>
+        <label htmlFor="dart-key">{configured ? '새 인증키로 바꾸기' : '인증키'}</label>
         <input
+          id="dart-key"
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -87,14 +89,7 @@ export function DartKeyCard({ secureStorage }: { secureStorage: SecureStorageSta
           지우기
         </button>
       )}
-      {note && (
-        <p
-          className={note.kind === 'good' ? 'text-good' : note.kind === 'error' ? 'text-critical' : undefined}
-          style={{ fontSize: 13, color: note.kind === 'warn' ? 'var(--text-muted)' : undefined }}
-        >
-          {note.text}
-        </p>
-      )}
+      <CardNotice notice={note} />
     </div>
   );
 }

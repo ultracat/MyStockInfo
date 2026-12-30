@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialog } from '../useDialog';
 
 export interface DonutDetailRow {
   symbol: string;
@@ -50,6 +51,7 @@ export default function DonutDetailModal({
   formatValue: (v: number) => string;
   onClose: () => void;
 }) {
+  const { dialogRef, onKeyDown } = useDialog({ open: true, onEscape: onClose });
   const [viewId, setViewId] = useState(views?.[0]?.id ?? null);
   const activeView = views?.find((v) => v.id === viewId) ?? views?.[0];
   const shownRows = activeView ? activeView.rows : (rows ?? []);
@@ -62,9 +64,11 @@ export default function DonutDetailModal({
   // `.main` 기준이 되어 위치가 어긋나고, 배율만큼 같이 확대된다.
   // (styles.css의 "화면 줌" 절 참고.)
   return createPortal(
-    <div className="modal-overlay" onClick={onClose} role="presentation">
+    <div className="modal-overlay" onClick={onClose} onKeyDown={onKeyDown} role="presentation">
       <div
         className="modal-content"
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}

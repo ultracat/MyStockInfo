@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { downloadCsv, parseCsv } from '../../csv';
 import { formatImportResult } from '../../importResult';
 import type { BrokerId } from '../../types';
+import GoogleConnectNote from '../../components/GoogleConnectNote';
 import ActionMenu from '../../components/ActionMenu';
 import { localToday } from '../../format';
 
@@ -228,7 +229,6 @@ export function HoldingsTransferButtons({ t }: { t: ReturnType<typeof useHolding
             className="ghost"
             onClick={onExportToGoogleSheet}
             disabled={!googleConnected || googleSyncing}
-            title={googleConnected ? undefined : '설정에서 Google 계정을 먼저 연결해주세요.'}
           >
             {googleSyncing ? '처리 중...' : 'Google Sheets로 내보내기'}
           </button>
@@ -236,10 +236,10 @@ export function HoldingsTransferButtons({ t }: { t: ReturnType<typeof useHolding
             className="ghost"
             onClick={onImportFromGoogleSheet}
             disabled={!googleConnected || googleSyncing}
-            title={googleConnected ? undefined : '설정에서 Google 계정을 먼저 연결해주세요.'}
           >
             {googleSyncing ? '처리 중...' : 'Google Sheets에서 가져오기'}
           </button>
+          <GoogleConnectNote connected={googleConnected} />
     </ActionMenu>
   );
 }

@@ -2,26 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { BROKER_LABELS, BROKER_ORDER } from '../../brokers';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../../types';
-import { errorText, type Notify } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, useCardNotice } from './notify';
+import { CHECKING_TEXT, checkNotice, type CredentialCheck } from './credentialCheck';
 import { initialBroker, missingFieldLabels, missingFieldsMessage } from './credentialForm';
 import Hint from '../../components/Hint';
 
-/** "API 키 등록" 카드 — 증권사별 입력칸은 백엔드 credentialFields.ts가 정한다(fieldSpecs). 저장하면 onSaved로 연동 상태와
- *  계좌 목록을 다시 받게 한다. */
+/** "API 키 등록" 카드 — 증권사별 입력칸은 백엔드 credentialFields.ts가 정한다(fieldSpecs). 저장하면 onSaved가
+ *  연결을 한 번 확인하고 연동 상태·계좌 목록을 다시 받는다. */
 export function ApiKeyCard({
   fieldSpecs,
   secureStorage,
-  notify,
   onSaved,
   status,
 }: {
   fieldSpecs: Record<BrokerId, CredentialFieldSpec[]> | null;
   secureStorage: SecureStorageStatus | null;
-  notify: Notify;
-  onSaved: () => Promise<void>;
+  onSaved: (broker: BrokerId) => Promise<CredentialCheck>;
   /** 연결 상태 — 처음 열 때 아직 연결 안 된 증권사를 고르는 데만 쓴다. */
   status?: CredentialStatus | null;
 }) {
+  const { notice, notify } = useCardNotice();
+  const [saving, setSaving] = useState(false);
   const [broker, setBroker] = useState<BrokerId>('toss');
   // 처음엔 아직 연결 안 된 증권사를 고른다(credentialForm.ts initialBroker). 사용자가 한 번 고르면(또는 이미 한 번 정했으면) 건드리지 않는다.
   const pickedRef = useRef(false);
@@ -47,13 +49,17 @@ export function ApiKeyCard({
       notify.fail(missingFieldsMessage(missing));
       return;
     }
+    setSaving(true);
     try {
       await api.setCredential(broker, fieldValues);
       setFieldValues({});
-      notify.ok('저장되었습니다.');
-      await onSaved();
+      notify.info(CHECKING_TEXT);
+      const check = await onSaved(broker);
+      (check.ok ? notify.ok : notify.fail)(checkNotice(BROKER_LABELS[broker], check));
     } catch (e) {
       notify.fail(errorText(e));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -80,8 +86,9 @@ export function ApiKeyCard({
       )}
       <form onSubmit={onSaveCredential}>
         <div className="form-row">
-          <label>증권사</label>
+          <label htmlFor="api-key-broker">증권사</label>
           <select
+            id="api-key-broker"
             value={broker}
             onChange={(e) => {
               pickedRef.current = true;
@@ -91,15 +98,16 @@ export function ApiKeyCard({
             {BROKER_ORDER.filter((id) => (fieldSpecs?.[id]?.length ?? 0) > 0).map((id) => (
               <option key={id} value={id}>
                 {BROKER_LABELS[id]}
-                {status?.[id] ? ' (연결됨 — 다시 입력하면 바뀜)' : ''}
+                {status?.[id] ? ' (키 저장됨 — 다시 입력하면 바뀜)' : ''}
               </option>
             ))}
           </select>
         </div>
         {activeFields.map((f) => (
           <div className="form-row" key={f.key}>
-            <label>{f.label}</label>
+            <label htmlFor={`api-key-${f.key}`}>{f.label}</label>
             <input
+              id={`api-key-${f.key}`}
               type={f.secret ? 'password' : 'text'}
               value={fieldValues[f.key] ?? ''}
               placeholder={f.placeholder}
@@ -108,13 +116,14 @@ export function ApiKeyCard({
             />
           </div>
         ))}
-        <button type="submit" className="primary" disabled={secureStorage?.available === false}>
-          저장
+        <button type="submit" className="primary" disabled={saving || secureStorage?.available === false}>
+          {saving ? '저장·확인 중…' : '저장'}
         </button>
+        <CardNotice notice={notice} />
       </form>
       <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 12 }}>
         입력한 키는 OS 키체인 기반 암호화(Electron safeStorage)로 로컬에만 저장되며, 외부로 전송되지
-        않습니다.
+        않습니다. 저장하면 증권사에 한 번 조회해 연결되는지 확인합니다.
       </p>
       {broker === 'kis' && (
         <Hint>

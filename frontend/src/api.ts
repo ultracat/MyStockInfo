@@ -91,6 +91,7 @@ const BACKGROUND_WRITES = [
   /^\/dividends\/sync$/,
   /^\/portfolio-snapshots$/,
   /^\/kb\/sync-/,
+  /^\/settings\/credentials\/[^/]+\/verify$/, // 저장한 키로 연결 확인 — 읽기만 한다
   /^\/google\/(connect|sync\/[a-z]+\/export)$/,
   // 화면 데이터와 무관한 쓰기(오류 기록·새 버전 알림 설정·로그 폴더 열기) — 다른 화면을 다시 불러오게 하지 않는다.
   /^\/about\/(client-error|update-check|open-logs)$/,
@@ -171,6 +172,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ fields }),
     }).then(() => credentialsChanged({ broker, configured: true })),
+  /** 저장한 키로 증권사에 한 번 조회해 본다 — 실패하면 이유를 담아 던진다. 키는 그대로 둔다(pages/settings/credentialCheck.ts). */
+  verifyCredential: (broker: BrokerId) => request<{ accounts: number }>(`/settings/credentials/${broker}/verify`, { method: 'POST' }),
   clearCredential: (broker: BrokerId) =>
     request<void>(`/settings/credentials/${broker}`, { method: 'DELETE' }).then(() => credentialsChanged({ broker, configured: false })),
   // "다른 기기에서 사용 중"을 풀고 다음 조회가 새로 발급하게 한다 — 버튼·창 포커스 때만(brokerReconnect.ts).

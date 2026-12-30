@@ -236,8 +236,9 @@ export function TradeListCard({
             <div />
           )}
           <div className="form-row" style={{ margin: 0 }}>
-            <label>표시 개수</label>
+            <label htmlFor="trade-list-page-size">표시 개수</label>
             <select
+              id="trade-list-page-size"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(e.target.value === 'ALL' ? 'ALL' : (Number(e.target.value) as PageSize));

@@ -1,4 +1,5 @@
 import { BROKER_LABELS, BROKER_ORDER } from '@frontend/brokers';
+import { credentialStateText, type CredentialCheck } from '@frontend/pages/settings/credentialCheck';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/types';
 
 // 모바일 설정 화면 계산 — 데스크톱 BrokerStatusCard와 같은 규칙(입력칸 없음 = CSV 전용, 계좌 정보는 account 칸만)을 좁은 화면 목록 줄로.
@@ -6,8 +7,9 @@ import type { BrokerId, CredentialFieldSpec, CredentialStatus } from '@frontend/
 export interface BrokerStatusRow {
   broker: BrokerId;
   label: string;
-  state: 'connected' | 'missing' | 'csv';
-  text: '연결됨' | '미설정' | 'CSV 전용';
+  /** verified = 이번에 실제 조회로 확인함, saved = 키만 있음(확인 전이거나 실패). */
+  state: 'verified' | 'saved' | 'missing' | 'csv';
+  text: string;
   /** 비밀 아닌 계좌 칸(kind: 'account') 중 값이 있는 것 — "계좌번호: … · 상품코드: …". 없으면 null. */
   accountText: string | null;
 }
@@ -16,6 +18,7 @@ export function brokerStatusRows(
   status: CredentialStatus | null,
   specs: Record<BrokerId, CredentialFieldSpec[]>,
   info: Partial<Record<BrokerId, Record<string, string>>>,
+  checks: Partial<Record<BrokerId, CredentialCheck>> = {},
 ): BrokerStatusRow[] {
   return BROKER_ORDER.map((broker) => {
     const fields = specs[broker] ?? [];
@@ -24,9 +27,9 @@ export function brokerStatusRows(
     const values = info[broker];
     const parts = values ? fields.filter((f) => f.kind === 'account' && values[f.key]).map((f) => `${f.label}: ${values[f.key]}`) : [];
     const accountText = parts.length > 0 ? parts.join(' · ') : null;
-    return status?.[broker]
-      ? { broker, label, state: 'connected', text: '연결됨', accountText }
-      : { broker, label, state: 'missing', text: '미설정', accountText };
+    const configured = status?.[broker] === true;
+    const state = !configured ? 'missing' : checks[broker]?.ok ? 'verified' : 'saved';
+    return { broker, label, state, text: credentialStateText(configured, checks[broker]), accountText };
   });
 }
 

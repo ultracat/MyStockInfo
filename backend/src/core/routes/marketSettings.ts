@@ -1,4 +1,4 @@
-import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, type CredentialFieldSpec, type MonthlyClosePrice } from '@ultracat/korea-broker-api';
+import { CREDENTIAL_FIELDS as API_CREDENTIAL_FIELDS, fetchKbPortfolio, type ApiBrokerId, type CredentialFieldSpec, type MonthlyClosePrice } from '@ultracat/korea-broker-api';
 import { resolveUsdKrwRate } from '../../exchangeRateResolver';
 import { fetchTossMonthlyClosePrices } from '../../tossMonthlyClose';
 import { fetchEximbankMonthlyAvgUsdKrwRate } from '../../fx/eximbankClient';
@@ -6,8 +6,9 @@ import { getMarketStatus } from '../../marketInsights';
 import { clearCashBalances } from '../../db/cashBalances';
 import { getSettings, setUsdKrwRate } from '../../db/settings';
 import { BROKER_IDS } from '../../knownBrokers';
-import { isApiBrokerId, type BrokerId } from '../../brokerIds';
+import { getBrokerAdapter, isApiBrokerId, type BrokerId } from '../../brokerIds';
 import { platform, SecureStorageUnavailableError } from '../platform';
+import { toErrorReply } from '../errors';
 import { fail, noContent, ok, type RouteDef } from '../http';
 
 // 1단계 모바일 화면이 부르는 시장 정보·설정 라우트 — 예전 routes/marketInfo.ts(환율 2개·월별 종가·장 상태)와 routes/settings.ts(환율 설정·
@@ -25,6 +26,22 @@ function isBrokerId(value: string): value is BrokerId {
 // CSV 전용(삼성·미래에셋)은 저장 라우트가 400으로 막아 키가 있을 수 없다 — 늘 "없음".
 function hasCredential(broker: BrokerId): boolean {
   return isApiBrokerId(broker) && platform().credentials.has(broker);
+}
+
+/**
+ * 저장한 키로 증권사에 **실제 조회를 한 번** 한다 — 되면 계좌 수, 안 되면 증권사 오류를 던진다. 접속 토큰은 평소 조회와 같은 관리자가 받아
+ * 저장하므로 뒤따르는 조회가 다시 쓴다(한국투자증권 1분에 한 번, NH는 발급마다 알림, 토스는 키 하나에 토큰 하나 — 여기서 다시 시도하지 않는다).
+ * 한국투자증권·DB증권의 계좌 목록은 입력한 번호를 되돌려줄 뿐이라 잔고를, KB는 계좌 목록 API가 없어 잔고를 조회한다. 받은 잔고는 저장하지 않는다.
+ */
+async function verifyCredential(broker: ApiBrokerId): Promise<number> {
+  if (broker === 'kb') {
+    await fetchKbPortfolio();
+    return 1;
+  }
+  const adapter = getBrokerAdapter(broker);
+  const accounts = await adapter.listAccounts({ forceRefresh: true, includePaper: true });
+  if (broker === 'kis' || broker === 'db') await adapter.getPortfolio(accounts[0].id, { forceRefresh: true });
+  return accounts.length;
 }
 
 /** 월별 종가 조회 개월 수 — `all` → 상장 초기까지(최대 50년, 관심종목 "전체 기간" 보기용), 숫자는 1~600, 없음·숫자 아님·0 → 12. */
@@ -145,6 +162,22 @@ export const marketSettingsRoutes: RouteDef[] = [
         throw err;
       }
       return noContent();
+    },
+  },
+  // 저장한 키가 정말 통하는지 — 저장과 나눠 둔다: 실패해도(IP 미등록·네트워크) 키는 그대로 남고, 화면이 이유를 보여 준다.
+  {
+    method: 'POST',
+    path: '/settings/credentials/:broker/verify',
+    handler: async (req) => {
+      const { broker } = req.params;
+      if (!isBrokerId(broker)) return fail(400, `지원하지 않는 증권사입니다: ${broker}`);
+      if (!isApiBrokerId(broker)) return fail(400, `${broker}는 아직 지원되지 않습니다.`);
+      if (!platform().credentials.has(broker)) return fail(409, '저장된 API 키가 없습니다.');
+      try {
+        return ok({ accounts: await verifyCredential(broker) });
+      } catch (err) {
+        return toErrorReply(err);
+      }
     },
   },
   {

@@ -29,7 +29,7 @@ A **read-only** app for seeing your portfolio on your phone (preview).
 
 | Dashboard | Dashboard (bottom) | Holdings | Dividends |
 |---|---|---|---|
-| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — stock market value (labelled '총자산' in this older image), P&amp;L, top holdings"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="Mobile Dividends — yearly total and monthly chart"> |
+| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — stock market value, P&amp;L, top holdings"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="Mobile Dividends — yearly total and monthly chart"> |
 
 <sub>Taken with the sample data built into the app (not a real account).</sub>
 

@@ -86,5 +86,5 @@
   `frcr_evlu_amt2`·`evlu_pfls_amt2`·`evlu_pfls_rt1`), output2의 USD 줄 `frcr_dncl_amt_2`가 달러 예수금. `TTTS3012R`(잔고)는 예수금이 없어 안 쓴다.
 - 체결: 주문체결내역(`TTTS3035R`, `PDNO=%`, `CCLD_NCCS_DVSN=01` 체결만, `FK200/NK200` 연속조회, 1tps). 날짜는 현지 주문일. id는 `ovrs-{ord_dt}-{odno}`(국내와 안 겹치게).
 - `kisAdapter`는 국내와 **독립**으로 부른다 — 해외가 실패해도 국내 보유·매매내역은 그대로(경고 로그만). 해외 보유가 있으면 `totalXxxUsd`가 채워지고 없으면 null.
-  해외 잔고가 실패하면 `failedMarkets: ['US']`. 매매내역은 `TradeRecord[]`라 부분 결과를 표시할 수 없어 국내만 돌려준다(경고 로그).
+  해외 잔고가 실패하면 `failedMarkets: ['US']`. 매매내역(`TradeRecord[]`)은 국내만 돌려주고 옵션 `onFailedMarkets(['US'])`로 알린다(경고 로그도).
 - 해외 배당은 계좌 기준 API가 없다.

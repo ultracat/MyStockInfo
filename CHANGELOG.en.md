@@ -4,6 +4,12 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## Unreleased
+
+- Added: `hasUsableTossToken({ minRemainingMs })` — tells whether an unexpired Toss token for the current credentials is held in memory, without issuing one or using the network
+- Added: `getTradeHistory` option `onFailedMarkets` (type `TradeHistoryOpts`) — called once with `['US']` when only the overseas trades failed and domestic trades alone are returned (KIS, NH, DB). The return value, and the behaviour without the option, are unchanged
+- Added: `fetchDbDomesticBalance` — fetches only the DB Securities domestic balance (totals and items, raw broker fields)
+
 ## 0.5.1 — 2026-12-30
 
 - Fixed: balance rows with zero quantity (for example a stock fully sold that day) are no longer returned as positions — KIS domestic (`TTTC8434R`) and `fetchKbPortfolio` (`SSQM2952`). Rows whose quantity is missing or not a number are kept; totals and cash are unchanged

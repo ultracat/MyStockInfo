@@ -282,6 +282,18 @@ test('매매내역: 국내(종합거래내역 매매)와 미국(일별거래내�
   assert.deepEqual(t.map((x) => [x.side, x.symbol, x.currency]), [['BUY', '005930', 'KRW'], ['SELL', 'AAPL', 'USD']]);
 });
 
+test('매매내역: 해외 매수·매도가 모두 실패해도 onFailedMarkets는 한 번, 국내는 돌려준다', async () => {
+  handlers['/common/inquiry/v1/totalTransaction'] = () => ({
+    body: { Output_0: [{ trd_dt: '20260105', iem_cd: 'A005930', iem_nm: '가짜전자', sps_cd_krl_anm: '장내매수', cur_cd: 'KRW', trd_qty: 1, trd_uit_pr: 100, trd_amt: 100 }] },
+  });
+  handlers['/gbstock/inquiry/v1/dailyTransaction'] = () => ({ status: 500, body: { rsp_cd: 'IGW50025', rsp_msg: '일시 오류' } });
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  const failed: string[][] = [];
+  const t = await nhAdapter.getTradeHistory!(LIVE, { from: '2026-01-01', to: '2026-01-31' }, { forceRefresh: true, onFailedMarkets: (m) => void failed.push(m) });
+  assert.deepEqual(t.map((x) => x.symbol), ['005930']);
+  assert.deepEqual(failed, [['US']]);
+});
+
 // ── 2026-11-17 공식 SDK(nhplug-sdk) 대조로 맞춘 동작 ─────────────────────────────
 
 test('연속조회: A→B→A처럼 이미 받은 cts로 되돌아와도 끝낸다', async () => {

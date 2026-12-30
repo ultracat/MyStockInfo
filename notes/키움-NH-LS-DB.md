@@ -11,8 +11,8 @@
   200페이지 상한에 닿으면 넷 다 던진다(증권사 오류 클래스, `body` ''). 키움·LS·DB는 "다음 있음"(Y)인데 다음 키가 비어 있어도 던진다(`status` 502, 2026-12-09 —
   다음 페이지를 부를 방법이 없어 조용히 멈추면 잘린 목록이 된다). HTTP 200인데 라이브러리가 실패로 판정한 오류(해석 실패·업무 오류·KB 다음 페이지)는 `status` 502로 싣는다. 조회 요청의 연결 실패는 NH·LS·DB가 `status` 0 오류로 감싸고(시간 초과는 감싸지 않고 `FetchTimeoutError` 그대로 — 2026-12-08),
   키움과 LS·DB 토큰 발급(`xingFamily.ts`)은 Node `fetch`의 `TypeError`·`FetchTimeoutError`가 그대로 나간다(NH 토큰 발급은 연결 오류만 `status` 0으로 감싸고 시간 초과는 그대로).
-- **해외만 실패한 부분 결과**: `getPortfolio`는 국내만 담고 `failedMarkets: ['US']`(키움·NH·LS·DB 모두). `getTradeHistory`는 `TradeRecord[]`라 부분 결과를
-  표시할 수 없어, NH·DB는 해외 매매내역이 실패하면 국내만 돌려주고 `console.warn`만 남긴다(KIS도 같다). 키움은 한 TR(`kt00015`)로 국내·미국을 같이 받아 해당 없음,
+- **해외만 실패한 부분 결과**: `getPortfolio`는 국내만 담고 `failedMarkets: ['US']`(키움·NH·LS·DB 모두). `getTradeHistory`(`TradeRecord[]`)는
+  NH·DB에서 해외 매매내역이 실패하면 국내만 돌려주고 옵션 `onFailedMarkets(['US'])`로 한 번 알린다(`console.warn`도, KIS도 같다). 키움은 한 TR(`kt00015`)로 국내·미국을 같이 받아 해당 없음,
   LS는 해외 잔고(ISIN→단축코드 변환용)만 실패를 무시한다.
 
 ## 키움증권 REST API (`src/kiwoom/`)

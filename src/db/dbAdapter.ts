@@ -1,6 +1,6 @@
 // DB증권 어댑터 — 앱키가 **계좌 하나에 묶이고** API가 계좌번호를 알려주지 않아(dbClient.ts) 계좌는 자격증명에 적은 번호 하나다.
 // 해외 잔고·예수금은 국내와 독립(실패해도 국내는 보인다). ⚠ 실키 미검증 — dbClient.ts 머리 주석.
-import type { BrokerAccount, BrokerAdapter, FetchOpts, HoldingPosition, PortfolioOverview, TradeRecord } from '../types';
+import type { BrokerAccount, BrokerAdapter, FetchOpts, HoldingPosition, PortfolioOverview, TradeHistoryOpts, TradeRecord } from '../types';
 import { krSymbol, mapLedgerTrades, xNum, xStr, ymdDash } from '../xingFamily';
 import {
   fetchDbDeposit,
@@ -160,11 +160,12 @@ export const dbAdapter: BrokerAdapter = {
   },
 
   /** 국내는 계좌 거래내역 매매(QryTp 3), 미국은 해외 매매내역(CAZCQ00200) — 해외가 실패해도 국내는 보인다. */
-  async getTradeHistory(_accountId: string, range: { from: string; to: string }, opts?: FetchOpts): Promise<TradeRecord[]> {
+  async getTradeHistory(_accountId: string, range: { from: string; to: string }, opts?: TradeHistoryOpts): Promise<TradeRecord[]> {
     const [domestic, overseas] = await Promise.all([
       fetchDbLedger(range.from, range.to, '3', opts),
       fetchDbOverseasTrades(range.from, range.to, opts).catch((err) => {
         console.warn('[db] 해외 매매내역 조회 실패 — 국내만:', (err as Error).message);
+        opts?.onFailedMarkets?.(['US']);
         return [];
       }),
     ]);

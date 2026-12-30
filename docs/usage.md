@@ -142,7 +142,7 @@ try {
 - 한국투자·DB증권의 `listAccounts`는 **증권사를 부르지 않고** 자격증명의 계좌를 그대로 돌려줍니다(한국투자는 자격증명이 없으면 `[]`, DB는 자격증명이 없어도 계좌 하나).
   키가 맞는지는 `getPortfolio`로 확인하세요.
 - 해외 조회만 실패하면 `getPortfolio`는 `failedMarkets: ['US']`를 붙입니다(한국투자·NH·키움·LS·DB). 한국투자·NH·DB증권의 `getTradeHistory`는 해외 매매내역이 실패하면
-  국내만 돌려주고 경고 로그만 남깁니다(`TradeRecord[]`로는 부분 결과를 표시할 수 없습니다).
+  국내만 돌려줍니다. 부분 결과인지 알려면 `getTradeHistory(accountId, range, { onFailedMarkets: (markets) => … })`를 쓰세요 — 그때 `['US']`로 한 번 부릅니다(다 받았으면 부르지 않습니다).
 
 ## KB증권
 
@@ -321,6 +321,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `ExchangeRate` | 타입 | 증권사가 알려주는 환율(`BrokerAdapter.getExchangeRate`). |
 | `TradeRecord` | 타입 | `BrokerAdapter.getTradeHistory`가 돌려주는 체결 한 건. |
 | `FetchOpts` | 타입 | 어댑터 메서드 공통 옵션: `forceRefresh`면 응답 캐시를 건너뜁니다. |
+| `TradeHistoryOpts` | 타입 | `getTradeHistory` 옵션: `FetchOpts` + `onFailedMarkets`(일부 시장을 못 받았을 때 부름). |
 | `BrokerAdapter` | 타입 | 증권사마다 구현하는 공통 인터페이스(계좌·잔고·매매내역 등). 증권사 API에 없는 데이터의 선택 메서드는 없습니다. |
 | `isBrokerApiError` | 함수 | 증권사 API 오류(숫자 `status`, 문자열 `body`)인지 가리는 타입 가드. `FetchTimeoutError`도 걸립니다. |
 | `BrokerApiError` | 타입 | 증권사 API 오류의 공통 모양: HTTP `status`와 응답 본문 원문 `body`. |
@@ -332,6 +333,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | 이름 | 종류 | 설명 |
 |---|---|---|
 | `isTossConfigured` | 함수 | 토스증권 자격증명이 저장돼 있는지(동기, 있는지만 보고 복호화하지 않음). |
+| `hasUsableTossToken` | 함수 | 지금 키의 토스 토큰이 메모리에 있고 만료 전인지(`minRemainingMs`로 남은 시간 지정). 발급도 네트워크도 하지 않습니다 — 새 발급으로 다른 곳의 토큰을 무효로 만들지 않으려는 백그라운드 작업용. |
 | `fetchTossPrices` | 함수 | 국내·미국 종목 현재가를 한 번에(최대 200개, 계좌 무관) 받습니다. 5초 캐시. |
 | `fetchTossStockInfo` | 함수 | 국내·미국 종목 기본 정보(종목명 등)를 한 번에(최대 200개, 계좌 무관) 받습니다. |
 | `fetchTossExchangeRate` | 함수 | 통화쌍(예: USD→KRW)의 토스 환율을 숫자로 받습니다. 30초 캐시. |
@@ -440,6 +442,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | 이름 | 종류 | 설명 |
 |---|---|---|
 | `isDbConfigured` | 함수 | DB증권 자격증명이 저장돼 있는지(동기, 키 검증·토큰 발급 없음). |
+| `fetchDbDomesticBalance` | 함수 | 국내 잔고만 조회(합계와 종목, 증권사 응답 필드 그대로). 요청이 한 갈래라 키가 통하는지 확인할 때 토큰을 한 번만 받는다. |
 | `fetchDbDividendCandidates` | 함수 | 계좌 id와, 2015년부터의 국내·해외 거래내역에서 찾은 원화·달러 배당 후보(캐시 우회). |
 | `DbDividendCandidate` | 타입 | `fetchDbDividendCandidates`가 돌려주는 배당 후보 한 건(원화/달러). |
 

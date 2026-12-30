@@ -123,7 +123,7 @@ console.log(portfolio.positions.length);
   **KB Securities trade history fetches a single page and throws `KbHasMorePagesError` (`from`, `to`) if a next page exists** (pagination not implemented — split the period and query again,
   [developer guide](docs/usage.en.md#kb-securities)). Ledger rows that aren't trades (deposits, withdrawals, etc.) are skipped. If a KB response has no result (`dataBody`), it throws instead of returning an empty list.
 - If only the overseas query fails, `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (KIS, NH, Kiwoom, LS, DB). For KIS, NH and DB, `getTradeHistory`
-  returns domestic trades only when the overseas part fails and just logs a warning (a `TradeRecord[]` can't flag a partial result).
+  returns domestic trades only when the overseas part fails — pass the `onFailedMarkets` option to be told (called with `['US']`; a warning is logged too).
 - **Logging**: the library writes `console.warn`, `console.error` and `console.debug` itself (prefixed like `[kis]` or `[toss]`; responses are logged only as shapes without values, and long digit runs in error text are masked).
   There is no logger injection yet.
 - **Strings the library returns are in Korean** — adapter `displayName`, `CREDENTIAL_FIELDS[].label`, `BrokerCredentialsMissingError.label`/`fields`, `BrokerAccount.accountType` (use `paper` to detect paper trading), error messages and log lines.

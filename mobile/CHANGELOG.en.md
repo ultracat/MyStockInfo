@@ -9,7 +9,7 @@ The installers (an Android APK and an unsigned IPA for iOS) are published on [Gi
 ## Unreleased
 
 - Net worth over time on the dashboard can switch between **Stocks / Total assets** when the PC app has recorded total assets.
-- Saving a brokerage key now checks the connection once and shows the number of accounts or the reason it failed. The key is kept either way. Until it is verified, the status reads "키 저장됨" (key saved).
+- Saving a brokerage key now checks the connection once and shows the number of accounts or the reason it failed. The key is kept either way, and the reason also stays in the brokerage list. Until it is verified, the status reads "키 저장됨" (key saved).
 - Fixed Toss dividends already received still being listed as upcoming.
 - Dollar shares with zero cost are now included in the holdings total.
 - If every API-brokerage row in the trades tab is broken, previously imported trades are kept, and the app says only those trades are from the earlier import.

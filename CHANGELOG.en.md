@@ -19,13 +19,13 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 ### Data
 - Fixed trades made after your last visit in December going missing in the new year. Opening Trades now fetches the previous year once more in the background (including KB Securities' API-linked account).
 - When only US trades can't be fetched from KIS, NH or DB Securities, a notice now appears at the top instead of the list looking complete.
-- Changing or deleting a Toss display account number no longer duplicates dividend records.
+- Changing, deleting, swapping or correcting Toss display account numbers no longer duplicates dividend records. Switching to another Toss login's key keeps the earlier login's dividend records.
 - Importing a Dividends sheet that has only API-synced rows no longer deletes dividends you entered yourself.
 - Re-importing a dividend CSV skips records you already have and tells you how many.
-- Copying a trade row together with its `id` and editing it no longer loses trades or deletes two at once, and re-importing the file in a different order doesn't add duplicates.
+- Copying a trade row together with its `id` and editing it no longer loses trades or deletes two at once. Copied rows are saved with a new `id`, and you're told how many. Export again before editing the file further.
 - If a trade CSV contains the same row twice with the same `id`, it is imported once and you're told how many were skipped.
 - When importing holdings without a live price or market value, the value is calculated as quantity × last price instead of 0.
-- Won-denominated stock codes get their leading zeros back even when the market column says KOSPI, KOSDAQ, KONEX or KRX.
+- Won-denominated stock codes get their leading zeros back whatever the market column says (코스피, 국내, NXT and so on), except rows marked with a foreign market.
 - Quick successive edits to ISA/pension limits, alerts, high-dividend marks, target prices and savings plans no longer overwrite each other.
 - If every brokerage fails during background dividend sync, it retries after 30 minutes instead of 4 hours.
 
@@ -36,7 +36,8 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - Success and error messages in Settings now appear inside the card you used, not at the top of the screen.
 - Muted text and blue buttons are easier to read in light mode.
 - Input labels, Esc and Tab in dialogs, and the current menu item now work properly with keyboards and screen readers.
-- Purchase caution periods, monthly amounts in installment plans, 52-week low/high dates, why Google buttons are unavailable, and collapsed menu names are now visible on screen.
+- Purchase caution periods, monthly amounts in installment plans, 52-week low/high dates, why Google buttons are unavailable, collapsed menu names, and the warning that a holdings CSV overwrites existing holdings are now visible on screen.
+- In stock search, Esc still works after you click a result, and Esc or Enter no longer closes the window or picks a stock while you are composing Korean text.
 
 ### Security
 - Fixed the Windows user folder name possibly remaining in the log file, or hiding it removing the text after it.

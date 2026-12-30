@@ -4,11 +4,13 @@ import type { StoredTrade, TradeRecord } from '../types';
 import TradesChart from '../components/TradesChart';
 import { toDisplayTrades, tradeBuckets, tradeTotals, type DisplayTrade, type ViewMode } from '../calc/trades';
 import CollapseToggle from '../components/CollapseToggle';
-import { currentYear, krw, recentYears } from '../format';
+import { marketLabel } from '../calc/portfolio';
+import { currentYear, krw, localToday, recentYears } from '../format';
 import { findAccountLabel, formatAccountOption } from '../accountLabels';
 import { TradeAddCard } from './trades/TradeAddCard';
 import { TradeListCard } from './trades/TradeListCard';
 import { TradesToolbar } from './trades/TradesToolbar';
+import { previousYearOf } from './trades/previousYear';
 import { useTradesData, type BrokerSelection } from './trades/useTradesData';
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -82,6 +84,17 @@ export default function Trades() {
   return (
     <div>
       <TradesToolbar data={data} />
+      {!isAllMode && data.failedMarkets.length > 0 && (
+        <p className="notice text-critical" role="status">
+          {data.failedMarkets.map(marketLabel).join('·')} 매매내역을 불러오지 못해 이번 목록과 합계에서 빠졌습니다. 저장된 기록은 그대로이니 잠시 뒤 다시 열어 보세요.
+        </p>
+      )}
+      {data.previousYearFailed.length > 0 && (
+        <p className="notice" role="status">
+          {previousYearOf(localToday())}년 마지막 거래를 다 확인하지 못했습니다(
+          {data.previousYearFailed.map((id) => data.configuredBrokers.find((b) => b.id === id)?.displayName ?? id).join('·')}). 나중에 이 화면을 열 때 다시 시도합니다. 바로 받으려면 그 증권사와 연도를 고르세요.
+        </p>
+      )}
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <div className="form-row">

@@ -9,6 +9,14 @@ import { API_BROKER_IDS } from '../../brokers';
 import { subscribeCredentialChange } from '../../brokerSession';
 import { getKbLinkStatus, type KbLinkStatus } from '../../kbSync';
 import { currentYear, localToday } from '../../format';
+import { fetchPreviousYear, kbPreviousYearRange, previousYearLog, previousYearOf } from './previousYear';
+
+/** 지난해 채우기의 세션 상태 — 화면을 다시 만들어도 되풀이하지 않게 모듈에 둔다. KB는 성공한 `계좌|연도`(앱을 켤 때마다 한 번 — 백업을
+ *  복원해 저장된 거래가 옛것으로 돌아가도 다시 채운다: 연동 계좌는 CSV로도, 연도를 골라서도 못 채운다). */
+const kbPreviousYearDone = new Set<string>();
+let previousYearStartedAt = 0;
+/** 지난해 채우기가 실패했을 때 다시 해 보는 간격. */
+const PREVIOUS_YEAR_RETRY_MS = 60 * 60_000;
 
 /** 위쪽 증권사 select의 값 — 개별 브로커 하나 또는 "전체"(여러 브로커/계좌를
  *  한 화면에서 합쳐서 봄, 계좌 개념 없음). */
@@ -30,6 +38,9 @@ export function useTradesData(year: number) {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
   const [trades, setTrades] = useState<TradeRecord[]>([]);
+  // 지금 보이는 조회에서 못 받은 시장(해외 체결 실패 — KIS·NH·DB)과, 지난해 마지막 거래를 채우지 못한 증권사 안내.
+  const [failedMarkets, setFailedMarkets] = useState<string[]>([]);
+  const [previousYearFailed, setPreviousYearFailed] = useState<BrokerId[]>([]);
 
   // 지금 화면의 선택(증권사·계좌·연도) — 늦게 온 비동기 응답(KB 동기화·다시 보일 때 갱신)이 그 사이 다른 증권사·계좌로
   // 옮긴 화면을 덮어쓰지 않게, 응답을 반영하기 직전에 이 ref와 요청 때의 선택을 비교한다(클로저는 요청 때 값을 붙잡고 있다).
@@ -234,16 +245,34 @@ export function useTradesData(year: number) {
   // KB증권 API 연동 계좌를 백그라운드에서 동기화한다 — 개별 KB 계좌 모드뿐
   // 아니라 "전체" 모드도 대상이다(allTrades에 그 계좌 데이터가 섞여 있으므로).
   // Dashboard.tsx와 같은 이유로 Toss/KIS 같은 60초 폴링은 안 하고, 화면에
-  // 보일 때 한 번만 부른다. 기간은 Settings의 옛 수동 버튼과 같은 "올해 고정"
-  // (매매내역 화면에 새 기간 선택 UI를 늘리지 않기 위함).
+  // 보일 때 한 번만 부른다. 기간은 "올해 1/1~오늘"(매매내역 화면에 새 기간 선택 UI를
+  // 늘리지 않기 위함) + 앱을 켤 때마다 한 번 지난해 마지막 거래(previousYear.ts). 둘은
+  // 따로 받고 따로 저장한다 — 한쪽이 실패해도 다른 쪽은 반영된다.
   async function triggerKbSync() {
     if (!kbLink.linkedAccountId) return;
     const linkedId = kbLink.linkedAccountId;
     const myRequestId = ++kbSyncRequestId.current;
     setKbSyncing(true);
     setKbSyncNotice(null);
+    const problems: string[] = [];
     try {
-      await api.syncKbTrades(`${currentYear()}-01-01`, localToday(), linkedId);
+      try {
+        await api.syncKbTrades(`${currentYear()}-01-01`, localToday(), linkedId);
+      } catch (e) {
+        problems.push(`KB증권 최신 매매내역을 가져오지 못했습니다: ${(e as Error).message}`);
+      }
+      const lastYear = previousYearOf(localToday());
+      const doneKey = `${linkedId}|${lastYear}`;
+      if (!kbPreviousYearDone.has(doneKey)) {
+        try {
+          const stored = await api.listTradesStore({ broker: 'kb', accountId: linkedId });
+          const { from, to } = kbPreviousYearRange(stored, localToday());
+          await api.syncKbTrades(from, to, linkedId);
+          kbPreviousYearDone.add(doneKey);
+        } catch (e) {
+          problems.push(`KB증권의 ${lastYear}년 마지막 거래를 확인하지 못했습니다(다음 동기화 때 다시 시도합니다): ${(e as Error).message}`);
+        }
+      }
       if (kbSyncRequestId.current !== myRequestId) return; // 그 사이 다른 KB 동기화가 시작됨
       await refreshAllTrades();
       // 지금 선택을 ref로 본다 — 이 함수가 만들어질 때의 selectedBroker/accountId는 동기화를 기다리는 사이 바뀌었을 수 있다.
@@ -253,10 +282,13 @@ export function useTradesData(year: number) {
       }
     } catch (e) {
       if (kbSyncRequestId.current === myRequestId) {
-        setKbSyncNotice(`KB증권 최신 매매내역을 가져오지 못했습니다: ${(e as Error).message}`);
+        problems.push(`동기화한 매매내역을 화면에 불러오지 못했습니다: ${(e as Error).message}`);
       }
     } finally {
-      if (kbSyncRequestId.current === myRequestId) setKbSyncing(false);
+      if (kbSyncRequestId.current === myRequestId) {
+        setKbSyncNotice(problems.length > 0 ? problems.join(' ') : null);
+        setKbSyncing(false);
+      }
     }
   }
 
@@ -275,11 +307,16 @@ export function useTradesData(year: number) {
       try {
         setLoading(true);
         setError(null);
+        setFailedMarkets([]);
         if (API_BROKER_IDS.includes(selectedBroker)) {
           const from = `${year}-01-01`;
           const to = year === currentYear() ? localToday() : `${year}-12-31`;
           const data = await api.getTradeHistory(selectedBroker, accountId, from, to);
-          if (!cancelled) setTrades(data);
+          if (year === previousYearOf(localToday()) && !data.failedMarkets?.length) previousYearLog.set(selectedBroker, accountId, localToday());
+          if (!cancelled) {
+            setTrades(data.trades);
+            setFailedMarkets(data.failedMarkets ?? []);
+          }
         } else {
           // CSV 전용 브로커는 연도별 라이브 조회가 없다 — 로컬 저장소에 있는
           // 전부를 한 번에 받아오고, 연도/월 필터링은 기존처럼 클라이언트에서 한다.
@@ -297,9 +334,33 @@ export function useTradesData(year: number) {
     };
   }, [selectedBroker, accountId, year]);
 
+  // API 증권사의 지난해 마지막 거래를 뒤에서 채운다(previousYear.ts) — 계좌마다 1월 초엔 하루 한 번, 그 뒤엔 한 번. "전체" 보기와
+  // 실현손익·세금이 저장소만 보므로 연도를 직접 고르지 않아도 채워져야 한다. 모의투자 계좌는 목록에 없다(includePaper 없음).
+  async function fillPreviousYear(list: BrokerSummary[] = brokers) {
+    const targets = list.filter((b) => b.configured && API_BROKER_IDS.includes(b.id)).map((b) => b.id);
+    if (targets.length === 0 || Date.now() - previousYearStartedAt < PREVIOUS_YEAR_RETRY_MS) return;
+    previousYearStartedAt = Date.now();
+    const { fetched, failed } = await fetchPreviousYear({
+      brokers: targets,
+      today: localToday(),
+      listAccounts: (b) => api.listAccounts(b),
+      fetchTrades: (b, id, from, to) => api.getTradeHistory(b, id, from, to),
+      log: previousYearLog,
+    });
+    setPreviousYearFailed(failed);
+    if (fetched > 0) await refreshAllTrades().catch(() => {});
+  }
+
+  // 화면의 첫 조회가 끝난 뒤에 시작한다 — 같은 증권사의 호출 한도를 보이는 화면보다 먼저 쓰지 않게.
+  useEffect(() => {
+    if (!loading) void fillPreviousYear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, brokers]);
+
   // 메뉴를 옮겼다 돌아오면 지금 화면(선택한 증권사·계좌·연도·표)을 그대로 둔 채 뒤에서 다시 받는다(pageActivity.tsx).
   // 선택을 초기화하는 위 effect들은 다시 돌리지 않는다. 실패하면 이전 값을 유지한다.
   useResumeRefresh(async ({ dataChanged }) => {
+    void fillPreviousYear(); // 켜 둔 채 해가 바뀌었거나 앞서 실패했다
     refreshAllTrades().catch(() => {});
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     if (dataChanged || !selectedBroker) {
@@ -325,7 +386,10 @@ export function useTradesData(year: number) {
       if (API_BROKER_IDS.includes(broker)) {
         const to = yr === currentYear() ? localToday() : `${yr}-12-31`;
         const data = await api.getTradeHistory(broker, accId, `${yr}-01-01`, to);
-        if (isSelected(broker, accId, yr)) setTrades(data);
+        if (isSelected(broker, accId, yr)) {
+          setTrades(data.trades);
+          setFailedMarkets(data.failedMarkets ?? []);
+        }
       } else {
         const data = (await api.listTradesStore({ broker, accountId: accId })).map(mapStoredTrade);
         if (isSelected(broker, accId, yr)) setTrades(data);
@@ -428,6 +492,8 @@ export function useTradesData(year: number) {
     userPickedAccountRef,
     accountLabels,
     trades,
+    failedMarkets,
+    previousYearFailed,
     allTrades,
     effectiveFxRate,
     kbSyncing,

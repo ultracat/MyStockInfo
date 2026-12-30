@@ -26,7 +26,9 @@ tradesRouter.get('/:broker/:accountId', async (req, res) => {
     if (!adapter.getTradeHistory) {
       return res.status(404).json({ error: `${adapter.displayName}는 매매내역 조회를 지원하지 않습니다.` });
     }
-    let trades = await adapter.getTradeHistory(accountId, { from, to }, { forceRefresh });
+    // 해외 체결만 못 받은 부분 결과(KIS·NH·DB) — 화면이 "미국 매매내역이 빠졌다"고 알린다. 저장은 upsert라 저장된 미국 거래는 그대로다.
+    let failedMarkets: string[] | undefined;
+    let trades = await adapter.getTradeHistory(accountId, { from, to }, { forceRefresh, onFailedMarkets: (m) => (failedMarkets = m) });
 
     // 토스 체결 내역엔 종목명이 없다(Order 스키마 자체에 필드가 없음 —
     // tossAdapter.ts의 mapOrder 참고) — stockNameResolver.ts가 토스→KIS→KB
@@ -47,7 +49,7 @@ tradesRouter.get('/:broker/:accountId', async (req, res) => {
     } catch (storeErr) {
       console.error('[trades-store] 로컬 저장 실패:', storeErr);
     }
-    res.json(trades);
+    res.json({ trades, ...(failedMarkets ? { failedMarkets } : {}) });
   } catch (err) {
     handleBrokerApiError(err, res);
   }

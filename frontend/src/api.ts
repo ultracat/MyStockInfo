@@ -235,7 +235,8 @@ export const api = {
     }),
 
   getTradeHistory: (broker: BrokerId, accountId: string, from: string, to: string, opts?: { forceRefresh?: boolean }) =>
-    request<TradeRecord[]>(
+    // failedMarkets: 이번 조회에서 못 받은 시장(예: ['US']) — 그 시장 체결이 trades에서 빠져 있다.
+    request<{ trades: TradeRecord[]; failedMarkets?: string[] }>(
       `/trades/${broker}/${accountId}?from=${from}&to=${to}${opts?.forceRefresh ? '&refresh=true' : ''}`
     ),
 

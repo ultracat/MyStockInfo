@@ -1,11 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { format } from 'node:util';
+import { pathToFileURL } from 'node:url';
 import { redactLogLine } from '../src/redact';
 
 // 증권사 패키지(@ultracat/korea-broker-api/util)를 쓴다 — 테스트는 개발용 조건(@ultracat/source)으로 소스를 본다.
 
 test('redactLogLine: 홈 폴더를 ~로 바꾼다', () => {
   assert.equal(redactLogLine('열기 실패: /Users/someone/Library/x.json', '/Users/someone'), '열기 실패: ~/Library/x.json');
+});
+
+test('redactLogLine: Windows 홈 폴더의 모든 표기를 가린다 — 그대로·겹친 역슬래시·file URL·대소문자·짧은 이름', () => {
+  const home = 'C:\\Users\\hong.gildong';
+  assert.equal(redactLogLine("open 'C:\\Users\\hong.gildong\\AppData\\x.json'", home), "open '~\\AppData\\x.json'");
+  // util.format은 오류 객체의 path를 역슬래시를 겹쳐 찍는다.
+  const err = Object.assign(new Error('x'), { path: `${home}\\AppData\\x.json` });
+  const printed = redactLogLine(format('실패', err), home);
+  assert.ok(format('실패', err).includes('C:\\\\Users\\\\hong.gildong'), '전제: 역슬래시가 겹친 꼴로 찍힌다');
+  assert.doesNotMatch(printed, /gildong/i);
+  assert.equal(redactLogLine('at file:///C:/Users/hong.gildong/AppData/Local/a.js:1:2', home), 'at file:///~/AppData/Local/a.js:1:2');
+  assert.equal(redactLogLine('c:\\users\\Hong.Gildong\\x', home), '~\\x');
+  assert.equal(redactLogLine('C:\\Users\\HONG~1.GIL\\AppData\\Local\\Temp\\a', home), '~\\AppData\\Local\\Temp\\a');
+});
+
+test('redactLogLine: 한글·공백이 든 홈 폴더는 주소로 바뀐(%XX) 꼴도 가린다', () => {
+  for (const [home, url] of [
+    ['C:\\Users\\홍 길동', pathToFileURL('/Users/홍 길동/a.js').href.replace('file:///', 'file:///C:/')],
+    ['/Users/홍 길동', pathToFileURL('/Users/홍 길동/a.js').href],
+  ]) {
+    const out = redactLogLine(`at ${url}:1:2`, home);
+    assert.ok(url.includes('%'), '전제: 이름이 %XX로 바뀐다');
+    assert.match(out, /~\/a\.js:1:2$/);
+    assert.doesNotMatch(out, /%/);
+  }
 });
 
 test('redactLogLine: 이메일·Bearer·긴 토큰을 가린다', () => {

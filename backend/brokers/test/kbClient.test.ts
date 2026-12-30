@@ -106,4 +106,8 @@ test('KB 보유: 수량 0 줄은 보유 종목으로 내지 않는다', async ()
   const held = { is_cd: '000001', is_nm: '가짜전자', crncy_cd: 'KRW', hld_q: '3', now_prc: '1000', byng_avr_prc: '900', byng_amt: '2700', val_amt: '3000', val_pl: '300', val_yld: '11.11' };
   balanceRows = [{ ...held, is_cd: '000002', hld_q: '0', byng_amt: '0', val_amt: '0', val_pl: '0', val_yld: '0' }, held];
   assert.deepEqual((await fetchKbPortfolio()).map((p) => [p.symbol, p.quantity]), [['000001', 3]]);
+  // 검증하지 못한 필드 — 없거나 숫자가 아니면 줄을 남긴다
+  const { hld_q: _q, ...noQty } = held;
+  balanceRows = [noQty, { ...held, is_cd: '000003', hld_q: '' }, { ...held, is_cd: '000004', hld_q: '-' }, { ...held, is_cd: '000005', hld_q: '0.000000' }];
+  assert.deepEqual((await fetchKbPortfolio()).map((p) => p.symbol), ['000001', '000003', '000004']);
 });

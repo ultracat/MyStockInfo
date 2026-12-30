@@ -43,6 +43,11 @@ function num(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function isZeroQuantity(value: unknown): boolean {
+  const s = String(value ?? '').trim();
+  return s !== '' && Number(s) === 0;
+}
+
 /** 국내 체결의 저장 id — `주문일자-주문번호`. KIS 주문번호(odno)는 **영업일마다 새로 매겨져** 날짜가 다른 체결끼리
  *  같은 번호가 나온다 — 예전처럼 odno만 쓰면 (broker, accountId, id)로 저장하는 쪽에서 다른 날 체결이
  *  서로를 덮어썼다. 해외 체결은 처음부터 `ovrs-주문일자-주문번호`(kisOverseas.ts)라 같은 꼴로 맞춘다. 예전(odno만) id로
@@ -179,7 +184,8 @@ export const kisAdapter: BrokerAdapter = {
         cashBalanceKrw: num(summary.dnca_tot_amt),
         cashBalanceUsd: overseasResult?.cashUsd ?? null,
         // 당일 전량 매도한 종목은 보유수량(hldg_qty) 0으로 남아 온다 — 보유가 아니므로 뺀다(합계·예수금은 output2 값이라 그대로).
-        positions: [...items.map(mapPosition).filter((p) => p.quantity > 0), ...overseas.map(mapOverseasPosition)],
+        // 값이 있고 정말 0일 때만 — 필드가 없거나 숫자가 아니면 줄을 남긴다.
+        positions: [...items.filter((i) => !isZeroQuantity(i.hldg_qty)).map(mapPosition), ...overseas.map(mapOverseasPosition)],
         ...(failedMarkets ? { failedMarkets } : {}),
       };
     } catch (err) {

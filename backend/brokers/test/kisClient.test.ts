@@ -141,6 +141,9 @@ test('KIS 국내 잔고: 보유수량 0 줄(당일 전량 매도)은 보유 종�
   assert.equal(p.totalMarketValueKrw, 600000);
   assert.equal(p.totalProfitLossKrw, 100000);
   assert.equal(p.cashBalanceKrw, 12345);
+  // 수량 값이 없으면 뺄 근거가 없다 — 줄을 남긴다
+  handlers[BALANCE] = () => ({ body: { ...base, output1: [{ ...sold, hldg_qty: '' }, base.output1[0]] } });
+  assert.deepEqual((await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true })).positions.map((x) => x.symbol), ['000001', '005930', 'AAPL']);
 });
 
 test('KIS 해외 잔고가 실패해도 국내 보유는 보여준다', async () => {

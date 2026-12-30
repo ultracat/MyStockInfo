@@ -6,7 +6,7 @@ This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a
 
 ## Unreleased
 
-- Fixed: balance rows with zero quantity (for example a stock fully sold that day) are no longer returned as positions — KIS domestic (`TTTC8434R`) and `fetchKbPortfolio` (`SSQM2952`). Same rule as the other brokers; totals and cash are unchanged
+- Fixed: balance rows with zero quantity (for example a stock fully sold that day) are no longer returned as positions — KIS domestic (`TTTC8434R`) and `fetchKbPortfolio` (`SSQM2952`). Rows whose quantity is missing or not a number are kept; totals and cash are unchanged
 
 ## 0.5.0 — 2026-12-28
 

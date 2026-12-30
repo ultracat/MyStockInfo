@@ -9,6 +9,6 @@ export interface ImportResult {
   failed: { row: number; error: string }[];
   skipped: number;
   aborted?: boolean;
-  /** 배당 CSV 전용 — 이미 저장된 기록과 같아서 다시 넣지 않은 수(db/dividends.ts `addDividends`). */
+  /** CSV 전용 — 배당은 이미 저장된 기록과 같은 행(db/dividends.ts `addDividends`), 매매는 파일 안에서 `id`와 내용이 모두 같은 행을 뺀 수. */
   duplicates?: number;
 }

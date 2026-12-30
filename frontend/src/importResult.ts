@@ -9,7 +9,7 @@ export function formatImportResult(result: ImportResult): string {
   // API·동기화 계좌 행은 실시간 조회/동기화만 쓴다(backend src/rowOwnership.ts) —
   // 내보낸 파일을 다시 가져오면 늘 생기는 정상 상황이라 실패로 세지 않는다.
   const skippedText = result.skipped > 0 ? ` · API·동기화 계좌 ${result.skipped}건은 건너뜀` : '';
-  const duplicateText = result.duplicates ? ` · 이미 있는 기록 ${result.duplicates}건은 건너뜀` : '';
+  const duplicateText = result.duplicates ? ` · 중복 ${result.duplicates}건은 건너뜀` : '';
   const base = `${result.added}건 추가됨${skippedText}${duplicateText}`;
   return result.failed.length > 0 ? `${base} (실패 ${result.failed.length}건: ${failedText})` : base;
 }

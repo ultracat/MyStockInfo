@@ -1,7 +1,7 @@
 import { setTestCredentials, useMemoryBrokers } from './helpers';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { KbApiError, fetchKbTradeHistory } from '../src/kb/kbClient';
+import { KbApiError, fetchKbPortfolio, fetchKbTradeHistory } from '../src/kb/kbClient';
 import { BrokerCredentialsMissingError, KbHasMorePagesError } from '../src';
 
 useMemoryBrokers();
@@ -11,11 +11,13 @@ useMemoryBrokers();
 
 let ledger: { rows: Record<string, string>[]; nxtKey: string } = { rows: [], nxtKey: '' };
 let ledgerReply: unknown = null; // 설정하면 SWQA2301 응답 본문을 이걸로 바꾼다
+let balanceRows: Record<string, string>[] = [];
 let fetchCount = 0;
 globalThis.fetch = (async (url: string | URL) => {
   fetchCount++;
   const path = new URL(String(url)).pathname;
   if (path === '/oauth2/token') return new Response(JSON.stringify({ dataBody: { access_token: 't', expires_in: 3600 } }), { status: 200 });
+  if (path === '/api/v1/ssqm2952') return new Response(JSON.stringify({ dataBody: { Record1: balanceRows } }), { status: 200 });
   if (path === '/api/v1/swqa2301' && ledgerReply) return new Response(JSON.stringify(ledgerReply), { status: 200 });
   if (path === '/api/v1/swqa2301') return new Response(JSON.stringify({ dataBody: { nxt_key: ledger.nxtKey, Record1: ledger.rows } }), { status: 200 });
   return new Response('{}', { status: 404 });
@@ -98,4 +100,10 @@ test('KB 자격증명에 appKey나 appSecret이 빠지면 TypeError가 아니라
     });
     assert.equal(fetchCount, 0, '요청을 보내지 않는다');
   }
+});
+
+test('KB 보유: 수량 0 줄은 보유 종목으로 내지 않는다', async () => {
+  const held = { is_cd: '000001', is_nm: '가짜전자', crncy_cd: 'KRW', hld_q: '3', now_prc: '1000', byng_avr_prc: '900', byng_amt: '2700', val_amt: '3000', val_pl: '300', val_yld: '11.11' };
+  balanceRows = [{ ...held, is_cd: '000002', hld_q: '0', byng_amt: '0', val_amt: '0', val_pl: '0', val_yld: '0' }, held];
+  assert.deepEqual((await fetchKbPortfolio()).map((p) => [p.symbol, p.quantity]), [['000001', 3]]);
 });

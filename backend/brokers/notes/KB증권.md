@@ -41,7 +41,7 @@ kbsecurities/kb-openapi(공식 레포, `example/python/README.md`·
 
 - `SSQM2952`(계좌자산평가, `/api/v1/ssqm2952`) — 보유종목+평가정보. `is_cd`/`is_nm`/`hld_q`/`byng_amt`/`now_prc`/
   `byng_avr_prc`/`val_amt`/`val_pl`/`val_yld`/`crncy_cd`를 `HoldingPosition`에 매핑한다(`val_yld`는 KIS의 `evlu_pfls_rt`와
-  같은 관례로 가정해 100으로 나눔). 입력은 `excg_mktpr_ccd`(거래소시세구분코드, 필수)만 필요하다. 수량(`hld_q`) 0 줄은 뺀다.
+  같은 관례로 가정해 100으로 나눔). 입력은 `excg_mktpr_ccd`(거래소시세구분코드, 필수)만 필요하다. 수량(`hld_q`) 0 줄은 뺀다 — 검증하지 못한 필드라 값이 있고 정말 0일 때만.
 - `SWQA2301`(계좌원장 거래내역 조회, `/api/v1/swqa2301`) — 매매내역. `strt_dt`/`end_dt`로 기간 조회가 되는 유일한
   후보였다(같은 목적의 `SSQM2341`은 실측 결과 `ordr_dt`(단일 날짜) 없이는 거부돼 기간 조회에 안 맞음).
   `inq_clsf5`/`inq_clsf6`을 `'1'`로 켜서 매수/매도만 서버 단에서 거르고, side는 `smry_nm`(적요명)의 "매수"/"매도"

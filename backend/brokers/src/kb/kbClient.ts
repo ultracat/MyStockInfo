@@ -263,7 +263,10 @@ export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
   });
   const rows = res.dataBody?.Record1 ?? [];
 
-  const positions = rows.map((r) => {
+  // 수량 0 줄(전량 매도한 종목 등)은 보유가 아니다 — 다른 증권사 어댑터와 같은 규칙. hld_q는 실제 값으로 검증하지 못한 필드라
+  // **값이 있고 정말 0일 때만** 뺀다(없거나 숫자가 아니면 그 줄을 남긴다 — 필드 이름이 달라도 보유가 통째로 사라지지 않게).
+  const isZero = (v: unknown) => strFromKb(v) !== '' && Number(strFromKb(v)) === 0;
+  return rows.filter((r) => !isZero(r.hld_q)).map((r) => {
     const purchaseAmount = numFromKb(r.byng_amt);
     const marketValue = numFromKb(r.val_amt);
     return {
@@ -286,8 +289,6 @@ export async function fetchKbPortfolio(): Promise<HoldingPosition[]> {
       tax: null,
     } satisfies HoldingPosition;
   });
-  // 수량 0 줄(전량 매도한 종목 등)은 보유가 아니다 — 다른 증권사 어댑터와 같은 규칙.
-  return positions.filter((p) => p.quantity > 0);
 }
 
 // SWQA2301(계좌원장 거래내역 조회)만 시작일/종료일 범위를 받는다 — 트레이딩

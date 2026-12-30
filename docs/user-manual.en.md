@@ -598,7 +598,7 @@ In the **Regular investment plan** ("적립식 계획") card at the top of the T
 
 **Realized Gains** ("실현손익") in the sidebar calculates realized gains on sales using the **moving average method**. ⚠ These are **estimates for reference only**. For actual tax filing, check the official documents issued by your brokerage. The shortcuts at the top of the screen jump to the card you want.
 
-- **Realized gains on overseas-listed stocks (regular accounts)** — shown with **estimated tax** (22% after the ₩2.5 million basic deduction).
+- **Realized gains on overseas-listed stocks (regular accounts)** — shown with **estimated tax** (22% after the ₩2.5 million basic deduction). ⚠ Years are split by **trade date**. Tax follows the settlement date, so a year-end sale may belong to the next year.
 - **Sales excluded from the 22% calculation** — domestically listed stocks and sales in ISA, pension savings and IRP accounts are shown separately. Set an account's tax type in [Settings](#2-connecting-your-brokerages-settings).
 - **Exchange rate** — with a Korea Eximbank exchange rate API key, **that month's average rate** is used, not the rate on the trade date.
 - **Dividend income** — shown separately from capital gains, with its ratio to the comprehensive financial income taxation threshold (₩20 million a year).
@@ -636,7 +636,9 @@ This card ("고배당기업 배당 분리과세") compares the tax on dividends 
 Accounts whose tax type is set to ISA, pension savings or IRP in Settings appear here. Brokerage APIs don't provide this year's **contributions**, so you enter them yourself.
 
 - **ISA** — shows how much of the **tax-free limit** (₩2 million general type, ₩4 million low-income type) your net gain uses. If exceeded, the estimated tax is the excess × 9.9%. Choose the type and **opening date** in the table.
-- **ISA net gain** — trading P&L plus dividends (pre-tax) since the opening date. "If you closed it now" also adds unrealized P&L you haven't sold yet.
+- **ISA net gain** — taxable trading P&L plus dividends (pre-tax) since the opening date. "If you closed it now" also adds unrealized P&L you haven't sold yet.
+  - **Domestically listed stocks** — gains aren't taxable, so they are left out; losses are included. The table shows the amount left out.
+  - ⚠ **Domestic equity ETFs** — most of their trading P&L isn't taxable, but the app can't tell them from other ETFs and includes all of it. Net gain and tax may be higher than they really are after gains, and lower after losses. ETFs and REITs are guessed from their names.
 - **Pension savings and IRP** — enter contributions for each account to see the amount eligible for the tax credit, how much more you can contribute, and the expected credit. The eligible amount is up to ₩6 million for pension savings and ₩9 million combined with IRP. The rate is 16.5% if total salary is ₩55 million or less, 13.2% above that. From 2027, IRP contributions by young people get 16.5% regardless of income; the expected credit doesn't reflect this separately.
 - **ISA contribution limit** — enter the opening date and each year's contributions to see the carried-over part, how much more you can contribute this year, and what's left of the total cap. Without an opening date, only the annual limit is shown.
   - The limit is ₩20 million × (1 + years since opening, up to 4) − contributions so far, up to ₩100 million in total.
@@ -742,6 +744,7 @@ In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for 
 - **Clear targets** ("목표 지우기") — empties all targets you've entered. It takes effect when saved.
 - **Stocks without a target** — left as "Hold" ("유지") and untouched. **Only stocks with targets are balanced against each other.** Those with a weight under 1% are collapsed under the table (**Expand**).
 - **Current weight** ("현재 비중") — stocks with a target are measured **against each other**; stocks without one, against the **total market value**. When both exist, the table shows them in two groups.
+- **Without an exchange rate** — dollar stocks are left out together with their targets, and the screen names them. Your saved targets aren't deleted. **Fill with current weights** can't be used meanwhile.
 - **If targets don't add up to 100%** — they're scaled proportionally to 100% for the calculation.
 - **To match** — the difference from the target amount (buy or sell), with the approximate quantity at the current price. The bottom row adds up buys and sells separately.
 - **Cash target (%)** ("현금 목표(%)") — if you set it, the **won cash** of all accounts is balanced like one more stock. Dollar cash and manual assets aren't used. Leave it empty to keep cash out of the calculation. If the cash is unknown, the cash target is left out and the screen says so. Money already deposited is part of the cash, so enter only money you haven't deposited yet as the **additional investment**.
@@ -757,10 +760,10 @@ In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for 
 View a **monthly** or **yearly** report in **Reports** ("보고서") in the sidebar. **Save as PDF** ("PDF로 저장") asks where to save it.
 
 - **Dividends** — dividends received in the period (after tax), by month and top 10 by stock. The yearly report also has a monthly bar chart.
-- **Trades and realized gains** — buy and sell amounts, and realized gains in regular accounts (overseas- and domestic-listed separately). The yearly report includes estimated capital gains tax on foreign stocks.
+- **Trades and realized gains** — buy and sell amounts, and realized gains in regular accounts (overseas- and domestic-listed separately). The yearly report includes estimated capital gains tax on foreign stocks. Stocks and dollar amounts that couldn't be calculated without an exchange rate are listed instead of being shown as ₩0.
 - **Change in net worth** — based on the net worth the app records once a day.
 - **Top 10 holdings** — values **at the time the report is made**. Holdings at the end of last month aren't recalculated.
-- **Exchange rate** — dollars are converted at that month's average rate, or the rate on the report date if not available.
+- **Exchange rate** — dollars are converted at that month's average rate, or the rate on the report date if not available. You can't save the PDF while rates are loading, and if the monthly averages can't be downloaded, the report and PDF say so.
 - **When some brokerages fail** — the missing ones are named in the top 10 holdings, in the PDF too. Click **Try again** ("다시 시도") to fetch them again.
 - **PDF appearance** — only the report is saved, without the sidebar or buttons. It uses light colors even in dark mode.
 - ⚠ **Privacy** — the PDF contains your account amounts and stocks as they are. Be careful when sending it to others.

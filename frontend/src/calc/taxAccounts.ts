@@ -1,7 +1,7 @@
 // ISA·연금 한도 관리(실현손익 화면) — 순수 함수, 테스트 frontend/test/taxAccounts.test.ts.
 //
 // - ISA: 비과세 한도는 **계좌 전체 기간**의 순이익(매매 손익 + 배당·분배금, 손익통산) 기준이다 — 만기·해지 때 한도를 넘는 몫만 9.9%
-//   분리과세. 그래서 가입일(없으면 기록 전체)부터 합친다. 아직 팔지 않은 평가손익은 "지금 해지한다면"으로 따로 더해 보여 준다.
+//   분리과세. **국내 상장 주식은 차익을 빼고 차손만 넣는다**(`countedInIsa`). 가입일(없으면 기록 전체)부터 합친다. 아직 팔지 않은 평가손익은 "지금 해지한다면"으로 따로 더해 보여 준다.
 // - 연금저축·IRP: 세액공제는 **그해 납입액** 기준 — 연금저축은 연 600만원까지, 연금저축 + IRP 합쳐 900만원까지(기본값, 바꿀 수 있음).
 //   공제율은 총급여 5,500만원 이하 16.5%, 초과 13.2%(지방소득세 포함) — 소득을 모르므로 둘 다 보여 준다. 2027년부터 청년의
 //   퇴직연금(IRP) 납입액은 소득과 상관없이 높은 쪽이다(소득세법 제59조의3) — 나이를 모르므로 화면에 적기만 한다.
@@ -12,6 +12,7 @@
 // 납입액은 대부분 증권사 API가 주지 않아 사용자가 연도별로 적는다(planner.json).
 import type { AccountTaxType, DividendRecord, IsaType, StoredHolding, TaxAccountPlan, TaxLimits } from '../types';
 import type { RealizedSale } from './realizedGains';
+import { looksLikeFund } from './highDividend';
 
 export const ISA_OVER_LIMIT_TAX_RATE = 0.099;
 export const PENSION_CREDIT_RATE_LOW_INCOME = 0.165;
@@ -28,17 +29,31 @@ export interface TaxAccountRef {
   taxType: AccountTaxType;
 }
 
+/**
+ * ISA 순이익에 넣을 손익인가. 한도와 견주는 것은 이자·배당소득이고(조특법 제91조의18제1항), 상장주식의 양도차익은 소득이 아니지만
+ * 양도차손은 뺀다(시행령 제93조의4제9항, 시행규칙 제42조의3). ETF·리츠·펀드는 차익이 배당소득이라 넣는다 — 국내 주식형 ETF의 손익은
+ * 원래 대부분 빠지지만 이름만으로 가를 수 없어 화면에 적는다. 이름을 모르는 종목도 가를 수 없어 넣는다.
+ */
+export function countedInIsa(x: { name: string | null; symbol: string; currency: string | null }, gainKrw: number): boolean {
+  const known = !!x.name?.trim() && x.name.trim() !== x.symbol;
+  return gainKrw <= 0 || x.currency !== 'KRW' || !known || looksLikeFund(x.name!);
+}
+
 export interface IsaStatus {
   broker: string;
   accountId: string;
   isaType: IsaType;
   openedOn: string | null;
+  /** 과세 대상 매매 손익 — 국내 상장 주식의 차익은 뺐다. */
   realizedKrw: number;
+  /** 뺀 국내 상장 주식 차익(판 것 / 아직 안 판 것). */
+  exemptGainKrw: number;
+  exemptUnrealizedKrw: number;
   /** 세전 배당·분배금(ISA는 원천징수가 없어 기록 금액 + 세금 칸). */
   dividendsKrw: number;
   /** 매매 + 배당 — 비과세 한도와 비교하는 값. */
   netIncomeKrw: number;
-  /** 지금 보유분의 평가손익(해지하면 더해진다) — 보유 기록이 없으면 null. */
+  /** 지금 보유분의 평가손익 중 과세 대상(해지하면 더해진다) — 보유 기록이 없으면 null. */
   unrealizedKrw: number | null;
   /** 비과세 한도 — 전액 비과세(생산적금융 ISA)면 null. */
   limitKrw: number | null;
@@ -167,9 +182,10 @@ export function isaStatuses(
       const plan = planOf(plans, a.broker, a.accountId);
       const openedOn = plan?.openedOn ?? null;
       const after = (date: string) => !openedOn || date >= openedOn;
-      const realizedKrw = Math.round(
-        sales.filter((s) => s.broker === a.broker && s.accountId === a.accountId && after(s.date)).reduce((sum, s) => sum + s.gainKrw, 0)
-      );
+      const own = sales.filter((s) => s.broker === a.broker && s.accountId === a.accountId && after(s.date));
+      const sumGain = (rows: RealizedSale[]) => Math.round(rows.reduce((sum, s) => sum + s.gainKrw, 0));
+      const realizedKrw = sumGain(own.filter((s) => countedInIsa(s, s.gainKrw)));
+      const exemptGainKrw = sumGain(own.filter((s) => !countedInIsa(s, s.gainKrw)));
       let dividendsKrw = 0;
       for (const d of dividends) {
         if (d.broker !== a.broker || dividendAccountOf(d) !== a.accountId || !after(d.paidDate)) continue;
@@ -180,11 +196,14 @@ export function isaStatuses(
       dividendsKrw = Math.round(dividendsKrw);
       const held = holdings.filter((h) => h.broker === a.broker && h.accountId === a.accountId);
       let unrealizedKrw: number | null = null;
+      let exemptUnrealizedKrw = 0;
       if (held.length) {
         unrealizedKrw = 0;
         for (const h of held) {
           const rate = h.currency === 'USD' ? rateFor(currentMonth) : 1;
-          if (rate) unrealizedKrw += h.profitLossAmount * rate;
+          if (!rate) continue;
+          if (countedInIsa(h, h.profitLossAmount)) unrealizedKrw += h.profitLossAmount * rate;
+          else exemptUnrealizedKrw += h.profitLossAmount * rate;
         }
         unrealizedKrw = Math.round(unrealizedKrw);
       }
@@ -205,6 +224,8 @@ export function isaStatuses(
         isaType,
         openedOn,
         realizedKrw,
+        exemptGainKrw,
+        exemptUnrealizedKrw: Math.round(exemptUnrealizedKrw),
         dividendsKrw,
         netIncomeKrw,
         unrealizedKrw,

@@ -1,3 +1,4 @@
+import { tradesInOrder } from './tradeOrder';
 import { BROKER_LABELS, BROKER_ORDER } from '../brokers';
 import { krw, usdFmt } from '../format';
 import { toKrw } from '../fx';
@@ -57,9 +58,7 @@ export function investedAsOf(costs: Map<string, BrokerSymbolCost>, trades: Store
   let krw = 0;
   let usd = 0;
   for (const [symbol, cost] of costs) {
-    const symTrades = (tradesBySymbol.get(symbol) ?? [])
-      .filter((t) => t.executedAt <= cutoff)
-      .sort((a, b) => (a.executedAt < b.executedAt ? -1 : 1));
+    const symTrades = tradesInOrder((tradesBySymbol.get(symbol) ?? []).filter((t) => t.executedAt <= cutoff));
     let qty = 0;
     for (const t of symTrades) qty += t.side === 'BUY' ? t.quantity : -Math.min(t.quantity, qty);
     qty = Math.min(qty, cost.quantity);

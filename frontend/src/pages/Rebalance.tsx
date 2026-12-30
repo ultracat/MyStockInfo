@@ -80,7 +80,7 @@ export default function Rebalance() {
   };
   // 처음 열면 전 종목이 "목표 없음 · 유지"라 어디서 시작할지 몰랐다(2026-11-18 UX 점검) — 지금 비중을 목표로 채워 두고 바꿀 종목만 고치게.
   const fillFromCurrent = () => {
-    if (!result) return;
+    if (!result || result.unconverted.length > 0) return; // 빠진 달러 종목의 목표가 지워진다
     // 예수금을 몰라 현금 줄이 없으면 적어 둔 현금 목표를 지우지 않는다
     const keepCash = result.cashIgnored ? (draftTargets.find((t) => t.symbol === CASH_TARGET_SYMBOL)?.weight ?? null) : null;
     setDraft(Object.fromEntries(Object.entries(currentWeights(result.rows, keepCash)).map(([symbol, pct]) => [symbol, pct.toFixed(1)])));
@@ -144,7 +144,7 @@ export default function Rebalance() {
           <button type="button" className="ghost" onClick={addSymbol}>
             추가
           </button>
-          <button type="button" className="ghost" onClick={fillFromCurrent} disabled={!result} title="모든 종목의 목표를 지금 비중으로 채웁니다">
+          <button type="button" className="ghost" onClick={fillFromCurrent} disabled={!result || result.unconverted.length > 0} title={result?.unconverted.length ? '환율이 없어 달러 종목의 비중을 알 수 없습니다' : '모든 종목의 목표를 지금 비중으로 채웁니다'}>
             현재 비중으로 채우기
           </button>
           <button type="button" className="ghost" onClick={clearTargets} disabled={draftTargets.length === 0}>
@@ -183,7 +183,9 @@ export default function Rebalance() {
               </div>
             )}
             {result.unconverted.length > 0 && (
-              <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>환율을 못 구해 뺀 달러 종목: {result.unconverted.join(', ')}</p>
+              <div className="notice" style={{ fontSize: 13 }}>
+                환율이 없어 달러 종목을 빼고 계산했습니다: {result.unconverted.join(', ')}. 적어 둔 목표는 그대로 두지만 이 계산에는 넣지 않았습니다. 새로고침하거나 설정에서 수동 환율을 입력하세요.
+              </div>
             )}
             {result.cashIgnored && <div className="notice" style={{ fontSize: 13 }}>예수금을 알 수 없어 현금 목표를 빼고 계산했습니다.</div>}
             {hasCashTarget && cash && cashNotes(cash, { krwOnly: true }).map((n) => (

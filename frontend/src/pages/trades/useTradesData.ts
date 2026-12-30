@@ -17,6 +17,7 @@ import {
   previousYearComplete,
   previousYearLog,
   previousYearOf,
+  previousYearPartial,
   previousYearRun,
   recordPreviousYear,
   type TradesResult,
@@ -49,6 +50,11 @@ export function useTradesData(year: number) {
   const [previousYearGaps, setPreviousYearGaps] = useState<{ failed: BrokerId[]; partial: BrokerId[] }>({ failed: [], partial: [] });
   // 화면의 첫 조회(매매내역까지)가 끝났나 — 지난해 채우기는 그 뒤에 시작한다(같은 증권사의 호출 한도를 보이는 화면보다 먼저 쓰지 않게).
   const [firstQueryDone, setFirstQueryDone] = useState(false);
+  // 지난해를 뒤에서 받을 증권사 — 비동기 뒤에도 지금 목록을 보게 ref로 읽는다.
+  const brokersRef = useRef(brokers);
+  brokersRef.current = brokers;
+  const previousYearTargets = () => brokersRef.current.filter((b) => b.configured && API_BROKER_IDS.includes(b.id)).map((b) => b.id);
+  const partialBrokers = () => previousYearPartial(previousYearLog, previousYearTargets(), localToday());
   // 선택이 바뀌어 목록을 비울 때 — 부분 결과 안내도 그 목록의 것이라 같이 지운다.
   const clearTrades = () => {
     setTrades([]);
@@ -210,6 +216,8 @@ export function useTradesData(year: number) {
     () =>
       subscribeCredentialChange((c) => {
         if (c.broker === null || c.broker === 'kb') getKbLinkStatus().then(setKbLink).catch(() => {});
+        // 옛 로그인의 지난해 안내 — 기록은 previousYear.ts가 같은 신호로 먼저 지웠다(모듈이 먼저 구독).
+        setPreviousYearGaps((g) => ({ failed: c.broker === null ? [] : g.failed.filter((b) => b !== c.broker), partial: partialBrokers() }));
         const current = selectionRef.current.broker;
         if (current === 'ALL' || (c.broker !== null && c.broker !== current)) return; // 목록은 다시 보일 때 맞춘다
         clearTrades();
@@ -217,6 +225,7 @@ export function useTradesData(year: number) {
         setAccountId(null);
         setError(null);
         setLoading(true);
+        setFirstQueryDone(false); // 새 키의 첫 조회가 끝난 뒤에 지난해를 채운다
         api
           .listBrokers()
           .then((list) => {
@@ -230,8 +239,10 @@ export function useTradesData(year: number) {
             if (selectionRef.current.broker !== current) return;
             setError((e as Error).message);
             setLoading(false);
+            setFirstQueryDone(true);
           });
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
 
@@ -331,8 +342,9 @@ export function useTradesData(year: number) {
         if (API_BROKER_IDS.includes(selectedBroker)) {
           const from = `${year}-01-01`;
           const to = year === currentYear() ? localToday() : `${year}-12-31`;
+          const generation = previousYearRun.generation;
           const data = await api.getTradeHistory(selectedBroker, accountId, from, to);
-          noteYearFetched(selectedBroker, accountId, year, data);
+          noteYearFetched(selectedBroker, accountId, year, data, generation);
           if (!cancelled) {
             setTrades(data.trades);
             setFailedMarkets(data.failedMarkets ?? []);
@@ -361,34 +373,43 @@ export function useTradesData(year: number) {
   // API 증권사의 지난해 마지막 거래를 뒤에서 채운다(previousYear.ts) — "전체" 보기와 실현손익·세금이 저장소만 보므로 연도를 직접
   // 고르지 않아도 채워져야 한다. 모의투자 계좌는 목록에 없다(includePaper 없음).
   async function fillPreviousYear() {
-    const targets = brokers.filter((b) => b.configured && API_BROKER_IDS.includes(b.id)).map((b) => b.id);
+    const targets = previousYearTargets();
+    setPreviousYearGaps((g) => ({ ...g, partial: partialBrokers() })); // 이번에 받지 않아도 기록에 남은 안내는 보인다
     const key = targets.join(',');
     const recent = previousYearRun.targets === key && Date.now() - previousYearRun.startedAt < PREVIOUS_YEAR_RETRY_MS;
     if (targets.length === 0 || previousYearRun.running || recent) return;
     Object.assign(previousYearRun, { running: true, startedAt: Date.now(), targets: key });
+    const { generation } = previousYearRun;
+    const isCurrent = () => previousYearRun.generation === generation;
     try {
-      const { fetched, failed, partial } = await fetchPreviousYear({
+      const { fetched, failed } = await fetchPreviousYear({
         brokers: targets,
         today: localToday(),
         listAccounts: (b) => api.listAccounts(b),
         fetchTrades: (b, id, from, to) => api.getTradeHistory(b, id, from, to),
         log: previousYearLog,
+        isCurrent,
       });
-      setPreviousYearGaps({ failed, partial });
+      if (isCurrent()) setPreviousYearGaps({ failed, partial: partialBrokers() });
       if (fetched > 0) await refreshAllTrades().catch(() => {});
     } finally {
-      previousYearRun.running = false;
+      if (isCurrent()) {
+        previousYearRun.running = false;
+        if (previousYearTargets().join(',') !== key) void fillPreviousYear(); // 도는 사이 증권사가 늘었다
+      }
     }
   }
 
   // 사용자가 연도를 골라 지난해를 직접 받은 것도 기록한다 — 그 증권사 계좌를 모두 다 받았으면 안내를 지운다. 모의투자는 저장하지 않으므로 뺀다.
-  function noteYearFetched(broker: BrokerId, accId: string, yr: number, res: TradesResult) {
+  function noteYearFetched(broker: BrokerId, accId: string, yr: number, res: TradesResult, generation: number) {
     const today = localToday();
+    if (generation !== previousYearRun.generation) return; // 보낸 뒤 키가 바뀌었거나 복원했다
     if (yr !== previousYearOf(today) || res.stored === false || accounts.find((a) => a.id === accId)?.paper) return;
     recordPreviousYear(previousYearLog, broker, accId, today, !res.failedMarkets?.length);
+    setPreviousYearGaps((g) => ({ ...g, partial: partialBrokers() }));
     if (selectionRef.current.broker !== broker) return; // `accounts`가 이 증권사의 목록일 때만 판단한다
     if (!previousYearComplete(previousYearLog, broker, accounts.filter((a) => !a.paper).map((a) => a.id), today)) return;
-    setPreviousYearGaps((g) => ({ failed: g.failed.filter((b) => b !== broker), partial: g.partial.filter((b) => b !== broker) }));
+    setPreviousYearGaps((g) => ({ ...g, failed: g.failed.filter((b) => b !== broker) }));
   }
 
   useEffect(() => {
@@ -423,8 +444,9 @@ export function useTradesData(year: number) {
       // 응답을 기다리는 사이 다른 증권사·계좌·연도로 옮겼으면 버린다(selectionRef).
       if (API_BROKER_IDS.includes(broker)) {
         const to = yr === currentYear() ? localToday() : `${yr}-12-31`;
+        const generation = previousYearRun.generation;
         const data = await api.getTradeHistory(broker, accId, `${yr}-01-01`, to);
-        noteYearFetched(broker, accId, yr, data);
+        noteYearFetched(broker, accId, yr, data, generation);
         if (isSelected(broker, accId, yr)) {
           setTrades(data.trades);
           setFailedMarkets(data.failedMarkets ?? []);

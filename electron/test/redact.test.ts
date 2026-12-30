@@ -23,6 +23,33 @@ test('redactLogLine: Windows 홈 폴더의 모든 표기를 가린다 — 그대
   assert.equal(redactLogLine('C:\\Users\\HONG~1.GIL\\AppData\\Local\\Temp\\a', home), '~\\AppData\\Local\\Temp\\a');
 });
 
+test('redactLogLine: 이 PC의 홈이 아닌 Windows 사용자 폴더 — 이름만 가리고 뒤 문장은 남긴다, 줄 끝의 짧은 이름도', () => {
+  const home = 'C:\\Users\\hong.gildong';
+  const cases: [string, string][] = [
+    ['C:\\Users\\other 읽기 실패, 재시도 1/3 했습니다', '~ 읽기 실패, 재시도 1/3 했습니다'],
+    ['cwd C:\\Users\\HONG~1.GIL', 'cwd ~'],
+    ['cwd C:\\Users\\HONG~1.GIL\n next', 'cwd ~\n next'],
+    ['C:\\Users\\kim minsu\\AppData\\x', '~\\AppData\\x'],
+    ['C:\\Users\\hong.gildong2\\x', '~\\x'],
+    ['C:\\Users\\Public\\Documents\\a', 'C:\\Users\\Public\\Documents\\a'],
+    ['file:///c%3A/Users/hong.gildong/x', 'file:///~/x'],
+    ['"C:\\\\Users\\\\hong.gildong"', '"~"'],
+  ];
+  for (const [line, expected] of cases) assert.equal(redactLogLine(line, home), expected);
+  // 홈이 드라이브 뿌리면 가릴 이름이 없다.
+  assert.equal(redactLogLine('abc: hi C:\\x', 'C:\\'), 'abc: hi C:\\x');
+});
+
+test('redactLogLine: 역슬래시·경로가 아주 긴 줄도 금방 끝난다(시간이 제곱으로 늘지 않는다)', () => {
+  for (const home of ['C:\\Users\\hong.gildong', '/Users/x']) {
+    for (const line of ['\\'.repeat(200_000), ('C:' + '\\'.repeat(100_000)).repeat(2), 'C:\\Users\\a '.repeat(20_000)]) {
+      const start = performance.now();
+      redactLogLine(line, home);
+      assert.ok(performance.now() - start < 1000, `${home} ${line.slice(0, 12)}…`);
+    }
+  }
+});
+
 test('redactLogLine: 한글·공백이 든 홈 폴더는 주소로 바뀐(%XX) 꼴도 가린다', () => {
   for (const [home, url] of [
     ['C:\\Users\\홍 길동', pathToFileURL('/Users/홍 길동/a.js').href.replace('file:///', 'file:///C:/')],

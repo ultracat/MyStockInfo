@@ -6,7 +6,7 @@ MyStock 모바일 앱(Android·iOS, `mobile/`)의 버전별 변경 사항입니�
 설치 파일(Android APK, iOS용 서명 없는 IPA)은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v<버전>` 릴리스에 올라갑니다. 설치·첫 실행·삭제는
 [사용자 매뉴얼 16절](../docs/user-manual.md#16-모바일-앱-androidios-미리보기)을 보세요.
 
-## 출시 전
+## 모바일 0.2.0 — 2026-12-30
 
 - **대시보드 요약 카드**: "총자산"을 PC와 같은 **총 평가금액**으로 바꿨습니다. 금액 계산은 그대로입니다. PC의 총자산은 예수금·직접 입력 자산까지 더한 다른 값입니다.
 - **모든 증권사 조회가 실패했을 때**: 앞서 받은 보유가 있으면 0원으로 비우지 않고 그 시각과 함께 보여 줍니다.

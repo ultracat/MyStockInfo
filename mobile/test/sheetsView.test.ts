@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatLocalDateTime } from '@frontend/format';
-import { sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../src/view/sheets';
+import { droppedHoldingsText, sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../src/view/sheets';
 
 // 설정 Google 카드 문구.
 
@@ -19,6 +19,17 @@ test('sheetsTimeRows: 가져온 적 없음 / 두 시각 / PC 시각 없음', () 
 test('sheetsFxRow', () => {
   assert.equal(sheetsFxRow(null), null);
   assert.deepEqual(sheetsFxRow(1400.5), { label: 'PC 기준 환율', value: '1,400.5원' });
+});
+
+test('시트를 바꾸고 아직 못 가져왔으면 시각·환율 줄에 이전 시트라고 적는다', () => {
+  const at = '2026-12-22T06:10:00.000Z';
+  assert.deepEqual(sheetsTimeRows({ lastImportAt: at, exportedAt: at }, true).map((r) => r.label), ['이전 시트 · 마지막 가져오기', '이전 시트 · PC 내보낸 시각']);
+  assert.equal(sheetsFxRow(1400.5, true)?.label, '이전 시트 · PC 기준 환율');
+});
+
+test('droppedHoldingsText', () => {
+  assert.equal(droppedHoldingsText(0), null);
+  assert.match(droppedHoldingsText(2) ?? '', /보유 2건/);
 });
 
 test('sheetsSkippedText', () => {

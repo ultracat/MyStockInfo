@@ -15,6 +15,8 @@ The installers (an Android APK and an unsigned IPA for iOS) are published on [Gi
   API brokerages' trades are now imported too. The phone doesn't ask brokerages for them, so the PC's export time is shown.
 - **Watchlist** — shows the list and target prices from the PC (with two targets, how far the nearer one is), with current prices and changes fetched with the keys on the phone. When Toss Securities doesn't work (on mobile data, for example), Korean stocks use the Korea Investment & Securities key instead. If a price can't be refreshed, the last one stays with its time; if there is none, you see "-". **The PC app must also be a version that exports the watchlist** — with an older one, you are asked to update it.
 - **Back button** — from Trade History or Watchlist, Back first returns to the holdings list.
+- **Fixed — holdings that stopped updating**: if the PC's export contained even one stock fully sold that day (quantity 0), the holdings of every brokerage kept their old values. Now only that row is left out, and the app tells you how many were. This also works with sheets and files made by an older PC app.
+- **Fixed — times and rate after changing the sheet**: after you connected a different sheet but before it was imported, the old sheet's times and exchange rate looked like the new sheet's. They are now marked "이전 시트" (previous sheet).
 
 ## Mobile 0.1.0 — 2026-12-28
 

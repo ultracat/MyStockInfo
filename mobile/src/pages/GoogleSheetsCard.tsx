@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { sheetsSync, useSheetsSync } from '../sheets/useSheetsSync';
-import { sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../view/sheets';
+import { droppedHoldings } from '../sheets/sheetImport';
+import { droppedHoldingsText, isFromPreviousSheet, PREVIOUS_SHEET_TEXT, sheetsFxRow, sheetsSkippedText, sheetsTimeRows, shortSheetId } from '../view/sheets';
 
 // 설정의 Google Sheets 카드 — PC가 내보낸 휴대폰용 시트의 ID를 붙여 넣고 읽기만 한다(쓰지 않음). 상태·시점은 sheets/sheetsSync.ts.
 // 연결 해제는 ID를 지우고 토큰을 버린다 — 이미 가져온 데이터는 남긴다(화면에서 그렇게 말한다).
@@ -34,8 +35,10 @@ export function GoogleSheetsCard() {
     setNote('연결을 해제했습니다. 이미 가져온 데이터는 그대로 남고, 더 이상 시트에서 가져오지 않습니다. 지우려면 아래 [이 기기 데이터 초기화(키 유지)]를 누르세요.');
   }
 
-  const fx = sheetsFxRow(state.usdKrwRate);
-  const times = sheetsTimeRows(state);
+  const previous = isFromPreviousSheet(state);
+  const fx = sheetsFxRow(state.usdKrwRate, previous);
+  const times = sheetsTimeRows(state, previous);
+  const droppedText = droppedHoldingsText(droppedHoldings({ source: state.spreadsheetId }));
   const skippedText = sheetsSkippedText(state.skipped);
 
   return (
@@ -94,6 +97,8 @@ export function GoogleSheetsCard() {
               </li>
             )}
             <li className="m-sheet-body">
+              {previous && !state.busy && <p className="text-muted m-note">{PREVIOUS_SHEET_TEXT}</p>}
+              {droppedText && <p className="text-muted m-note">{droppedText}</p>}
               {skippedText && <p className="text-muted m-note">{skippedText}</p>}
               {state.error && (
                 <p role="alert" className="text-critical">

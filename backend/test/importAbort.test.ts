@@ -143,3 +143,18 @@ test('CSV 가져오기: 같은 종목의 행 중 일부만 실패하면 기존 �
     [['005930', 3]]
   );
 });
+
+test('Sheets 전체 교체: API 계좌 행의 형식 오류(수량 0 등)는 건너뛴 행일 뿐 — 수동 행 가져오기를 취소하지 않는다', async () => {
+  const result = await importHoldingsRecords(
+    [{ ...row('toss', 'T1', '000660'), quantity: 0 }, { ...row('kis', 'K1', '000660'), quantity: 'abc' }, row('mirae', 'M1', '000660')],
+    { fullReplace: true }
+  );
+  assert.equal(result.aborted, undefined);
+  assert.deepEqual([result.added, result.skipped, result.failed.length], [1, 2, 0]);
+  assert.deepEqual(listHoldings({ broker: 'toss' }).map((h) => h.symbol), ['005930']);
+
+  // 수동 행의 오류는 전처럼 취소하고, 행 번호는 원래 시트 순서다
+  const bad = await importHoldingsRecords([row('toss', 'T1', '000660'), { ...row('mirae', 'M1', '000660'), quantity: 0 }], { fullReplace: true });
+  assert.equal(bad.aborted, true);
+  assert.deepEqual(bad.failed.map((f) => f.row), [2]);
+});

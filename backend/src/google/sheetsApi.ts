@@ -155,11 +155,28 @@ async function clearValues(spreadsheetId: string, range: string): Promise<void> 
   await sheetsFetch(`/${spreadsheetId}/values/${encodeURIComponent(range)}:clear`, { method: 'POST' });
 }
 
+/**
+ * 탭의 행 수가 쓸 행보다 적으면 끝에 행을 더한다 — 새 탭은 행 수가 정해져 있고(보통 1,000행), 그보다 긴 값을 `values.update`로 쓸 때
+ * 저절로 늘어나는지 공식 문서에 없다(2026-12-30 확인). 늘려 두면 어느 쪽이든 안전하다. 줄이지는 않는다.
+ */
+async function ensureRowCapacity(spreadsheetId: string, title: string, rows: number): Promise<void> {
+  const meta = await sheetsFetch(`/${spreadsheetId}?fields=sheets.properties(sheetId,title,gridProperties.rowCount)`);
+  const props = (meta.sheets ?? []).map((s: any) => s.properties).find((p: any) => p?.title === title);
+  const rowCount = props?.gridProperties?.rowCount;
+  if (typeof props?.sheetId !== 'number' || typeof rowCount !== 'number' || rowCount >= rows) return;
+  await sheetsFetch(`/${spreadsheetId}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({ requests: [{ appendDimension: { sheetId: props.sheetId, dimension: 'ROWS', length: rows - rowCount } }] }),
+  });
+}
+
 /** 시트 전체(범위를 탭 이름만으로 지정 — Sheets API가 이걸 "그 탭 전체"로
  *  해석한다)를 지운 뒤 A1부터 다시 쓴다. 매번 전체를 비우고 다시 쓰는 이유는
  *  이전 내보내기보다 행이 줄었을 때 마지막 행들이 stale하게 남지 않게 하기
  *  위해서다(CSV 내보내기가 매번 전체 파일을 새로 쓰는 것과 같은 이유). */
 export async function writeValues(spreadsheetId: string, range: string, values: string[][]): Promise<void> {
+  // 비우기 전에 — 행을 못 늘리면 이전 내용이 그대로 남는다.
+  await ensureRowCapacity(spreadsheetId, range, values.length);
   await clearValues(spreadsheetId, range);
   if (values.length === 0) return;
   await sheetsFetch(`/${spreadsheetId}/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {

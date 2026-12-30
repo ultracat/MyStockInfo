@@ -1565,6 +1565,8 @@ The phone app reads the data the PC app exported to Google Sheets. Set up [Googl
 
 - ⚠ **Don't edit the phone sheet by hand** — the PC overwrites it whole every time its data changes. Make changes in the PC app, or edit the "MyStock" sheet and import it on the PC.
 - **The phone only reads** — if the PC is still exporting or the sheet's format doesn't match, nothing changes. A missing or malformed tab is skipped and keeps its previous data.
+  - In the holdings tab, rows with quantity 0 and malformed rows of API brokerages are left out one by one, and the app tells you how many.
+- **After changing the sheet** — the times and exchange rate on the card are marked "이전 시트" (previous sheet) until the new sheet is imported.
 - **Disconnect** ("연결 해제") — only stops importing. Data already imported stays.
 - **Exchange rate for dollar dividends** — the PC converts dollar dividends at **the average rate of the month they were paid**, using the Korea Eximbank key. The phone uses the monthly averages the PC exports to the sheet, so the amounts match.
   - If the PC has no key or couldn't get a month's rate, that month alone is converted at the **current rate**. Dividends this year then show "Some dollar dividends converted at the current rate" ("일부 달러 배당은 현재 환율로 환산") and can differ slightly from the PC.

@@ -26,7 +26,7 @@ PC 앱의 자산 현황을 휴대폰에서 보는 **조회 전용** 앱입니다
 
 | 대시보드 | 대시보드(맨 아래) | 보유 | 배당 |
 |---|---|---|---|
-| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="모바일 대시보드 — 보유 주식 평가금액(예전 이름 '총자산'), 손익, 상위 종목"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="모바일 대시보드 — 월별 배당과 순자산 흐름"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="모바일 보유 — 증권사별 종목과 손익"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="모바일 배당 — 연도별 합계와 월별 그래프"> |
+| <img src="docs/images/16-mobile-dashboard.png" width="200" alt="모바일 대시보드 — 보유 주식 평가금액, 손익, 상위 종목"> | <img src="docs/images/16-mobile-dashboard-c.png" width="200" alt="모바일 대시보드 — 월별 배당과 순자산 흐름"> | <img src="docs/images/16-mobile-holdings.png" width="200" alt="모바일 보유 — 증권사별 종목과 손익"> | <img src="docs/images/16-mobile-dividends.png" width="200" alt="모바일 배당 — 연도별 합계와 월별 그래프"> |
 
 <sub>앱에 들어 있는 예시 데이터로 찍은 화면입니다(실제 계좌가 아님).</sub>
 

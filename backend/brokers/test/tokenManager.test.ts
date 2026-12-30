@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { BrokerCredentialsMissingError, BrokerTokenRevokedError, invalidateBrokerTokens, isBrokerApiError } from '../src';
 import { createTokenManager, credentialKeyHash } from '../src/tokenManager';
 import { tossFetch } from '../src/toss/tossClient';
+import { hasUsableTossToken } from '../src/toss';
 import { kisGet } from '../src/kis/kisClient';
 
 useMemoryBrokers();
@@ -409,4 +410,37 @@ test('관리자: 자격증명을 읽은 뒤·발급 전에 무효화되면 이�
   assert.deepEqual(issuedWith, ['app-new'], '이전 키로는 발급하지 않는다');
   assert.equal(await m.getToken(), 'tok-app-new');
   assert.equal(readStoredSecret<{ accessToken: string }>('kb-token.json')?.accessToken, 'tok-app-new');
+});
+
+// ── hasUsableTossToken — 발급하지 않고 확인만 ─────────────────────────────────────────────
+test('hasUsableTossToken: 토큰이 있고 만료 전일 때만 true — 발급도 네트워크도 하지 않는다', async () => {
+  await withPolicy({ tokenRevocation: { toss: 'throw' } }, async () => {
+    assert.equal(await hasUsableTossToken(), false, '자격증명이 없다');
+    setTestCredentials('toss', TOSS_CREDS);
+    assert.equal(await hasUsableTossToken(), false, '아직 받은 토큰이 없다');
+    assert.equal(calls.length, 0);
+
+    await tossFetch('/api/v1/accounts', 'ACCOUNT');
+    const before = calls.length;
+    assert.equal(await hasUsableTossToken(), true);
+    assert.equal(await hasUsableTossToken({ minRemainingMs: 2 * 3600_000 }), false, '남은 시간이 모자라다');
+    assert.equal(calls.length, before);
+
+    tossValid = 'other-device';
+    await assert.rejects(tossHoldings, isRevoked);
+    assert.equal(await hasUsableTossToken(), false, '밀려났다');
+    await invalidateBrokerTokens('toss');
+    assert.equal(await hasUsableTossToken(), false, '무효화했다');
+    assert.equal(at('/oauth2/token').length, 1);
+  });
+});
+
+test('관리자: hasCachedToken은 무효화 없이 키만 바뀌어도 이전 키의 토큰을 쓸 만하다고 하지 않는다', async () => {
+  let key = 'app-1';
+  const { m, issuedCount } = fakeManager({ key: () => key });
+  await m.getToken();
+  assert.equal(await m.hasCachedToken(), true);
+  key = 'app-2';
+  assert.equal(await m.hasCachedToken(), false);
+  assert.equal(issuedCount(), 1);
 });

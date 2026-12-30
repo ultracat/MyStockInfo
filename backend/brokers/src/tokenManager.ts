@@ -56,6 +56,11 @@ export interface TokenManagerOptions<C> {
 export interface TokenManager<C> {
   /** 유효한 토큰. `staleToken`을 주면 그 토큰은 쓰지 않는다(이미 바뀌었으면 바뀐 걸, 아니면 새로 발급). */
   getToken(staleToken?: string): Promise<string>;
+  /**
+   * 지금 키의 토큰이 메모리에 있고 `minRemainingMs`보다 오래 남았는가 — 발급도 네트워크도 하지 않는다(밀려남이면 false).
+   * 토큰 파일은 보지 않으므로 파일에 저장하는 증권사는 재시작 직후 false일 수 있다.
+   */
+  hasCachedToken(minRemainingMs?: number): Promise<boolean>;
   /** 자격증명 읽기(요청 헤더에 앱키를 싣는 브로커용) — loadCreds 그대로. */
   creds(): Promise<C>;
 }
@@ -179,5 +184,12 @@ export function createTokenManager<C>(opts: TokenManagerOptions<C>): TokenManage
     return startIssue(creds, hash, gen);
   }
 
-  return { creds: opts.loadCreds, getToken };
+  async function hasCachedToken(minRemainingMs = 0): Promise<boolean> {
+    if (revoked || !cached) return false;
+    const hash = await credentialKeyHash(opts.keyOf(await opts.loadCreds()));
+    // 기다리는 사이 무효화되거나 밀려났을 수 있어 지금 값을 다시 본다
+    return !revoked && cached !== null && cached.keyHash === hash && cached.expiresAt - Date.now() > minRemainingMs;
+  }
+
+  return { creds: opts.loadCreds, getToken, hasCachedToken };
 }

@@ -6,17 +6,48 @@ import type { BrokerId } from '../../types';
  * 새해에 아무도 받지 않아 "전체" 보기·실현손익·세금에서 조용히 빠졌다(2026-12-31 검토). 부르는 곳은 useTradesData.ts.
  */
 
-/** 이 날(1월 8일) 뒤에 받은 지난해는 더 바뀌지 않는다고 본다 — 미국 12월 31일 체결은 한국 1월 1일 새벽이고, 연휴 뒤에야 올라오는 거래도 있다. */
+/** 이 날(1월 8일)부터 받은 지난해는 더 바뀌지 않는다고 본다 — 미국 12월 31일 체결은 한국 1월 1일 새벽이고, 연휴 뒤에야 올라오는 거래도 있다. */
 const SETTLED_MONTH_DAY = '01-08';
 
 export const previousYearOf = (today: string) => Number(today.slice(0, 4)) - 1;
 
-/** 지난해를 다시 받아야 하나 — `lastFetched`는 그 계좌의 **지난해**를 마지막으로 끝까지 받은 날(YYYY-MM-DD, 없으면 null).
- *  1월 8일 전에는 하루 한 번, 그 뒤엔 한 번만. */
-export function needsPreviousYear(lastFetched: string | null, today: string): boolean {
-  if (lastFetched === null) return true;
-  return lastFetched < `${today.slice(0, 4)}-${SETTLED_MONTH_DAY}` && lastFetched !== today;
+/** 계좌 하나의 지난해를 마지막으로 받은 기록. `complete`가 아니면 일부 시장(미국)만 못 받은 것이고 `partialDays`는 그런 날의 수다. */
+export interface FetchEntry {
+  day: string;
+  complete: boolean;
+  partialDays: number;
 }
+
+/** 미국 거래만 계속 못 받는 계좌를 다시 받아 보는 날 수 — 해외 거래를 신청하지 않은 계좌는 늘 실패할 수 있어 끝을 둔다. */
+const MAX_PARTIAL_DAYS = 5;
+
+const beforeSettled = (day: string, today: string) => day < `${today.slice(0, 4)}-${SETTLED_MONTH_DAY}`;
+
+/** 지난해를 다시 받아야 하나 — 하루에 한 번을 넘지 않는다. 다 받았으면 1월 8일 뒤 한 번으로 끝, 미국만 못 받았으면 5일까지. */
+export function needsPreviousYear(last: FetchEntry | null, today: string): boolean {
+  if (last === null || last.day.slice(0, 4) !== today.slice(0, 4)) return true;
+  if (last.day === today) return false;
+  return beforeSettled(last.day, today) || (!last.complete && last.partialDays < MAX_PARTIAL_DAYS);
+}
+
+/** 지난해를 받아 **저장까지 된** 계좌를 기록한다(직접 연도를 골라 받은 것도). 실패나 저장 실패는 부르지 않는다. */
+export function recordPreviousYear(log: FetchLog, broker: BrokerId, accountId: string, today: string, complete: boolean): void {
+  const last = log.get(broker, accountId);
+  const before = last && last.day.slice(0, 4) === today.slice(0, 4) ? last : null;
+  const partialDays = (before?.partialDays ?? 0) + (complete || (before?.day === today && !before.complete) ? 0 : 1);
+  log.set(broker, accountId, { day: today, complete, partialDays });
+}
+
+/** 이 계좌들의 지난해를 모두 다 받았나 — 안내를 지울 때 쓴다. */
+export const previousYearComplete = (log: FetchLog, broker: BrokerId, accountIds: string[], today: string) =>
+  accountIds.every((id) => {
+    const last = log.get(broker, id);
+    return !!last?.complete && last.day.slice(0, 4) === today.slice(0, 4);
+  });
+
+/** KB 지난해 동기화를 이미 했는지 세는 키 — 앱을 켤 때마다 한 번, 1월 8일 전엔 켜 둔 채로도 날마다 한 번. */
+export const kbPreviousYearKey = (accountId: string, today: string) =>
+  [accountId, previousYearOf(today), ...(beforeSettled(today, today) ? [today] : [])].join('|');
 
 const minusDays = (ymd: string, days: number) =>
   formatLocalDate(new Date(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10) - days));
@@ -36,8 +67,8 @@ export function kbPreviousYearRange(stored: { executedAt: string }[], today: str
 }
 
 export interface FetchLog {
-  get(broker: BrokerId, accountId: string): string | null;
-  set(broker: BrokerId, accountId: string, day: string): void;
+  get(broker: BrokerId, accountId: string): FetchEntry | null;
+  set(broker: BrokerId, accountId: string, entry: FetchEntry): void;
 }
 
 const STORAGE_KEY = 'mystock.previousYearTrades';
@@ -45,17 +76,33 @@ const STORAGE_KEY = 'mystock.previousYearTrades';
 /** 받은 날 기록(localStorage) — 못 쓰는 환경이면 기록만 안 되고, 그만큼 다시 받을 뿐이다. */
 export const previousYearLog: FetchLog = {
   get(broker, accountId) {
-    const day = readLog()[`${broker}|${accountId}`];
-    return typeof day === 'string' ? day : null;
+    const e = readLog()[`${broker}|${accountId}`] as Partial<FetchEntry> | undefined;
+    return e && typeof e.day === 'string' ? { day: e.day, complete: e.complete === true, partialDays: Number(e.partialDays) || 0 } : null;
   },
-  set(broker, accountId, day) {
+  set(broker, accountId, entry) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readLog(), [`${broker}|${accountId}`]: day }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readLog(), [`${broker}|${accountId}`]: entry }));
     } catch {
       // 무시
     }
   },
 };
+
+/** 지난해 채우기의 세션 상태 — 화면을 다시 만들어도 되풀이하지 않게 모듈에 둔다. KB는 성공한 `kbPreviousYearKey`(localStorage에 두지 않는
+ *  이유: 연동 계좌는 CSV로도, 연도를 골라서도 못 채우니 앱을 켤 때마다 확인한다). API 증권사는 같은 증권사 구성이면 한 시간에 한 번까지만 시작한다. */
+export const kbPreviousYearDone = new Set<string>();
+export const previousYearRun = { running: false, startedAt: 0, targets: '' };
+
+/** 백업을 복원하면 저장된 거래가 옛것으로 돌아간다 — "받았다"는 기록도 버려 다시 채우게 한다(api.ts의 복원 두 경로가 부른다). */
+export function clearPreviousYearLog(): void {
+  kbPreviousYearDone.clear();
+  previousYearRun.startedAt = 0;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // 무시
+  }
+}
 
 function readLog(): Record<string, unknown> {
   try {
@@ -66,31 +113,44 @@ function readLog(): Record<string, unknown> {
   }
 }
 
-/** API 증권사 계좌마다 지난해를 한 번 받는다 — 호출 제한에 걸리지 않게 **한 계좌씩 차례로**, 한 계좌가 실패한 증권사는 나머지 계좌도
- *  건너뛴다(토큰 무효·호출 초과면 이어 불러도 같다). 실패하거나 일부 시장만 받은 계좌는 기록하지 않아 다음에 다시 받는다. */
+/** 매매내역 조회 결과 가운데 기록에 필요한 것 — `stored: false`는 받았지만 이 PC에 저장하지 못한 것(routes/trades.ts). */
+export interface TradesResult {
+  failedMarkets?: string[];
+  stored?: false;
+}
+
+/** API 증권사 계좌마다 지난해를 받는다 — 호출 제한에 걸리지 않게 **한 계좌씩 차례로**, 조회가 실패한 증권사는 나머지 계좌도
+ *  건너뛴다(토큰 무효·호출 초과면 이어 불러도 같다). `failed`는 못 받았거나 저장 못 한 증권사(기록하지 않아 다시 받는다),
+ *  `partial`은 국내는 받고 미국만 못 받은 증권사. */
 export async function fetchPreviousYear(deps: {
   brokers: BrokerId[];
   today: string;
   listAccounts: (broker: BrokerId) => Promise<{ id: string }[]>;
-  fetchTrades: (broker: BrokerId, accountId: string, from: string, to: string) => Promise<{ failedMarkets?: string[] }>;
+  fetchTrades: (broker: BrokerId, accountId: string, from: string, to: string) => Promise<TradesResult>;
   log: FetchLog;
-}): Promise<{ fetched: number; failed: BrokerId[] }> {
+}): Promise<{ fetched: number; failed: BrokerId[]; partial: BrokerId[] }> {
   const { brokers, today, log } = deps;
   const year = previousYearOf(today);
-  const failed: BrokerId[] = [];
+  const failed = new Set<BrokerId>();
+  const partial = new Set<BrokerId>();
   let fetched = 0;
   for (const broker of brokers) {
     try {
       for (const { id } of await deps.listAccounts(broker)) {
         if (!needsPreviousYear(log.get(broker, id), today)) continue;
         const res = await deps.fetchTrades(broker, id, `${year}-01-01`, `${year}-12-31`);
+        if (res.stored === false) {
+          failed.add(broker);
+          continue;
+        }
         fetched += 1;
-        if (res.failedMarkets?.length) failed.push(broker);
-        else log.set(broker, id, today);
+        const complete = !res.failedMarkets?.length;
+        if (!complete) partial.add(broker);
+        recordPreviousYear(log, broker, id, today, complete);
       }
     } catch {
-      failed.push(broker);
+      failed.add(broker);
     }
   }
-  return { fetched, failed: [...new Set(failed)] };
+  return { fetched, failed: [...failed], partial: [...partial] };
 }

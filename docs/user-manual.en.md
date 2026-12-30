@@ -582,8 +582,8 @@ In **Trade History** ("매매내역") in the sidebar, choose a **brokerage** (or
 - **Monthly buys/sells** — won and dollars are drawn separately, one above the other. When bars are thin (as in the monthly view), amounts are omitted, so hover over a bar to see them.
 - **US stocks** — KIS (by local order date, in dollars) and NH import domestic and US executions together.
 - **NH paper-trading accounts** — shown only when you choose that account. They aren't included in the "All" view or in realized gains.
-- **"All" view** — based on the trade history saved on this computer. For API-linked brokerages (Toss, KIS, NH, Kiwoom, LS and DB Securities), only years you've looked up at least once appear.
-- **Last trades of the previous year** — when you open this screen in the new year, the previous year's trades are fetched once more in the background. This includes KB Securities' API-linked account. If some can't be fetched, a notice appears at the top.
+- **"All" view** — based on the trade history saved on this computer. For API-linked brokerages (Toss, KIS, NH, Kiwoom, LS and DB Securities), only years you've looked up, plus the previous year (filled in automatically), appear.
+- **Last trades of the previous year** — when you open this screen, the previous year's trades are fetched in the background: once a day through January 7, then only once more. For KB Securities' API-linked account, this happens once per app start, when you choose that account or "All". If they can't be fetched, a notice appears at the top.
 - **When US trades can't be fetched** — only domestic trades are listed and a notice appears at the top. Saved records are not deleted.
 
 ![Trade history — add trade form and trade list](images/05-trades-b.png)

@@ -84,3 +84,13 @@ test('직접 추가: id가 다르면 내용이 같아도 두 건으로 남고, �
   upsertFromImport([trade(UUID_B, { ...manual, quantity: 3 })]); // 인라인 수정
   assert.deepEqual(listTrades().map((t) => [t.id, t.quantity]), [[UUID_A, 10], [UUID_B, 3]]);
 });
+
+test('upsertTrades: 종목코드가 6자리(CSV)와 표준코드 KR7…(증권사)로 달라도 같은 거래면 하나 — 다른 종목·다른 수량은 남는다', () => {
+  writeTrades([trade(UUID_A, { broker: 'kb' }), trade(UUID_B, { broker: 'kb', symbol: '000660' })]);
+  upsertTrades('kb', 'T1', [trade('20261019-1', { broker: 'kb', symbol: 'KR7005930003' })]);
+  assert.deepEqual(listTrades({ broker: 'kb' }).map((t) => t.id).sort(), [UUID_B, '20261019-1'].sort());
+  // 저장값은 증권사가 준 그대로다(비교에만 6자리로 맞춘다).
+  assert.equal(listTrades({ broker: 'kb' }).find((t) => t.id === '20261019-1')?.symbol, 'KR7005930003');
+  upsertTrades('kb', 'T1', [trade('20261019-2', { broker: 'kb', symbol: 'KR7000660001', quantity: 9 })]);
+  assert.equal(listTrades({ broker: 'kb' }).length, 3);
+});

@@ -1,5 +1,6 @@
 import { credentialsChanged, markRevoked, parseRevoked, revocationClock } from './brokerSession';
 import { markDataChanged } from './pageActivity';
+import { clearPreviousYearLog } from './pages/trades/previousYear';
 import type {
   AccountLabel,
   AccountTaxType,
@@ -235,8 +236,8 @@ export const api = {
     }),
 
   getTradeHistory: (broker: BrokerId, accountId: string, from: string, to: string, opts?: { forceRefresh?: boolean }) =>
-    // failedMarkets: 이번 조회에서 못 받은 시장(예: ['US']) — 그 시장 체결이 trades에서 빠져 있다.
-    request<{ trades: TradeRecord[]; failedMarkets?: string[] }>(
+    // failedMarkets: 이번 조회에서 못 받은 시장(예: ['US']) — 그 시장 체결이 trades에서 빠져 있다. stored: false — 받았지만 이 PC에 저장하지 못했다.
+    request<{ trades: TradeRecord[]; failedMarkets?: string[]; stored?: false }>(
       `/trades/${broker}/${accountId}?from=${from}&to=${to}${opts?.forceRefresh ? '&refresh=true' : ''}`
     ),
 
@@ -546,7 +547,7 @@ export const api = {
   createAutoBackup: () =>
     request<{ name: string; createdAt: string; size: number; beforeRestore: boolean }>('/backup/auto', { method: 'POST' }),
   restoreAutoBackup: (name: string) =>
-    request<RestoreBackupResult>(`/backup/auto/${encodeURIComponent(name)}/restore`, { method: 'POST' }),
+    request<RestoreBackupResult>(`/backup/auto/${encodeURIComponent(name)}/restore`, { method: 'POST' }).finally(clearPreviousYearLog),
   restoreBackup: (zipBase64: string, password?: string) =>
     request<RestoreBackupResult>('/backup/restore', {
       method: 'POST',
@@ -554,7 +555,7 @@ export const api = {
     }).then((r) => {
       credentialsChanged({ broker: null, configured: true });
       return r;
-    }),
+    }).finally(clearPreviousYearLog),
 
   // ISA/연금저축/IRP 계좌 분류 — RealizedGains.tsx 전용(backend/notes/계좌-별칭-세금유형.md의
   // "계좌별 세금 유형" 절 참고).

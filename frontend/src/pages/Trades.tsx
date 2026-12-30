@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { SavingsPlanCard } from './trades/SavingsPlanCard';
-import type { StoredTrade, TradeRecord } from '../types';
+import type { BrokerId, StoredTrade, TradeRecord } from '../types';
 import TradesChart from '../components/TradesChart';
 import { toDisplayTrades, tradeBuckets, tradeTotals, type DisplayTrade, type ViewMode } from '../calc/trades';
 import CollapseToggle from '../components/CollapseToggle';
@@ -71,6 +71,8 @@ export default function Trades() {
     return effectiveFxRate ? `${krw.format(Math.round(total))}원` : '환율 미적용';
   }
 
+  const brokerNames = (ids: BrokerId[]) => ids.map((id) => data.configuredBrokers.find((b) => b.id === id)?.displayName ?? id).join('·');
+
   const errorNotice = error && (
     <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
       {error}
@@ -89,10 +91,14 @@ export default function Trades() {
           {data.failedMarkets.map(marketLabel).join('·')} 매매내역을 불러오지 못해 이번 목록과 합계에서 빠졌습니다. 저장된 기록은 그대로이니 잠시 뒤 다시 열어 보세요.
         </p>
       )}
-      {data.previousYearFailed.length > 0 && (
+      {data.previousYearGaps.failed.length > 0 && (
         <p className="notice" role="status">
-          {previousYearOf(localToday())}년 마지막 거래를 다 확인하지 못했습니다(
-          {data.previousYearFailed.map((id) => data.configuredBrokers.find((b) => b.id === id)?.displayName ?? id).join('·')}). 나중에 이 화면을 열 때 다시 시도합니다. 바로 받으려면 그 증권사와 연도를 고르세요.
+          {previousYearOf(localToday())}년 거래를 다시 확인하지 못했습니다({brokerNames(data.previousYearGaps.failed)}). 나중에 이 화면을 열 때 다시 시도합니다. 바로 받으려면 그 증권사와 연도를 고르세요.
+        </p>
+      )}
+      {data.previousYearGaps.partial.length > 0 && (
+        <p className="notice" role="status">
+          {previousYearOf(localToday())}년 거래 중 미국 거래를 확인하지 못했습니다({brokerNames(data.previousYearGaps.partial)}). 국내 거래는 받았습니다. 미국 주식을 거래하지 않는 계좌라면 무시해도 됩니다.
         </p>
       )}
 

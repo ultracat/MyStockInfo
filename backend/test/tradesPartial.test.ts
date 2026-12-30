@@ -2,8 +2,11 @@ import { resetDataDir } from './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
+import fs from 'node:fs';
+import path from 'node:path';
 import { setCredentialFields } from '../src/credentials';
 import { listTrades } from '../src/db/tradesStore';
+import { getDataDir } from '../src/paths';
 import { createApp } from '../src/server';
 
 // `GET /api/trades/:broker/:accountId` — 해외 체결만 실패한 부분 결과를 failedMarkets로 알린다. 계좌번호·종목·금액은 가짜 값이다.
@@ -42,7 +45,7 @@ test('매매내역: 해외만 실패하면 국내 체결과 failedMarkets, 다 �
     const get = async () => {
       const res = await fetch(`http://127.0.0.1:${port}/api/trades/nh/${ACCOUNT}?from=2026-01-01&to=2026-01-31&refresh=true`, { headers: { Authorization: `Bearer ${TOKEN}` } });
       assert.equal(res.status, 200);
-      return (await res.json()) as { trades: { symbol: string }[]; failedMarkets?: string[] };
+      return (await res.json()) as { trades: { symbol: string }[]; failedMarkets?: string[]; stored?: false };
     };
     const partial = await get();
     assert.deepEqual(partial.trades.map((t) => t.symbol), ['005930']);
@@ -50,7 +53,17 @@ test('매매내역: 해외만 실패하면 국내 체결과 failedMarkets, 다 �
     assert.equal(listTrades({ broker: 'nh' }).length, 1, '받은 국내 체결은 저장한다');
 
     overseasFails = false;
-    assert.equal('failedMarkets' in (await get()), false);
+    const full = await get();
+    assert.equal('failedMarkets' in full, false);
+    assert.equal('stored' in full, false);
+
+    // 저장에 실패해도 조회 결과는 보여 주되 stored: false로 알린다 — 지난해 채우기가 "받았다"고 기록하지 않게.
+    const file = path.join(getDataDir(), 'trades.json');
+    fs.rmSync(file);
+    fs.mkdirSync(file); // 파일 자리에 폴더를 두어 쓰기를 실패시킨다
+    const unsaved = await get();
+    assert.equal(unsaved.trades.length, 1);
+    assert.equal(unsaved.stored, false);
   } finally {
     server.close();
   }

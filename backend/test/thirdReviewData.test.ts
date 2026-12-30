@@ -13,7 +13,7 @@ import { addDividend, listDividends } from '../src/db/dividends';
 import { listHoldings } from '../src/db/holdingsStore';
 import { updatePlanner } from '../src/db/planner';
 import { cacheStockName } from '../src/db/stockNames';
-import { deleteTrade, listTrades } from '../src/db/tradesStore';
+import { deleteTrade, listTrades, splitSharedTradeIds } from '../src/db/tradesStore';
 import { syncTossDividends } from '../src/dividendSync/toss';
 import { AUTO_EXPORT_STATE_FILE } from '../src/google/store';
 import * as googleStore from '../src/google/store';
@@ -36,6 +36,8 @@ let tossAccounts = ONE_ACCOUNT;
 let withoutDividends = new Set<number>();
 /** 계좌 순번 → 배당 금액(없으면 846). */
 let amounts: Record<number, string> = {};
+/** 같은 배당을 몇 건 돌려주는지. */
+let copies = 1;
 let tokenGate: Promise<void> | null = null;
 let tokenRequested = () => {};
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -56,9 +58,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     if (withoutDividends.has(Number(seq))) return json({ result: { transactions: [], hasNext: false, nextCursor: null } });
     return json({
       result: {
-        transactions: [
-          { settled: true, isCancellation: false, currency: 'KRW', symbol: '005930', netAmount: amounts[Number(seq)] ?? '846', tax: '154', transactionType: 'DIVIDEND', settlementDate: '2026-05-01' },
-        ],
+        transactions: Array.from({ length: copies }, () => ({ settled: true, isCancellation: false, currency: 'KRW', symbol: '005930', netAmount: amounts[Number(seq)] ?? '846', tax: '154', transactionType: 'DIVIDEND', settlementDate: '2026-05-01' })),
         hasNext: false,
         nextCursor: null,
       },
@@ -80,6 +80,7 @@ beforeEach(() => {
   tossAccounts = ONE_ACCOUNT;
   withoutDividends = new Set();
   amounts = {};
+  copies = 1;
   tokenGate = null;
   tokenRequested = () => {};
   cacheStockName({ symbol: '005930', name: '가짜전자', market: 'KR', currency: 'KRW', cachedAt: new Date().toISOString() });
@@ -223,6 +224,61 @@ test('다른 토스 계정의 키로 바꾸면(같은 순번, 다른 API 번호)
   assert.deepEqual(listDividends().map((d) => d.accountId).sort(), ['88888888888', '99999999999']);
 });
 
+test('토스 키를 바꾼 뒤 첫 동기화 전에 표시용 번호를 적어도 예전 계정의 기록은 그대로고, 되돌리면 다시 잇는다', async () => {
+  await connectToss();
+  setNumber('1', 'AAA');
+  await syncTossDividends();
+  await connectToss();
+  tossAccounts = [{ accountSeq: 1, accountNo: '88888888888' }];
+  setNumber('1', 'CCC');
+  assert.deepEqual(tossRows(), ['AAA:846'], '첫 동기화 전');
+  await syncTwice();
+  assert.deepEqual(tossRows(), ['AAA:846', 'CCC:846']);
+  await connectToss();
+  tossAccounts = ONE_ACCOUNT;
+  setNumber('1', 'DDD');
+  await syncTwice();
+  assert.deepEqual(tossRows(), ['CCC:846', 'DDD:846']);
+});
+
+test('예전 버전이 두 벌로 쌓은 토스 배당: 계좌가 하나면 새로 받은 것과 똑같은 옛 행만 1:1로 정리한다', async () => {
+  const old = (accountId: string, amount = 846, broker: 'toss' | 'samsung' = 'toss') =>
+    addDividend({ broker, accountId, symbol: '005930', name: 'n', currency: 'KRW', amount, tax: 154, paidDate: '2026-05-01' });
+  // 다른 토스 계정의 기록(tossAccount가 있다)을 먼저 만들어 둔다
+  await connectToss();
+  tossAccounts = [{ accountSeq: 1, accountNo: '88888888888' }];
+  await syncTossDividends();
+  await connectToss();
+  tossAccounts = ONE_ACCOUNT;
+  setNumber('1', 'NEW');
+  const others = [old('OLD', 500).id, old('OLD', 846, 'samsung').id, listDividends().find((d) => d.accountId === '88888888888')!.id];
+  old('OLD');
+  old('NEW');
+  // 실제로 같은 날 같은 금액을 두 번 받았다 — API도 두 건을 준다
+  copies = 2;
+  old('OLD');
+  old('NEW');
+  const r = await syncTossDividends();
+  assert.equal(r.removed, 2);
+  await syncTossDividends();
+  assert.deepEqual(tossRows(), ['88888888888:846', 'NEW:846', 'NEW:846', 'OLD:500']);
+  for (const id of others) assert.ok(listDividends().some((d) => d.id === id));
+});
+
+test('예전 버전이 두 벌로 쌓은 토스 배당: 계좌가 둘이거나 조회가 실패하면 지우지 않는다', async () => {
+  await connectToss();
+  setNumber('1', 'NEW');
+  for (const accountId of ['OLD', 'NEW']) addDividend({ broker: 'toss', accountId, symbol: '005930', name: 'n', currency: 'KRW', amount: 846, tax: 154, paidDate: '2026-05-01' });
+  online = false;
+  await assert.rejects(syncTossDividends());
+  assert.equal(tossRows().length, 2);
+  online = true;
+  tossAccounts = [{ accountSeq: 1, accountNo: '99999999999' }, { accountSeq: 2, accountNo: '22222222222' }];
+  withoutDividends = new Set([2]);
+  await syncTwice();
+  assert.deepEqual(tossRows(), ['NEW:846', 'OLD:846']);
+});
+
 test('배당 시트 가져오기: 시트 행이 전부 API 동기화 것이면 직접 입력한 배당을 지우지 않는다', async () => {
   await connectToss();
   await importDividendsRecords([dividend]);
@@ -301,6 +357,30 @@ test('예전 시트 가져오기가 한 id로 저장해 둔 두 거래도 다시
   await importTradesRecords([trade, copied]);
   assert.deepEqual(saved(), [[100, 0], [200, 0]]);
   assert.equal(new Set(listTrades().map((t) => t.id)).size, 2);
+});
+
+test('예전에 한 id로 저장된 거래는 저장소를 열 때 한 번 나뉜다 — 증권사 체결번호는 그대로', async () => {
+  const row = { ...trade, commission: null, tax: null };
+  const write = (rows: unknown[]) => fs.writeFileSync(path.join(DATA_DIR, 'trades.json'), JSON.stringify(rows));
+  const kbLive = { ...row, broker: 'kb', id: '20260302-1' };
+  const kis = { ...row, broker: 'kis', accountId: '12345678-01', id: '20260302-0001' };
+  const api = [kis, { ...kis, price: 200 }, { ...kis, id: TRADE_ID }, { ...kis, id: TRADE_ID, price: 200 }, kbLive, { ...kbLive, price: 200 }];
+  write([row, { ...row, price: 200, amount: 200 }, ...api]);
+  const first = listTrades();
+  const mine = first.filter((t) => t.broker === 'samsung');
+  assert.deepEqual(mine.map((t) => t.price), [100, 200]);
+  assert.equal(mine[0].id, TRADE_ID);
+  assert.notEqual(mine[1].id, TRADE_ID);
+  assert.deepEqual(first.slice(2).map((t) => t.id), api.map((t) => t.id));
+  // 파일에 남아 다시 열어도 같은 id다
+  const onDisk = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'trades.json'), 'utf8'));
+  assert.deepEqual(onDisk.map((t: { id: string }) => t.id), first.map((t) => t.id));
+  assert.equal(splitSharedTradeIds(onDisk), null);
+
+  await importTradesRecords([{ ...trade, id: mine[1].id, price: 250, amount: 250 }], { update: true });
+  assert.deepEqual(listTrades({ broker: 'samsung' }).map((t) => t.price), [100, 250]);
+  deleteTrade('samsung', 'S1', TRADE_ID);
+  assert.deepEqual(listTrades({ broker: 'samsung' }).map((t) => t.price), [250]);
 });
 
 test('매매 시트 가져오기: id가 겹친 두 행 중 하나를 지워도 다른 하나는 남는다', async () => {

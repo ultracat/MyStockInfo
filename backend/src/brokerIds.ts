@@ -2,6 +2,7 @@
 // 증권사 모듈은 이 파일을 모른다(경계: backend/brokers/tsconfig.json).
 import { clearBrokerRevokedNotice } from './brokerRevokedNotice';
 import { forgetKnownAccounts } from './knownAccounts';
+import { detachTossDividends } from './db/tossDividends';
 import { API_BROKER_IDS, getAdapter, invalidateBrokerTokens, type ApiBrokerId, type BrokerAdapter } from '@ultracat/korea-broker-api';
 
 export type BrokerId = ApiBrokerId | 'samsung' | 'mirae';
@@ -28,7 +29,7 @@ export function invalidatesTokensOnSave(broker: BrokerId, changed: boolean): boo
   return changed || broker === 'toss';
 }
 
-/** 자격증명을 바꾸거나 지울 때 접속 토큰·응답 캐시를 버린다(밀려남 상태도 풀리므로 "알림 한 번" 기록도, 옛 키의 계좌 목록(knownAccounts.ts)도 함께 지운다) — CSV 전용 증권사는 지울 게 없어 아무것도 안 한다.
+/** 자격증명을 바꾸거나 지울 때 접속 토큰·응답 캐시를 버린다(밀려남 상태도 풀리므로 "알림 한 번" 기록도, 옛 키의 계좌 목록(knownAccounts.ts)과 토스 배당 행의 계좌 순번도 함께 지운다) — CSV 전용 증권사는 지울 게 없어 아무것도 안 한다.
  *  메모리 토큰·응답 캐시는 invalidateBrokerTokens 안에서 동기로 먼저 버려진다(첫 await 전). 저장된 토큰을 지우는 remove()는
  *  플랫폼마다 다르다: 데스크톱(파일)은 동기라 이 호출 안에서 끝나고, 모바일(보안 저장소 플러그인)은 비동기라 이 함수가 돌아온 뒤에 끝난다
  *  — 기다리지 않는다(모바일 보안 저장소는 호출 순서대로 처리돼 뒤따르는 저장이 삭제를 앞지르지 않는다). 삭제가 실패해도 자격증명 저장은 막지 않고 경고만 남긴다. */
@@ -36,6 +37,7 @@ export function invalidateTokensFor(broker: BrokerId): void {
   if (!isApiBrokerId(broker)) return;
   clearBrokerRevokedNotice(broker);
   forgetKnownAccounts(broker);
+  if (broker === 'toss') detachTossDividends();
   invalidateBrokerTokens(broker).catch((err: unknown) => {
     console.warn(`[credentials] ${broker} 토큰 파일 삭제 실패:`, err instanceof Error ? err.message : err);
   });

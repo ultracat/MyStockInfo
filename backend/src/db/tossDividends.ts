@@ -27,7 +27,9 @@ const foreignNumbers = (records: DividendRecord[]) =>
  *  다른 계좌의 새 행을 지우거나 주인 없는 행을 남기지 않는다. 배정 순서:
  *  1. `tossAccount`가 있으면 그 계좌. 지금 키에 없는 계좌면 다른 토스 계정 것이라 건드리지 않는다.
  *  2. 없으면(이 필드 전의 기록) 계좌 칸이 API 번호·순번·표시용 번호와 맞는 계좌. 계좌 칸이 비었으면 토스 계좌가 하나뿐일 때만.
- *  3. 그래도 없으면(예전 표시용 번호) 새로 받은 행과 내용이 같은 만큼만 1:1로 그 행의 옛 기록으로 본다. */
+ *  3. 그래도 없으면(예전 표시용 번호) 새로 받은 행과 내용이 같은 만큼만 1:1로 그 행의 옛 기록으로 본다.
+ *  토스 계좌가 하나뿐이면, 짝이 이미 있는데도 새로 받은 행과 내용이 같은 주인 없는 행은 뺀다(역시 1:1) — v1.8.0까지는 표시용 번호를 고치면
+ *  옛 번호의 한 벌이 남았고, 동기화 소유라 화면에서 지울 수도 없다. 계좌가 여럿이면 어느 계좌 것인지 알 수 없어 그대로 둔다. */
 export function replaceTossDividends(
   accounts: Array<TossAccountRef & { rows: NewDividendInput[] }>,
   labels: Map<string, string>
@@ -83,10 +85,25 @@ export function replaceTossDividends(
         next.push(record);
       }
       result.removed += mine.length;
+      if (accounts.length === 1) for (const row of acc.rows) if (take(unclaimed, syncKey(row))) result.removed++;
     }
     return [...kept, ...unclaimed, ...next];
   });
   return result;
+}
+
+/** 토스 키를 저장하거나 지울 때(brokerIds.ts) — 새 키의 같은 순번은 다른 계좌일 수 있으므로 행에서 순번을 떼고 API 번호만 남긴다. 같은 계정이면
+ *  다음 동기화가 API 번호로 다시 잇는다. 배당 파일을 못 읽어도 키 저장은 막지 않는다. */
+export function detachTossDividends(): void {
+  const attached = (r: DividendRecord) => !!r.tossAccount?.seq && !!r.tossAccount.accountNo;
+  try {
+    if (!dividendStore().read().some(attached)) return;
+    dividendStore().update((current) =>
+      current.map((r) => (attached(r) ? { ...r, tossAccount: { accountNo: r.tossAccount!.accountNo } } : r))
+    );
+  } catch (err) {
+    console.warn('[dividends] 토스 배당의 계좌 순번을 떼지 못했습니다:', err instanceof Error ? err.message : err);
+  }
 }
 
 /** 별칭의 표시용 번호가 바뀐 직후 — 다음 동기화 전에도 화면이 계좌를 맞추도록 동기화가 저장한 행의 번호를 다시 매긴다. */

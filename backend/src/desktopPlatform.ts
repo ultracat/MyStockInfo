@@ -5,7 +5,7 @@ import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { cacheStockName, getCachedStockName } from './db/stockNames';
 import { DIVIDENDS_FILE, migrateKrwDividendSymbols, type DividendRecord } from './db/dividends';
-import { migrateKisDomesticTradeIds, migrateKrwTradeSymbols, TRADES_FILE, type StoredTrade } from './db/tradesStore';
+import { migrateKisDomesticTradeIds, migrateKrwTradeSymbols, splitSharedTradeIds, TRADES_FILE, type StoredTrade } from './db/tradesStore';
 import { MONTHLY_CLOSE_CACHE_FILE } from './db/monthlyCloseCache';
 import { clearCredential, getCredentialFields, hasCredential, listConfiguredBrokers, setCredentialFields } from './credentials';
 import { isApiBrokerId } from './brokerIds';
@@ -16,7 +16,7 @@ import { keepAccountListsOnDisk } from './savedAccountLists';
 // 데스크톱(Electron 메인·단독 dev 실행·테스트)의 Platform — 코어가 쓰는 저장소·종목명 캐시·자격증명·알림을 지금 구현 그대로 잇는다.
 // 데스크톱 전용 부작용(옛 데이터 이관·옛 파일 정리)도 여기서 한다 — 코어 db 모듈이 node:fs를 모르게.
 
-// ─── trades.json·dividends.json: 옛 행 한 번만 이관(KIS 국내 체결 id, 앞자리 0이 빠진 원화 종목코드 — 변환은 db/*.ts의 migrate…) ─────
+// ─── trades.json·dividends.json: 옛 행 한 번만 이관(KIS 국내 체결 id, 앞자리 0이 빠진 원화 종목코드, 한 id를 나눠 가진 거래 — 변환은 db/*.ts의 migrate…) ─────
 // 백업을 복원해도 파일을 새로 읽으므로 옛 백업의 행도 다시 이관된다.
 // 저장소를 열 때마다 검사하되 같은 배열(JsonStore 캐시가 돌려준 같은 참조)은 다시 검사하지 않는다 — 바뀐 게 있을 때만 한 번 쓴다.
 const migrationChecked = new WeakSet<object>();
@@ -25,7 +25,8 @@ function migrateTradesOnOpen(s: JsonStore<StoredTrade[]>): void {
   const current = s.read();
   if (migrationChecked.has(current)) return;
   const withIds = migrateKisDomesticTradeIds(current) ?? current;
-  const migrated = migrateKrwTradeSymbols(withIds) ?? withIds;
+  const withSymbols = migrateKrwTradeSymbols(withIds) ?? withIds;
+  const migrated = splitSharedTradeIds(withSymbols) ?? withSymbols;
   if (migrated !== current) {
     s.write(migrated);
     migrationChecked.add(migrated);

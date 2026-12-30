@@ -175,6 +175,27 @@ function createIdReuser(existing: StoredTrade[], rows: ImportTradeInput[]): (row
   return (row) => pool.get(fingerprint(row))?.shift();
 }
 
+/** 한 번의 가져오기 안에서 같은 (증권사, 계좌, id)가 되풀이되는 행을 푼다 — 스프레드시트에서 행을 `id`까지 복사해 날짜·가격만 고치면
+ *  CSV는 뒤 행이 앞 행을 덮어써 한 건이 사라지고, 시트는 두 건이 한 id가 돼 하나를 지우면 둘 다 지워졌다(2026-12-31).
+ *  내용이 다르면 다른 거래라 뒤 행의 id를 비우고(새 id 발급, 다시 가져오면 내용으로 그 id를 이어받는다), 내용까지 같으면 같은 행이 두 번
+ *  들어온 것이라 하나만 남긴다. */
+function resolveRepeatedIds(rows: ImportTradeInput[]): ImportTradeInput[] {
+  const seen = new Map<string, Set<string>>();
+  return rows.flatMap((row) => {
+    if (!row.id) return [row];
+    const key = tradeKey(row.broker, row.accountId, row.id);
+    const contents = seen.get(key);
+    const content = fingerprint(row);
+    if (!contents) {
+      seen.set(key, new Set([content]));
+      return [row];
+    }
+    if (contents.has(content)) return [];
+    contents.add(content);
+    return [{ ...row, id: undefined }];
+  });
+}
+
 // 기존 저장분엔 name 필드 자체가 없던 레코드가 있다(이 필드가 생기기 전에 저장된
 // 행) — JsonStore가 그대로 읽으면 undefined가 되는데, holdings의 memo/dividends의
 // accountId와 같은 이유로 여기서 null로 정규화해 프론트가 항상 string | null만
@@ -235,7 +256,8 @@ export function upsertTrades(broker: BrokerId, accountId: string, records: Trade
 /** CSV 가져오기용 — `id`가 있으면 그 id로 upsert. 없으면(`id` 컬럼이 없던
  *  예전 CSV — 화면의 직접 추가는 새 id를 보낸다) 내용이 같은 기존 행의 id를 이어받아 덮어쓰고, 그런 행도
  *  없을 때만 새로 발급한다. */
-export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
+export function upsertFromImport(input: ImportTradeInput[]): StoredTrade[] {
+  const rows = resolveRepeatedIds(input);
   const inserted: StoredTrade[] = [];
   store().update((current) => {
     const next = [...current];
@@ -275,7 +297,8 @@ export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
  *  비어 있는 행(예전에 내보낸 시트, 시트에서 직접 추가한 행)은 upsertFromImport와
  *  같은 방식으로 기존 행의 id를 이어받는다 — 안 그러면 다음 실시간 조회가 같은
  *  체결을 브로커 id로 또 저장해 중복이 생긴다. */
-export function replaceAllTrades(rows: ImportTradeInput[], preserve: (t: StoredTrade) => boolean): StoredTrade[] {
+export function replaceAllTrades(input: ImportTradeInput[], preserve: (t: StoredTrade) => boolean): StoredTrade[] {
+  const rows = resolveRepeatedIds(input);
   const current = store().read();
   const reuseId = createIdReuser(current, rows);
   const fresh: StoredTrade[] = rows.map((row) => ({

@@ -105,9 +105,10 @@ export async function importHoldingsRecords(
     // 우선순위를 뒤집었다 — 사용자가 시트에 오래된/잘못된 값(placeholder 0 포함)을
     // 남겨둬도 API가 그 종목 시세를 조회할 수 있는 한 항상 최신값으로 덮어써야
     // 한다. API로 못 찾을 때만(해외 종목이라 KIS가 안 되는 경우, 토스 미연동 등)
-    // 사용자가 적어둔 값으로 폴백하고, 그마저 없으면 0이다.
+    // 사용자가 적어둔 값으로 폴백하고, 그마저 없으면 0이다. 현재가만 적고 평가금액을 비웠거나 0으로 둔 행은 수량×현재가로
+    // 계산한다(예전엔 0원·-100%로 저장됐다, 2026-12-31).
     const lastPrice = resolvedPrice ?? input.lastPrice ?? 0;
-    const marketValue = resolvedPrice !== undefined ? input.quantity * resolvedPrice : (input.marketValue ?? 0);
+    const marketValue = resolvedPrice !== undefined ? input.quantity * resolvedPrice : input.marketValue || input.quantity * lastPrice;
     // profitLossAmount/profitLossRate는 marketValue-purchaseAmount로부터 100%
     // 계산되는 값이라 독립적인 override를 절대 허용하지 않는다 — 손익은 항상
     // 그 둘의 산술 결과여야 한다. CSV/Google Sheets에 값이 들어 있어도(과거엔

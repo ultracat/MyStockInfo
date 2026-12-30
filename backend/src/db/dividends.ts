@@ -98,11 +98,31 @@ export function addDividend(input: NewDividendInput): DividendRecord {
 /** CSV 가져오기(부분 추가, `replaceAllDividends`와 달리 기존 기록을 안 지움)용
  *  배치 추가 — `addDividend`를 행마다 반복 호출하면 그때마다 전체 JSON 파일을
  *  다시 읽고 써서, 몇백 건짜리 CSV를 가져올 때 파일이 커질수록 매 행이 점점
- *  느려진다(O(n²)). 한 번의 read-modify-write로 끝낸다. */
-export function addDividends(inputs: NewDividendInput[]): DividendRecord[] {
-  const records = inputs.map(toRecord);
-  store().update((current) => [...current, ...records]);
-  return records;
+ *  느려진다(O(n²)). 한 번의 read-modify-write로 끝낸다.
+ *  이미 저장된 기록과 계좌·종목·통화·지급일·금액·세금이 같은 행은 넣지 않는다 — 배당 CSV에는 id가 없어, 내보낸 파일을 다시
+ *  가져오면 전부 두 벌이 됐다(2026-12-31). 1:1로만 짝지어서, 같은 날 같은 금액을 정말 두 번 받은 두 행은 처음 가져올 때 둘 다 들어간다. */
+export function addDividends(inputs: NewDividendInput[]): { added: DividendRecord[]; duplicates: number } {
+  const key = (r: NewDividendInput | DividendRecord) => `${r.broker}|${r.accountId ?? ''}|${syncKey(r)}`;
+  const added: DividendRecord[] = [];
+  store().update((current) => {
+    const existing = new Map<string, number>();
+    for (const r of current) existing.set(key(r), (existing.get(key(r)) ?? 0) + 1);
+    for (const input of inputs) {
+      const left = existing.get(key(input)) ?? 0;
+      if (left > 0) existing.set(key(input), left - 1);
+      else added.push(toRecord(input));
+    }
+    return [...current, ...added];
+  });
+  return { added, duplicates: inputs.length - added.length };
+}
+
+/** 계좌 칸의 표기만 바꾼다(옛 표기 → 새 표기) — 토스 배당은 표시용 계좌번호로 저장되므로, 그 번호를 고치거나 지울 때 같이 옮기지
+ *  않으면 다음 동기화가 옛 기록을 자기 계좌 것으로 알아보지 못해 한 벌을 더 쌓는다(db/accountLabels.ts가 부른다). */
+export function renameDividendAccounts(broker: BrokerId, renames: Map<string, string>): void {
+  const target = (r: DividendRecord) => (r.broker === broker && r.accountId ? renames.get(r.accountId) : undefined);
+  if (renames.size === 0 || !store().read().some((r) => target(r) !== undefined)) return;
+  store().update((current) => current.map((r) => ({ ...r, accountId: target(r) ?? r.accountId })));
 }
 
 /** 배당 기록 화면의 인라인 수정용 — id를 뺀 모든 필드를 통째로 교체한다(부분

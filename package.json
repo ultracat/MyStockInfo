@@ -58,7 +58,7 @@
     "test:electron": "tsx --conditions=@ultracat/source --test \"electron/test/*.test.ts\""
   },
   "dependencies": {
-    "adm-zip": "^0.6.1",
+    "adm-zip": "^0.6.3",
     "cors": "^2.8.5",
     "express": "^5.3.0"
   },

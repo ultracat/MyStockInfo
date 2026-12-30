@@ -414,6 +414,9 @@ export async function checkDisclosures(now = Date.now()): Promise<number> {
   return notifyDisclosures(await checkDartFilings(now));
 }
 
+const BACKGROUND_DIVIDEND_INTERVAL_MS = 4 * 3600_000;
+const BACKGROUND_DIVIDEND_RETRY_MS = 30 * 60_000;
+
 /** 한국 시간 9~21시, 마지막 백그라운드 동기화에서 4시간이 지났으면 배당 동기화(새 기록은 위 리스너가 알린다). */
 export async function maybeBackgroundDividendSync(now = Date.now()): Promise<boolean> {
   const { dividendReceived, dividendChange } = getPlanner().alerts;
@@ -422,9 +425,19 @@ export async function maybeBackgroundDividendSync(now = Date.now()): Promise<boo
   if (hourKst < 9 || hourKst >= 21) return false;
   const store = stateStore();
   const last = store.read().lastBackgroundDividendSync;
-  if (last && now - Date.parse(last) < 4 * 3600_000) return false;
-  store.update((s) => ({ ...s, lastBackgroundDividendSync: new Date(now).toISOString() }));
-  await syncAllDividends();
+  if (last && now - Date.parse(last) < BACKGROUND_DIVIDEND_INTERVAL_MS) return false;
+  // 도는 동안 다시 시작하지 않게 먼저 적는다. 하나도 성공하지 못하면(잠자기에서 막 깨어나 네트워크가 없을 때 등) 4시간을 기다리지 않고
+  // 30분 뒤 다시 하도록 당겨 적는다. 일부만 실패하면 그대로 둔다 — 키 하나가 틀렸다고 나머지 증권사의 무거운 조회를 되풀이하지 않게.
+  const record = (at: number) => store.update((s) => ({ ...s, lastBackgroundDividendSync: new Date(at).toISOString() }));
+  const retrySoon = () => record(now - BACKGROUND_DIVIDEND_INTERVAL_MS + BACKGROUND_DIVIDEND_RETRY_MS);
+  record(now);
+  try {
+    const { results, errors } = await syncAllDividends();
+    if (results.length === 0 && errors.length > 0) retrySoon();
+  } catch (err) {
+    retrySoon();
+    throw err;
+  }
   return true;
 }
 

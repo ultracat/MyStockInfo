@@ -230,7 +230,8 @@ export async function restoreBackupZip(buf: Buffer, password?: string, options: 
     // 키체인 파일은 예전 형식 백업(secrets.enc.json 없음)에서만 받는다 — 같은 PC면 열린다.
     const unsafe = !SAFE_FILENAME_RE.test(name);
     // 앱 동작 설정은 이 PC의 것을 그대로 둔다(이 파일을 빼기 전에 만든 백업에 들어 있을 수 있다).
-    if (unsafe || isAccessTokenFile(name) || name === DESKTOP_SETTINGS_FILE || (secretsEntry && KEYCHAIN_FILES.has(name))) {
+    // 자동 내보내기 상태도 만들 때처럼 뺀다 — 받으면 사용자가 켜지 않은 자동 내보내기가 켜져 휴대폰용 시트를 덮어쓴다.
+    if (unsafe || isAccessTokenFile(name) || name === DESKTOP_SETTINGS_FILE || name === AUTO_EXPORT_STATE_FILE || (secretsEntry && KEYCHAIN_FILES.has(name))) {
       skipped.push(name);
       continue;
     }

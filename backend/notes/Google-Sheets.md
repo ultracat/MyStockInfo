@@ -118,7 +118,7 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
   `aborted: true`로 응답한다(예전엔 "전부 실패"만 막아서, 100행 중 5행이 일시적인
   이름 조회 실패로 떨어지면 그 5행이 경고 없이 로컬에서 지워졌다). 옮길 수동 행이
   하나도 없을 때(시트 행이 전부 API·동기화 계좌 것)도 건드리지 않는다
-  (`toUpsert.length===0 && records.length>0` 가드). 시트가 완전히
+  (`toUpsert.length===0 && records.length>0` 가드 — 배당은 2026-12-31에야 넣었다). 시트가 완전히
   비어 있으면(`records.length===0`, 아직 한 번도 내보낸 적 없는 새 스프레드시트 등)
   아예 가져오기 자체를 건너뛴다. **토스 accountId 표시 변환**: 토스만
   내부 accountId가 Toss Open API가 요구하는 `accountSeq`(예: `"1"`)라 사람이

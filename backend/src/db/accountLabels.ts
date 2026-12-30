@@ -1,5 +1,6 @@
 import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
+import { renameDividendAccounts } from './dividends';
 
 // (broker, accountId) → 사람이 읽을 수 있는 별칭/표시용 계좌번호. CSV 전용 브로커(KB/삼성/
 // 미래에셋)는 실시간 계좌 목록 API가 없어 accountId가 사용자가 CSV/수동 입력에
@@ -22,6 +23,22 @@ function store() {
   return appStore<AccountLabel[]>('accountLabels.json', []);
 }
 
+/** 별칭 목록을 바꾸면서 토스 배당 기록의 계좌 표기도 맞춘다 — 토스 배당은 표시용 번호로 저장된다(dividendSync/toss.ts).
+ *  번호가 없어지면 내부 id(accountSeq)로 되돌린다. 다음 동기화는 그 표기도 같은 계좌로 알아보고 교체한다. */
+function updateLabels(change: (current: AccountLabel[]) => AccountLabel[]): void {
+  const renames = new Map<string, string>();
+  store().update((current) => {
+    const next = change(current);
+    for (const old of current) {
+      if (old.broker !== 'toss' || !old.accountNumber) continue;
+      const now = next.find((l) => l.broker === 'toss' && l.accountId === old.accountId)?.accountNumber || old.accountId;
+      if (now !== old.accountNumber) renames.set(old.accountNumber, now);
+    }
+    return next;
+  });
+  renameDividendAccounts('toss', renames);
+}
+
 export function listAccountLabels(broker?: BrokerId): AccountLabel[] {
   const all = store().read();
   return broker ? all.filter((a) => a.broker === broker) : all;
@@ -35,7 +52,7 @@ export function upsertAccountLabel(
   const entry: AccountLabel = { broker, accountId };
   if (fields.label) entry.label = fields.label;
   if (fields.accountNumber) entry.accountNumber = fields.accountNumber;
-  store().update((current) => {
+  updateLabels((current) => {
     const idx = current.findIndex((a) => a.broker === broker && a.accountId === accountId);
     if (idx === -1) return [...current, entry];
     const next = [...current];
@@ -47,7 +64,7 @@ export function upsertAccountLabel(
 
 export function deleteAccountLabel(broker: BrokerId, accountId: string): boolean {
   let removed = false;
-  store().update((current) => {
+  updateLabels((current) => {
     const next = current.filter((a) => !(a.broker === broker && a.accountId === accountId));
     removed = next.length !== current.length;
     return next;
@@ -65,5 +82,5 @@ export function replaceAllAccountLabels(labels: AccountLabel[]): void {
     if (l.accountNumber) entry.accountNumber = l.accountNumber;
     if (entry.label || entry.accountNumber) next.push(entry);
   }
-  store().write(next);
+  updateLabels(() => next);
 }

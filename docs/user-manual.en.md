@@ -158,8 +158,11 @@ See [6. Dividends](#6-dividends) for how to record dividends.
 ![Settings screen — brokerage connection status and API key registration](images/09-settings.png)
 
 1. Open **Settings** ("설정") in the sidebar. The shortcut buttons at the top jump straight to each card.
-2. Check each brokerage in the **Brokerage connection status** ("증권사 연동 상태") table. CSV-only brokerages show as "CSV only" ("CSV 전용").
-3. Pick a brokerage in **Register API key** ("API 키 등록"). Connected brokerages show "(Connected)" ("(연결됨)") next to their name.
+2. Check each brokerage's state in the **Brokerage connection status** ("증권사 연동 상태") table.
+   - **Connection verified · N accounts** ("연결 확인됨 · 계좌 N개") — a query with this key worked.
+   - **Key saved** ("키 저장됨") — there is a key, but it hasn't been checked this time or the check failed. If it failed, the reason is shown below. KIS, DB and KB are only checked when you save the key, so seeing this after restarting the app is normal.
+   - **CSV only** ("CSV 전용") — a brokerage without an API key.
+3. Pick a brokerage in **Register API key** ("API 키 등록"). Brokerages that already have a key show "(Key saved)" ("(키 저장됨)") next to their name.
 4. Fill in the fields that appear.
 
    | Brokerage | What to enter | Account number |
@@ -173,6 +176,8 @@ See [6. Dividends](#6-dividends) for how to record dividends.
    | KB Securities | appKey, appSecret | Enter the account number linked to the API |
 
 5. Click **Save** ("저장"). Keys are stored only on this computer with OS-keychain-based encryption, and are used only to connect to that brokerage.
+   - After saving, the app makes one query to the brokerage to check the connection and shows the result below the button.
+   - If the check fails, the key isn't deleted. Check the key, the allowed IP registered with the brokerage, and your internet connection.
 6. To remove a key, click **Disconnect** ("연결 해제") in the **Brokerage connection status** table. Trades and dividend records already received stay.
 
 **Notes by brokerage**
@@ -389,7 +394,7 @@ In **Holdings** ("보유 종목"), pick a brokerage and account to see that acco
 - **Stock links** — Click a stock code or name to open the web page set in [Stock Links](#13-stock-links) in your browser. The default is the Toss Securities stock page.
 - **Sorting** — Click the stock, purchase amount, market value, unrealized P&L or P&L including dividends header. With all accounts, you can also sort by account. Click the small **return** under "Unrealized P&L" to sort by percentage.
 - **Sort order** — The default is **largest market value first**. Dollar stocks are compared in won, and go last if no exchange rate is available. Your sort stays when you change brokerage or account.
-- **Red badge** — A **purchase caution**: liquidation trading, short-term overheating, investment warning, investment risk, VI triggered or stock warrants. Hover over it to see the period. A Toss API key is required.
+- **Red badge** — A **purchase caution**: liquidation trading, short-term overheating, investment warning, investment risk, VI triggered or stock warrants, with its period. A Toss API key is required.
 
 ### Refresh and market status
 
@@ -609,7 +614,7 @@ In **Trade History** ("매매내역") in the sidebar, choose a **brokerage** (or
 In the **Regular investment plan** ("적립식 계획") card at the top of the Trade History screen, enter a stock code, monthly amount and start month. The plan is compared with your actual buys across all accounts, month by month.
 
 - **Status** — **Met** ("달성", 95% or more of the plan), **Short** ("부족"), **Missed** ("누락") and **In progress** ("진행 중", this month).
-- **Also shown** — total and achievement rate through last month, consecutive months met, and the amount left this month.
+- **Also shown** — the amount bought each month, total and achievement rate through last month, consecutive months met, and the amount left this month.
 - **For accurate results** — your trade history must be collected in the app. Brokerage API accounts build it up once you've looked up that period on the Trade History screen.
 - **Dollar buys** — converted at that month's average exchange rate.
 
@@ -830,7 +835,7 @@ Prices, charts and comparisons need a Toss Securities key. Dividends and US stoc
 ![Watchlist detail — candlestick chart (moving averages, Bollinger Bands, my average buy price, target price, my trades, volume) and indicators (drawdown from peak)](images/07-watchlist-c.png)
 
 - **Summary** — shows the current price (change from the previous day) and these values.
-  - **52-week range**: where the current price sits between the low and high.
+  - **52-week range**: where the current price sits between the low and high, with the dates of each.
   - **Return since added**: vs. the price when you added the stock. For stocks added before this feature, vs. the close on that day.
   - **Dividend yield**: dividends per share in the last 12 months ÷ current price (pre-tax). The dividend frequency is shown too.
 - **Period returns** — 1 week, 1 month, 3 months, 6 months, year to date and 1 year, excluding dividends.
@@ -961,7 +966,7 @@ Your current data is **overwritten** with the data from when the backup was made
 
 #### Automatic backups (undoing a bad import)
 
-The app keeps a copy of your data on this PC **once a day** and **right before a restore**. Only the 7 most recent are kept.
+The app keeps a copy of your data on this PC **once a day** and **right before a restore**. It keeps the 7 most recent daily copies and the 3 most recent pre-restore copies.
 
 1. Choose a point in time in the **Automatic backups** ("자동 백업") list under the **Settings → Data Backup/Restore** card.
 2. Click **Roll back to this point → Roll back now** ("이 시점으로 되돌리기 → 정말 되돌리기").
@@ -1311,7 +1316,7 @@ Taken on an Android emulator with sample data. You can see the same screens in t
 
 | Dashboard | Dashboard (scrolled) | Dashboard (bottom) | Holdings |
 |---|---|---|---|
-| <img src="images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — stock market value (labelled '총자산' in this older image), P&amp;L, top holdings"> | <img src="images/16-mobile-dashboard-b.png" width="200" alt="Mobile Dashboard — weight by brokerage"> | <img src="images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> |
+| <img src="images/16-mobile-dashboard.png" width="200" alt="Mobile Dashboard — stock market value, P&amp;L, top holdings"> | <img src="images/16-mobile-dashboard-b.png" width="200" alt="Mobile Dashboard — weight by brokerage"> | <img src="images/16-mobile-dashboard-c.png" width="200" alt="Mobile Dashboard — monthly dividends and net worth"> | <img src="images/16-mobile-holdings.png" width="200" alt="Mobile Holdings — stocks and P&amp;L by brokerage"> |
 
 | Dividends | Upcoming dividends | Settings | Amounts hidden |
 |---|---|---|---|
@@ -1357,7 +1362,7 @@ Steps 1–3 below are for Android. On iPhone and iPad, finish [Installing on iPh
 3. **Updating** — download the new APK and install it over the old one. Your keys and data stay.
 4. **First run** — with no keys and no data imported from the PC, a **first-run guide** appears once.
    - **예시 데이터로 둘러보기** (look around with sample data) — see the screens with a made-up portfolio first. See [Looking around with sample data](#looking-around-with-sample-data).
-   - **시작하기 (설정으로)** (start — go to Settings) — opens the **Settings** tab. Enter and save the API keys for each brokerage you use. It then shows up on the **Dashboard**, **Holdings** and **Dividends** tabs.
+   - **시작하기 (설정으로)** (start — go to Settings) — opens the **Settings** tab. Enter and save the API keys for each brokerage you use. The app checks the connection once and shows the result. The brokerage then shows up on the **Dashboard**, **Holdings** and **Dividends** tabs.
    - To get keys, see [Appendix. Getting API keys](#brokerage-api-keys). You can use the same keys as on the PC.
    - After that, the app opens on the **Dashboard** if you entered a brokerage key or there are holdings to show. With only dividend records it opens on **Dividends**, and with nothing yet on **Settings**.
 5. **Toss Securities** — can be queried only on Wi-Fi whose IP you registered. See [the details](#toss-securities-works-only-on-wi-fi-whose-ip-you-registered).

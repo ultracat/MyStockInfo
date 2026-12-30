@@ -3,7 +3,8 @@ import { api } from '../../api';
 import { accountLabelKey, TAX_TYPE_LABELS, TAX_TYPE_OPTIONS } from '../../accountLabels';
 import { BROKER_LABELS, CSV_ONLY_BROKER_IDS } from '../../brokers';
 import type { AccountTaxType, BrokerId } from '../../types';
-import { errorText, type Notify } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, useCardNotice, type CardNoticeState } from './notify';
 import type { SettingsAccounts } from './useSettingsAccounts';
 import Hint from '../../components/Hint';
 
@@ -12,7 +13,10 @@ import Hint from '../../components/Hint';
 const ACCOUNT_NUMBER_EDITABLE_BROKERS: BrokerId[] = ['toss'];
 
 /** "계좌 별칭 · 세금 유형" 카드 — 목록·초안은 useSettingsAccounts(Settings.tsx가 만들어 넘김). */
-export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAccounts; notify: Notify }) {
+export function AccountLabelsCard({ accounts, listNotice }: { accounts: SettingsAccounts; listNotice: CardNoticeState }) {
+  // 표의 저장·삭제 결과(목록 불러오기 실패는 Settings.tsx가 적는다)와 아래 새 계좌 등록 결과를 각각 그 자리에.
+  const { notify } = listNotice;
+  const add = useCardNotice();
   const { knownAccounts, labelDrafts, setLabelDrafts, numberDrafts, setNumberDrafts, setTaxTypes, loading, refreshAccounts, taxTypeFor, isPaperAccount } =
     accounts;
   const [newAccountBroker, setNewAccountBroker] = useState<BrokerId>(CSV_ONLY_BROKER_IDS[0]);
@@ -60,19 +64,19 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
 
   async function onAddAccount(e: React.FormEvent) {
     e.preventDefault();
-    notify.clear();
+    add.notify.clear();
     if (!newAccountId.trim() || !newAccountLabel.trim()) {
-      notify.fail('계좌번호와 별칭을 입력해주세요.');
+      add.notify.fail('계좌번호와 별칭을 입력해주세요.');
       return;
     }
     try {
       await api.upsertAccountLabel(newAccountBroker, newAccountId.trim(), { label: newAccountLabel.trim() });
       setNewAccountId('');
       setNewAccountLabel('');
-      notify.ok('계좌가 등록되었습니다.');
+      add.notify.ok('계좌가 등록되었습니다.');
       await refreshAccounts();
     } catch (e) {
-      notify.fail(errorText(e));
+      add.notify.fail(errorText(e));
     }
   }
 
@@ -118,6 +122,7 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
                             type="text"
                             value={numberDrafts[key] ?? ''}
                             placeholder="예: 123-45-678901"
+                            aria-label={`${BROKER_LABELS[a.broker]} ${a.accountId} 표시 계좌번호`}
                             onChange={(e) => setNumberDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
                           />
                           <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>내부 ID: {a.accountId}</span>
@@ -136,6 +141,7 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
                         type="text"
                         value={labelDrafts[key] ?? ''}
                         placeholder="예: 종합위탁계좌"
+                        aria-label={`${BROKER_LABELS[a.broker]} ${a.accountId} 별칭`}
                         onChange={(e) => setLabelDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
                       />
                     </td>
@@ -144,6 +150,7 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
                         <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>해당 없음</span>
                       ) : (
                         <select
+                          aria-label={`${BROKER_LABELS[a.broker]} ${a.accountId} 세금 유형`}
                           value={taxTypeFor(a.broker, a.accountId)}
                           onChange={(e) => void onChangeTaxType(a.broker, a.accountId, e.target.value as AccountTaxType)}
                         >
@@ -171,11 +178,13 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
         </div>
       )}
 
+      <CardNotice notice={listNotice.notice} />
+
       <h4>새 계좌 등록</h4>
       <form onSubmit={onAddAccount}>
         <div className="form-row">
-          <label>증권사</label>
-          <select value={newAccountBroker} onChange={(e) => setNewAccountBroker(e.target.value as BrokerId)}>
+          <label htmlFor="new-account-broker">증권사</label>
+          <select id="new-account-broker" value={newAccountBroker} onChange={(e) => setNewAccountBroker(e.target.value as BrokerId)}>
             {CSV_ONLY_BROKER_IDS.map((id) => (
               <option key={id} value={id}>
                 {BROKER_LABELS[id]}
@@ -184,16 +193,17 @@ export function AccountLabelsCard({ accounts, notify }: { accounts: SettingsAcco
           </select>
         </div>
         <div className="form-row">
-          <label>계좌번호</label>
-          <input type="text" value={newAccountId} placeholder="예: 123-45-678901" onChange={(e) => setNewAccountId(e.target.value)} />
+          <label htmlFor="new-account-number">계좌번호</label>
+          <input id="new-account-number" type="text" value={newAccountId} placeholder="예: 123-45-678901" onChange={(e) => setNewAccountId(e.target.value)} />
         </div>
         <div className="form-row">
-          <label>별칭</label>
-          <input type="text" value={newAccountLabel} placeholder="예: 종합위탁계좌" onChange={(e) => setNewAccountLabel(e.target.value)} />
+          <label htmlFor="new-account-label">별칭</label>
+          <input id="new-account-label" type="text" value={newAccountLabel} placeholder="예: 종합위탁계좌" onChange={(e) => setNewAccountLabel(e.target.value)} />
         </div>
         <button type="submit" className="primary">
           등록
         </button>
+        <CardNotice notice={add.notice} />
       </form>
     </div>
   );

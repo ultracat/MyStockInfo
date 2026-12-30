@@ -9,7 +9,7 @@
   --surface-2: #f9f9f7;
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
-  --text-muted: #898781;
+  --text-muted: #6f6d68;
   --gridline: #e1e0d9;
   --baseline: #c3c2b7;
   --border: rgba(11, 11, 11, 0.1);
@@ -19,6 +19,9 @@
   --series-4: #eda100;
   --series-5: #e87ba4;
   --series-6: #4a3aa7;
+  /* 글자·버튼용 파랑 — 그래프 색(--series-1)은 흰 글자·밝은 바탕에서 4.5:1에 못 미친다(frontend/test/contrast.test.ts). */
+  --accent-text: #2670cb;
+  --accent-fill: #2670cb;
   --good: #006300;
   --critical: #d03b3b;
 }
@@ -40,6 +43,8 @@
     --series-4: #c98500;
     --series-5: #d55181;
     --series-6: #9085e9;
+    --accent-text: #3987e5;
+    --accent-fill: #2670cb;
     --good: #0ca30c;
     --critical: #e66767;
   }
@@ -160,7 +165,7 @@ select {
 }
 
 .m-eye.active {
-  color: var(--series-1);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -212,7 +217,7 @@ select {
 }
 
 .m-tab.active {
-  color: var(--series-1);
+  color: var(--accent-text);
   border-top-color: var(--series-1);
   font-weight: 600;
 }
@@ -420,8 +425,8 @@ button.ghost,
 }
 
 button.primary {
-  background: var(--series-1);
-  border-color: var(--series-1);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: white;
 }
 
@@ -487,7 +492,7 @@ button.m-segment {
 button.m-segment.active {
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--series-1);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -542,7 +547,7 @@ button.m-chip {
 
 button.m-chip.active {
   border-color: var(--series-1);
-  color: var(--series-1);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -692,7 +697,7 @@ button.m-chip.active {
 
 /* 손익 색(초록·빨강)과 섞이지 않게 매수·매도는 계열 색으로 — 데스크톱 매매 그래프와 같은 뜻 */
 .m-side-buy {
-  color: var(--series-1);
+  color: var(--accent-text);
 }
 
 .m-side-sell {
@@ -794,7 +799,7 @@ button.m-chip.active {
 
 .m-pull-ready,
 .m-pull-refreshing {
-  color: var(--series-1);
+  color: var(--accent-text);
 }
 
 .m-hero {
@@ -940,7 +945,7 @@ button.m-more {
   border: none;
   border-top: 1px solid var(--border);
   background: none;
-  color: var(--series-1);
+  color: var(--accent-text);
   font-size: calc(0.875rem * var(--text-scale, 1));
   cursor: pointer;
 }
@@ -1192,7 +1197,13 @@ svg.m-line {
 }
 
 .m-onboarding-actions > button.primary {
-  background: var(--series-1);
-  border-color: var(--series-1);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: white;
+}
+
+/* 설정 화면의 결과 문구 — 연결 확인 실패 이유가 여러 줄로 온다. */
+.m-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

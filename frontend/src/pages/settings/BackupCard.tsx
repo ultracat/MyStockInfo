@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { downloadBlob } from '../../csv';
 import type { RestoreBackupResult } from '../../types';
-import { errorText, type Notify } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, useCardNotice } from './notify';
 import Hint from '../../components/Hint';
 import { localToday } from '../../format';
 
@@ -35,7 +36,10 @@ function restoreMessage(result: RestoreBackupResult): string {
 }
 
 /** "데이터 백업/복원" 카드 — 수동 백업(비밀번호면 키까지 암호화)·파일 복원·자동 로컬 백업 목록과 되돌리기. */
-export function BackupCard({ notify }: { notify: Notify }) {
+export function BackupCard() {
+  // 카드가 길어서 문구도 두 자리 — 백업·파일 복원 아래와 자동 백업 아래.
+  const { notice, notify } = useCardNotice();
+  const auto = useCardNotice();
   const [backingUp, setBackingUp] = useState(false);
   // 비워 두면 API 키·Google 연결을 뺀 백업을 만든다(backend/src/backup.ts).
   const [backupPassword, setBackupPassword] = useState('');
@@ -118,27 +122,27 @@ export function BackupCard({ notify }: { notify: Notify }) {
   }
 
   async function onCreateAutoBackup() {
-    notify.clear();
+    auto.notify.clear();
     try {
       await api.createAutoBackup();
       await loadAutoBackups();
-      notify.ok('지금 상태를 자동 백업에 남겼습니다.');
+      auto.notify.ok('지금 상태를 자동 백업에 남겼습니다.');
     } catch (e) {
-      notify.fail(errorText(e));
+      auto.notify.fail(errorText(e));
     }
   }
 
   async function onConfirmAutoRestore() {
     if (!autoRestoreName) return;
-    notify.clear();
+    auto.notify.clear();
     setRestoring(true);
     try {
       const result = await api.restoreAutoBackup(autoRestoreName);
-      notify.ok(restoreMessage(result));
+      auto.notify.ok(restoreMessage(result));
       setAutoRestoreName(null);
       await loadAutoBackups();
     } catch (e) {
-      notify.fail(errorText(e));
+      auto.notify.fail(errorText(e));
     } finally {
       setRestoring(false);
     }
@@ -159,6 +163,7 @@ export function BackupCard({ notify }: { notify: Notify }) {
           type="password"
           value={backupPassword}
           placeholder={`백업 비밀번호 (${MIN_BACKUP_PASSWORD_LENGTH}자 이상, 선택)`}
+          aria-label="백업 비밀번호"
           autoComplete="new-password"
           onChange={(e) => setBackupPassword(e.target.value)}
         />
@@ -167,6 +172,7 @@ export function BackupCard({ notify }: { notify: Notify }) {
             type="password"
             value={backupPasswordConfirm}
             placeholder="비밀번호 확인"
+            aria-label="백업 비밀번호 확인"
             autoComplete="new-password"
             onChange={(e) => setBackupPasswordConfirm(e.target.value)}
           />
@@ -195,6 +201,7 @@ export function BackupCard({ notify }: { notify: Notify }) {
             type="password"
             value={restorePassword}
             placeholder="백업 비밀번호"
+            aria-label="복원할 백업의 비밀번호"
             autoComplete="current-password"
             onChange={(e) => setRestorePassword(e.target.value)}
             style={{ marginBottom: 8 }}
@@ -209,10 +216,11 @@ export function BackupCard({ notify }: { notify: Notify }) {
           </div>
         </div>
       )}
+      <CardNotice notice={notice} />
 
       <h4 style={{ marginBottom: 4 }}>자동 백업</h4>
       <Hint>
-        앱이 하루 한 번, 그리고 복원하기 직전에 이 PC에 데이터를 자동으로 남깁니다(최근 7개). API 키·Google 연결·접속 토큰은
+        앱이 하루 한 번, 그리고 복원하기 직전에 이 PC에 데이터를 자동으로 남깁니다(하루 한 번 백업은 최근 7개, 복원 직전 백업은 최근 3개). API 키·Google 연결·접속 토큰은
         넣지 않으므로 되돌려도 지금 등록된 키는 그대로입니다. 가져오기를 잘못했을 때 그 전 시점으로 되돌리는 용도입니다.
       </Hint>
       {autoBackups.length === 0 ? (
@@ -254,6 +262,7 @@ export function BackupCard({ notify }: { notify: Notify }) {
           </div>
         </div>
       )}
+      <CardNotice notice={auto.notice} />
     </div>
   );
 }

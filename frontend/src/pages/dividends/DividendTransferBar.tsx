@@ -5,6 +5,7 @@ import type { BrokerFilter } from '../../calc/dividends';
 import { downloadCsv, parseCsv } from '../../csv';
 import { formatImportResult } from '../../importResult';
 import type { BrokerId, DividendCurrency, DividendRecord } from '../../types';
+import GoogleConnectNote from '../../components/GoogleConnectNote';
 import ActionMenu from '../../components/ActionMenu';
 import { localToday } from '../../format';
 
@@ -188,8 +189,8 @@ export function DividendTransferBar({
           </button>
           <div className="menu-sep" />
           <div className="menu-row">
-            <label>CSV 가져오기 대상</label>
-            <select value={importBroker} onChange={(e) => setImportBroker(e.target.value as BrokerFilter)}>
+            <label htmlFor="dividend-transfer-import-broker">CSV 가져오기 대상</label>
+            <select id="dividend-transfer-import-broker" value={importBroker} onChange={(e) => setImportBroker(e.target.value as BrokerFilter)}>
               <option value="ALL">전체</option>
               {BROKER_ORDER.map((id) => (
                 <option key={id} value={id}>
@@ -207,7 +208,6 @@ export function DividendTransferBar({
             className="ghost"
             onClick={onExportToGoogleSheet}
             disabled={!googleConnected || googleSyncing}
-            title={googleConnected ? undefined : '설정에서 Google 계정을 먼저 연결해주세요.'}
           >
             {googleSyncing ? '처리 중...' : 'Google Sheets로 내보내기'}
           </button>
@@ -215,10 +215,10 @@ export function DividendTransferBar({
             className="ghost"
             onClick={onImportFromGoogleSheet}
             disabled={!googleConnected || googleSyncing}
-            title={googleConnected ? undefined : '설정에서 Google 계정을 먼저 연결해주세요.'}
           >
             {googleSyncing ? '처리 중...' : 'Google Sheets에서 가져오기'}
           </button>
+          <GoogleConnectNote connected={googleConnected} />
           </ActionMenu>
           {importResult && (
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{importResult}</span>

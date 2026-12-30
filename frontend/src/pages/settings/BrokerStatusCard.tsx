@@ -1,4 +1,7 @@
 import { API_BROKER_IDS, BROKER_LABELS, BROKER_ORDER } from '../../brokers';
+import CardNotice from '../../components/CardNotice';
+import { credentialStateText, type CredentialCheck } from './credentialCheck';
+import type { CardNoticeValue } from './notify';
 import type { BrokerAccount, BrokerId, CredentialFieldSpec, CredentialStatus } from '../../types';
 
 /** "증권사 연동 상태" 카드 — 어느 증권사에 키가 있는지, 등록한 계좌 정보(비밀 아닌 값), 연결 해제. */
@@ -7,6 +10,8 @@ export function BrokerStatusCard({
   fieldSpecs,
   credentialInfo,
   apiAccounts,
+  checks,
+  notice,
   onClear,
 }: {
   status: CredentialStatus | null;
@@ -15,6 +20,9 @@ export function BrokerStatusCard({
    *  애초에 응답에 안 담는다(backend core/routes/marketSettings.ts의 credential-info). */
   credentialInfo: Partial<Record<BrokerId, Record<string, string>>>;
   apiAccounts: Partial<Record<BrokerId, BrokerAccount[]>>;
+  /** 연결 확인 결과 — 없으면 아직 확인하지 않은 것(키 저장됨). */
+  checks: Partial<Record<BrokerId, CredentialCheck>>;
+  notice: CardNoticeValue | null;
   onClear: (b: BrokerId) => void;
 }) {
   return (
@@ -35,6 +43,8 @@ export function BrokerStatusCard({
               const isApiBroker = API_BROKER_IDS.includes(id);
               const hasCredentialFields = (fieldSpecs?.[id]?.length ?? 0) > 0;
               const nonSecretValues = credentialInfo[id];
+              const configured = status?.[id] === true;
+              const check = configured ? checks[id] : undefined;
               return (
                 <tr key={id}>
                   <td>{BROKER_LABELS[id]}</td>
@@ -43,10 +53,12 @@ export function BrokerStatusCard({
                       'CSV 전용'
                     ) : (
                       <>
-                        {status?.[id] ? <span className="text-good">연결됨</span> : '미설정'}
+                        <span className={check?.ok ? 'text-good' : undefined}>{credentialStateText(configured, check)}</span>
                         {!isApiBroker && (
                           <span style={{ color: 'var(--text-muted)', fontSize: 12 }}> (CSV 전용 + 동기화 가능)</span>
                         )}
+                        {/* 이유는 첫 줄만 — 자세한 내용은 저장할 때 API 키 카드에 나온다. */}
+                        {check && !check.ok && <span className="cell-sub text-critical">확인 실패: {check.reason.split('\n')[0]}</span>}
                       </>
                     )}
                   </td>
@@ -82,6 +94,7 @@ export function BrokerStatusCard({
           </tbody>
         </table>
       </div>
+      <CardNotice notice={notice} />
       <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 12 }}>
         KB증권/삼성증권/미래에셋증권은 API 연동 없이 CSV로 보유종목·매매내역을 직접 관리합니다 — 보유
         종목/매매내역 화면에서 CSV 가져오기를 이용하세요.

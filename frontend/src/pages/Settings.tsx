@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useResumeRefresh } from '../pageActivity';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../types';
@@ -14,40 +14,25 @@ import { EximbankKeyCard } from './settings/EximbankKeyCard';
 import { FxRateCard } from './settings/FxRateCard';
 import { GoogleSheetsCard } from './settings/GoogleSheetsCard';
 import { PhoneFileCard } from './settings/PhoneFileCard';
-import { errorText, type Notify } from './settings/notify';
+import { errorText, useCardNotice } from './settings/notify';
+import { runCredentialCheck, type CredentialCheck } from './settings/credentialCheck';
 import { useSettingsAccounts } from './settings/useSettingsAccounts';
 import SectionNav from '../components/SectionNav';
 
 // 설정 화면 — 카드마다 파일 하나(pages/settings/, 2026-11-17 분할). 여기는 카드들이 함께 쓰는 것만 둔다:
-// 맨 위 공용 안내(notify), 증권사 키 상태(연동 상태·API 키 카드), 암호화 가능 여부(키 저장 카드들이 버튼을 막는 데 씀),
+// 증권사 키 상태(연동 상태·API 키 카드), 암호화 가능 여부(키 저장 카드들이 버튼을 막는 데 씀),
 // 계좌 목록(useSettingsAccounts — 연동 상태의 NH 계좌 표시와 계좌 별칭 카드가 같이 씀).
 export default function Settings() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const notify: Notify = useMemo(
-    () => ({
-      clear: () => {
-        setError(null);
-        setMessage(null);
-      },
-      ok: (text) => {
-        setError(null);
-        setMessage(text);
-      },
-      fail: (text) => {
-        setMessage(null);
-        setError(text);
-      },
-    }),
-    []
-  );
+  // 결과 문구는 카드마다 자기 자리에 둔다(notify.ts). 여기는 이 파일이 하는 일(처음 불러오기·연결 해제)의 문구만.
+  const statusNotice = useCardNotice();
+  const accountsNotice = useCardNotice();
 
   const [status, setStatus] = useState<CredentialStatus | null>(null);
   const [secureStorage, setSecureStorage] = useState<SecureStorageStatus | null>(null);
   const [fieldSpecs, setFieldSpecs] = useState<Record<BrokerId, CredentialFieldSpec[]> | null>(null);
   const [credentialInfo, setCredentialInfo] = useState<Partial<Record<BrokerId, Record<string, string>>>>({});
   const accounts = useSettingsAccounts();
-  const { refreshAccounts } = accounts;
+  const { refreshAccounts, setCheck } = accounts;
 
   async function refreshCredentials() {
     const [s, specs, info, secure] = await Promise.all([
@@ -63,8 +48,8 @@ export default function Settings() {
   }
 
   useEffect(() => {
-    refreshCredentials().catch((e) => notify.fail(errorText(e)));
-    refreshAccounts().catch((e) => notify.fail(errorText(e)));
+    refreshCredentials().catch((e) => statusNotice.notify.fail(errorText(e)));
+    refreshAccounts().catch((e) => accountsNotice.notify.fail(errorText(e)));
     // 처음 열 때 한 번만 — 이후 갱신은 저장 핸들러와 useResumeRefresh가 한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -73,34 +58,32 @@ export default function Settings() {
   // 시간만 지난 경우엔 안 한다 — 입력 중이던 별칭 칸을 덮어쓰지 않게.
   useResumeRefresh(() => refreshAccounts().catch(() => {}), Number.POSITIVE_INFINITY);
 
-  // 키를 저장·해제하면 연동 상태와 API 계좌 목록(NH의 실전·모의투자 계좌 등)을 다시 받는다.
-  async function afterCredentialChange() {
-    await refreshCredentials();
-    void refreshAccounts().catch(() => {});
+  // 키를 저장한 뒤 — 연결을 **딱 한 번** 확인하고(백엔드가 증권사에 실제 조회), 연동 상태와 API 계좌 목록(NH의 실전·모의투자 계좌 등)을
+  // 다시 받는다. 계좌 목록은 확인이 끝난 뒤에 받아 확인 때 받은 토큰을 다시 쓰고, 확인에 실패한 증권사는 빼서 토큰을 또 받지 않는다.
+  async function afterCredentialSaved(b: BrokerId): Promise<CredentialCheck> {
+    const check = await runCredentialCheck(() => api.verifyCredential(b));
+    setCheck(b, check);
+    await refreshCredentials().catch((e) => statusNotice.notify.fail(errorText(e)));
+    void refreshAccounts(undefined, check.ok ? undefined : b).catch(() => {});
+    return check;
   }
 
   // 키는 다시 볼 수 없어 되돌리려면 새로 입력해야 한다 — 한 번 묻는다. 받아 둔 매매내역·배당 기록은 남는다.
   async function onClearCredential(b: BrokerId) {
     if (!window.confirm(`${BROKER_LABELS[b]} 연결을 해제할까요? 저장한 API 키를 이 PC에서 지웁니다. 다시 연결하려면 키를 새로 입력해야 합니다. 이미 받은 기록은 남습니다.`)) return;
-    notify.clear();
+    statusNotice.notify.clear();
     try {
       await api.clearCredential(b);
-      await afterCredentialChange();
+      await refreshCredentials();
+      void refreshAccounts().catch(() => {});
     } catch (e) {
-      notify.fail(errorText(e));
+      statusNotice.notify.fail(errorText(e));
     }
   }
 
   return (
     <div>
       <h2 className="page-title">설정</h2>
-      {error && (
-        <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>
-          {error}
-        </p>
-      )}
-      {message && <p className="text-good">{message}</p>}
-
       <SectionNav
         items={[
           { id: 'set-brokers', label: '증권사 연동' },
@@ -120,26 +103,28 @@ export default function Settings() {
         fieldSpecs={fieldSpecs}
         credentialInfo={credentialInfo}
         apiAccounts={accounts.apiAccounts}
+        checks={accounts.checks}
+        notice={statusNotice.notice}
         onClear={(b) => void onClearCredential(b)}
       />
       <div id="set-keys" className="section-anchor" />
-      <ApiKeyCard fieldSpecs={fieldSpecs} secureStorage={secureStorage} notify={notify} onSaved={afterCredentialChange} status={status} />
+      <ApiKeyCard fieldSpecs={fieldSpecs} secureStorage={secureStorage} onSaved={afterCredentialSaved} status={status} />
       <div id="set-fx" className="section-anchor" />
       <EximbankKeyCard secureStorage={secureStorage} />
-      <FxRateCard notify={notify} />
+      <FxRateCard />
       <div id="set-alerts" className="section-anchor" />
       <AlertsCard />
       <DartKeyCard secureStorage={secureStorage} />
       <div id="set-app" className="section-anchor" />
       <AppBehaviorCard />
       <div id="set-google" className="section-anchor" />
-      <GoogleSheetsCard secureStorage={secureStorage} notify={notify} />
+      <GoogleSheetsCard secureStorage={secureStorage} />
       <div id="set-phone-file" className="section-anchor" />
-      <PhoneFileCard notify={notify} />
+      <PhoneFileCard />
       <div id="set-accounts" className="section-anchor" />
-      <AccountLabelsCard accounts={accounts} notify={notify} />
+      <AccountLabelsCard accounts={accounts} listNotice={accountsNotice} />
       <div id="set-backup" className="section-anchor" />
-      <BackupCard notify={notify} />
+      <BackupCard />
     </div>
   );
 }

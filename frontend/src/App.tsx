@@ -2,6 +2,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, 
 import { MAX_ZOOM, MIN_ZOOM, useZoom } from './useZoom';
 import Overview from './pages/Overview';
 import { PageActivity } from './pageActivity';
+import { useSidebarTip } from './components/SidebarTip';
 import { QuickSearch } from './components/QuickSearch';
 import { PageErrorBoundary } from './components/PageErrorBoundary';
 import { api } from './api';
@@ -480,21 +481,25 @@ export default function App() {
     };
   }, [page]);
 
+  const sidebarTip = useSidebarTip(collapsed);
+
   return (
     <div className="app-shell" style={{ '--z': zoom } as React.CSSProperties}>
       <QuickSearch open={searchOpen} onClose={closeSearch} onNavigate={goTo} />
-      <nav className={`sidebar${collapsed ? ' collapsed' : ''}`}>
+      {sidebarTip.tip}
+      <nav className={`sidebar${collapsed ? ' collapsed' : ''}`} {...sidebarTip.navProps}>
         <div className="sidebar-header">
           {!collapsed && <h1>MyStock</h1>}
           <button
             className="sidebar-toggle"
             onClick={() => setCollapsed((c) => !c)}
-            title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+            aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+            data-tip="메뉴 펼치기"
           >
             <ChevronIcon direction={collapsed ? 'right' : 'left'} />
           </button>
         </div>
-        <button className="nav-item" onClick={() => setSearchOpen(true)} title={collapsed ? '종목 검색 (⌘K)' : '어느 화면에서든 ⌘K(Ctrl+K)'}>
+        <button className="nav-item" onClick={() => setSearchOpen(true)} aria-label="종목 검색" data-tip="종목 검색 (⌘K)">
           <SearchIcon />
           {!collapsed && <span>종목 검색 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>⌘K</span></span>}
         </button>
@@ -503,7 +508,7 @@ export default function App() {
           onClick={toggleAmounts}
           aria-pressed={hidingAmounts}
           aria-label="금액 가리기"
-          title={collapsed ? `금액 ${hidingAmounts ? '보이기' : '가리기'} (⌘⇧H)` : '금액·수량을 •••••로 가립니다 — ⌘⇧H(Ctrl+Shift+H)'}
+          data-tip={`금액 ${hidingAmounts ? '보이기' : '가리기'} (⌘⇧H)`}
         >
           <EyeIcon off={hidingAmounts} />
           {!collapsed && <span>{hidingAmounts ? '금액 가리는 중' : '금액 가리기'} <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>⌘⇧H</span></span>}
@@ -515,7 +520,9 @@ export default function App() {
               key={item.id}
               className={`nav-item ${page === item.id ? 'active' : ''}`}
               onClick={() => goTo(item.id)}
-              title={collapsed ? item.label : undefined}
+              aria-label={item.label}
+              aria-current={page === item.id ? 'page' : undefined}
+              data-tip={item.label}
             >
               <Icon />
               {!collapsed && <span>{item.label}</span>}
@@ -523,7 +530,7 @@ export default function App() {
           );
         })}
         {update && (
-          <a className="nav-item update-link" href={update.url} target="_blank" rel="noreferrer" title={`새 버전 v${update.latest}`}>
+          <a className="nav-item update-link" href={update.url} target="_blank" rel="noreferrer" aria-label={`새 버전 v${update.latest} 받기`} data-tip={`새 버전 v${update.latest} 받기`}>
             {collapsed ? '⬆' : `⬆ 새 버전 v${update.latest} 받기`}
           </a>
         )}

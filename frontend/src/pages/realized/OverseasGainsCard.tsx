@@ -33,8 +33,8 @@ export function OverseasGainsCard({
     <div className="card">
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div className="form-row" style={{ marginBottom: 0 }}>
-          <label>연도</label>
-          <select value={year} onChange={(e) => onYearChange(Number(e.target.value))}>
+          <label htmlFor="overseas-gains-year">연도</label>
+          <select id="overseas-gains-year" value={year} onChange={(e) => onYearChange(Number(e.target.value))}>
             {recentYears(5, thisYear).map((y) => (
               <option key={y} value={y}>
                 {y}년
@@ -43,8 +43,8 @@ export function OverseasGainsCard({
           </select>
         </div>
         <div className="form-row" style={{ marginBottom: 0 }}>
-          <label>증권사</label>
-          <select value={broker} onChange={(e) => onBrokerChange(e.target.value as 'ALL' | BrokerId)}>
+          <label htmlFor="overseas-gains-broker">증권사</label>
+          <select id="overseas-gains-broker" value={broker} onChange={(e) => onBrokerChange(e.target.value as 'ALL' | BrokerId)}>
             <option value="ALL">전체</option>
             {BROKER_ORDER.map((id) => (
               <option key={id} value={id}>

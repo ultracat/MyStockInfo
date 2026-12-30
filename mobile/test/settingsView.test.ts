@@ -24,14 +24,14 @@ function specs(): Record<BrokerId, CredentialFieldSpec[]> {
   return out;
 }
 
-test('brokerStatusRows: 연결됨·미설정·CSV 전용, 증권사 순서대로', () => {
+test('brokerStatusRows: 키 저장됨·미설정·CSV 전용, 증권사 순서대로', () => {
   const rows = brokerStatusRows({ toss: true }, specs(), {});
   assert.deepEqual(
     rows.map((r) => r.broker),
     BROKER_ORDER,
   );
   const byId = Object.fromEntries(rows.map((r) => [r.broker, r]));
-  assert.deepEqual(byId.toss, { broker: 'toss', label: '토스증권', state: 'connected', text: '연결됨', accountText: null });
+  assert.deepEqual(byId.toss, { broker: 'toss', label: '토스증권', state: 'saved', text: '키 저장됨', accountText: null });
   assert.deepEqual(byId.kis, { broker: 'kis', label: '한국투자증권', state: 'missing', text: '미설정', accountText: null });
   assert.deepEqual(byId.samsung, { broker: 'samsung', label: '삼성증권', state: 'csv', text: 'CSV 전용', accountText: null });
 });
@@ -41,6 +41,14 @@ test('brokerStatusRows: 계좌 정보는 account 칸 중 값 있는 것만 "labe
   assert.equal(rows.find((r) => r.broker === 'kis')!.accountText, '계좌번호: 12345678 · 상품코드: 01');
   const partial = brokerStatusRows({ kis: true }, specs(), { kis: { accountNo: '12345678' } });
   assert.equal(partial.find((r) => r.broker === 'kis')!.accountText, '계좌번호: 12345678');
+});
+
+test('brokerStatusRows: 실제 조회로 확인했을 때만 "연결 확인됨" — 실패했으면 키 저장됨', () => {
+  const row = (check: Parameters<typeof brokerStatusRows>[3]) => brokerStatusRows({ toss: true }, specs(), {}, check).find((r) => r.broker === 'toss')!;
+  const good = row({ toss: { ok: true, accounts: 2 } });
+  assert.deepEqual([good.state, good.text], ['verified', '연결 확인됨 · 계좌 2개']);
+  const bad = row({ toss: { ok: false, reason: '허용되지 않은 IP' } });
+  assert.deepEqual([bad.state, bad.text], ['saved', '키 저장됨']);
 });
 
 test('brokerStatusRows: 연결 상태를 아직 못 받았으면 입력칸 있는 증권사는 미설정', () => {

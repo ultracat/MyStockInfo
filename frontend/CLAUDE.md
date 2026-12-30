@@ -100,6 +100,8 @@ Full text (incl. table alignment/tidiness rules and where each part is used): [S
 - Table column sorting uses `components/SortButton.tsx` + `calc/sort.ts` (rows without a value always go last, whatever the direction). Keep sort state where the table doesn't unmount.
 - Stock cells use `components/StockCell.tsx` (code on top, full name below — never truncated); account cells use `components/AccountCell.tsx` (number on top, alias below).
 - Long screens use `components/SectionNav.tsx` + `section-anchor`. Chart width comes from `useContainerWidth()` (callback ref).
+- Dialogs use `src/useDialog.ts` (focus, Tab trap, Esc). Labels are tied to inputs with an app-wide unique `id` (tested). Blue text is `--accent-text`, blue fills under white text `--accent-fill` — `--series-1` is for charts.
+- Results on Settings cards go inside the card (`useCardNotice` + `components/CardNotice.tsx`).
 - Tables reduce columns with `cell-sub` inside money cells. Only the first two columns are left-aligned (`num2` if the second is numeric). Screen titles are `<h2 className="page-title">`.
 
 ## Screen zoom (magnifier zoom)

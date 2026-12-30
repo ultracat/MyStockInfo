@@ -120,8 +120,8 @@ export default function Watchlist() {
           void run(onAdd);
         }} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div className="form-row" style={{ marginBottom: 0 }}>
-            <label>종목코드</label>
-            <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="예: AAPL, 005930" />
+            <label htmlFor="watch-add-symbol">종목코드</label>
+            <input id="watch-add-symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="예: AAPL, 005930" />
           </div>
           <button type="submit" className="primary" disabled={adding || !symbol.trim()}>
             {adding ? '추가 중...' : '추가'}

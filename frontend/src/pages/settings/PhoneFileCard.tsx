@@ -4,14 +4,16 @@ import { downloadBlob } from '../../csv';
 import { localToday } from '../../format';
 import { MIN_PHONE_FILE_PASSPHRASE_LENGTH, phoneFileName, phoneFilePassphraseProblem } from '../../phoneFile';
 import Hint from '../../components/Hint';
-import { errorText, type Notify } from './notify';
+import CardNotice from '../../components/CardNotice';
+import { errorText, useCardNotice } from './notify';
 
 /**
  * "휴대폰용 파일" 카드 — Google 없이 PC 데이터를 휴대폰 앱으로 옮긴다. 휴대폰용 시트와 같은 내용을 암호로 잠근 파일 하나로 내려받는다
  * (백엔드 routes/phoneFile.ts). 암호는 필수이고 어디에도 저장하지 않는다 — 내려받은 뒤 입력칸을 비운다.
  * 저장은 백업 zip과 같은 내려받기(downloadBlob)라 Electron의 저장 대화상자가 위치를 묻는다.
  */
-export function PhoneFileCard({ notify }: { notify: Notify }) {
+export function PhoneFileCard() {
+  const { notice, notify } = useCardNotice();
   const [passphrase, setPassphrase] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,6 +71,7 @@ export function PhoneFileCard({ notify }: { notify: Notify }) {
       <button className="ghost" onClick={() => void onExport()} disabled={busy || passphrase === ''}>
         {busy ? '파일 만드는 중...' : '휴대폰용 파일로 내보내기'}
       </button>
+      <CardNotice notice={notice} />
     </div>
   );
 }

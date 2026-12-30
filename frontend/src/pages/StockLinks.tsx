@@ -163,8 +163,9 @@ export default function StockLinks() {
       <div className="card">
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
           <div className="form-row" style={{ marginBottom: 0 }}>
-            <label>검색</label>
+            <label htmlFor="stock-links-search">검색</label>
             <input
+              id="stock-links-search"
               type="text"
               value={query}
               placeholder="종목명 또는 코드"
@@ -172,8 +173,8 @@ export default function StockLinks() {
             />
           </div>
           <div className="form-row" style={{ marginBottom: 0 }}>
-            <label>보기</label>
-            <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+            <label htmlFor="stock-links-view">보기</label>
+            <select id="stock-links-view" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
               <option value="ALL">전체</option>
               <option value="UNLINKED">링크 없는 종목</option>
               <option value="LINKED">링크 있는 종목</option>

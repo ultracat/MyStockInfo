@@ -185,8 +185,8 @@ export function TradeAddCard({
         <form onSubmit={onAddTrade}>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             <div className="form-row">
-              <label>증권사</label>
-              <select value={addBroker} onChange={(e) => setAddBroker(e.target.value as BrokerId)}>
+              <label htmlFor="trade-add-broker">증권사</label>
+              <select id="trade-add-broker" value={addBroker} onChange={(e) => setAddBroker(e.target.value as BrokerId)}>
                 {CSV_ONLY_BROKER_IDS.map((id) => (
                   <option key={id} value={id}>
                     {BROKER_LABELS[id]}
@@ -195,8 +195,9 @@ export function TradeAddCard({
               </select>
             </div>
             <div className="form-row">
-              <label>계좌</label>
+              <label htmlFor="trade-add-account">계좌</label>
               <input
+                id="trade-add-account"
                 value={addAccountId}
                 onChange={(e) => setAddAccountId(e.target.value)}
                 placeholder="예: 123-45-678901"
@@ -214,42 +215,44 @@ export function TradeAddCard({
               </datalist>
             </div>
             <div className="form-row">
-              <label>종목코드</label>
-              <input value={addSymbol} onChange={(e) => setAddSymbol(e.target.value)} placeholder="예: 005930" />
+              <label htmlFor="trade-add-symbol">종목코드</label>
+              <input id="trade-add-symbol" value={addSymbol} onChange={(e) => setAddSymbol(e.target.value)} placeholder="예: 005930" />
             </div>
             <div className="form-row">
-              <label>종목명 (선택)</label>
+              <label htmlFor="trade-add-name">종목명 (선택)</label>
               <input
+                id="trade-add-name"
                 value={addName}
                 onChange={(e) => setAddName(e.target.value)}
                 placeholder="비우면 자동조회"
               />
             </div>
             <div className="form-row">
-              <label>구분</label>
-              <select value={addSide} onChange={(e) => setAddSide(e.target.value as 'BUY' | 'SELL')}>
+              <label htmlFor="trade-add-side">구분</label>
+              <select id="trade-add-side" value={addSide} onChange={(e) => setAddSide(e.target.value as 'BUY' | 'SELL')}>
                 <option value="BUY">매수</option>
                 <option value="SELL">매도</option>
               </select>
             </div>
             <div className="form-row">
-              <label>수량</label>
-              <input type="number" min="0" step="any" value={addQuantity} onChange={(e) => setAddQuantity(e.target.value)} />
+              <label htmlFor="trade-add-qty">수량</label>
+              <input id="trade-add-qty" type="number" min="0" step="any" value={addQuantity} onChange={(e) => setAddQuantity(e.target.value)} />
             </div>
             <div className="form-row">
-              <label>단가</label>
-              <input type="number" min="0" step="any" value={addPrice} onChange={(e) => setAddPrice(e.target.value)} />
+              <label htmlFor="trade-add-price">단가</label>
+              <input id="trade-add-price" type="number" min="0" step="any" value={addPrice} onChange={(e) => setAddPrice(e.target.value)} />
             </div>
             <div className="form-row">
-              <label>통화</label>
-              <select value={addCurrency} onChange={(e) => setAddCurrency(e.target.value)}>
+              <label htmlFor="trade-add-currency">통화</label>
+              <select id="trade-add-currency" value={addCurrency} onChange={(e) => setAddCurrency(e.target.value)}>
                 <option value="KRW">원화 (KRW)</option>
                 <option value="USD">달러 (USD)</option>
               </select>
             </div>
             <div className="form-row">
-              <label>체결금액 (자동계산)</label>
+              <label htmlFor="trade-add-amount">체결금액 (자동계산)</label>
               <input
+                id="trade-add-amount"
                 type="text"
                 value={formatAmount(
                   netTradeAmount(
@@ -264,16 +267,16 @@ export function TradeAddCard({
               />
             </div>
             <div className="form-row">
-              <label>체결일</label>
-              <input type="date" value={addExecutedAt} onChange={(e) => setAddExecutedAt(e.target.value)} />
+              <label htmlFor="trade-add-date">체결일</label>
+              <input id="trade-add-date" type="date" value={addExecutedAt} onChange={(e) => setAddExecutedAt(e.target.value)} />
             </div>
             <div className="form-row">
-              <label>수수료 (선택)</label>
-              <input type="number" min="0" step="any" value={addCommission} onChange={(e) => setAddCommission(e.target.value)} />
+              <label htmlFor="trade-add-fee">수수료 (선택)</label>
+              <input id="trade-add-fee" type="number" min="0" step="any" value={addCommission} onChange={(e) => setAddCommission(e.target.value)} />
             </div>
             <div className="form-row">
-              <label>세금 (선택)</label>
-              <input type="number" min="0" step="any" value={addTax} onChange={(e) => setAddTax(e.target.value)} />
+              <label htmlFor="trade-add-tax">세금 (선택)</label>
+              <input id="trade-add-tax" type="number" min="0" step="any" value={addTax} onChange={(e) => setAddTax(e.target.value)} />
             </div>
           </div>
           <button type="submit" className="primary" disabled={saving}>

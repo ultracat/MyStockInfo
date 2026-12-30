@@ -6,7 +6,7 @@ import { getPlanner } from '../../db/planner';
 import { listSnapshots } from '../../db/portfolioSnapshots';
 import { listStockLinks } from '../../db/stockLinks';
 import { listTrades } from '../../db/tradesStore';
-import { getUpcomingDividends } from '../../upcomingDividends';
+import { getUpcomingDividends, listCurrentHoldings } from '../../upcomingDividends';
 import type { BrokerId } from '../../brokerIds';
 import { ok, type CoreRequest, type RouteDef } from '../http';
 import { toErrorReply } from '../errors';
@@ -38,6 +38,8 @@ export const storeRoutes: RouteDef[] = [
   // 계좌별 예수금의 마지막으로 받은 값 — 실시간 조회가 예수금을 못 줬을 때만 화면이 읽는다(frontend allHoldings.ts).
   { method: 'GET', path: '/cash-balances', handler: async () => ok(listCashBalances()) },
   { method: 'GET', path: '/holdings-store', handler: async (req) => ok(listHoldings(brokerAccountFilter(req))) },
+  // 키를 지운 증권사·바꾸기 전 계좌의 옛 행을 뺀 "지금 보유" — 절세·ISA처럼 저장소 행으로 계산하는 화면용(대시보드와 같은 범위).
+  { method: 'GET', path: '/holdings-store/current', handler: async () => ok(await listCurrentHoldings()) },
   { method: 'GET', path: '/trades-store', handler: async (req) => ok(listTrades(brokerAccountFilter(req))) },
   { method: 'GET', path: '/dividends', handler: async () => ok(listDividends()) },
   // 다가오는 배당(확정: KIS 계좌 지급 예정 / 예상: 국내 예탁원 일정·해외 권리 × 보유 수량) — src/upcomingDividends.ts.

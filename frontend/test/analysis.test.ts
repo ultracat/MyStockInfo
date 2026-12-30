@@ -187,3 +187,28 @@ test('종목별 위험: 전체 이력이 있어도 최근 12개월로 맞춘다'
   const r = holdingRisk([{ symbol: 'L', name: 'L' }], { L: long });
   assert.equal(r.rows[0].months, 12);
 });
+
+// ---- 2026-12-31 재검토 ----
+test('분산: 증권사가 준 평가금액을 쓴다 — 대시보드 합계와 같고, 현재가 없는 CSV 종목도 빠지지 않는다', () => {
+  const h = (p: Partial<FlatHolding>) => ({ broker: 'toss', accountId: '1', name: '가짜', currency: 'KRW', purchaseAmount: 0, ...p }) as FlatHolding;
+  const d = diversification(
+    [
+      h({ symbol: 'A', quantity: 100, lastPrice: 100_000, marketValue: 9_980_000 }),
+      h({ symbol: 'F', broker: 'samsung', quantity: 1_000_000, lastPrice: 0, marketValue: 1_050_000 }),
+      h({ symbol: 'U', currency: 'USD', quantity: 10, lastPrice: 100, marketValue: 997 }),
+    ],
+    (v, c) => (c === 'USD' ? v * 1400 : v),
+    (b) => b,
+    () => '일반계좌'
+  );
+  assert.equal(d.totalKrw, 12_425_800);
+  assert.ok(d.byBroker.some((b) => b.label === 'samsung'));
+});
+
+test('비용·연말 절세: 환율이 없으면 0원으로 세지 않고 몇 건인지 알린다', () => {
+  const [y] = costByYear([trade({ amount: 900, currency: 'USD', commission: 1 }), trade({ amount: 5000, commission: 5 })], [rec({ currency: 'USD', tax: 2 })], () => null);
+  assert.deepEqual([y.tradedKrw, y.commissionKrw, y.unconverted], [5000, 5, 2]);
+  const usd = { broker: 'toss', accountId: 'gen', symbol: 'L', name: 'L', currency: 'USD', profitLossAmount: -1000 } as StoredHolding;
+  assert.equal(yearEndPlan(0, [usd, usd], () => true, null).unconverted, 1);
+  assert.equal(yearEndPlan(0, [usd], () => true, 1400).unconverted, 0);
+});

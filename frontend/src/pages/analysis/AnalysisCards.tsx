@@ -265,6 +265,9 @@ export function CostCard({ rows }: { rows: CostYear[] }) {
     () => rows.reduce((s, r) => ({ c: s.c + r.commissionKrw, t: s.t + r.tradeTaxKrw, d: s.d + r.dividendTaxKrw }), { c: 0, t: 0, d: 0 }),
     [rows]
   );
+  // 환율이 없어 뺀 달러 거래·배당 — 그 때문에 0이면 "0원" 대신 "환율 미적용"
+  const unconverted = rows.reduce((s, r) => s + r.unconverted, 0);
+  const cell = (v: number, missing: number) => (v === 0 && missing > 0 ? '환율 미적용' : won(v));
   return (
     <div className="card">
       <h3 style={{ marginTop: 0 }}>비용 분석</h3>
@@ -275,17 +278,18 @@ export function CostCard({ rows }: { rows: CostYear[] }) {
       <div className="summary-row">
         <div className="stat-tile">
           <div className="label">누적 수수료</div>
-          <div className="value">{won(total.c)}</div>
+          <div className="value">{cell(total.c, unconverted)}</div>
         </div>
         <div className="stat-tile">
           <div className="label">누적 매매 세금</div>
-          <div className="value">{won(total.t)}</div>
+          <div className="value">{cell(total.t, unconverted)}</div>
         </div>
         <div className="stat-tile">
           <div className="label">누적 배당 원천징수</div>
-          <div className="value">{won(total.d)}</div>
+          <div className="value">{cell(total.d, unconverted)}</div>
         </div>
       </div>
+      {unconverted > 0 && <p className="text-critical" style={{ fontSize: 13 }}>환율이 없어 달러 거래·배당 {unconverted}건을 금액에서 뺐습니다(환율 미적용).</p>}
       <div className="table-scroll">
         <table className="num2">
           <thead>
@@ -303,11 +307,11 @@ export function CostCard({ rows }: { rows: CostYear[] }) {
             {rows.map((r) => (
               <tr key={r.year}>
                 <td style={{ textAlign: 'left' }}>{r.year}</td>
-                <td>{won(r.tradedKrw)}</td>
-                <td>{won(r.commissionKrw)}</td>
-                <td>{won(r.tradeTaxKrw)}</td>
+                <td>{cell(r.tradedKrw, r.unconverted)}</td>
+                <td>{cell(r.commissionKrw, r.unconverted)}</td>
+                <td>{cell(r.tradeTaxKrw, r.unconverted)}</td>
                 <td>{r.costRatePct === null ? '-' : `${r.costRatePct.toFixed(3)}%`}</td>
-                <td>{won(r.dividendTaxKrw)}</td>
+                <td>{cell(r.dividendTaxKrw, r.unconverted)}</td>
                 <td>{r.unknownTrades ? `${r.unknownTrades}건` : '-'}</td>
               </tr>
             ))}

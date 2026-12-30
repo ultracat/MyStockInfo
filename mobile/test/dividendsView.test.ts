@@ -144,9 +144,15 @@ test('visibleUpcoming — 받은 것은 빼고, 확정은 모두 · 예상·추�
   ];
   const received = [dividend({ broker: 'kis', symbol: 'D', paidDate: '2026-12-16' })];
   assert.deepEqual(
-    visibleUpcoming(items, received, '2026-12-22').map((i) => i.symbol),
+    visibleUpcoming(items, received, '2026-12-22', []).map((i) => i.symbol),
     ['A', 'C', 'E'],
   );
+});
+
+test('visibleUpcoming — 토스 기록의 표시용 계좌번호를 별칭으로 되돌려 받은 배당을 뺀다', () => {
+  const items = [upcoming({ broker: 'toss', accountId: '1', symbol: 'A', payDate: '2026-12-20' })];
+  const received = [dividend({ symbol: 'A', paidDate: '2026-12-20' })];
+  assert.equal(visibleUpcoming(items, received, '2026-12-22', [{ broker: 'toss', accountId: '1', accountNumber: ACCOUNT }]).length, 0);
 });
 
 test('upcomingCards — 지급일 순(미정은 맨 뒤), 금액은 세전·통화 그대로', () => {

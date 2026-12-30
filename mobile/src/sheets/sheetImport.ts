@@ -405,7 +405,9 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
     if (trades) {
       const rows = inputs.filter((x) => isApiBroker(String(x.input.broker))).map((x) => ({ row: x.row, result: parseTradeImportRow(x.input) }));
       const ok = rows.flatMap((x) => ('input' in x.result ? [toTrade(x.result.input, x.row, nameOf)] : []));
-      apiTrades = { trades: ok, dropped: rows.length - ok.length };
+      // 온전한 행이 하나도 없으면 탭의 칸이 깨진 것이다 — 앞서 받은 매매를 빈 목록으로 덮지 않는다(보유의 `checkHoldingRows`와 같은 생각).
+      if (rows.length > 0 && ok.length === 0 && readSheetTrades()?.trades.length) skipped.push({ tab: 'trades', reason: 'rows', rows: rows.map((x) => x.row) });
+      else apiTrades = { trades: ok, dropped: rows.length - ok.length };
     }
   }
 

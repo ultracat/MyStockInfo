@@ -86,6 +86,12 @@ test('summaryLine: 달러가 섞이면 환율로 원화 합계, 손익률도 환
   assert.deepEqual(summaryLine(p, 1000), { valueText: '210,000원', plText: '+10,000원', rateText: '+5.00%', tone: 'good', fxMissing: false });
 });
 
+test('summaryLine: 매입가 0인 달러 주식(무상·이벤트)도 합계에 넣는다', () => {
+  const p = portfolio({ totalPurchaseAmountUsd: 0, totalMarketValueUsd: 150, totalProfitLossUsd: 150 });
+  assert.equal(summaryLine(p, 1000).valueText, '270,000원');
+  assert.equal(summaryLine(p, null).fxMissing, true);
+});
+
 test('summaryLine: 달러가 섞였는데 환율이 없으면 합계를 내지 않고 값 칸은 "-"(안내는 화면의 "환율 미적용" 한 줄 — fxMissing)', () => {
   const p = portfolio({ totalPurchaseAmountUsd: 100, totalMarketValueUsd: 90, totalProfitLossUsd: -10 });
   assert.deepEqual(summaryLine(p, null), { valueText: '-', plText: '-', rateText: '-', tone: 'flat', fxMissing: true });

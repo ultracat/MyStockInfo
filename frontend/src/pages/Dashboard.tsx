@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { ALL_ACCOUNTS, dividendTotals as dividendTotalsOf, failedMarketsNotice, holdingRows } from '../calc/portfolio';
+import { ALL_ACCOUNTS, dividendTotals as dividendTotalsOf, failedMarketsNotice, hasUsdHoldings as hasUsdHoldingsOf, holdingRows } from '../calc/portfolio';
 import type { BrokerId } from '../types';
 import HoldingsTable, { type HoldingSort } from '../components/HoldingsTable';
 import PurchaseMarketTile from '../components/PurchaseMarketTile';
@@ -54,8 +54,8 @@ export default function Dashboard() {
   const stockLinkFor = useStockLinkResolver();
 
   // 개별 타일의 금액(예: 손익금액이 우연히 0)이 아니라 포트폴리오가 실제로 달러
-  // 투자금을 갖고 있는지로 판단 — AmountTile/RateTile 문서 주석 참고.
-  const hasUsdHoldings = !!portfolio?.totalPurchaseAmountUsd;
+  // 보유분을 갖고 있는지로 판단 — AmountTile/RateTile 문서 주석 참고.
+  const hasUsdHoldings = !!portfolio && hasUsdHoldingsOf(portfolio);
   // 예수금은 보유종목과 통화 보유 여부가 다를 수 있어(예: 원화만 보유 중인데
   // 예수금엔 소액 달러가 남아있는 경우) 별도로 판단한다.
   const hasUsdCash = !!portfolio?.cashBalanceUsd;

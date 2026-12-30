@@ -339,7 +339,7 @@ Shows recent disclosures for your Korean holdings and watchlist stocks ("내 종
   - **Right after a trade** — until settlement (usually 2 business days), cash doesn't reflect the trade. Total assets may be recorded too high or too low by the traded amount meanwhile.
   - **When you change manual assets** — the line moves by that amount from that day.
 - **Dollar asset P&L: price effect · currency effect** — Splits the won P&L of US stocks in two. Expand the collapsed card to calculate it.
-  - **Price effect** = (current price − average cost), at today's exchange rate
+  - **Price effect** = (market value − cost), at today's exchange rate
   - **Currency effect** = dollar principal × (today's rate − purchase rate). The purchase rate is the average rate of the month of each buy. Stocks without a complete trade history are left out.
 - **Effective holdings weights including ETFs** — A collapsed card. Expands domestic ETFs into their constituents (top 30 by weight) and combines them with the same stocks you hold directly. A KIS API key is required.
   - Example: Samsung Electronics held 5% directly and 7% through ETFs shows as 12%.
@@ -447,6 +447,7 @@ So the totals here can be larger than on the Dashboard. This is what "different 
 **Dividends** ("배당금") in the sidebar records the **after-tax amount actually received**. The withheld **tax** is recorded separately (pre-tax = dividend + tax). Dividend totals on every screen are after tax.
 
 - **Year** — shows the chosen year's total dividends, total investment, dividend yield, monthly chart and totals by brokerage.
+- **Some lookups failed** ("일부 조회 실패") — if a brokerage's Korean or US balance couldn't be fetched, total invested and dividend yield aren't calculated.
 - **Dollar dividends** — converted to won at **the average exchange rate of the month they were received**. Without a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key), today's rate is used and a notice appears at the top of the screen.
 
 ### Dividend charts and calendar
@@ -617,7 +618,7 @@ In the **Regular investment plan** ("적립식 계획") card at the top of the T
 This card ("연말 절세 도우미") is at the top of the screen. It covers only overseas-listed holdings in regular accounts, and shows this year's realized gains and estimated tax.
 
 - **Gain you can still realize tax-free** — what's left of the ₩2.5 million deduction.
-- **Tax saved by selling all** — if you sold every stock with an unrealized loss. Unrealized P&L is an approximation at today's exchange rate.
+- **Tax saved by selling all** — if you sold every stock with an unrealized loss. Unrealized P&L is an approximation at today's exchange rate. Without an exchange rate, it shows "환율 미적용" (no rate applied).
 - **Also shown** — candidate stocks with losses and gains, and financial income (dividends) relative to ₩20 million.
 - ⚠ **When to sell** — tax is **based on the settlement date**. Sell a few days before the last trading day of the year for it to count in that year. Check your brokerage's notices.
 
@@ -724,7 +725,7 @@ Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlat
 - **Diversification** — weights by currency (won/dollar), **asset class**, brokerage and account type (regular, ISA, pension), plus the weight of the largest holding and the top 5.
 - **Asset class** — stocks, bonds, REITs, infrastructure, covered call, cash-like and commodities. It's guessed from the stock name.
 - **Effective number of stocks** — how many stocks your money is spread across, as if the weights were equal.
-- **Cost analysis** — trade amounts, **fees**, trading taxes, **dividend withholding** and cost ratio by year. Trades with no fees or taxes reported by the brokerage count as 0, and their number is shown separately.
+- **Cost analysis** — trade amounts, **fees**, trading taxes, **dividend withholding** and cost ratio by year. Trades with no fees or taxes reported by the brokerage count as 0, and their number is shown separately. Dollar trades and dividends without an exchange rate are left out of the amounts, and their number is shown.
 
 ### Retirement/goal asset simulation
 
@@ -768,7 +769,7 @@ View a **monthly** or **yearly** report in **Reports** ("보고서") in the side
 
 - **Dividends** — dividends received in the period (after tax), by month and top 10 by stock. The yearly report also has a monthly bar chart.
 - **Trades and realized gains** — buy and sell amounts, and realized gains in regular accounts (overseas- and domestic-listed separately). The yearly report includes estimated capital gains tax on foreign stocks. Stocks and dollar amounts that couldn't be calculated without an exchange rate are listed instead of being shown as ₩0.
-- **Change in net worth** — based on the net worth the app records once a day.
+- **Change in stock market value** ("주식 평가금액 변화") — based on the stock market value the app records once a day. Cash and loans aren't included.
 - **Top 10 holdings** — values **at the time the report is made**. Holdings at the end of last month aren't recalculated.
 - **Exchange rate** — dollars are converted at that month's average rate, or the rate on the report date if not available. You can't save the PDF while rates are loading, and if the monthly averages can't be downloaded, the report and PDF say so.
 - **When some brokerages fail** — the missing ones are named in the top 10 holdings, in the PDF too. Click **Try again** ("다시 시도") to fetch them again.
@@ -1460,11 +1461,11 @@ If you have no keys and no data from a sheet or file, each screen shows "Enter a
 
 Pull down from the top of the screen and release to reload, the same as the **Refresh** ("새로고침") button. From top to bottom:
 
-- **Summary card** — total market value ("총 평가금액"; total assets including cash are shown only on the PC), unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year (against invested amount).
+- **Summary card** — total market value ("총 평가금액"; total assets including cash are shown below under Net worth over time, as recorded by the PC), unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year (against invested amount).
 - **Top holdings by weight** — shows 5; expand with **show top 10** ("상위 10개까지 보기"). Each row shows "오늘 +amount (%)" (today). Tap a row to open Holdings.
 - **Weight by brokerage** — one stacked bar and a list.
 - **Monthly dividends** — this year's after-tax KRW bars for January–December and the monthly average. Tap a bar for that month's amount. The total equals dividends this year.
-- **Net worth over time** — 1M, 3M, 1Y, All.
+- **Net worth over time** — 1M, 3M, 1Y, All. If the PC app has recorded total assets, switch with the **Stocks / Total assets** ("주식 / 총자산") buttons. The date the PC app recorded the value is shown below it.
 
 **Today's P&L** is the same calculation as on the PC [Dashboard](#3-dashboard).
 

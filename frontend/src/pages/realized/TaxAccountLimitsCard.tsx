@@ -10,6 +10,7 @@ import {
   ISA_OVER_LIMIT_TAX_RATE,
   type TaxAccountRef,
 } from '../../calc/taxAccounts';
+import type { PlannerPatch } from '../../usePlanner';
 import type { RealizedSale } from '../../calc/realizedGains';
 import type { AccountLabel, BrokerId, DividendRecord, IsaType, PlannerState, StoredHolding, TaxAccountPlan, TaxLimits } from '../../types';
 import Hint from '../../components/Hint';
@@ -49,7 +50,7 @@ export function TaxAccountLimitsCard({
 }: {
   accounts: TaxAccountRef[];
   planner: PlannerState | null;
-  onUpdate: (patch: Partial<PlannerState>) => Promise<unknown>;
+  onUpdate: (patch: PlannerPatch) => Promise<unknown>;
   sales: RealizedSale[];
   dividends: DividendRecord[];
   holdings: StoredHolding[];
@@ -86,11 +87,12 @@ export function TaxAccountLimitsCard({
 
   const label = (broker: string, accountId: string) =>
     `${BROKER_LABELS[broker as BrokerId] ?? broker} · ${formatAccountOption({ id: accountId }, findAccountLabel(accountLabels, broker as BrokerId, accountId))}`;
-  const planFor = (broker: string, accountId: string): TaxAccountPlan =>
-    plans.find((p) => p.broker === broker && p.accountId === accountId) ?? { broker: broker as BrokerId, accountId, contributions: {} };
-  const save = async (next: TaxAccountPlan) => {
+  const planFor = (broker: string, accountId: string, from = plans): TaxAccountPlan =>
+    from.find((p) => p.broker === broker && p.accountId === accountId) ?? { broker: broker as BrokerId, accountId, contributions: {} };
+  // 그려진 값이 아니라 저장할 때의 최신 값에서 고친다 — 빠르게 두 칸을 고쳐도 앞의 것이 남게(usePlanner.ts updatePlanner).
+  const save = async (broker: string, accountId: string, change: (plan: TaxAccountPlan) => TaxAccountPlan) => {
     try {
-      await onUpdate({ taxAccounts: withAccountPlan(plans, next) });
+      await onUpdate((latest) => ({ taxAccounts: withAccountPlan(latest.taxAccounts, change(planFor(broker, accountId, latest.taxAccounts))) }));
       setMessage(null);
     } catch (e) {
       setMessage((e as Error).message);
@@ -99,8 +101,7 @@ export function TaxAccountLimitsCard({
   const saveContribution = (broker: string, accountId: string, forYear: string, raw: string) => {
     const v = parseTaxMoney(raw);
     if (v === undefined) return setMessage('납입액은 0 이상의 숫자로 입력하세요.');
-    const p = planFor(broker, accountId);
-    void save({ ...p, contributions: withYearAmount(p.contributions, forYear, v) });
+    void save(broker, accountId, (p) => ({ ...p, contributions: withYearAmount(p.contributions, forYear, v) }));
   };
   const saveLimits = async () => {
     const next: Partial<TaxLimits> = {};
@@ -142,7 +143,6 @@ export function TaxAccountLimitsCard({
             </thead>
             <tbody>
               {isa.map((s) => {
-                const plan = planFor(s.broker, s.accountId);
                 return (
                   <tr key={`${s.broker}:${s.accountId}`}>
                     <td style={{ textAlign: 'left' }}>
@@ -155,7 +155,10 @@ export function TaxAccountLimitsCard({
                     <td style={{ textAlign: 'left' }}>
                       <select
                         value={s.isaType}
-                        onChange={(e) => void save({ ...plan, isaType: e.target.value as IsaType })}
+                        onChange={(e) => {
+                          const isaType = e.target.value as IsaType;
+                          void save(s.broker, s.accountId, (p) => ({ ...p, isaType }));
+                        }}
                         aria-label={`${label(s.broker, s.accountId)} ISA 유형`}
                       >
                         <option value="GENERAL">일반형</option>
@@ -167,7 +170,7 @@ export function TaxAccountLimitsCard({
                         가입일{' '}
                       <OpenedOnInput
                         value={s.openedOn ?? ''}
-                        onSave={(v) => void save({ ...plan, openedOn: v || undefined })}
+                        onSave={(v) => void save(s.broker, s.accountId, (p) => ({ ...p, openedOn: v || undefined }))}
                         label={`${label(s.broker, s.accountId)} 가입일`}
                       />
                       </span>

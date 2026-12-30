@@ -9,6 +9,8 @@ import {
   monthsBefore,
   netWorthChange,
   netWorthLines,
+  netWorthRowsFor,
+  netWorthValue,
   PULL_MAX,
   PULL_THRESHOLD,
   pullDistance,
@@ -155,12 +157,23 @@ test('netWorthChange·netWorthLines: 처음→끝 변화, 선은 폭·높이 안
   assert.equal(netWorthChange([snap('2026-01-01', 100)]), null);
   assert.deepEqual(netWorthChange([snap('2026-01-01', 100), snap('2026-02-01', 120)]), { amount: 20, rate: 0.2 });
   const g = netWorthLines([snap('2026-01-01', 100, 90), snap('2026-02-01', 120, 95), snap('2026-03-01', 110, 100)], 300, 100)!;
-  const nums = g.market.split(/[ML ]+/).filter(Boolean).map(Number);
+  const nums = g.main.split(/[ML ]+/).filter(Boolean).map(Number);
   assert.ok(nums.every((n) => n >= 0 && n <= 300));
-  assert.ok(g.market.startsWith('M 0 ') && g.market.includes('L 300 '));
+  assert.ok(g.main.startsWith('M 0 ') && g.main.includes('L 300 '));
   assert.ok(g.lo <= 90 && g.hi >= 120);
   assert.equal(netWorthLines([], 300, 100), null);
-  assert.match(netWorthLines([snap('2026-01-01', 100)], 300, 100)!.market, /^M 142 [\d.]+ L 158 /);
+  assert.match(netWorthLines([snap('2026-01-01', 100)], 300, 100)!.main, /^M 142 [\d.]+ L 158 /);
+});
+
+test('순자산 흐름 총자산 보기: 기록한 날만, 값·변화·선은 총자산 기준(대출이 커서 음수여도 그려진다)', () => {
+  const rows = [snap('2026-01-01', 100), { ...snap('2026-02-01', 110), totalAssetsKrw: -50 }, { ...snap('2026-03-01', 120), totalAssetsKrw: 150 }];
+  const total = netWorthRowsFor(rows, 'total');
+  assert.deepEqual(total.map((r) => r.date), ['2026-02-01', '2026-03-01']);
+  assert.equal(netWorthRowsFor(rows, 'stock').length, 3);
+  assert.equal(netWorthValue(total[1], 'total'), 150);
+  assert.deepEqual(netWorthChange(total, 'total'), { amount: 200, rate: null });
+  const g = netWorthLines(total, 300, 100, 'total')!;
+  assert.ok(g.lo < -50 && g.hi > 150);
 });
 
 test('끌어서 새로고침: 절반 저항·최대 거리, 기준을 넘기고 맨 위에서 시작했을 때만', () => {

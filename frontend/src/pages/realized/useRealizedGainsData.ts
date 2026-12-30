@@ -49,7 +49,7 @@ export function useRealizedGainsData() {
       .then(setTaxTypes)
       .catch(() => {});
     api
-      .listHoldingsStore()
+      .listCurrentHoldings()
       .then(setHoldings)
       .catch(() => {});
   }, []);
@@ -60,7 +60,7 @@ export function useRealizedGainsData() {
     api.listDividends().then(setAllDividends).catch(() => {});
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api.listAccountTaxTypes().then(setTaxTypes).catch(() => {});
-    api.listHoldingsStore().then(setHoldings).catch(() => {});
+    api.listCurrentHoldings().then(setHoldings).catch(() => {});
     plannerState.reload();
   }, RESUME_REFRESH_MS);
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { BROKER_LABELS } from '../brokers';
 import { accountLabelKey, TAX_TYPE_LABELS } from '../accountLabels';
-import { monthlyAmountRows as monthlyAmountRowsOf, type MonthlyCloses } from '../calc/overview';
+import { holdingValue, monthlyAmountRows as monthlyAmountRowsOf, type MonthlyCloses } from '../calc/overview';
 import {
   benchmarkTable,
   closesToReturns,
@@ -58,7 +58,7 @@ export default function Analysis() {
   const top = useMemo(() => {
     const by = new Map<string, { name: string; v: number }>();
     for (const h of holdings) {
-      const v = toKrw(h.quantity * h.lastPrice, h.currency);
+      const v = toKrw(holdingValue(h), h.currency);
       if (v === null) continue;
       const cur = by.get(h.symbol) ?? { name: h.name, v: 0 };
       cur.v += v;

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { API_BROKER_IDS } from '../../brokers';
-import { buildAvgCostMap, type BrokerInvested, type BrokerSymbolCost } from '../../calc/dividends';
-import type { BrokerId, StoredTrade } from '../../types';
+import { buildAvgCostMap, investedOfPortfolios, type BrokerInvested, type BrokerSymbolCost } from '../../calc/dividends';
+import type { AccountLabel, BrokerId, StoredTrade } from '../../types';
 
 /**
  * 증권사별 투자금(총 매입금액) — 배당 DB에는 없어 증권사 API(또는 CSV 전용 브로커의 로컬 보유종목)에서 계좌별로 받아 합산한다.
@@ -16,6 +16,9 @@ export function useInvestedByBroker() {
   const [investedLoading, setInvestedLoading] = useState(true);
   const [avgCostByBroker, setAvgCostByBroker] = useState<Partial<Record<BrokerId, Map<string, BrokerSymbolCost>>>>({});
   const [tradesByBroker, setTradesByBroker] = useState<Partial<Record<BrokerId, StoredTrade[]>>>({});
+
+  // 증권사가 준 계좌번호 → 내부 id(별칭 모양) — 별칭에 표시용 번호를 적지 않은 토스 계좌의 배당 기록은 이 번호로 적혀 있다.
+  const [apiAccountLabels, setApiAccountLabels] = useState<AccountLabel[]>([]);
 
   // 0 = 첫 로딩("불러오는 중" 표시), 1부터는 화면을 다시 볼 때 뒤에서 다시 받기(이전 값을 둔 채 바꾼다).
   const [investedReload, setInvestedReload] = useState(0);
@@ -45,16 +48,16 @@ export function useInvestedByBroker() {
             if (API_BROKER_IDS.includes(b.id)) {
               const accounts = await api.listAccounts(b.id);
               const portfolios = await Promise.all(accounts.map((a) => api.getPortfolio(b.id, a.id)));
-              const totalKrw = portfolios.reduce((sum, p) => sum + p.totalPurchaseAmountKrw, 0);
-              const totalUsd = portfolios.reduce((sum, p) => sum + (p.totalPurchaseAmountUsd ?? 0), 0);
+              const { invested, error } = investedOfPortfolios(portfolios);
               const avgCosts = buildAvgCostMap(portfolios.flatMap((p) => p.positions));
               const trades = await tradesPromise;
               return {
                 id: b.id,
-                invested: { krw: totalKrw, usd: totalUsd } as BrokerInvested | null,
+                invested,
                 avgCosts,
                 trades,
-                error: null as string | null,
+                error,
+                labels: accounts.map((a) => ({ broker: b.id, accountId: a.id, accountNumber: a.accountNumber })),
               };
             }
 
@@ -73,9 +76,10 @@ export function useInvestedByBroker() {
               avgCosts,
               trades,
               error: null as string | null,
+              labels: [] as AccountLabel[],
             };
           } catch (e) {
-            return { id: b.id, invested: null, avgCosts: null, trades: [] as StoredTrade[], error: (e as Error).message };
+            return { id: b.id, invested: null, avgCosts: null, trades: [] as StoredTrade[], error: (e as Error).message, labels: [] as AccountLabel[] };
           }
         })
       );
@@ -95,6 +99,7 @@ export function useInvestedByBroker() {
       setInvestedErrors(errors);
       setAvgCostByBroker(avgCosts);
       setTradesByBroker(trades);
+      setApiAccountLabels(results.flatMap((r) => r.labels));
       setInvestedLoading(false);
     })();
 
@@ -110,6 +115,7 @@ export function useInvestedByBroker() {
     investedLoading,
     avgCostByBroker,
     tradesByBroker,
+    apiAccountLabels,
     reload: () => setInvestedReload((n) => n + 1),
   };
 }

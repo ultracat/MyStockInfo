@@ -3,7 +3,9 @@ import { BROKER_LABELS, BROKER_ORDER } from '../brokers';
 import { krw, usdFmt } from '../format';
 import { toKrw } from '../fx';
 import { sortByText, sortByValue } from './sort';
-import type { BrokerId, BuyableDividend, DividendRecord, MonthlySummaryRow, StoredTrade, UpcomingDividend } from '../types';
+import { failedMarketsNotice } from './portfolio';
+import { resolveDividendAccountId } from '../accountLabels';
+import type { AccountLabel, BrokerId, BuyableDividend, DividendRecord, MonthlySummaryRow, PortfolioOverview, StoredTrade, UpcomingDividend } from '../types';
 
 // 배당금 화면의 투자금 계산(순수 함수) — Dividends.tsx에서 옮겼다(2026-11-17, 테스트: frontend/test/dividends.test.ts).
 
@@ -105,16 +107,18 @@ const dayNumber = (ymd: string) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) -
  * 종목의 배당이 들어왔으면**(받은 배당 기록 — 토스·NH·키움은 실제 입금, KB 등은 직접 입력, 한국투자증권은 지급일 동기화) 그때 목록·
  * 그래프에서 빠진다(2026-11-17 사용자 요청). 같은 증권사·**계좌**·종목이고 지급일이 앞뒤 3일 안이면 같은 배당 — 한 증권사 여러 계좌에
  * 같은 종목이 있으면 받은 계좌 몫만 빠진다(계좌 칸이 빈 기록은 그 증권사 전체로 본다).
+ * 토스 배당 기록의 계좌는 표시용 번호, 다가오는 배당은 accountSeq라 `labels`(별칭 + 증권사가 준 계좌번호)로 되돌려 비교한다.
  */
 export function excludeReceived(
   items: UpcomingDividend[],
-  received: Pick<DividendRecord, 'broker' | 'accountId' | 'symbol' | 'paidDate'>[]
+  received: Pick<DividendRecord, 'broker' | 'accountId' | 'symbol' | 'paidDate'>[],
+  labels: AccountLabel[]
 ): UpcomingDividend[] {
   const byKey = new Map<string, Array<{ accountId: string | null; day: number }>>();
   for (const r of received) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.paidDate)) continue;
     const k = `${r.broker}|${r.symbol}`;
-    byKey.set(k, [...(byKey.get(k) ?? []), { accountId: r.accountId ?? null, day: dayNumber(r.paidDate) }]);
+    byKey.set(k, [...(byKey.get(k) ?? []), { accountId: resolveDividendAccountId(labels, r.broker, r.accountId), day: dayNumber(r.paidDate) }]);
   }
   return items.filter((i) => {
     if (!i.payDate) return true;
@@ -317,21 +321,41 @@ export function brokerLines(
 }
 
 /**
+ * 한 증권사 계좌들의 투자금 합계. 일부 시장 잔고를 못 받은 계좌가 있으면 합계가 실제보다 작으므로 내지 않고(null) 이유를 준다 —
+ * 그대로 쓰면 배당 수익률이 부풀려진다.
+ */
+export function investedOfPortfolios(
+  portfolios: Pick<PortfolioOverview, 'totalPurchaseAmountKrw' | 'totalPurchaseAmountUsd' | 'failedMarkets'>[]
+): { invested: BrokerInvested | null; error: string | null } {
+  const failed = portfolios.find((p) => p.failedMarkets?.length);
+  if (failed) return { invested: null, error: failedMarketsNotice(failed.failedMarkets) };
+  return {
+    invested: {
+      krw: portfolios.reduce((sum, p) => sum + p.totalPurchaseAmountKrw, 0),
+      usd: portfolios.reduce((sum, p) => sum + (p.totalPurchaseAmountUsd ?? 0), 0),
+    },
+    error: null,
+  };
+}
+
+/**
  * "총합계" 타일 — 환산된 단일 숫자. 브로커 하나라도 투자금 조회가 안 됐으면(로딩/에러) 부분합을 총합처럼 보여주지 않는다.
+ * `anyInvestedFailed`는 받은 배당이 없는 증권사의 실패도 알린다(그런 증권사는 `sums`에도 `invested`에도 없다).
  * 투자금은 오늘 환율, 배당은 지급월 환율로 이미 환산한 값 — "환율 미적용" 조건이 서로 달라 따로 판단한다.
  */
 export function grandTotal(
   sums: Map<BrokerId, BrokerDividendSums>,
   invested: Partial<Record<BrokerId, BrokerInvested>>,
   fxRate: number | null,
-  investedLoading: boolean
+  investedLoading: boolean,
+  anyInvestedFailed = false
 ) {
   const ids = new Set<BrokerId>([...sums.keys(), ...(Object.keys(invested) as BrokerId[])]);
   let dividendKrwTotal = 0;
   let dividendUnconvertedUsd = 0;
   let investedKrw = 0;
   let investedUsd = 0;
-  let missingInvested = false;
+  let missingInvested = anyInvestedFailed;
   for (const id of ids) {
     const div = sums.get(id);
     if (div) {

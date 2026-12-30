@@ -415,6 +415,18 @@ test('API 증권사 매매의 틀린 행은 빼고 센다 — CSV 증권사 매�
   assert.equal(readPcTrades().dropped, 1);
 });
 
+test('API 증권사 매매가 한 행도 온전하지 않으면 앞서 받은 매매를 지우지 않는다 — 앞서 받은 것이 없으면 뺀 건수만 적는다', () => {
+  const broken = fullSheet({ trades: tab(TRADES_SHEET_HEADER, [trade('kb', 'c1'), trade('toss', 'a1', { quantity: '' }), trade('toss', 'a2', { price: '#REF!' })]) });
+  const first = applySheetSnapshot(broken);
+  assert.deepEqual(first.ok && first.skipped, []);
+  assert.deepEqual([readPcTrades().trades.map((t) => t.id), readPcTrades().dropped], [['c1'], 2]);
+
+  applySheetSnapshot(fullSheet());
+  const again = applySheetSnapshot(broken);
+  assert.deepEqual(again.ok && again.skipped, [{ tab: 'trades', reason: 'rows', rows: [2, 3] }]);
+  assert.deepEqual(readPcTrades().trades.map((t) => t.id), ['c1', 't2']); // CSV는 새로 받고 API는 이전 것
+});
+
 test('CSV 증권사 매매에 틀린 행이 있으면 매매 탭 전체를 건너뛴다 — 두 저장소와 기준 시각이 모두 그대로', () => {
   applySheetSnapshot(fullSheet());
   const later = '2026-12-23T06:05:00.000Z';

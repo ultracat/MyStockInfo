@@ -207,6 +207,26 @@ test('KIS 매매내역: 3개월 이전/이내 TR 분할, tr_cont=M이면 ctx_are
   );
 });
 
+test('KIS 매매내역: 해외만 실패하면 국내를 돌려주고 onFailedMarkets로 알린다, 다 받으면 부르지 않는다', async () => {
+  const day = (offsetDays: number) => new Date(Date.now() - offsetDays * 864e5).toISOString().slice(0, 10);
+  handlers[DAILY_CCLD] = () => ({
+    body: ok({ output1: [{ ord_dt: '20260105', odno: '0001', pdno: '005930', prdt_name: '가짜전자', sll_buy_dvsn_cd: '02', tot_ccld_qty: '3', avg_prvs: '100', tot_ccld_amt: '300' }] }),
+  });
+  handlers[OVERSEAS_CCNL] = () => ({ body: { rt_cd: '1', msg_cd: 'TEST0001', msg1: '일시 오류' } });
+  const range = { from: day(20), to: day(0) };
+  const failed: string[][] = [];
+  const onFailedMarkets = (m: string[]) => void failed.push(m);
+  const partial = await kisAdapter.getTradeHistory!('12345678-01', range, { forceRefresh: true, onFailedMarkets });
+  assert.deepEqual(partial.map((t) => t.symbol), ['005930']);
+  assert.deepEqual(failed, [['US']]);
+  // 옵션 없이도 예전처럼 국내만 돌려준다.
+  assert.equal((await kisAdapter.getTradeHistory!('12345678-01', range, { forceRefresh: true })).length, 1);
+
+  handlers[OVERSEAS_CCNL] = () => ({ body: ok({ output: [] }) });
+  await kisAdapter.getTradeHistory!('12345678-01', range, { forceRefresh: true, onFailedMarkets });
+  assert.equal(failed.length, 1);
+});
+
 test('KIS 권리현황(배당 원천): 연속조회 끝까지, CTRGA011R', async () => {
   handlers[PERIOD_RIGHTS] = (call, nth) =>
     nth === 1

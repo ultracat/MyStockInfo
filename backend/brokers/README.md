@@ -128,7 +128,7 @@ console.log(portfolio.positions.length);
   **KB증권 매매내역은 한 페이지만 받고, 다음 페이지가 있으면 `KbHasMorePagesError`(`from`·`to`)를 던집니다**(연속조회 미구현 — 기간을 나눠 다시 조회,
   [사용법](docs/usage.md#kb증권)). 입출금 같은 매매 아닌 원장 줄은 뺍니다. KB 응답에 결과(`dataBody`)가 없으면 빈 목록 대신 오류를 던집니다.
 - 해외 조회만 실패하면 `getPortfolio`는 국내만 담고 `failedMarkets: ['US']`를 붙입니다(한국투자·NH·키움·LS·DB). 한국투자·NH·DB증권의 `getTradeHistory`는
-  해외 매매내역이 실패하면 국내만 돌려주고 경고 로그만 남깁니다(`TradeRecord[]`로는 부분 결과를 표시할 수 없습니다).
+  해외 매매내역이 실패하면 국내만 돌려줍니다 — 옵션 `onFailedMarkets`를 주면 그때 `['US']`로 불러 알려 줍니다(경고 로그도 남깁니다).
 - **로그**: 라이브러리가 직접 `console.warn`·`console.error`·`console.debug`를 씁니다(앞에 `[kis]`·`[toss]` 같은 표시, 응답은 값 없이 모양만, 오류 문구의 긴 숫자열은 가림).
   로거를 넣는 기능은 아직 없습니다.
 - 토스 금액 필드는 원래 문자열이지만 이 라이브러리는 숫자로 바꿔 돌려줍니다. 배당 금액은 **세후**, `tax`는 원천징수액입니다.

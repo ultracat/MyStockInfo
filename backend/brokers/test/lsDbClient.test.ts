@@ -201,6 +201,17 @@ test('DB: 매매 — 국내는 계좌 거래내역(cont_key 연속조회), 미�
   ]);
 });
 
+test('DB: 해외 매매내역만 실패하면 국내를 돌려주고 onFailedMarkets로 알린다', async () => {
+  handlers['/api/v1/trading/kr-stock/inquiry/trading-history'] = () => ({
+    body: { rsp_cd: '00000', Out1: [ledgerRow({ TrdNo: 7, SmryNm: '장내매수', IsuNo: 'A005930', IsuNm: '가짜전자', TrdQty: 2, TrdUprc: 70000, TrdAmt: 140000 })] },
+  });
+  handlers['/api/v1/trading/overseas-stock/inquiry/trading-history'] = () => ({ body: { rsp_cd: '3024', rsp_msg: '일시 오류' } });
+  const failed: string[][] = [];
+  const trades = await dbAdapter.getTradeHistory!('123-45-678901', { from: '2026-03-01', to: '2026-03-31' }, { forceRefresh: true, onFailedMarkets: (m) => void failed.push(m) });
+  assert.deepEqual(trades.map((t) => t.symbol), ['005930']);
+  assert.deepEqual(failed, [['US']]);
+});
+
 test('DB: 해외 배당 분류 — 입금(세전)·세출금(원천세) 두 줄을 같은 날·종목끼리 짝지어 세후로', () => {
   const ovrs = [
     { TrdDt: '20260401', SmryNm: '배당금입금(외화)', SymCode: 'T', AstkIsuNo: 'T.US', CrcyCode: 'USD', FcurrTrdAmt: '10.0000' },

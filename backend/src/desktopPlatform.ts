@@ -11,6 +11,7 @@ import { clearCredential, getCredentialFields, hasCredential, listConfiguredBrok
 import { isApiBrokerId } from './brokerIds';
 import { clearEximbankAuthKey, getEximbankAuthKey, setEximbankAuthKey } from './fx/eximbankKey';
 import { sendNotification } from './alerts';
+import { keepAccountListsOnDisk } from './savedAccountLists';
 
 // 데스크톱(Electron 메인·단독 dev 실행·테스트)의 Platform — 코어가 쓰는 저장소·종목명 캐시·자격증명·알림을 지금 구현 그대로 잇는다.
 // 데스크톱 전용 부작용(옛 데이터 이관·옛 파일 정리)도 여기서 한다 — 코어 db 모듈이 node:fs를 모르게.
@@ -103,4 +104,5 @@ function createDesktopPlatform(): Platform {
 export function ensureDesktopPlatform(): void {
   if (isPlatformConfigured()) return;
   setPlatform(createDesktopPlatform());
+  keepAccountListsOnDisk();
 }

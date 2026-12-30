@@ -9,6 +9,7 @@ import { clearCredential, getCredentialFields, listConfiguredBrokers, setCredent
 import * as googleStore from './google/store';
 import { AUTO_EXPORT_STATE_FILE } from './google/store';
 import { DESKTOP_SETTINGS_FILE } from './desktopSettings';
+import { ACCOUNT_LISTS_FILE } from './savedAccountLists';
 import type { GoogleAccountState } from './google/store';
 import { getSecureStorageState } from './secureStorage';
 import { BROKER_IDS } from './knownBrokers';
@@ -41,6 +42,8 @@ export const SAFE_FILENAME_RE = /^[\w.-]+\.(json|sqlite)$/;
 const ACCESS_TOKEN_FILE_RE = /^[a-z0-9]+-token\.json$/;
 const isAccessTokenFile = (name: string) => ACCESS_TOKEN_FILE_RE.test(name);
 export const KEYCHAIN_FILES: ReadonlySet<string> = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, DART_KEY_FILE, GOOGLE_CLIENT_FILE]);
+/** 이 PC의 것 — 백업에 넣지 않고, 백업에 들어 있어도 덮어쓰지 않는다: 앱 동작 설정(desktopSettings.ts), 지금 키로 받은 계좌 목록(savedAccountLists.ts), 휴대폰용 시트 자동 내보내기 상태. */
+const PC_ONLY_FILES: ReadonlySet<string> = new Set([DESKTOP_SETTINGS_FILE, ACCOUNT_LISTS_FILE, AUTO_EXPORT_STATE_FILE]);
 const SECRETS_ENTRY = 'secrets.enc.json';
 
 interface SecretsPayload {
@@ -121,8 +124,7 @@ export async function createBackupZip(password?: string): Promise<{ buffer: Buff
 
   for (const name of fs.readdirSync(dataDir)) {
     if (!SAFE_FILENAME_RE.test(name)) continue; // 혹시 모를 임시 파일(.tmp 등) 제외
-    // 앱 동작 설정(트레이 상주 등)은 이 PC의 설정이다 — 백업에 넣지 않는다(desktopSettings.ts).
-    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name) || name === AUTO_EXPORT_STATE_FILE || name === DESKTOP_SETTINGS_FILE) continue;
+    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name) || PC_ONLY_FILES.has(name)) continue;
     zip.addLocalFile(path.join(dataDir, name));
   }
 
@@ -229,9 +231,9 @@ export async function restoreBackupZip(buf: Buffer, password?: string, options: 
     // 접속 토큰은 예전 백업에 들어 있어도 쓰지 않는다(없으면 다시 받는다).
     // 키체인 파일은 예전 형식 백업(secrets.enc.json 없음)에서만 받는다 — 같은 PC면 열린다.
     const unsafe = !SAFE_FILENAME_RE.test(name);
-    // 앱 동작 설정은 이 PC의 것을 그대로 둔다(이 파일을 빼기 전에 만든 백업에 들어 있을 수 있다).
-    // 자동 내보내기 상태도 만들 때처럼 뺀다 — 받으면 사용자가 켜지 않은 자동 내보내기가 켜져 휴대폰용 시트를 덮어쓴다.
-    if (unsafe || isAccessTokenFile(name) || name === DESKTOP_SETTINGS_FILE || name === AUTO_EXPORT_STATE_FILE || (secretsEntry && KEYCHAIN_FILES.has(name))) {
+    // 앱 동작 설정·계좌 목록·자동 내보내기 상태는 이 PC의 것을 그대로 둔다(빼기 전에 만든 백업에 들어 있을 수 있다).
+    // 자동 내보내기 상태를 받으면 사용자가 켜지 않은 자동 내보내기가 켜져 휴대폰용 시트를 덮어쓴다.
+    if (unsafe || isAccessTokenFile(name) || PC_ONLY_FILES.has(name) || (secretsEntry && KEYCHAIN_FILES.has(name))) {
       skipped.push(name);
       continue;
     }

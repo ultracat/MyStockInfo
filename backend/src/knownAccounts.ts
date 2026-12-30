@@ -7,6 +7,20 @@ import type { BrokerId } from './brokerIds';
 const known = new Map<BrokerId, ReadonlySet<string>>();
 const generation = new Map<BrokerId, number>();
 
+type AccountListListener = (broker: BrokerId, ids: ReadonlySet<string> | null) => void;
+let listener: AccountListListener | null = null;
+/** 목록을 새로 알았거나(ids) 잊었을 때(null) 부를 함수 — 데스크톱만 등록해 디스크에 남긴다(savedAccountLists.ts). 실패해도 조회·키 저장을 막지 않는다. */
+export function onAccountListChange(fn: AccountListListener): void {
+  listener = fn;
+}
+function tell(broker: BrokerId, ids: ReadonlySet<string> | null): void {
+  try {
+    listener?.(broker, ids);
+  } catch (err) {
+    console.warn('[known-accounts] 계좌 목록 저장 실패:', (err as Error)?.name);
+  }
+}
+
 export function knownAccountIds(broker: BrokerId): ReadonlySet<string> | null {
   return known.get(broker) ?? null;
 }
@@ -18,11 +32,15 @@ export function knownAccountIds(broker: BrokerId): ReadonlySet<string> | null {
 export function trackAccountList(broker: BrokerId): (accountIds: string[]) => void {
   const started = generation.get(broker) ?? 0;
   return (accountIds) => {
-    if (accountIds.length > 0 && started === (generation.get(broker) ?? 0)) known.set(broker, new Set(accountIds));
+    if (accountIds.length === 0 || started !== (generation.get(broker) ?? 0)) return;
+    const ids = new Set(accountIds);
+    known.set(broker, ids);
+    tell(broker, ids);
   };
 }
 
 export function forgetKnownAccounts(broker: BrokerId): void {
   generation.set(broker, (generation.get(broker) ?? 0) + 1);
   known.delete(broker);
+  tell(broker, null);
 }

@@ -553,3 +553,43 @@ test('저장된 보유가 없거나 이미 새로 받았으면 저장된 보유�
   await showStoredFirst(); // 앞에서 다 받았다
   assert.deepEqual(calls, []);
 });
+
+test('CSV 증권사 보유가 있어도 API 증권사가 모두 실패하면 저장된 보유 전체를 남긴다(줄어든 합계로 바꾸지 않는다)', async () => {
+  const { showStoredFirst, errorWithoutStored } = await import('../src/pages/overview/overviewStore');
+  const csvRow = { ...storedRow, broker: 'samsung', accountId: 'a', symbol: '222220', marketValue: 10, purchaseAmount: 10 };
+  const nhRow = { ...storedRow, broker: 'nh', accountId: 'n', symbol: '333330', marketValue: 50, purchaseAmount: 50 };
+  let nhOk = false;
+  const posts: string[] = [];
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname.replace(/^\/api/, '');
+    if (path === '/stored-holdings') return Response.json({ rows: [storedRow, nhRow, csvRow], fetchedAt: FETCHED_AT });
+    if (path === '/accounts') return Response.json(['toss', 'nh', 'samsung'].map((id) => ({ id, configured: true })));
+    if (path === '/holdings-store') return Response.json([csvRow]);
+    if (path === '/cash-balances') return Response.json([]);
+    if (path === '/accounts/nh' && nhOk) return Response.json([{ id: 'n' }]);
+    if (path === '/holdings/nh/n') return Response.json({ broker: 'nh', accountId: 'n', cashBalanceKrw: 5, cashBalanceUsd: null, positions: [nhRow] });
+    if (path === '/accounts/toss' || path === '/accounts/nh') return Response.json({ error: 'offline' }, { status: 500 });
+    if (path === '/portfolio-snapshots' && init?.method === 'POST') posts.push(String(init.body));
+    return ok(input, init);
+  }) as typeof fetch;
+  try {
+    await showStoredFirst();
+    await reloadOverview();
+    let s = getOverviewState();
+    assert.deepEqual([!!s.storedView, s.totalMarketKrw, s.lastLoadedAt], [true, 140, null]);
+    assert.match(s.error ?? '', /앞서 받은 보유를 보여 줍니다/);
+    assert.doesNotMatch(errorWithoutStored(s) ?? '', /보여 줍니다/, '분석은 저장된 보유를 보이지 않으므로 그렇게 말하지 않는다');
+    // 하나라도 받으면 평소 규칙 — 받은 것만 합치고 빠진 증권사를 알린다
+    nhOk = true;
+    await reloadOverview();
+    s = getOverviewState();
+    assert.deepEqual([s.storedView, s.totalMarketKrw], [null, 60]);
+    assert.match(s.error ?? '', /토스증권.*합계에서 빠졌습니다/);
+    assert.equal(errorWithoutStored(s), s.error);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(posts, []);
+  } finally {
+    globalThis.fetch = ok;
+  }
+});

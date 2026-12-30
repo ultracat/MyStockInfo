@@ -17,6 +17,7 @@ import { localToday } from '../format';
 import { usePlanner } from '../usePlanner';
 import type { AccountTaxType, AccountTaxTypeEntry, BrokerId } from '../types';
 import { useOverviewData } from './overview/useOverviewData';
+import { errorWithoutStored } from './overview/overviewStore';
 import { BenchmarkCard, CostCard, DiversificationCard, RiskCard } from './analysis/AnalysisCards';
 import { TwrCard } from './analysis/TwrCard';
 import { SimulationCard } from './analysis/SimulationCard';
@@ -105,8 +106,8 @@ export default function Analysis() {
           {data.refreshing ? '불러오는 중...' : '새로고침'}
         </button>
       </div>
-      {data.error && <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>{data.error}</p>}
-      {data.unconvertedUsdHoldings && <p className="text-critical">환율을 가져오지 못해 달러 보유가 평가금액에서 빠졌습니다.</p>}
+      {data.error && <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>{errorWithoutStored(data)}</p>}
+      {data.unconvertedUsdHoldings && !data.storedView && <p className="text-critical">환율을 가져오지 못해 달러 보유가 평가금액에서 빠졌습니다.</p>}
       {/* 보유를 모르면(모두 실패) 오류와 새로고침만 — 0원으로 비중·시뮬레이션을 계산하지 않는다 */}
       {data.error && !data.lastLoadedAt ? null : data.loading ? (
         <div className="card">

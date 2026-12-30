@@ -198,3 +198,14 @@ test('앱 동작 설정(desktop-settings.json)은 백업에 넣지 않고, 예�
   assert.ok(result.skipped.includes('desktop-settings.json'));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'desktop-settings.json'), 'utf-8')), { closeToTray: false });
 });
+
+test('지금 키로 받은 계좌 목록(account-lists.json)도 백업에 넣지 않고 복원으로 덮어쓰지 않는다', async () => {
+  write('account-lists.json', { toss: ['1'] });
+  const { buffer } = await createBackupZip();
+  assert.ok(!entryNames(buffer).includes('account-lists.json'));
+  const old = new AdmZip(buffer);
+  old.addFile('account-lists.json', Buffer.from(JSON.stringify({ toss: ['other'] })));
+  const result = await restoreBackupZip(old.toBuffer());
+  assert.ok(result.skipped.includes('account-lists.json'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'account-lists.json'), 'utf-8')), { toss: ['1'] });
+});

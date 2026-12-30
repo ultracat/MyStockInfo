@@ -253,7 +253,9 @@ When the app starts, you see your **saved holdings** first. New values load mean
 
 - **"저장된 보유입니다 — 마지막 조회 …"** (saved holdings — last fetched …) — the values this PC last received from your brokerages. If the times differ by brokerage, the oldest is shown.
 - **Today's P&L** — calculated once the new values arrive.
-- **If new values can't be loaded** — the saved holdings stay on screen with their time. They aren't recorded as net worth.
+- **If no API-connected brokerage can be loaded** — the saved holdings stay on screen with their time, even if you also have CSV-managed brokerages. They aren't recorded as net worth.
+- **If only some brokerages can't be loaded** — the total covers the newly loaded brokerages and CSV-managed ones only. The missing brokerages are left out of the total and named at the top.
+- **When they don't appear right away** — after you add or change a key, and the first time you start a version with this feature, you see "불러오는 중" (loading). Once the accounts have been checked, saved holdings appear first from the next start.
 
 ### Top cards
 
@@ -344,7 +346,8 @@ Shows recent disclosures for your Korean holdings and watchlist stocks ("내 종
 - **Net worth trend** — Scaled to the recorded range, lowest to highest. It doesn't start at 0, so read the amount ticks on the left to judge the size.
   - **Stocks / Total assets** ("주식 / 총자산") — switch with the buttons. The total-assets line starts on its first recorded day. Earlier days aren't filled in.
   - **When it is recorded** — each time you open the Dashboard, that day's record is rewritten. On weekdays when you don't open it, the app records once after 3:40 PM Korea time if it is running, even with the window closed to the tray.
-  - **Days not recorded automatically** — skipped if any brokerage can't be queried or Toss Securities is in use on another device. The app tries again every hour.
+  - **Days not recorded automatically** — skipped if any brokerage can't be queried. The app tries again an hour later.
+  - **If you use Toss Securities** — the automatic record never opens a new Toss connection, so it doesn't disconnect your phone. It records only while this PC is connected to Toss. Opening the Dashboard once after starting the app connects it.
   - **Days total assets are recorded** — only days when stocks and the won and dollar cash of every API brokerage were all freshly received. If the "missing", "last fetched" or "dollar cash unknown" message from the table above is shown, total assets aren't recorded.
   - **Right after a trade** — until settlement (usually 2 business days), cash doesn't reflect the trade. Total assets may be recorded too high or too low by the traded amount meanwhile.
   - **When you change manual assets** — the line moves by that amount from that day.
@@ -1246,7 +1249,7 @@ Some queries failed (expired key, unregistered IP, temporary outage, etc.), so t
 
 - **Net worth trend** — that day's record isn't saved, because the total is smaller than it really is. The same goes for days when dollar holdings were left out for lack of an exchange rate. If only cash is missing, stocks are recorded and just the total assets are skipped.
 - **Holdings screen** — if the selected brokerage fails, the error appears at the top. Holdings received earlier stay with their time. Choose another brokerage or click **Refresh** ("새로고침").
-- **When every brokerage fails** — holdings received earlier, or saved on this PC, stay on screen with their time. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
+- **When every brokerage fails** — holdings received earlier, or saved on this PC, stay on the Dashboard with their time. The Analysis screen doesn't calculate from saved holdings. If there are none, you see the error and a **Refresh** ("새로고침") button instead of ₩0. Rebalancing doesn't calculate and shows only the notice. Reports can't be saved as PDF until the holdings are received.
 - **When only the US balance fails** — the US holdings records saved on this PC aren't deleted. Upcoming dividends and notifications keep working from the last records.
 
 ### When "Exchange rate not applied" appears

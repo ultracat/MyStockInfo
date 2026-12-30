@@ -442,6 +442,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | 이름 | 종류 | 설명 |
 |---|---|---|
 | `isDbConfigured` | 함수 | DB증권 자격증명이 저장돼 있는지(동기, 키 검증·토큰 발급 없음). |
+| `fetchDbDomesticBalance` | 함수 | 국내 잔고만 조회(합계와 종목, 증권사 응답 필드 그대로). 요청이 한 갈래라 키가 통하는지 확인할 때 토큰을 한 번만 받는다. |
 | `fetchDbDividendCandidates` | 함수 | 계좌 id와, 2015년부터의 국내·해외 거래내역에서 찾은 원화·달러 배당 후보(캐시 우회). |
 | `DbDividendCandidate` | 타입 | `fetchDbDividendCandidates`가 돌려주는 배당 후보 한 건(원화/달러). |
 

@@ -452,6 +452,7 @@ Not yet verified with real keys.
 | Name | Kind | Description |
 |---|---|---|
 | `isDbConfigured` | function | Returns whether DB credentials are stored (sync; no key validation or token issuance). |
+| `fetchDbDomesticBalance` | function | Fetches only the domestic balance (totals and items, raw broker fields). A single request path, so checking whether a key works issues at most one token. |
 | `fetchDbDividendCandidates` | function | Fetches the account id and KRW/USD dividend candidates from the domestic and overseas ledgers since 2015 (bypassing caches). |
 | `DbDividendCandidate` | type | One dividend candidate from `fetchDbDividendCandidates` (KRW/USD). |
 

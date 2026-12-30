@@ -156,7 +156,7 @@ dividendsRouter.put('/:id', (req, res) => {
 // (검증/자동조회 로직을 두 곳에 중복시키지 않기 위해 라우트 핸들러에서 분리) —
 // options.fullReplace가 true면(Sheets 가져오기 전용) 시트에 없는 다른 배당 기록까지
 // 포함해 저장소 전체를 시트 내용으로 통째로 교체한다(CSV 가져오기는 계속 기본
-// 동작인 순수 추가 — false). API 동기화 계좌(토스·한국투자증권, rowOwnership.ts의
+// 동작인 추가 — false, 이미 있는 것과 같은 행만 빼고 `duplicates`로 센다). API 동기화 계좌(토스·한국투자증권, rowOwnership.ts의
 // `isDividendSyncOwned`)의 행은 건너뛰고(`skipped`), 전체 교체에서도 그 기록은 남긴다 — 그 계좌 배당은
 // 동기화(brokers/*/…DividendSync.ts)가 API 내용으로 통째로 교체한다.
 export async function importDividendsRecords(
@@ -200,12 +200,14 @@ export async function importDividendsRecords(
     // 전체 교체라 한 행이라도 실패하면(예: 종목명 조회 일부 실패) 아무것도 안
     // 바꾼다 — 일부만 반영하면 실패한 기록이 경고 없이 로컬에서 지워진다.
     if (failed.length > 0) return { added: 0, failed, skipped, aborted: true };
+    // 옮길 수동 행이 하나도 없으면(시트 행이 전부 API 동기화 것) 건드리지 않는다 — 보유종목·매매내역 가져오기와 같은 규칙.
+    if (resolved.length === 0 && records.length > 0) return { added: 0, failed, skipped };
     const replaced = replaceAllDividends(resolved, (r) => isDividendSyncOwned(r));
     return { added: replaced.length, failed, skipped };
   }
 
-  addDividends(resolved);
-  return { added: resolved.length, failed, skipped };
+  const { added, duplicates } = addDividends(resolved);
+  return { added: added.length, failed, skipped, duplicates };
 }
 
 // 배당 동기화 — API로 배당을 받을 수 있는 증권사(토스·한국투자증권·NH투자증권·키움증권, 키가 있을 때만)마다 그 계좌의 배당 기록을

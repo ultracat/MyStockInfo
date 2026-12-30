@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@ultracat/korea-broker-api": "*",
-    "adm-zip": "^0.6.1",
+    "adm-zip": "^0.6.3",
     "cors": "^2.8.5",
     "express": "^5.3.0"
   },

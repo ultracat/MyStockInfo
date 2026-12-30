@@ -543,7 +543,13 @@ Enter the account so the dividend counts toward that account's "P&L including di
 - **Refresh all stock names** ("종목명 일괄 갱신") — refills the stock names of saved records with their latest names.
 - **CSV export/import** — columns are `broker, accountId, symbol, currency, amount, paidDate, memo` (+ optional `tax`). `amount` is after tax.
 
-CSV import skips the rows that sync fills in.
+CSV import **adds to** your existing records.
+
+- **Records you already have** — rows with the same account, stock, payment date, amount and tax are skipped, and you're told how many. Importing the same file again doesn't create duplicates.
+- **Rows you changed** — a row with a changed amount or date is added as a new record. Delete the old record from the list.
+- **Rows where only the memo changed** — nothing changes. Edit the memo with **Edit** ("수정") in the list.
+
+Rows that sync fills in are also skipped.
 
 | Brokerage | Won rows | Dollar rows |
 |---|---|---|

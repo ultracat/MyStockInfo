@@ -112,6 +112,8 @@ export interface ImportResult {
   skipped: number;
   /** Sheets 가져오기에서 실패 행이 있어 아무것도 바꾸지 않았음. */
   aborted?: boolean;
+  /** 배당 CSV 전용 — 이미 저장된 기록과 같아 다시 넣지 않은 수. */
+  duplicates?: number;
 }
 
 export interface StoredTrade {

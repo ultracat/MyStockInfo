@@ -53,6 +53,13 @@ export type ConnectStatus =
 
 let currentStatus: ConnectStatus = { state: 'idle' };
 let activeServer: http.Server | null = null;
+// 연결 해제·클라이언트 변경 때마다 오른다 — 그 전에 시작한 로그인·토큰 갱신의 늦은 응답이 방금 지운 연결을 되살리지 않게,
+// 응답을 기다린 뒤 저장하기 직전마다 확인한다(server.close()는 이미 도는 콜백을 멈추지 않는다).
+let generation = 0;
+
+function assertCurrent(started: number): void {
+  if (started !== generation) throw new Error('Google 연결이 취소되었습니다. 다시 연결해 주세요.');
+}
 
 export function getConnectStatus(): ConnectStatus {
   return currentStatus;
@@ -76,8 +83,9 @@ export function resetStatus(): void {
 
 /** 연결 해제(routes/google.ts의 disconnect)를 로그인 대기 중에 눌렀을 때, 열려
  *  있던 루프백 서버를 즉시 닫는다 — 없으면 최대 5분(CONNECT_TIMEOUT_MS) 동안
- *  불필요하게 포트를 붙잡고 있는다. */
+ *  불필요하게 포트를 붙잡고 있는다. 진행 중이던 토큰 요청의 결과도 버린다. */
 export function cancelConnectFlow(): void {
+  generation += 1;
   if (activeServer) closeServer(activeServer);
   resetStatus();
 }
@@ -132,7 +140,7 @@ function closeServer(server: http.Server): void {
   server.close();
 }
 
-async function exchangeCode(code: string, codeVerifier: string, redirectUri: string): Promise<void> {
+async function exchangeCode(code: string, codeVerifier: string, redirectUri: string, started: number): Promise<void> {
   const client = await requireClient();
   const tokenRes = await fetchWithTimeout(TOKEN_URL, {
     method: 'POST',
@@ -158,14 +166,20 @@ async function exchangeCode(code: string, codeVerifier: string, redirectUri: str
     throw new Error(body.error_description ?? body.error ?? `토큰 교환 실패: ${tokenRes.status}`);
   }
 
+  assertCurrent(started);
   await store.setTokens({
     refreshToken: body.refresh_token,
     accessToken: body.access_token,
     expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
   });
-  await store.setEmail(await fetchUserEmail(body.access_token));
+  const email = await fetchUserEmail(body.access_token);
+  assertCurrent(started);
+  await store.setEmail(email);
+  assertCurrent(started);
   await store.markNewConnection();
+  assertCurrent(started);
   await afterConnect?.();
+  assertCurrent(started);
 }
 
 const CALLBACK_SUCCESS_HTML =
@@ -182,12 +196,13 @@ const CALLBACK_FAILURE_HTML =
  *  (routes/google.ts)가 먼저 걸러낸다는 전제. */
 export async function startConnectFlow(): Promise<void> {
   if (activeServer) return; // 이미 진행 중인 로그인 플로우가 있으면 중복 시작하지 않는다.
+  const started = generation;
   const client = await getGoogleClientCredentials();
   if (!client) {
     currentStatus = { state: 'error', message: 'Google OAuth 클라이언트(Client ID/Secret)를 읽지 못했습니다. 설정에서 다시 넣어 주세요.' };
     return;
   }
-  if (activeServer) return; // 위에서 기다리는 사이 다른 호출이 먼저 시작했을 수 있다
+  if (activeServer || started !== generation) return; // 위에서 기다리는 사이 다른 호출이 먼저 시작했거나 연결을 해제했을 수 있다
 
   const codeVerifier = base64url(crypto.randomBytes(32));
   const codeChallenge = base64url(crypto.createHash('sha256').update(codeVerifier).digest());
@@ -220,12 +235,13 @@ export async function startConnectFlow(): Promise<void> {
       }
 
       try {
-        await exchangeCode(code, codeVerifier, redirectUri);
+        await exchangeCode(code, codeVerifier, redirectUri, started);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(CALLBACK_SUCCESS_HTML);
         currentStatus = { state: 'connected' };
       } catch (err) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(CALLBACK_FAILURE_HTML);
-        currentStatus = { state: 'error', message: err instanceof Error ? err.message : '알 수 없는 오류' };
+        // 취소된 로그인이면 상태는 이미 초기화됐거나 새로 시작한 로그인의 것이다 — 덮어쓰지 않는다.
+        if (started === generation) currentStatus = { state: 'error', message: err instanceof Error ? err.message : '알 수 없는 오류' };
       } finally {
         closeServer(server);
       }
@@ -259,7 +275,7 @@ export async function startConnectFlow(): Promise<void> {
       currentStatus = { state: 'error', message: '로그인 대기 시간이 초과되었습니다. 다시 시도해주세요.' };
       closeServer(server);
     }
-  }, CONNECT_TIMEOUT_MS);
+  }, CONNECT_TIMEOUT_MS).unref();
 }
 
 function sleep(ms: number): Promise<void> {
@@ -307,6 +323,7 @@ export async function reconnectAndGetAccessToken(): Promise<string> {
  *  (`invalid_grant`) 위 `reconnectAndGetAccessToken()`으로 자동 재로그인까지
  *  시도한다. */
 export async function getValidAccessToken(): Promise<string> {
+  const started = generation;
   const state = await store.getState();
   if (!state.refreshToken) {
     throw new Error('Google 계정이 연결되어 있지 않습니다. 설정에서 먼저 연결해주세요.');
@@ -335,6 +352,7 @@ export async function getValidAccessToken(): Promise<string> {
     error?: string;
     error_description?: string;
   };
+  assertCurrent(started);
   if (!res.ok || !body.access_token) {
     if (body.error === 'invalid_grant') {
       return reconnectAndGetAccessToken();

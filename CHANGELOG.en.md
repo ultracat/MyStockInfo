@@ -36,6 +36,11 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Fixed — stocks fully sold that day (quantity 0)**: with Korea Investment & Securities (domestic) and KB Securities, a stock fully sold that day stayed in Holdings with quantity 0. It is also no longer written to the phone sheet, the phone file or the "MyStock" sheet. A single such row kept the phone from updating the holdings of every brokerage.
 - **Fixed — importing holdings from Google Sheets**: a malformed row in an API-connected account no longer cancels the whole import. Those rows are never imported anyway.
 - **Long Google Sheets exports**: when there are more rows to export than the sheet tab has (usually 1,000), rows are added first.
+- **Fixed — Upcoming dividends**: a failed query was recorded as that day's update, so nothing was fetched again until the next day. Stocks that failed are now fetched again after 10–30 minutes, and the "기준" (as of) time doesn't change until everything has arrived.
+  For weekly-distribution ETFs in a KIS account, other dividends in the same month no longer drop out of the list.
+- **Fixed — importing trades and dividends**: leading zeros that Excel strips from stock codes are restored, as they already were for holdings (5930 → 005930). When two trades had the same content, the one with a blank `id` could disappear or get a duplicate `id`; that is fixed too.
+- **Fixed — damaged key files**: if the exchange-rate key, OpenDART key or Google connection file was damaged, you could neither enter it again nor restore a password backup. Now you can, and the damaged file is kept separately in the data folder.
+- **Fixed — notifications**: target-price alerts for US stocks no longer arrive twice when the session crosses midnight Korean time. Old holdings of a brokerage whose key you removed no longer trigger disclosure or purchase-caution notifications.
 
 ## v1.8.0 — 2026-12-28
 

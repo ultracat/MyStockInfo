@@ -15,10 +15,10 @@ import { handleBrokerApiError } from './brokerApiError';
 import { resolveStockNames } from '../stockNameResolver';
 import { syncAllDividends } from '../dividendSyncAll';
 import type { ImportResult } from './importResult';
-import { BROKER_IDS } from '../knownBrokers';
+import { BROKER_IDS, KNOWN_BROKERS } from '../knownBrokers';
 import { isDividendSyncOwned } from '../rowOwnership';
 import type { BrokerId } from '../brokerIds';
-import { parseDividendImportRow, parseTax, type DividendImportRow } from '../importRows';
+import { marketOf, normalizeSymbol, parseDividendImportRow, parseTax, type DividendImportRow } from '../importRows';
 
 export const dividendsRouter = Router();
 
@@ -56,7 +56,7 @@ function parseDividendInput(body: unknown): { input: NewDividendInput } | { erro
     input: {
       broker: broker as BrokerId,
       accountId: typeof accountId === 'string' && accountId.trim() ? accountId.trim() : null,
-      symbol,
+      symbol: normalizeSymbol(symbol, marketOf(null, currency)),
       name,
       currency,
       amount,
@@ -114,12 +114,17 @@ dividendsRouter.post('/refresh-names', async (_req, res) => {
   }
 });
 
-const SYNC_OWNED_ERROR = '토스증권·한국투자증권 배당은 API 동기화로만 관리됩니다(직접 추가·수정·삭제 불가).';
+/** 막힌 증권사의 이름을 적는다 — 달러 배당은 직접 적는 증권사(한국투자·LS)는 "원화 배당"이라고. */
+function syncOwnedError(broker: BrokerId): string {
+  const name = KNOWN_BROKERS.find((b) => b.id === broker)?.displayName ?? broker;
+  const krwOnly = !isDividendSyncOwned({ broker, currency: 'USD' });
+  return `${name}의 ${krwOnly ? '원화 ' : ''}배당은 API 동기화로만 관리됩니다(직접 추가·수정·삭제 불가).`;
+}
 
 dividendsRouter.post('/', (req, res) => {
   const parsed = parseDividendInput(req.body);
   if ('error' in parsed) return res.status(400).json({ error: parsed.error });
-  if (isDividendSyncOwned(parsed.input)) return res.status(409).json({ error: SYNC_OWNED_ERROR });
+  if (isDividendSyncOwned(parsed.input)) return res.status(409).json({ error: syncOwnedError(parsed.input.broker) });
 
   const record = addDividend(parsed.input);
   res.status(201).json(record);
@@ -131,9 +136,8 @@ dividendsRouter.put('/:id', (req, res) => {
   const parsed = parseDividendInput(req.body);
   if ('error' in parsed) return res.status(400).json({ error: parsed.error });
   const existing = listDividends().find((d) => d.id === req.params.id);
-  if (isDividendSyncOwned(parsed.input) || (existing && isDividendSyncOwned(existing))) {
-    return res.status(409).json({ error: SYNC_OWNED_ERROR });
-  }
+  const owned = [existing, parsed.input].find((d) => d && isDividendSyncOwned(d));
+  if (owned) return res.status(409).json({ error: syncOwnedError(owned.broker) });
 
   const record = updateDividend(req.params.id, parsed.input);
   if (!record) return res.status(404).json({ error: '해당 배당 기록을 찾을 수 없습니다.' });
@@ -232,7 +236,7 @@ dividendsRouter.post('/import', async (req, res, next) => {
 
 dividendsRouter.delete('/:id', (req, res) => {
   const existing = listDividends().find((d) => d.id === req.params.id);
-  if (existing && isDividendSyncOwned(existing)) return res.status(409).json({ error: SYNC_OWNED_ERROR });
+  if (existing && isDividendSyncOwned(existing)) return res.status(409).json({ error: syncOwnedError(existing.broker) });
   const removed = deleteDividend(req.params.id);
   if (!removed) return res.status(404).json({ error: '해당 배당 기록을 찾을 수 없습니다.' });
   res.status(204).end();

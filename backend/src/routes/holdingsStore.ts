@@ -6,7 +6,7 @@ import {
 } from '../db/holdingsStore';
 import { resolveStockNames, resolveStockPrices } from '../stockNameResolver';
 import { isTossConfigured } from '@ultracat/korea-broker-api';
-import { normalizeSymbol, parseHoldingImportRow, type HoldingImportRow } from '../importRows';
+import { marketOf, normalizeSymbol, parseHoldingImportRow, type HoldingImportRow } from '../importRows';
 import { loadSyncOwnership } from '../rowOwnership';
 import type { ImportResult } from './importResult';
 import type { BrokerId } from '../brokerIds';
@@ -64,12 +64,12 @@ export async function importHoldingsRecords(
   const failedKeys: Array<{ broker: string; accountId: string; symbol: string }> = [];
   shapeResults.forEach((r, i) => {
     if (!('error' in r)) return;
-    const { broker, accountId, symbol, market } = manual[i].record;
+    const { broker, accountId, symbol, market, currency } = manual[i].record;
     if (typeof broker === 'string' && typeof accountId === 'string' && typeof symbol === 'string' && symbol) {
       failedKeys.push({
         broker,
         accountId,
-        symbol: normalizeSymbol(symbol, typeof market === 'string' ? market : null),
+        symbol: normalizeSymbol(symbol, marketOf(market, currency)),
       });
     }
   });

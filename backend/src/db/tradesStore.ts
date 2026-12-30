@@ -124,7 +124,9 @@ function fingerprint(t: {
   price: number;
   executedAt: string;
 }): string {
-  return [t.broker, t.accountId, t.symbol.toUpperCase(), t.side, t.quantity, t.price, t.executedAt].join('\u0000');
+  // 엑셀이 앞자리 0을 지운 채 저장된 옛 행(5930)도 같은 종목(005930)으로 본다 — 지금은 가져올 때 채운다(importRows.ts)
+  const symbol = /^\d{1,5}$/.test(t.symbol) ? t.symbol.padStart(6, '0') : t.symbol.toUpperCase();
+  return [t.broker, t.accountId, symbol, t.side, t.quantity, t.price, t.executedAt].join('\u0000');
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -137,10 +139,14 @@ function isImportGeneratedId(id: string): boolean {
 
 /** id 없이 들어온 가져오기 행에 기존 저장 행의 id를 물려준다 — 내용이 같은 기존
  *  행을 1:1로만 짝짓는다(같은 날 같은 가격·수량으로 실제로 두 번 체결된 경우,
- *  가져온 두 행이 기존 두 행에 각각 대응되도록 한 번 쓴 id는 다시 안 씀). */
-function createIdReuser(existing: StoredTrade[]): (row: ImportTradeInput) => string | undefined {
+ *  가져온 두 행이 기존 두 행에 각각 대응되도록 한 번 쓴 id는 다시 안 씀).
+ *  이번에 가져오는 행(`rows`)이 직접 적은 id는 물려주지 않는다 — 그 행의 것이라, 내용이 같은 id 없는 행이 물려받으면
+ *  서로 덮어써 한 건이 사라지거나(CSV) 두 행이 같은 id가 된다(시트). */
+function createIdReuser(existing: StoredTrade[], rows: ImportTradeInput[]): (row: ImportTradeInput) => string | undefined {
+  const stated = new Set(rows.filter((r) => r.id).map((r) => tradeKey(r.broker, r.accountId, r.id!)));
   const pool = new Map<string, string[]>();
   for (const t of existing) {
+    if (stated.has(tradeKey(t.broker, t.accountId, t.id))) continue;
     const fp = fingerprint(t);
     if (!pool.has(fp)) pool.set(fp, []);
     pool.get(fp)!.push(t.id);
@@ -213,7 +219,7 @@ export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
   store().update((current) => {
     const next = [...current];
     const index = indexByKey(next);
-    const reuseId = createIdReuser(current);
+    const reuseId = createIdReuser(current, rows);
     for (const row of rows) {
       const id = row.id || reuseId(row) || globalThis.crypto.randomUUID();
       const entry: StoredTrade = {
@@ -250,7 +256,7 @@ export function upsertFromImport(rows: ImportTradeInput[]): StoredTrade[] {
  *  체결을 브로커 id로 또 저장해 중복이 생긴다. */
 export function replaceAllTrades(rows: ImportTradeInput[], preserve: (t: StoredTrade) => boolean): StoredTrade[] {
   const current = store().read();
-  const reuseId = createIdReuser(current);
+  const reuseId = createIdReuser(current, rows);
   const fresh: StoredTrade[] = rows.map((row) => ({
     broker: row.broker,
     accountId: row.accountId,

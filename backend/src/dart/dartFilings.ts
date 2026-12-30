@@ -1,8 +1,8 @@
 import { addDays, kstMinuteOfDay, kstToday, kstWeekday } from '@ultracat/korea-broker-api/util';
 import { getDataDir } from '../paths';
 import { JsonStore } from '../jsonStore';
-import { listHoldings } from '../db/holdingsStore';
 import { listWatchlist } from '../db/watchlist';
+import { listCurrentHoldings } from '../upcomingDividends';
 import { classifyDisclosure } from './dartClassify';
 import { DartApiError, fetchDartPage, type DartErrorKind, type DartListItem } from './dartClient';
 import { getDartKey } from './dartKey';
@@ -75,9 +75,9 @@ export function dartStockCode(symbol: string): string | null {
 }
 
 /** DART 종목코드 → 내 종목코드. */
-function mySymbols(): Map<string, string> {
+async function mySymbols(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  for (const s of [...listHoldings().filter((h) => h.quantity > 0).map((h) => h.symbol), ...listWatchlist().map((w) => w.symbol)]) {
+  for (const s of [...(await listCurrentHoldings()).filter((h) => h.quantity > 0).map((h) => h.symbol), ...listWatchlist().map((w) => w.symbol)]) {
     const code = dartStockCode(s.toUpperCase());
     if (code && (!out.has(code) || s === code)) out.set(code, s.toUpperCase());
   }
@@ -117,7 +117,7 @@ export function checkDartFilings(now = Date.now()): Promise<DartFiling[]> {
 
 async function run(now: number): Promise<DartFiling[]> {
   if (!dartPollingTime(now)) return [];
-  const mine = mySymbols();
+  const mine = await mySymbols();
   if (mine.size === 0) return [];
   const state = stateStore().read();
   if (state.pausedUntil && now < Date.parse(state.pausedUntil)) return [];

@@ -85,7 +85,7 @@ export default function UpcomingDividends({
               {refreshing ? '갱신 중…' : ''}
             </span>
           )}
-          <button type="button" className="ghost" onClick={onRefresh} disabled={refreshing || items === null}>
+          <button type="button" className="ghost" onClick={onRefresh} disabled={refreshing || (items === null && !error)}>
             새로고침
           </button>
           <CollapseToggle collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />

@@ -26,11 +26,12 @@ export function TotalAssetsCard({
   const [msg, setMsg] = useState<string | null>(null);
   const { saving, run } = useSaveLock();
 
-  const save = (next: ManualAsset[]) =>
+  /** 삭제는 다른 자산을 적던 입력을 지우지 않는다 — 고치던 자산을 지웠을 때만 비운다. */
+  const save = (next: ManualAsset[], deletedId?: string) =>
     run(async () => {
       try {
         await onSave(next);
-        setDraft(EMPTY);
+        setDraft((d) => (deletedId === undefined || d.id === deletedId ? EMPTY : d));
         setMsg(null);
       } catch (e) {
         setMsg((e as Error).message);
@@ -119,7 +120,7 @@ export function TotalAssetsCard({
                           수정
                         </button>{' '}
                         <button type="button" className="ghost" disabled={saving} onClick={() => {
-                            if (window.confirm(`직접 입력 자산 "${a.name}"을 삭제할까요? 되돌릴 수 없습니다.`)) void save(assets.filter((x) => x.id !== a.id));
+                            if (window.confirm(`직접 입력 자산 "${a.name}"을 삭제할까요? 되돌릴 수 없습니다.`)) void save(assets.filter((x) => x.id !== a.id), a.id);
                           }}>
                           삭제
                         </button>

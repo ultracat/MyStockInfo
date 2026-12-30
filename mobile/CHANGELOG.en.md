@@ -6,6 +6,16 @@ Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). 
 The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
 [section 16 of the user manual](../docs/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
+## Unreleased
+
+- Net worth over time on the dashboard can switch between **Stocks / Total assets** when the PC app has recorded total assets.
+- Saving a brokerage key now checks the connection once and shows the number of accounts or the reason it failed. The key is kept either way. Until it is verified, the status reads "키 저장됨" (key saved).
+- Fixed Toss dividends already received still being listed as upcoming.
+- Dollar shares with zero cost are now included in the holdings total.
+- If every API-brokerage row in the trades tab is broken, previously imported trades are kept, and the app says only those trades are from the earlier import.
+- Muted text and blue buttons are easier to read in light mode.
+- Android: cookies from broker responses are no longer stored on the device; cookies left by earlier versions are cleared once.
+
 ## Mobile 0.2.0 — 2026-12-30
 
 - **Dashboard summary card**: "총자산" (total assets) is now **총 평가금액** (total market value), as on the PC. The calculation is unchanged. Total assets on the PC is a different figure that adds cash and manual assets.

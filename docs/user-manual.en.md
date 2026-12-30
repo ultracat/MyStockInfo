@@ -6,7 +6,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 
 > The screenshots in this manual are of the real app, but **all amounts, stock names, stock codes, account numbers and email addresses
 > were replaced with fake characters and then blurred**. The watchlist detail screenshots use public stocks the author doesn't hold, with fake trades and accounts.
-> The mobile app screenshots use the **sample data** built into the app (all made up).
+> The first Dashboard screenshot and the Rebalancing screenshot show made-up holdings and amounts. The mobile app screenshots use the **sample data** built into the app (all made up).
 > Use them only to see the layout and where the buttons are.
 > The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
 > label in quotes the first time it appears.
@@ -231,7 +231,7 @@ That includes MyStock running elsewhere or your own program. MyStock doesn't rec
 
 ## 3. Dashboard
 
-![Dashboard — summary cards and holdings weights](images/01-dashboard.png)
+![Dashboard — summary cards and today's P&L (made-up data)](images/01-dashboard.png)
 
 **Dashboard** ("대시보드") is the first screen you see when you open the app. It summarizes **all brokerages and all accounts combined**.
 
@@ -733,7 +733,7 @@ It's a simple calculation that ignores trading taxes and fees, and it doesn't gu
 
 ## 10. Rebalancing
 
-![Rebalancing — targets filled with current weights and the buys/sells needed to match them](images/13-rebalance.png)
+![Rebalancing — targets filled with current weights and the buys/sells needed to match them (made-up data)](images/13-rebalance.png)
 
 In **Rebalancing** ("리밸런싱") in the sidebar, set a **target weight** for each stock to see how much to buy or sell to match it. It's based on the market value of the same stock combined across all brokerages and accounts (dollar stocks converted to won).
 

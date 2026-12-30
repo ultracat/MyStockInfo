@@ -389,10 +389,10 @@ body {
 }
 
 /* 한 칸에 두 값(금액 + 비율, 평균가 + 현재가) — 열 수를 줄여 1280px 창에서 표가 안 넘치게. 색은 칸의 손익 색을 그대로 따른다. */
+/* 흐리게(opacity) 하지 않는다 — 실패 이유(--critical)나 흐린 글자가 작은 글씨 대비 4.5:1 아래로 떨어진다(contrast.test.ts). */
 .cell-sub {
   display: block;
   font-size: 12px;
-  opacity: 0.8;
 }
 
 .group-toggle-row td {

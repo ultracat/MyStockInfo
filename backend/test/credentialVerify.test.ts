@@ -24,6 +24,7 @@ globalThis.fetch = (async (url: string | URL) => {
   if (pathname.endsWith('/inquire-balance') && pathname.includes('domestic')) {
     return json({ rt_cd: '0', msg_cd: 'KIOK0000', output1: [], output2: [{ pchs_amt_smtl_amt: '0', evlu_amt_smtl_amt: '0', evlu_pfls_smtl_amt: '0' }] });
   }
+  if (pathname === '/api/v1/trading/kr-stock/inquiry/balance') return json({ rsp_cd: '00000', rsp_msg: '', Out: {}, Out1: [] });
   return json({ rt_cd: '1', msg_cd: 'FAKE', msg1: '가짜 서버에 없는 조회' }, 400);
 }) as typeof fetch;
 process.on('exit', () => (globalThis.fetch = realFetch));
@@ -33,6 +34,7 @@ console.error = console.warn = () => {};
 process.on('exit', () => Object.assign(console, { error: realError, warn: realWarn }));
 
 const KIS = { appKey: 'fake-app', appSecret: 'fake-secret', accountNumber: '12345678', accountProductCode: '01' };
+const DB = { appKey: 'fake-app', appSecret: 'fake-secret', accountNumber: '123-45-678901' };
 const TOSS = { clientId: 'fake-id', clientSecret: 'fake-secret' };
 const tokenCalls = () => calls.filter((p) => p.startsWith('/oauth2/token')).length;
 
@@ -44,7 +46,7 @@ async function verify(broker: string): Promise<CoreReply> {
 
 beforeEach(async () => {
   resetDataDir();
-  for (const b of ['toss', 'kis'] as const) await invalidateBrokerTokens(b);
+  for (const b of ['toss', 'kis', 'db'] as const) await invalidateBrokerTokens(b);
   calls = [];
   rejectToken = false;
 });
@@ -63,15 +65,25 @@ test('한국투자증권: 계좌 목록은 입력값을 되돌릴 뿐이라 잔�
   assert.ok(calls.some((p) => p.includes('domestic') && p.endsWith('/inquire-balance')));
 });
 
-test('틀린 키: 이유를 담아 실패하고, 키는 그대로 두며, 토큰을 다시 시도하지 않는다', async () => {
-  rejectToken = true;
-  await setCredentialFields('kis', KIS);
-  const r = await verify('kis');
-  assert.ok(r.status >= 400, String(r.status));
-  assert.match((r.json as { error: string }).error, /.+/);
-  assert.equal(tokenCalls(), 1);
-  assert.equal(hasCredential('kis'), true);
+test('DB증권: 국내 잔고 하나만 조회해 확인한다 — 토큰 한 번', async () => {
+  await setCredentialFields('db', DB);
+  assert.deepEqual(await verify('db'), { status: 200, json: { accounts: 1 } });
+  assert.deepEqual(calls, ['/oauth2/token', '/api/v1/trading/kr-stock/inquiry/balance']);
 });
+
+for (const [broker, fields] of [['kis', KIS], ['db', DB]] as const) {
+  test(`${broker} 틀린 키: 이유를 담아 실패하고, 키는 그대로 두며, 뒤늦게라도 토큰을 다시 받지 않는다`, async () => {
+    rejectToken = true;
+    await setCredentialFields(broker, fields);
+    const r = await verify(broker);
+    assert.ok(r.status >= 400, String(r.status));
+    assert.match((r.json as { error: string }).error, /.+/);
+    // 속도 제한에 밀린 다른 요청이 있으면 응답 뒤에 토큰을 또 부른다 — 그것까지 센다.
+    await new Promise((done) => setTimeout(done, 2000));
+    assert.equal(tokenCalls(), 1);
+    assert.equal(hasCredential(broker), true);
+  });
+}
 
 test('키가 없으면 409, CSV 전용·모르는 증권사는 400 — 증권사를 부르지 않는다', async () => {
   assert.equal((await verify('toss')).status, 409);

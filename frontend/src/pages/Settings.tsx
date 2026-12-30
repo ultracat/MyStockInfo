@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useResumeRefresh } from '../pageActivity';
 import type { BrokerId, CredentialFieldSpec, CredentialStatus, SecureStorageStatus } from '../types';
@@ -15,7 +15,7 @@ import { FxRateCard } from './settings/FxRateCard';
 import { GoogleSheetsCard } from './settings/GoogleSheetsCard';
 import { PhoneFileCard } from './settings/PhoneFileCard';
 import { errorText, useCardNotice } from './settings/notify';
-import { runCredentialCheck, type CredentialCheck } from './settings/credentialCheck';
+import { ACCOUNT_LIST_VERIFIES, runCredentialCheck, type CredentialCheck } from './settings/credentialCheck';
 import { useSettingsAccounts } from './settings/useSettingsAccounts';
 import SectionNav from '../components/SectionNav';
 
@@ -26,13 +26,16 @@ export default function Settings() {
   // 결과 문구는 카드마다 자기 자리에 둔다(notify.ts). 여기는 이 파일이 하는 일(처음 불러오기·연결 해제)의 문구만.
   const statusNotice = useCardNotice();
   const accountsNotice = useCardNotice();
+  // API 키 카드의 문구 — 그 증권사의 연결을 해제하면 지워야 해서 여기서 든다. `keyNoticeBroker`는 문구가 말하는 증권사.
+  const keyNotice = useCardNotice();
+  const keyNoticeBroker = useRef<BrokerId | null>(null);
 
   const [status, setStatus] = useState<CredentialStatus | null>(null);
   const [secureStorage, setSecureStorage] = useState<SecureStorageStatus | null>(null);
   const [fieldSpecs, setFieldSpecs] = useState<Record<BrokerId, CredentialFieldSpec[]> | null>(null);
   const [credentialInfo, setCredentialInfo] = useState<Partial<Record<BrokerId, Record<string, string>>>>({});
   const accounts = useSettingsAccounts();
-  const { refreshAccounts, setCheck } = accounts;
+  const { refreshAccounts, beginCheck, finishCheck, forgetCheck } = accounts;
 
   async function refreshCredentials() {
     const [s, specs, info, secure] = await Promise.all([
@@ -58,13 +61,17 @@ export default function Settings() {
   // 시간만 지난 경우엔 안 한다 — 입력 중이던 별칭 칸을 덮어쓰지 않게.
   useResumeRefresh(() => refreshAccounts().catch(() => {}), Number.POSITIVE_INFINITY);
 
-  // 키를 저장한 뒤 — 연결을 **딱 한 번** 확인하고(백엔드가 증권사에 실제 조회), 연동 상태와 API 계좌 목록(NH의 실전·모의투자 계좌 등)을
-  // 다시 받는다. 계좌 목록은 확인이 끝난 뒤에 받아 확인 때 받은 토큰을 다시 쓰고, 확인에 실패한 증권사는 빼서 토큰을 또 받지 않는다.
-  async function afterCredentialSaved(b: BrokerId): Promise<CredentialCheck> {
-    const check = await runCredentialCheck(() => api.verifyCredential(b));
-    setCheck(b, check);
+  // 키를 저장한 뒤 — 연동 상태를 다시 받고(확인하는 동안 "키 저장됨"), 연결을 **딱 한 번** 확인한 다음(백엔드가 증권사에 실제 조회)
+  // API 계좌 목록(NH의 실전·모의투자 계좌 등)을 다시 받는다. 목록은 확인이 끝난 뒤에 받아 확인 때 받은 토큰을 다시 쓴다. 확인에 실패했으면
+  // 목록 조회가 증권사에 가는 곳만 뺀다 — 한국투자증권·DB증권은 입력한 계좌번호를 되돌려줄 뿐이라 빼면 계좌 줄만 사라진다.
+  // 그사이 키를 해제했으면 null(결과를 버린다).
+  async function afterCredentialSaved(b: BrokerId): Promise<CredentialCheck | null> {
+    keyNoticeBroker.current = b;
+    const epoch = beginCheck(b);
     await refreshCredentials().catch((e) => statusNotice.notify.fail(errorText(e)));
-    void refreshAccounts(undefined, check.ok ? undefined : b).catch(() => {});
+    const check = await runCredentialCheck(() => api.verifyCredential(b));
+    if (!finishCheck(b, epoch, check)) return null;
+    void refreshAccounts(undefined, !check.ok && ACCOUNT_LIST_VERIFIES.has(b) ? b : undefined).catch(() => {});
     return check;
   }
 
@@ -74,6 +81,8 @@ export default function Settings() {
     statusNotice.notify.clear();
     try {
       await api.clearCredential(b);
+      forgetCheck(b);
+      if (keyNoticeBroker.current === b) keyNotice.notify.clear();
       await refreshCredentials();
       void refreshAccounts().catch(() => {});
     } catch (e) {
@@ -108,7 +117,7 @@ export default function Settings() {
         onClear={(b) => void onClearCredential(b)}
       />
       <div id="set-keys" className="section-anchor" />
-      <ApiKeyCard fieldSpecs={fieldSpecs} secureStorage={secureStorage} onSaved={afterCredentialSaved} status={status} />
+      <ApiKeyCard fieldSpecs={fieldSpecs} secureStorage={secureStorage} notice={keyNotice} onSaved={afterCredentialSaved} status={status} />
       <div id="set-fx" className="section-anchor" />
       <EximbankKeyCard secureStorage={secureStorage} />
       <FxRateCard />

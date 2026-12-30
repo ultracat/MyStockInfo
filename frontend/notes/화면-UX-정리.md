@@ -49,7 +49,8 @@
 - **이름표는 입력칸과 묶는다** — `<label htmlFor>` + 입력칸 `id`(또는 `<label>`로 감싸기). 연 화면은 숨겨진 채 남아 있으므로 `id`는 앱 전체에서 하나여야 한다(`화면-칸` 꼴, 예: `trade-add-qty`).
   `frontend/test/accessibility.test.ts`가 묶이지 않은 이름표와 겹치는 `id`를 막는다.
 - **창(`role="dialog"`)은 `useDialog.ts`** — 처음 포커스, Tab 가두기, Esc, 닫은 뒤 포커스 되돌리기. `QuickSearch`·`DonutDetailModal`이 같이 쓴다. 창 상자에는 `tabIndex={-1}`도 준다(빈 곳을 눌러도 Esc가 듣게).
+  포커스가 있던 칸이 사라지면 창으로 되돌리고, 한글 조합 중(`isComposing`)의 Esc·Enter·Tab은 무시한다.
 - **흐린 글자 `--text-muted`는 밝은 화면에서 `#6f6d68`** — 예전 값(`#898781`)은 카드 위 3.50:1이라 작은 글씨 기준(4.5:1)에 못 미쳤다. 파란 글자는 `--accent-text`, 흰 글자를 얹는 파란 바탕은 `--accent-fill`을
-  쓴다. `--series-1`은 그래프 색이라 그대로 두고 글자에 쓰지 않는다. 데스크톱·모바일 CSS를 같은 값으로 맞추고 `contrast.test.ts`가 비율을 잰다.
-- **`title`에만 있던 정보를 화면에 적었다** — 매수 유의사항 기간(배지 안), 적립식 계획의 달별 매수액, 52주 최저·최고 날짜, 토스 예수금 설명, Google 버튼이 막힌 이유(`GoogleConnectNote`),
+  쓴다. `--series-1`은 그래프 색이라 그대로 두고 글자에 쓰지 않는다. 데스크톱·모바일 CSS를 같은 값으로 맞추고 `contrast.test.ts`가 비율을 잰다. `.cell-sub`에 `opacity`를 주지 않는다 — 빨간 실패 이유가 3.5:1로 떨어졌다.
+- **`title`에만 있던 정보를 화면에 적었다** — 매수 유의사항 기간(배지 안), 적립식 계획의 달별 매수액, 52주 최저·최고 날짜, 토스 예수금 설명, Google 버튼이 막힌 이유(`GoogleConnectNote`), 보유 종목 CSV 가져오기의 덮어쓰기 안내,
   접은 사이드바의 메뉴 이름(`SidebarTip.tsx` — 사이드바가 넘침을 잘라 `position: fixed`로 `.app-shell` 아래에 그린다).

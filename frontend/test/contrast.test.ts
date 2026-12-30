@@ -33,11 +33,11 @@ test('contrast: 검정·흰색은 21:1', () => {
 });
 
 for (const file of FILES) {
-  test(`${file}: 흐린 글자·파란 글자는 카드·바탕에서, 흰 글자는 파란 버튼에서 4.5:1 이상`, () => {
+  test(`${file}: 흐린 글자·파란 글자·빨간 글자는 카드·바탕에서, 흰 글자는 파란 버튼에서 4.5:1 이상`, () => {
     const all = palettes(fs.readFileSync(path.join(ROOT, file), 'utf-8'));
     assert.deepEqual([...new Set(all.map((p) => p.scheme))].sort(), ['dark', 'light']);
     for (const { scheme, vars } of all) {
-      for (const text of ['--text-muted', '--text-secondary', '--accent-text']) {
+      for (const text of ['--text-muted', '--text-secondary', '--accent-text', '--critical']) {
         for (const bg of ['--surface-1', '--surface-2']) {
           const ratio = contrast(vars[text], vars[bg]);
           assert.ok(ratio >= 4.5, `${scheme} ${text} / ${bg} = ${ratio.toFixed(2)}`);
@@ -48,3 +48,8 @@ for (const file of FILES) {
     }
   });
 }
+
+test('.cell-sub는 글자를 흐리게 하지 않는다 — 위 비율이 그대로 적용된다', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'frontend/src/styles.css'), 'utf-8');
+  for (const m of css.matchAll(/\.cell-sub[^{}]*\{([^}]*)\}/g)) assert.doesNotMatch(m[1], /opacity/);
+});

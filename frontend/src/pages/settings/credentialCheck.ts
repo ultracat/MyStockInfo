@@ -17,6 +17,42 @@ export async function runCredentialCheck(verify: () => Promise<{ accounts: numbe
   }
 }
 
+/**
+ * 증권사마다 "키 세대"를 센다 — 키를 저장·해제하면 올리고, 옛 세대에 시작한 결과(느린 계좌 목록 조회, 먼저 저장한 키의 확인)는 버린다.
+ * 안 그러면 옛 키로 받은 성공이 늦게 와서, 틀린 새 키가 "연결 확인됨"으로 보인다. 데스크톱·모바일 설정이 같이 쓴다.
+ */
+export function createCheckTracker() {
+  const epochs = new Map<BrokerId, number>();
+  const checking = new Set<BrokerId>();
+  const epochOf = (b: BrokerId) => epochs.get(b) ?? 0;
+  return {
+    /** 새 키를 저장했다 — 확인을 시작하고 이 확인의 세대를 돌려준다. */
+    begin(b: BrokerId): number {
+      epochs.set(b, epochOf(b) + 1);
+      checking.add(b);
+      return epochOf(b);
+    },
+    /** 확인이 끝났다 — 그사이 키를 다시 저장하거나 해제했으면 false(결과를 버린다). */
+    finish(b: BrokerId, epoch: number): boolean {
+      if (epochOf(b) !== epoch) return false;
+      checking.delete(b);
+      return true;
+    },
+    /** 키를 해제했다. */
+    forget(b: BrokerId): void {
+      epochs.set(b, epochOf(b) + 1);
+      checking.delete(b);
+    },
+    /** 지금 확인 중 — 이때 계좌 목록까지 물으면 토큰을 한 번 더 받을 수 있다. */
+    isChecking: (b: BrokerId) => checking.has(b),
+    /** 지금 세대를 기억해 둔다 — 돌려준 함수는 그 증권사의 키가 그대로인지 답한다. */
+    snapshot(): (b: BrokerId) => boolean {
+      const then = new Map(epochs);
+      return (b) => (then.get(b) ?? 0) === epochOf(b);
+    },
+  };
+}
+
 export const CHECKING_TEXT = '키를 저장했습니다. 연결을 확인하는 중입니다…';
 
 const verifiedText = (accounts: number) => `연결 확인됨 · 계좌 ${accounts}개`;

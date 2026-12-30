@@ -11,8 +11,8 @@
   All four throw at the 200-page cap (the broker error class, `body` ''). Kiwoom, LS and DB also throw when the flag says "more" (Y) but the next key is empty (`status` 502, 2026-12-09 —
   there is no way to request the next page, so stopping quietly would return a truncated list). Failures the library decides on an HTTP 200 response (parse failure, business error, KB next page) carry `status` 502. NH, LS and DB wrap connection failures of data requests as `status` 0 errors (timeouts are not wrapped — they pass through as `FetchTimeoutError`, 2026-12-08);
   at Kiwoom and in LS/DB token issuance (`xingFamily.ts`), Node `fetch`'s `TypeError` and `FetchTimeoutError` pass through (NH token issuance wraps connection errors as `status` 0 but lets timeouts through).
-- **Partial results when only overseas fails**: `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (Kiwoom, NH, LS and DB). `getTradeHistory` returns a `TradeRecord[]`,
-  which can't flag a partial result, so NH and DB return domestic trades only and just `console.warn` when the overseas history fails (KIS too). Kiwoom gets domestic and US from one TR (`kt00015`),
+- **Partial results when only overseas fails**: `getPortfolio` returns the domestic part with `failedMarkets: ['US']` (Kiwoom, NH, LS and DB). For `getTradeHistory` (a `TradeRecord[]`),
+  NH and DB return domestic trades only when the overseas history fails and report it once through the `onFailedMarkets(['US'])` option (plus `console.warn`; KIS too). Kiwoom gets domestic and US from one TR (`kt00015`),
   so it doesn't apply; LS only ignores a failed overseas balance (used for ISIN → ticker mapping).
 
 ## Kiwoom Securities REST API (`src/kiwoom/`)

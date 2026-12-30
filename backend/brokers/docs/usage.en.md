@@ -143,7 +143,7 @@ Values to know:
 - For KIS and DB, `listAccounts` **does not call the broker** — it echoes the account from the credentials (KIS returns `[]` without credentials; DB returns its single account even without them).
   Check that the keys work with `getPortfolio`.
 - If only the overseas query fails, `getPortfolio` adds `failedMarkets: ['US']` (KIS, NH, Kiwoom, LS, DB). For KIS, NH and DB, `getTradeHistory` returns domestic trades only
-  when the overseas part fails and just logs a warning (a `TradeRecord[]` can't flag a partial result).
+  when the overseas part fails. To detect a partial result, use `getTradeHistory(accountId, range, { onFailedMarkets: (markets) => … })` — it is called once with `['US']` (never for a complete result).
 
 ## KB Securities
 
@@ -331,6 +331,7 @@ Broker functions are also available as namespaces (`toss.fetchTossPrices`, `kis.
 | `ExchangeRate` | type | An exchange rate quoted by a broker (`BrokerAdapter.getExchangeRate`). |
 | `TradeRecord` | type | One executed trade (fill) from `BrokerAdapter.getTradeHistory`. |
 | `FetchOpts` | type | Common options for adapter methods: `forceRefresh` bypasses the response cache. |
+| `TradeHistoryOpts` | type | Options for `getTradeHistory`: `FetchOpts` plus `onFailedMarkets` (called when some markets could not be fetched). |
 | `BrokerAdapter` | type | Common interface every broker implements (accounts, portfolio, trades, …); optional methods are absent when the broker's API lacks the data. |
 | `isBrokerApiError` | function | Type guard for broker API errors (numeric `status`, string `body`); `FetchTimeoutError` matches too. |
 | `BrokerApiError` | type | Shared shape of broker API errors: HTTP `status` and the raw response `body`. |

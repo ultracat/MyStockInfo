@@ -1,4 +1,4 @@
-import type { BrokerAccount, BrokerAdapter, FetchOpts, PortfolioOverview, TradeRecord } from '../types';
+import type { BrokerAccount, BrokerAdapter, FetchOpts, PortfolioOverview, TradeHistoryOpts, TradeRecord } from '../types';
 import {
   fetchNhAccounts,
   fetchNhDomesticBalance,
@@ -75,12 +75,14 @@ export const nhAdapter: BrokerAdapter = {
     };
   },
 
-  async getTradeHistory(accountId: string, range: { from: string; to: string }, opts?: FetchOpts): Promise<TradeRecord[]> {
+  async getTradeHistory(accountId: string, range: { from: string; to: string }, opts?: TradeHistoryOpts): Promise<TradeRecord[]> {
+    let overseasFailed = false;
     const overseas = (kind: '05' | '06', side: 'BUY' | 'SELL') =>
       fetchNhOverseasTransactions(accountId, range.from, range.to, kind, opts).then(
         (rows) => mapNhOverseasTrades(rows, side),
         (err) => {
           console.warn(`[nh] 해외 ${side === 'BUY' ? '매수' : '매도'} 내역 조회 실패 — 국내만 표시:`, (err as Error).message);
+          overseasFailed = true;
           return [] as TradeRecord[];
         }
       );
@@ -89,6 +91,7 @@ export const nhAdapter: BrokerAdapter = {
       overseas('05', 'BUY'),
       overseas('06', 'SELL'),
     ]);
+    if (overseasFailed) opts?.onFailedMarkets?.(['US']); // 매수·매도 둘 다 실패해도 한 번만
     return [...domestic, ...buys, ...sells];
   },
 };

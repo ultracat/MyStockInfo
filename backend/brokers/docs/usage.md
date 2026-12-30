@@ -142,7 +142,7 @@ try {
 - 한국투자·DB증권의 `listAccounts`는 **증권사를 부르지 않고** 자격증명의 계좌를 그대로 돌려줍니다(한국투자는 자격증명이 없으면 `[]`, DB는 자격증명이 없어도 계좌 하나).
   키가 맞는지는 `getPortfolio`로 확인하세요.
 - 해외 조회만 실패하면 `getPortfolio`는 `failedMarkets: ['US']`를 붙입니다(한국투자·NH·키움·LS·DB). 한국투자·NH·DB증권의 `getTradeHistory`는 해외 매매내역이 실패하면
-  국내만 돌려주고 경고 로그만 남깁니다(`TradeRecord[]`로는 부분 결과를 표시할 수 없습니다).
+  국내만 돌려줍니다. 부분 결과인지 알려면 `getTradeHistory(accountId, range, { onFailedMarkets: (markets) => … })`를 쓰세요 — 그때 `['US']`로 한 번 부릅니다(다 받았으면 부르지 않습니다).
 
 ## KB증권
 
@@ -321,6 +321,7 @@ await fetchWithTimeout(url, { timeoutMs: 10_000, label: '시세 조회' }); // �
 | `ExchangeRate` | 타입 | 증권사가 알려주는 환율(`BrokerAdapter.getExchangeRate`). |
 | `TradeRecord` | 타입 | `BrokerAdapter.getTradeHistory`가 돌려주는 체결 한 건. |
 | `FetchOpts` | 타입 | 어댑터 메서드 공통 옵션: `forceRefresh`면 응답 캐시를 건너뜁니다. |
+| `TradeHistoryOpts` | 타입 | `getTradeHistory` 옵션: `FetchOpts` + `onFailedMarkets`(일부 시장을 못 받았을 때 부름). |
 | `BrokerAdapter` | 타입 | 증권사마다 구현하는 공통 인터페이스(계좌·잔고·매매내역 등). 증권사 API에 없는 데이터의 선택 메서드는 없습니다. |
 | `isBrokerApiError` | 함수 | 증권사 API 오류(숫자 `status`, 문자열 `body`)인지 가리는 타입 가드. `FetchTimeoutError`도 걸립니다. |
 | `BrokerApiError` | 타입 | 증권사 API 오류의 공통 모양: HTTP `status`와 응답 본문 원문 `body`. |

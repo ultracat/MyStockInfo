@@ -192,6 +192,16 @@ export interface FetchOpts {
 }
 
 /**
+ * Options for `BrokerAdapter.getTradeHistory`: the common fetch options plus a partial-result callback.
+ *
+ * 매매내역 조회 옵션.
+ */
+export interface TradeHistoryOpts extends FetchOpts {
+  /** Called when some markets could not be fetched, with their codes (e.g. `['US']`). / 일부 시장을 못 받았을 때 그 시장 코드로 부른다. */
+  onFailedMarkets?: (markets: string[]) => void;
+}
+
+/**
  * Uniform interface every broker integration implements — get one with `getAdapter(broker)`. Optional methods are
  * absent when the broker's Open API doesn't offer that data. Methods throw `BrokerCredentialsMissingError` when no
  * credentials are stored, and broker API errors (see `isBrokerApiError`) on failed requests.
@@ -218,10 +228,15 @@ export interface BrokerAdapter {
   getPortfolio(accountId: string, opts?: FetchOpts): Promise<PortfolioOverview>;
   /** Not every broker's Open API publishes this — omit when it doesn't. */
   getExchangeRate?(baseCurrency: string, quoteCurrency: string, opts?: FetchOpts): Promise<ExchangeRate>;
-  /** Not every broker's Open API publishes this — omit when it doesn't. `from`/`to` are inclusive YYYY-MM-DD. */
+  /** Not every broker's Open API publishes this — omit when it doesn't. `from`/`to` are inclusive YYYY-MM-DD.
+   *  `onFailedMarkets`: called at most once, before the promise resolves, when only some markets could be fetched
+   *  (e.g. `['US']`) — the returned list is then missing those markets' trades. Never called for a complete result.
+   *
+   *  `onFailedMarkets`: 일부 시장만 실패해 그 시장의 체결이 빠진 부분 결과일 때, 결과를 돌려주기 전에 한 번 부른다(예: `['US']`).
+   *  다 받았으면 부르지 않는다. */
   getTradeHistory?(
     accountId: string,
     range: { from: string; to: string },
-    opts?: FetchOpts
+    opts?: TradeHistoryOpts
   ): Promise<TradeRecord[]>;
 }

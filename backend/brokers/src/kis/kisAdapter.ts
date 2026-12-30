@@ -2,6 +2,7 @@ import type {
   BrokerAccount,
   BrokerAdapter,
   FetchOpts,
+  TradeHistoryOpts,
   HoldingPosition,
   PortfolioOverview,
   TradeRecord,
@@ -201,12 +202,13 @@ export const kisAdapter: BrokerAdapter = {
   async getTradeHistory(
     _accountId: string,
     range: { from: string; to: string },
-    opts?: FetchOpts
+    opts?: TradeHistoryOpts
   ): Promise<TradeRecord[]> {
     const [items, overseas] = await Promise.all([
       fetchKisTradeHistory(range.from, range.to, opts),
       fetchKisOverseasTrades(range.from, range.to, opts).catch((err) => {
         console.warn('[kis] 해외 체결내역 조회 실패 — 국내만 표시:', (err as Error).message);
+        opts?.onFailedMarkets?.(['US']);
         return [];
       }),
     ]);

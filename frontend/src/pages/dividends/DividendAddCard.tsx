@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { BROKER_LABELS, BROKER_ORDER } from '../../brokers';
 import type { BrokerId, DividendCurrency } from '../../types';
 import { localToday } from '../../format';
+import { useSaveLock } from '../../saveLock';
 import { canAddDividendManually, manualDividendUsdOnly, USD_MANUAL_DIVIDEND_BROKERS } from '../../dividendOwnership';
 
 // 토스 종목 기본 정보 API가 symbols 파라미터에 실제로 허용하는 문자 범위
@@ -47,6 +48,17 @@ export function DividendAddCard({
   const [nameStatus, setNameStatus] = useState<'idle' | 'loading' | 'resolved' | 'error'>('idle');
   const [nameError, setNameError] = useState<string | null>(null);
   const [manualNameEntry, setManualNameEntry] = useState(false);
+
+  const { saving, run } = useSaveLock(); // 두 번 누르면 두 건이 저장됐다
+
+  // 종목코드를 고치면 앞 종목의 이름을 바로 지운다 — 새 이름을 찾기 전에 저장하면 옛 종목명이 들어갔다.
+  function onSymbolChange(v: string) {
+    setSymbol(v);
+    if (manualNameEntry) return;
+    setName('');
+    setNameError(null);
+    setNameStatus(v.trim() ? 'loading' : 'idle');
+  }
 
   // 직접 입력 폼에서 달러만 직접 입력하는 증권사(동기화 중인 한국투자증권·LS증권)를 고르면 통화를 달러로 고정한다.
   useEffect(() => {
@@ -109,11 +121,12 @@ export function DividendAddCard({
     };
   }, [symbol, manualNameEntry]);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function save() {
     setError(null);
     const amountNum = Number(amount);
-    if (!symbol || !name || !amountNum || amountNum <= 0 || !paidDate) {
+    const symbolCode = symbol.trim();
+    const lookingUp = !manualNameEntry && nameStatus === 'loading' && SYMBOL_CODE_PATTERN.test(symbolCode);
+    if (!symbolCode || (!name.trim() && !lookingUp) || !amountNum || amountNum <= 0 || !paidDate) {
       setError('종목코드, 종목명, 배당금(양수), 지급일을 입력해주세요.');
       return;
     }
@@ -129,11 +142,13 @@ export function DividendAddCard({
       return;
     }
     try {
+      // 종목명을 아직 찾는 중이면 여기서 찾아 저장한다. 못 찾으면 저장하지 않고 알린다.
+      const nameToSave = lookingUp ? (await api.getStockInfo(symbolCode)).name : name.trim();
       await api.addDividend({
         broker,
         accountId: accountId.trim() || null,
-        symbol,
-        name,
+        symbol: symbolCode,
+        name: nameToSave,
         currency,
         amount: amountNum,
         paidDate,
@@ -179,7 +194,10 @@ export function DividendAddCard({
             {error}
           </p>
         )}
-        <form onSubmit={onSubmit}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          void run(save);
+        }}>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             <div className="form-row">
               <label>증권사</label>
@@ -202,7 +220,7 @@ export function DividendAddCard({
             </div>
             <div className="form-row">
               <label>종목코드</label>
-              <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="예: AAPL, 005930" />
+              <input value={symbol} onChange={(e) => onSymbolChange(e.target.value)} placeholder="예: AAPL, 005930" />
             </div>
             <div className="form-row">
               <label>종목명</label>
@@ -271,8 +289,8 @@ export function DividendAddCard({
               <input value={memo} onChange={(e) => setMemo(e.target.value)} />
             </div>
           </div>
-          <button type="submit" className="primary">
-            추가
+          <button type="submit" className="primary" disabled={saving}>
+            {saving ? '추가하는 중...' : '추가'}
           </button>
         </form>
       </div>

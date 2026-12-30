@@ -10,6 +10,7 @@ import type { BrokerFilter, YearFilter } from '../../calc/dividends';
 import { useStockLinkResolver } from '../../components/StockNameLink';
 import StockCell from '../../components/StockCell';
 import { krw, usdFmt } from '../../format';
+import { editedName } from '../../calc/symbolName';
 import type { AccountLabel, BrokerId, DividendCurrency, DividendRecord } from '../../types';
 import { DividendTransferBar } from './DividendTransferBar';
 import type { useDividendSync } from './useDividendSync';
@@ -128,7 +129,10 @@ export function DividendListCard({
   async function saveEdit(id: string) {
     if (!editDraft) return;
     const amountNum = Number(editDraft.amount);
-    if (!editDraft.symbol || !editDraft.name || !amountNum || amountNum <= 0 || !editDraft.paidDate) {
+    // 종목코드만 고치고 이름은 그대로면 새 코드로 다시 찾는다(null) — 옛 종목명이 새 코드에 저장되지 않게.
+    const original = visibleRecords.find((r) => r.id === id) ?? editDraft;
+    const typedName = editedName(original, editDraft);
+    if (!editDraft.symbol.trim() || typedName === '' || !amountNum || amountNum <= 0 || !editDraft.paidDate) {
       setEditError('종목코드, 종목명, 배당금(양수), 지급일을 입력해주세요.');
       return;
     }
@@ -140,11 +144,16 @@ export function DividendListCard({
     setEditSaving(true);
     setEditError(null);
     try {
+      const nameToSave =
+        typedName ??
+        (await api.getStockInfo(editDraft.symbol.trim()).catch((e) => {
+          throw new Error(`새 종목코드의 종목명을 찾지 못했습니다. 종목명을 직접 고친 뒤 저장해주세요. (${(e as Error).message})`);
+        })).name;
       await api.updateDividend(id, {
         broker: editDraft.broker,
         accountId: editDraft.accountId.trim() || null,
-        symbol: editDraft.symbol,
-        name: editDraft.name,
+        symbol: editDraft.symbol.trim(),
+        name: nameToSave,
         currency: editDraft.currency,
         amount: amountNum,
         paidDate: editDraft.paidDate,

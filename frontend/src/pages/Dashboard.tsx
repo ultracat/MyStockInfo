@@ -5,6 +5,7 @@ import HoldingsTable, { type HoldingSort } from '../components/HoldingsTable';
 import PurchaseMarketTile from '../components/PurchaseMarketTile';
 import PrincipalCard from '../components/PrincipalCard';
 import { plain } from '../format';
+import { lastLiveText } from '../lastLive';
 import { findAccountLabel, formatAccountOption } from '../accountLabels';
 import { useStockLinkResolver } from '../components/StockNameLink';
 import { anyMarketOpen, describeMarket, useStockWarnings } from '../marketInsights';
@@ -28,7 +29,9 @@ export default function Dashboard() {
     accountId,
     setAccountId,
     userPickedAccountRef,
-    portfolio,
+    portfolio: loadedPortfolio,
+    fetchedFor,
+    lastFetchedAt,
     manualFxRate,
     effectiveFxRate,
     accountLabels,
@@ -43,6 +46,8 @@ export default function Dashboard() {
     refreshNotice,
     handleRefresh,
   } = h;
+  // 계좌를 바꾼 뒤 새 계좌를 받기 전(또는 못 받았을 때) 옛 계좌의 보유를 새 계좌 것처럼 보이지 않는다.
+  const portfolio = fetchedFor?.broker === selectedBroker && fetchedFor?.accountId === accountId ? loadedPortfolio : null;
   const transfer = useHoldingsTransfer(h.refreshAfterStoreImport);
   const { importResult, googleSyncResult } = transfer;
   // 종목명 클릭 시 열 외부 링크 — "종목 링크" 화면에서 관리, 여기선 읽기만.
@@ -85,15 +90,6 @@ export default function Dashboard() {
   // 버튼까지 같이 사라지면 안 되므로, `!portfolio`로는 더 이상 막지 않는다
   // (예전엔 `if (!portfolio) return null`이라 빈 화면이 됐음).
   if (loading && brokers.length === 0) return <p>불러오는 중...</p>;
-  if (error)
-    return (
-      <>
-        <p className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
-          {error}
-        </p>
-        {selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
-      </>
-    );
 
   return (
     <div>
@@ -216,7 +212,17 @@ export default function Dashboard() {
         </div>
       )}
 
-      {!portfolio && !loading && (
+      {/* 오류는 화면을 대신하지 않고 위에 알린다 — 증권사 선택과 새로고침이 사라지면 여기서 벗어날 수 없었다. */}
+      {error && (
+        <div className="notice text-critical" style={{ whiteSpace: 'pre-wrap' }}>
+          {error}
+          {portfolio && lastFetchedAt !== null && `\n아래는 앞서 받은 보유입니다 — ${lastLiveText(new Date(lastFetchedAt).toISOString())}.`}
+        </div>
+      )}
+      {error && selectedBroker && isIpNotAllowed(error) && <p className="notice">{ipNotAllowedHint(selectedBroker)}</p>}
+
+      {!portfolio && loading && !error && <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>}
+      {!portfolio && !loading && !error && (
         <div className="notice">
           {isCurrentBrokerApi
             ? '표시할 데이터가 없습니다.'

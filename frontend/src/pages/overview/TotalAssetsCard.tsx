@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Hint from '../../components/Hint';
+import { useSaveLock } from '../../saveLock';
 import { applyManualAssetDraft, cashNotes, MANUAL_ASSET_LABELS, type ManualAssetDraft, type TotalAssets } from '../../calc/totalAssets';
 import { useMaskedInput } from '../../hideAmounts';
 import { formatKrwValue, localToday } from '../../format';
@@ -23,20 +24,18 @@ export function TotalAssetsCard({
   const [draft, setDraft] = useState<ManualAssetDraft>(EMPTY);
   const amountInput = useMaskedInput(draft.amount);
   const [msg, setMsg] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { saving, run } = useSaveLock();
 
-  const save = async (next: ManualAsset[]) => {
-    setSaving(true);
-    try {
-      await onSave(next);
-      setDraft(EMPTY);
-      setMsg(null);
-    } catch (e) {
-      setMsg((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const save = (next: ManualAsset[]) =>
+    run(async () => {
+      try {
+        await onSave(next);
+        setDraft(EMPTY);
+        setMsg(null);
+      } catch (e) {
+        setMsg((e as Error).message);
+      }
+    });
   const submit = () => {
     if (!assets) return;
     const r = applyManualAssetDraft(assets, draft, localToday(), `a${Date.now().toString(36)}`);

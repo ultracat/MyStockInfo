@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
-import { effectiveRate } from '../fx';
-import { loadUsdKrwRates } from '../fxLoader';
+import { useFxRates } from '../useFxRates';
 import {
   excludeReceived,
   brokerDividendSums,
@@ -46,9 +45,7 @@ export default function Dividends() {
   // 배당금 화면 전용 환율: 달러 배당/투자금을 원화로 환산해 보여주기 위함.
   // Dashboard.tsx의 비중 계산과 같은 우선순위(설정에서 직접 입력한 값 >
   // 토스 실시간 환율)를 그대로 따른다 — 토스만 환율 API를 제공한다.
-  const [manualFxRate, setManualFxRate] = useState<number | null>(null);
-  const [liveFxRate, setLiveFxRate] = useState<number | null>(null);
-  const effectiveFxRate = effectiveRate(manualFxRate, liveFxRate);
+  const effectiveFxRate = useFxRates();
 
   // 배당금은 오늘 환율이 아니라 그 배당금이 지급된 달의 평균 환율로 환산한다
   // (한국수출입은행 영업일 매매기준율 평균 — Overview.tsx와 같은 이유/방식,
@@ -124,20 +121,6 @@ export default function Dividends() {
   const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
   useEffect(() => {
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      // 수동·실시간을 동시에 받는다(fxLoader.ts) — 실패해도 던지지 않고 null. 규칙은 fx.ts의 effectiveRate.
-      const { manual, live } = await loadUsdKrwRates();
-      if (cancelled) return;
-      setManualFxRate(manual);
-      if (live !== null) setLiveFxRate(live);
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   // 메뉴를 옮겼다 돌아오면 지금 화면을 그대로 둔 채 뒤에서 다시 받는다(pageActivity.tsx) — 배당 기록·계좌 별칭·다가오는 배당·

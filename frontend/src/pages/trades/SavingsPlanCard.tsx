@@ -4,6 +4,7 @@ import CollapseToggle from '../../components/CollapseToggle';
 import { savingsStatus } from '../../calc/savings';
 import { monthlyRateOr } from '../../fx';
 import { krw, localToday } from '../../format';
+import { useSaveLock } from '../../saveLock';
 import { usePlanner } from '../../usePlanner';
 import type { SavingsPlan, StoredTrade } from '../../types';
 import Hint from '../../components/Hint';
@@ -21,6 +22,7 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
   const [rates, setRates] = useState<Record<string, { rate: number } | null>>({});
   const [form, setForm] = useState({ symbol: '', monthly: '', start: localToday().slice(0, 7) });
   const [msg, setMsg] = useState<string | null>(null);
+  const { saving, run } = useSaveLock();
   const plans = useMemo(() => planner?.savingsPlans ?? [], [planner]);
   const usdMonths = useMemo(
     () => [...new Set(allTrades.filter((t) => t.currency === 'USD' && plans.some((p) => p.symbol === t.symbol)).map((t) => t.executedAt.slice(0, 7)))],
@@ -47,8 +49,10 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
     try {
       await update({ savingsPlans: next });
       setMsg(null);
+      return true;
     } catch (e) {
       setMsg((e as Error).message);
+      return false;
     }
   };
   const add = () => {
@@ -57,8 +61,12 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
     if (!/^[A-Z0-9.-]{1,20}$/.test(symbol)) return setMsg('종목코드를 확인하세요.');
     if (!(monthly > 0)) return setMsg('월 적립액을 0보다 큰 숫자로 입력하세요.');
     const name = allTrades.find((t) => t.symbol === symbol)?.name ?? symbol;
-    void save([...plans.filter((p) => p.symbol !== symbol), { symbol, name, monthlyKrw: Math.round(monthly), startMonth: form.start }]);
-    setForm((f) => ({ ...f, symbol: '', monthly: '' }));
+    void run(async () => {
+      // 저장에 실패하면 입력을 그대로 둔다
+      if (await save([...plans.filter((p) => p.symbol !== symbol), { symbol, name, monthlyKrw: Math.round(monthly), startMonth: form.start }])) {
+        setForm((f) => ({ ...f, symbol: '', monthly: '' }));
+      }
+    });
   };
 
   return (
@@ -87,8 +95,8 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
               시작 달
               <input type="month" value={form.start} onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))} />
             </label>
-            <button type="button" className="ghost" onClick={add}>
-              계획 추가
+            <button type="button" className="ghost" onClick={add} disabled={saving}>
+              {saving ? '추가하는 중...' : '계획 추가'}
             </button>
             {msg && <span className="text-critical" style={{ fontSize: 13 }}>{msg}</span>}
           </div>

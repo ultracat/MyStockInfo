@@ -48,6 +48,15 @@ export function usePageActive(): boolean {
 let dataVersion = 0;
 const dataListeners = new Set<(v: number) => void>();
 
+/** 데이터가 바뀔 때마다 부른다 — 화면이 아닌 곳의 짧은 캐시를 버릴 때(allHoldings.ts). 화면은 `useResumeRefresh`를 쓴다. */
+export function subscribeDataChange(fn: () => void): () => void {
+  const l = () => fn();
+  dataListeners.add(l);
+  return () => {
+    dataListeners.delete(l);
+  };
+}
+
 /** 다른 화면이 다시 읽어야 할 만큼 데이터가 바뀌었다. */
 export function markDataChanged(): void {
   dataVersion++;

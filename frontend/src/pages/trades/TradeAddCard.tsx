@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api';
-import { BROKER_LABELS, CSV_ONLY_BROKER_IDS } from '../../brokers';
+import { API_BROKER_IDS, BROKER_LABELS, brokerNames, CSV_ONLY_BROKER_IDS } from '../../brokers';
 import { computeAmount, formatTradeAmount as formatAmount, netTradeAmount } from '../../calc/trades';
 import type { KnownAccount } from '../../calc/knownAccounts';
 import { getKbLinkStatus } from '../../kbSync';
@@ -160,7 +160,7 @@ export function TradeAddCard({
         <button className="ghost" onClick={() => setOpen(true)}>
           + 매매내역 직접 추가
         </button>
-        <span>KB증권·삼성증권·미래에셋증권처럼 API가 없는 증권사만 — 다른 증권사는 자동으로 채워집니다.</span>
+        <span>{brokerNames(CSV_ONLY_BROKER_IDS)}만 — 다른 증권사는 API로 자동으로 채워집니다.</span>
       </div>
     );
   }
@@ -174,8 +174,8 @@ export function TradeAddCard({
           </button>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-          API 연동이 없는 증권사(KB증권/삼성증권/미래에셋증권)만 직접 입력할 수 있습니다. 토스증권/
-          한국투자증권은 실시간 조회로 매매내역이 자동으로 채워집니다.
+          {brokerNames(CSV_ONLY_BROKER_IDS)}만 직접 입력할 수 있습니다. {brokerNames(API_BROKER_IDS)}은 API로 조회할 때 매매내역이 자동으로
+          채워집니다.
         </p>
         {addError && (
           <p className="text-critical" style={{ whiteSpace: 'pre-wrap' }}>

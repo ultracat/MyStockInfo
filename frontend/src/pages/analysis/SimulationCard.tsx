@@ -57,11 +57,12 @@ export function SimulationCard({
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [reinvest, setReinvest] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const savedPlan = JSON.stringify(planner?.simulation ?? DEFAULTS); // 내용이 바뀔 때만 — 다른 설정을 저장해도 입력 중인 값이 지워지지 않게
   useEffect(() => {
-    const p = planner?.simulation ?? DEFAULTS;
+    const p = JSON.parse(savedPlan) as SimulationPlan;
     setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, p[f.key] === null ? '' : isMoney(f.key) ? plain.krw.format(Number(p[f.key])) : String(p[f.key])])));
     setReinvest(p.reinvest);
-  }, [planner]);
+  }, [savedPlan]);
 
   const num = (k: keyof SimulationPlan) => {
     const v = (draft[k] ?? '').replace(/,/g, '').trim();

@@ -7,6 +7,7 @@ import { computeAmount, formatTradeAmount as formatAmount, netTradeAmount, sortT
 import SortButton, { ariaSort } from '../../components/SortButton';
 import Hint from '../../components/Hint';
 import { qtyFmt } from '../../format';
+import { editedName } from '../../calc/symbolName';
 import { useStockLinkResolver } from '../../components/StockNameLink';
 import StockCell from '../../components/StockCell';
 import { singleRowImportError } from '../../importResult';
@@ -115,13 +116,9 @@ export function TradeListCard({
       setEditError('종목코드, 수량(양수), 단가(0 이상), 체결일을 입력해주세요.');
       return;
     }
-    // 종목코드를 바꿨는데 종목명 칸은 그대로(수정 시작 때 채워진 옛 이름)면
-    // 옛 이름을 직접 입력값으로 보내지 않고 비워서 백엔드가 새 코드로 다시
-    // 조회하게 한다 — 안 그러면 옛 이름이 override로 저장되고, "종목명 일괄
-    // 갱신"은 이름이 빈 행만 채우므로 영영 안 고쳐진다(실사례: 코드 오기입 수정).
-    const symbolChanged = editDraft.symbol.trim().toUpperCase() !== t.symbol.toUpperCase();
-    const nameUntouched = editDraft.name.trim() === (t.name ?? '').trim();
-    const nameToSave = symbolChanged && nameUntouched ? '' : editDraft.name.trim();
+    // 종목코드만 바꾸고 종목명 칸은 그대로면 이름을 비워 보내 백엔드가 새 코드로 다시 찾게 한다 — 안 그러면 옛 이름이 직접 입력값으로
+    // 저장되고, "종목명 일괄 갱신"은 이름이 빈 행만 채우므로 영영 안 고쳐진다(실사례: 코드 오기입 수정).
+    const nameToSave = editedName(t, editDraft);
     setEditSaving(true);
     setEditError(null);
     try {

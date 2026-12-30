@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { computeRealizedSales } from '../calc/realizedGains';
@@ -47,10 +47,12 @@ export default function Report() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
+  const lastHoldings = useRef(0);
   const loadHoldings = useCallback((forceRefresh = false) => {
+    const id = ++lastHoldings.current; // 먼저 시작한 받기가 늦게 끝나 새 값을 덮지 않게
     loadAllHoldings({ forceRefresh })
-      .then((all) => setHoldings({ ...holdingsForCalc(all, UNKNOWN_HOLDINGS), fxRate: all.fxRate }))
-      .catch((e) => setHoldings((cur) => ({ lines: null, fxRate: cur?.fxRate ?? null, error: `보유를 ${UNKNOWN_HOLDINGS} ${(e as Error).message}` })));
+      .then((all) => id === lastHoldings.current && setHoldings({ ...holdingsForCalc(all, UNKNOWN_HOLDINGS), fxRate: all.fxRate }))
+      .catch((e) => id === lastHoldings.current && setHoldings((cur) => ({ lines: null, fxRate: cur?.fxRate ?? null, error: `보유를 ${UNKNOWN_HOLDINGS} ${(e as Error).message}` })));
   }, []);
   const retryHoldings = () => {
     setHoldings((cur) => ({ lines: null, fxRate: cur?.fxRate ?? null, error: null })); // "불러오는 중"으로
@@ -70,7 +72,10 @@ export default function Report() {
     loadHoldings();
   }, [loadHoldings]);
   useEffect(() => load(), [load]);
-  useResumeRefresh(load, RESUME_REFRESH_MS);
+  useResumeRefresh(({ dataChanged }) => {
+    load();
+    if (dataChanged) setRatesTry((n) => n + 1); // 설정에서 환율 인증키를 넣었을 수 있다 — 달 목록이 같아도 월평균 환율을 다시 받는다
+  }, RESUME_REFRESH_MS);
 
   // 달러 배당·매매가 있는 달의 월평균 환율(실현손익 화면과 같은 규칙 — 못 구하면 지금 환율)
   const usdMonths = useMemo(

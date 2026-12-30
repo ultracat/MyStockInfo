@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountAfterAdd, accountAfterImport, forcedLinkedAccount } from '../src/calc/accountSelection';
+import { accountAfterAdd, accountAfterImport, brokerAfterCredentialChange, forcedLinkedAccount } from '../src/calc/accountSelection';
 
 const LINKED = '123-45-000001';
 const IRP = '123-45-000002';
@@ -31,4 +31,17 @@ test('가져오기: 보던 계좌가 사라졌을 때만 남은 계좌로 옮긴
   assert.equal(accountAfterImport([IRP], '123-45-000009', null), IRP);
   assert.equal(accountAfterImport([], IRP, LINKED), LINKED);
   assert.equal(accountAfterImport([], IRP, null), null);
+});
+
+test('키를 바꾸거나 지운 뒤: 쓸 수 있으면 그 증권사를 그대로, 아니면 쓸 수 있는 첫 증권사', () => {
+  const list = (toss: boolean) => [
+    { id: 'toss' as const, configured: toss },
+    { id: 'kis' as const, configured: false },
+    { id: 'samsung' as const, configured: true },
+  ];
+  assert.equal(brokerAfterCredentialChange(list(true), 'toss'), 'toss');
+  assert.equal(brokerAfterCredentialChange(list(false), 'toss'), 'samsung');
+  assert.equal(brokerAfterCredentialChange(list(false), 'toss', (b) => b === 'toss'), 'toss'); // 휴대폰: PC 기준 보유가 있다
+  assert.equal(brokerAfterCredentialChange(list(true), null), 'toss');
+  assert.equal(brokerAfterCredentialChange([{ id: 'toss', configured: false }], 'toss'), null);
 });

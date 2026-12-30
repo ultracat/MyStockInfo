@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { CASH_TARGET_SYMBOL, currentWeights, rebalance } from '../calc/rebalance';
 import { cashNotes, summarizeCash, type CashSummary } from '../calc/totalAssets';
@@ -31,10 +31,13 @@ export default function Rebalance() {
   const [message, setMessage] = useState<string | null>(null);
   const [showSmall, setShowSmall] = useState(false);
 
+  const lastLoad = useRef(0);
   const load = useCallback((forceRefresh = false) => {
+    const id = ++lastLoad.current; // 먼저 시작한 받기가 늦게 끝나 새 값을 덮지 않게
     setLoading(true);
     loadAllHoldings({ forceRefresh })
       .then((all) => {
+        if (id !== lastLoad.current) return;
         // 일부를 못 받았으면 알리고, 모두 못 받았으면 계산하지 않는다(lines null)
         const { lines: l, error: e } = holdingsForCalc(all);
         setLines(l);
@@ -42,14 +45,16 @@ export default function Rebalance() {
         setFxRate(all.fxRate);
         setError(e);
       })
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setLoading(false));
+      .catch((e) => id === lastLoad.current && setError((e as Error).message))
+      .finally(() => id === lastLoad.current && setLoading(false));
   }, []);
   useEffect(() => load(), [load]);
   useResumeRefresh(() => load(), RESUME_REFRESH_MS);
+  // 저장된 목표의 **내용**이 바뀔 때만 입력칸을 맞춘다 — planner는 다른 화면에서 무엇을 저장해도 새 객체라, 저장 전 입력이 지워졌다.
+  const savedTargets = planner ? JSON.stringify(planner.targets.map((t) => [t.symbol, String(t.weight)])) : null;
   useEffect(() => {
-    if (planner) setDraft(Object.fromEntries(planner.targets.map((t) => [t.symbol, String(t.weight)])));
-  }, [planner]);
+    if (savedTargets !== null) setDraft(Object.fromEntries(JSON.parse(savedTargets) as [string, string][]));
+  }, [savedTargets]);
 
   // 화면의 입력값(draft)으로 바로 다시 계산한다 — 저장 전에도 결과를 보며 고칠 수 있게.
   const draftTargets: TargetWeight[] = useMemo(() => {
@@ -170,9 +175,9 @@ export default function Rebalance() {
               <div className="stat-tile">
                 <div className="label">목표 비중 합계</div>
                 <div className="value">
-                  {result.targetSum.toFixed(1)}%{draftTargets.length > 0 && Math.abs(result.targetSum - 100) > 0.01 ? ' ⚠' : ''}
+                  {result.allTargetSum.toFixed(1)}%{draftTargets.length > 0 && Math.abs(result.allTargetSum - 100) > 0.01 ? ' ⚠' : ''}
                 </div>
-                {draftTargets.length > 0 && Math.abs(result.targetSum - 100) > 0.01 && (
+                {draftTargets.length > 0 && Math.abs(result.allTargetSum - 100) > 0.01 && (
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>100%로 비례 환산해 계산합니다</div>
                 )}
               </div>

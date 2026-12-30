@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '../../api';
 import { accountLabelKey } from '../../accountLabels';
 import { API_BROKER_IDS, BROKER_ORDER } from '../../brokers';
+import { mergeDrafts } from '../../calc/drafts';
 import type { KnownAccount } from '../../calc/knownAccounts';
 import { loadLocalAccounts } from '../../knownAccounts';
 import type { AccountTaxType, AccountTaxTypeEntry, BrokerAccount, BrokerId, CredentialStatus } from '../../types';
@@ -31,8 +32,11 @@ export function useSettingsAccounts() {
   const [taxTypes, setTaxTypes] = useState<AccountTaxTypeEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const refreshAccounts = useCallback(async () => {
-    setLoading(true);
+  // 마지막으로 읽은 저장값 — 입력칸이 이것과 다르면 아직 저장하지 않은 것이다.
+  const savedDrafts = useRef<{ labels: Record<string, string>; numbers: Record<string, string> }>({ labels: {}, numbers: {} });
+
+  /** `done`은 방금 저장·삭제한 계좌 — 다른 계좌의 저장하지 않은 입력은 그대로 둔다(예전엔 하나를 저장하면 모두 지워졌다). */
+  const refreshAccounts = useCallback(async (done?: string) => {
     const credStatus = await api.getCredentialStatus().catch(() => ({}) as CredentialStatus);
     const [{ labels, taxTypes: taxTypeEntries, accounts: localAccounts }, perApiBroker] = await Promise.all([
       loadLocalAccounts(),
@@ -67,8 +71,10 @@ export function useSettingsAccounts() {
       drafts[key] = entry?.label ?? '';
       nextNumberDrafts[key] = entry?.accountNumber ?? '';
     }
-    setLabelDrafts(drafts);
-    setNumberDrafts(nextNumberDrafts);
+    const before = savedDrafts.current;
+    savedDrafts.current = { labels: drafts, numbers: nextNumberDrafts };
+    setLabelDrafts((cur) => mergeDrafts(cur, before.labels, drafts, done));
+    setNumberDrafts((cur) => mergeDrafts(cur, before.numbers, nextNumberDrafts, done));
     setLoading(false);
   }, []);
 

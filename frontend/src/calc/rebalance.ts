@@ -45,7 +45,10 @@ export interface RebalanceResult {
   /** 목표 대상 종목의 평가금액 합 + 추가 투자금. */
   baseKrw: number;
   totalKrw: number;
+  /** 계산에 쓴 목표의 합(환율·예수금을 몰라 뺀 목표 제외). */
   targetSum: number;
+  /** 적어 둔 목표 전부의 합 — "100%가 아님" 안내는 이것으로 판단한다(뺀 목표 때문에 40%로 보이지 않게). */
+  allTargetSum: number;
   /** 환율이 없어 뺀 달러 종목(목표도 뺐다). */
   unconverted: string[];
   /** 현금 목표가 있지만 예수금을 몰라 뺐다. */
@@ -72,6 +75,7 @@ export function rebalance(
     bySymbol.set(h.symbol, cur);
   }
   const targetSum = targets.reduce((s, t) => s + t.weight, 0);
+  const allTargetSum = allTargets.reduce((s, t) => s + t.weight, 0);
   const targetBySymbol = new Map(targets.map((t) => [t.symbol, t]));
   const totalKrw = [...bySymbol.values()].reduce((s, v) => s + v.valueKrw, 0);
   // 전체 평가금액(목표 없는 종목의 비중 기준)에는 현금을 넣지 않는다
@@ -110,7 +114,7 @@ export function rebalance(
     for (const r of rows) r.buyOnlyKrw = Math.round((shortfall.get(r.symbol) ?? 0) * ratio);
   }
   rows.sort((a, b) => (a.targetPct === null ? 1 : 0) - (b.targetPct === null ? 1 : 0) || b.valueKrw - a.valueKrw);
-  return { rows, baseKrw: Math.round(baseKrw), totalKrw: Math.round(totalKrw), targetSum, unconverted: [...unconverted], cashIgnored };
+  return { rows, baseKrw: Math.round(baseKrw), totalKrw: Math.round(totalKrw), targetSum, allTargetSum, unconverted: [...unconverted], cashIgnored };
 }
 
 /**

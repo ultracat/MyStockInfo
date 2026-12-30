@@ -300,18 +300,31 @@ function fillStoredView(): void {
 }
 
 /**
- * 저장된 보유를 보이는 중 API 증권사가 **모두** 실패했으면 그대로 둔다 — CSV 증권사 보유는 이 PC에서 늘 읽혀 `holdingsUnknown`이 아니지만, 그것만으로
- * 바꾸면 합계가 확 줄어든다. 하나라도 성공했거나 저장된 보유에 API 증권사가 없으면 null(평소 규칙 — 받은 것만 합치고 빠진 곳을 알린다).
+ * 저장된 보유를 보이는 중 API 증권사가 **모두** 실패했으면 그 증권사들의 저장된 행을 남긴다 — CSV 증권사 보유는 이 PC에서 늘 읽혀 `holdingsUnknown`이
+ * 아니지만, 그것만으로 바꾸면 합계가 확 줄어든다. CSV 증권사 행은 새로 읽은 것으로 바꾼다(`mergeStored`). 하나라도 성공했거나 저장된 보유에 API 증권사가 없으면 null(평소 규칙 — 받은 것만 합치고 빠진 곳을 알린다).
  */
 function decideStored(all: AllHoldings): ReturnType<typeof decideShown> | null {
   if (!state.storedView || !all.apiAllFailed) return null;
-  const brokers = [...new Set(state.holdings.map((h) => h.broker))].filter((b) => API_BROKER_IDS.includes(b));
-  if (!brokers.length) return null;
+  if (!state.holdings.some((h) => API_BROKER_IDS.includes(h.broker))) return null;
+  const brokers = [...new Set(state.holdings.filter((h) => keepsStoredRow(h, all)).map((h) => h.broker))];
   // 저장된 보유가 없는 증권사까지 "앞서 받은 보유를 보여 줍니다"라고 하지 않는다
   const failed = [...new Set([...all.failedBrokers, ...all.failedAccounts.map((f) => f.broker)])];
   const missing = { ...NO_GAPS, failedBrokers: failed.filter((b) => !brokers.includes(b)) };
   const decided = decideShown({ ...all, holdingsUnknown: true }, { brokers, gaps: missing, at: state.storedView.at });
   return decided.state === 'kept' ? decided : null;
+}
+
+/** API 증권사(모두 실패했다)와 이번에 로컬 저장소를 읽지 못한 CSV 증권사는 보이던 행을 둔다. */
+const keepsStoredRow = (h: FlatHolding, all: AllHoldings) => API_BROKER_IDS.includes(h.broker) || all.failedBrokers.includes(h.broker);
+
+/**
+ * 남긴 저장된 보유에 CSV 증권사(KB 동기화 포함)의 새 행을 합친다 — 안 그러면 CSV를 가져와도 API 증권사가 하나라도 성공할 때까지 화면에 안 보인다.
+ * 환율을 새로 못 받았으면 보이던 환율을 쓴다. 월별 종가는 받기가 끝난 뒤 `fillStoredView`가 새 종목까지 다시 채운다.
+ */
+function mergeStored(all: AllHoldings, flat: FlatHolding[]): Partial<OverviewState> {
+  const holdings = [...state.holdings.filter((h) => keepsStoredRow(h, all)), ...flat.filter((h) => !API_BROKER_IDS.includes(h.broker))];
+  const { manualFxRate, liveFxRate } = effectiveRate(all.manualFxRate, all.liveFxRate) === null ? state : all;
+  return { holdings, ...stockTotals(holdings, effectiveRate(manualFxRate, liveFxRate)), manualFxRate, liveFxRate, loadingClosePrices: true };
 }
 
 /** 저장된 보유를 보이지 않는 화면(분석)의 오류 문구 — 저장된 보유만 있을 때 "앞서 받은 보유를 보여 줍니다"라고 하지 않는다. */
@@ -360,6 +373,7 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
   // 모두 실패했다 — 빈 보유로 바꾸지 않고 앞서 받은 값을 시각과 함께 둔다
   if (decided.state === 'kept') {
     set({
+      ...(state.storedView ? mergeStored(all, flat) : {}),
       cash,
       dividends: divs,
       trades: allTrades,

@@ -593,3 +593,53 @@ test('CSV 증권사 보유가 있어도 API 증권사가 모두 실패하면 저
     globalThis.fetch = ok;
   }
 });
+
+test('저장된 보유를 남기는 동안에도 CSV로 가져온 보유는 새로 읽은 것으로 바꾼다 — API 증권사만 저장된 행, 순자산은 기록하지 않는다', async () => {
+  const { showStoredFirst } = await import('../src/pages/overview/overviewStore');
+  const csv = (broker: string, symbol: string, value: number, currency = 'KRW') => ({ ...storedRow, broker, accountId: 'a', symbol, currency, lastPrice: value, marketValue: value, purchaseAmount: value });
+  let store: Record<string, unknown[] | null> = { samsung: [csv('samsung', '222220', 10)], kb: [csv('kb', '444440', 5)] };
+  const posts: string[] = [];
+  const closes: string[] = [];
+  const ok = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const path = url.pathname.replace(/^\/api/, '');
+    if (path === '/stored-holdings') return Response.json({ rows: [storedRow, csv('samsung', '222220', 10), csv('kb', '444440', 5)], fetchedAt: FETCHED_AT });
+    if (path === '/accounts') return Response.json(['toss', 'samsung', 'kb'].map((id) => ({ id, configured: true })));
+    if (path === '/accounts/toss') return Response.json({ error: 'offline' }, { status: 500 });
+    if (path === '/holdings-store') {
+      const rows = store[url.searchParams.get('broker') ?? ''];
+      return rows ? Response.json(rows) : Response.json({ error: 'boom' }, { status: 500 });
+    }
+    if (path === '/cash-balances') return Response.json([]);
+    if (path === '/trades-store') return Response.json([{ broker: 'samsung', symbol: '555550' }]);
+    if (path === '/market-info/monthly-close-prices') closes.push(url.searchParams.get('symbols') ?? '');
+    if (path === '/portfolio-snapshots' && init?.method === 'POST') posts.push(String(init.body));
+    return ok(input, init);
+  }) as typeof fetch;
+  const shown = () => Object.fromEntries(getOverviewState().holdings.map((h) => [h.symbol, h.marketValue]));
+  try {
+    await showStoredFirst();
+    await reloadOverview();
+    assert.deepEqual(shown(), { '111110': 80, '222220': 10, '444440': 5 });
+    // CSV 가져오기(종목 교체, 달러 포함) + KB 동기화로 전량 매도
+    store = { samsung: [csv('samsung', '555550', 30), csv('samsung', 'FAKE', 2, 'USD')], kb: [] };
+    await reloadOverview();
+    let s = getOverviewState();
+    assert.deepEqual(shown(), { '111110': 80, '555550': 30, FAKE: 2 });
+    assert.deepEqual([s.totalMarketKrw, s.cash.unsupported], [80 + 30 + 2 * 1000, ['samsung']]);
+    assert.deepEqual([s.storedView?.at?.toISOString(), s.lastLoadedAt], [FETCHED_AT, null], '여전히 저장된 보유로 표시한다');
+    assert.match(s.error ?? '', /토스증권.*앞서 받은 보유를 보여 줍니다/);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(closes.includes('555550'), '새로 들어온 종목의 월별 종가도 받는다');
+    // 로컬 저장소를 못 읽은 증권사는 지우지 않고 보이던 행을 둔다
+    store = { samsung: null, kb: [] };
+    await reloadOverview();
+    s = getOverviewState();
+    assert.deepEqual(shown(), { '111110': 80, '555550': 30, FAKE: 2 });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(posts, []);
+  } finally {
+    globalThis.fetch = ok;
+  }
+});

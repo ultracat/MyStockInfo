@@ -148,6 +148,24 @@ export function sortUpcoming(items: UpcomingDividend[]): UpcomingDividend[] {
   );
 }
 
+/** 다가오는 배당을 다 받지 못했을 때의 안내 — 못 받은 것을 "예정된 배당이 없습니다"로 보이지 않게. 다 받았거나 받는 중이면 null. */
+export function upcomingLoadNotice(s: {
+  items: unknown[] | null;
+  available: boolean;
+  builtAt: string | null;
+  refreshing: boolean;
+  failed?: { symbol: string; name: string }[];
+}): string | null {
+  if (!s.available || s.items === null) return null;
+  if (!s.builtAt) {
+    if (s.refreshing) return null;
+    return `배당 일정을 ${s.items.length ? '일부 ' : ''}받지 못했습니다. 10~30분 뒤 이 화면을 열면 다시 받습니다. 지금 다시 받으려면 새로고침을 누르세요.`;
+  }
+  if (!s.failed?.length) return null;
+  const more = s.failed.length > 3 ? ` 외 ${s.failed.length - 3}종목` : '';
+  return `배당 일정을 받지 못한 종목: ${s.failed.slice(0, 3).map((f) => f.name).join(', ')}${more}. 내일 다시 받습니다.`;
+}
+
 /**
  * "매수 기한이 남은 배당" 줄 — 발표됐고 아직 살 수 있지만 지급이 뒤라 목록(`shown`, 이번 달 지급분까지)에 없는 것. 매수일 → 종목명 순.
  * 목록에 있는 배당은 그 줄의 "매수 …까지"로 이미 보인다.

@@ -4,7 +4,8 @@ import { isPlatformConfigured, setPlatform, type KvStore, type Platform, type Se
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { cacheStockName, getCachedStockName } from './db/stockNames';
-import { migrateKisDomesticTradeIds, TRADES_FILE, type StoredTrade } from './db/tradesStore';
+import { DIVIDENDS_FILE, migrateKrwDividendSymbols, type DividendRecord } from './db/dividends';
+import { migrateKisDomesticTradeIds, migrateKrwTradeSymbols, TRADES_FILE, type StoredTrade } from './db/tradesStore';
 import { MONTHLY_CLOSE_CACHE_FILE } from './db/monthlyCloseCache';
 import { clearCredential, getCredentialFields, hasCredential, listConfiguredBrokers, setCredentialFields } from './credentials';
 import { isApiBrokerId } from './brokerIds';
@@ -14,21 +15,31 @@ import { sendNotification } from './alerts';
 // 데스크톱(Electron 메인·단독 dev 실행·테스트)의 Platform — 코어가 쓰는 저장소·종목명 캐시·자격증명·알림을 지금 구현 그대로 잇는다.
 // 데스크톱 전용 부작용(옛 데이터 이관·옛 파일 정리)도 여기서 한다 — 코어 db 모듈이 node:fs를 모르게.
 
-// ─── trades.json: KIS 국내 체결 id 한 번만 이관(db/tradesStore.ts의 migrateKisDomesticTradeIds) ─────────────────────
+// ─── trades.json·dividends.json: 옛 행 한 번만 이관(KIS 국내 체결 id, 앞자리 0이 빠진 원화 종목코드 — 변환은 db/*.ts의 migrate…) ─────
+// 백업을 복원해도 파일을 새로 읽으므로 옛 백업의 행도 다시 이관된다.
 // 저장소를 열 때마다 검사하되 같은 배열(JsonStore 캐시가 돌려준 같은 참조)은 다시 검사하지 않는다 — 바뀐 게 있을 때만 한 번 쓴다.
-const migrationChecked = new WeakSet<StoredTrade[]>();
+const migrationChecked = new WeakSet<object>();
 
 function migrateTradesOnOpen(s: JsonStore<StoredTrade[]>): void {
   const current = s.read();
   if (migrationChecked.has(current)) return;
-  const migrated = migrateKisDomesticTradeIds(current);
-  if (migrated) {
+  const withIds = migrateKisDomesticTradeIds(current) ?? current;
+  const migrated = migrateKrwTradeSymbols(withIds) ?? withIds;
+  if (migrated !== current) {
     s.write(migrated);
     migrationChecked.add(migrated);
-    console.log(`[trades-store] KIS 국내 체결 id를 '주문일자-주문번호'로 옮겼습니다(${current.length - migrated.length}건 중복 정리).`);
+    console.log(`[trades-store] 옛 매매내역의 체결 id·종목코드를 고쳤습니다(${current.length - migrated.length}건 중복 정리).`);
   } else {
     migrationChecked.add(current);
   }
+}
+
+function migrateDividendsOnOpen(s: JsonStore<DividendRecord[]>): void {
+  const current = s.read();
+  if (migrationChecked.has(current)) return;
+  const migrated = migrateKrwDividendSymbols(current);
+  if (migrated) s.write(migrated);
+  migrationChecked.add(migrated ?? current);
 }
 
 // ─── 월말 종가 캐시: 옛 파일 지우기 ─────────────────────────────────────────────────────────────────────
@@ -72,6 +83,7 @@ function createDesktopPlatform(): Platform {
       if (fileName === MONTHLY_CLOSE_CACHE_FILE) removeLegacyMonthlyCloseOnce();
       const s = new JsonStore<T>(fileName, getDataDir(), initial, opts);
       if (fileName === TRADES_FILE) migrateTradesOnOpen(s as unknown as JsonStore<StoredTrade[]>);
+      if (fileName === DIVIDENDS_FILE) migrateDividendsOnOpen(s as unknown as JsonStore<DividendRecord[]>);
       return s;
     },
     stockNames: { get: getCachedStockName, put: cacheStockName },

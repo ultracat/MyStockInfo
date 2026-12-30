@@ -7,7 +7,7 @@ import { krw, localToday, plain, usdFmt } from '../format';
 import CollapseToggle from './CollapseToggle';
 import Hint from './Hint';
 import StockCell from './StockCell';
-import { buyableLater, sortUpcoming, upcomingDateKey } from '../calc/dividends';
+import { buyableLater, sortUpcoming, upcomingDateKey, upcomingLoadNotice } from '../calc/dividends';
 
 // 다가오는 배당(백엔드 upcomingDividends.ts) — 한국투자증권 키로만 만든다. 키가 없으면(`available:false`) 카드 자리에
 // "한국투자증권 API 키를 등록하면 보인다"는 안내만 그린다.
@@ -24,6 +24,8 @@ export interface UpcomingDividendsState {
   error: string | null;
   /** 지금 보이는 일정을 받은 시각(ISO). */
   builtAt: string | null;
+  /** 여러 번 실패해 일정이 빠진 보유 종목. */
+  failed?: { symbol: string; name: string }[];
   /** 백엔드가 뒤에서 다시 받는 중. */
   refreshing: boolean;
 }
@@ -37,13 +39,14 @@ function shortStamp(iso: string): string {
 
 export default function UpcomingDividends({
   accountLabels,
-  state: { items, buyable, available, error, builtAt, refreshing },
+  state,
   onRefresh,
 }: {
   accountLabels: AccountLabel[];
   state: UpcomingDividendsState;
   onRefresh: () => void;
 }) {
+  const { items, buyable, available, error, builtAt, refreshing } = state;
   const [collapsed, setCollapsed] = useState(false);
 
   if (!available) {
@@ -61,6 +64,7 @@ export default function UpcomingDividends({
   const sorted = sortUpcoming(items ?? []);
   const domestic = sorted.filter((i) => i.currency !== 'USD');
   const overseas = sorted.filter((i) => i.currency === 'USD');
+  const notice = upcomingLoadNotice(state);
 
   return (
     <div className="card">
@@ -102,10 +106,13 @@ export default function UpcomingDividends({
           </Hint>
           {error ? (
             <p className="text-critical">{error}</p>
-          ) : items === null ? (
+          ) : items === null || (!builtAt && refreshing && items.length === 0) ? (
             <p style={{ color: 'var(--text-muted)' }}>불러오는 중...</p>
+          ) : notice && !builtAt && items.length === 0 ? (
+            <p className="text-critical">{notice}</p>
           ) : (
             <>
+              {notice && <p className="text-critical">{notice}</p>}
               <DividendSection title="국내" currency="KRW" rows={domestic} accountLabels={accountLabels} />
               <DividendSection title="해외 (미국)" currency="USD" rows={overseas} accountLabels={accountLabels} />
               <BuyableSection rows={buyableLater(buyable ?? [], items)} />

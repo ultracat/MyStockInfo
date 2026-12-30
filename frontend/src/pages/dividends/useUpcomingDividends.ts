@@ -21,7 +21,7 @@ export function useUpcomingDividends() {
       .getUpcomingDividends(refresh, 12) // 12개월치를 한 번에 — 목록(이번 달)·12개월 예상·달력이 같은 일정을 쓴다
       .then((r) => {
         if (!upcomingAlive.current) return;
-        setUpcoming({ items: r.items, buyable: r.buyable, available: r.available, error: null, builtAt: r.builtAt, refreshing: r.refreshing });
+        setUpcoming({ items: r.items, buyable: r.buyable, available: r.available, error: null, builtAt: r.builtAt, failed: r.failed, refreshing: r.refreshing });
         // 숨겨진 동안은 다음 회차를 다시 보일 때로 미룬다(pageActivity.tsx)
         if (r.refreshing) upcomingTimer.current = setTimeout(() => whenActive('upcoming', () => loadUpcoming()), 5000);
       })

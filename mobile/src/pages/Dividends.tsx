@@ -5,6 +5,7 @@ import { fxFallbackOf, loadUsdKrwRates, type UsdKrwRates } from '@frontend/fxLoa
 import { currentYear, formatKrwValue, localToday } from '@frontend/format';
 import { useAmountMemo } from '@frontend/hideAmounts';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
+import { upcomingLoadNotice } from '@frontend/calc/dividends';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
 import type { BrokerId, DividendRecord } from '@frontend/types';
 import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
@@ -54,6 +55,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   useEffect(loadRecords, [loadRecords]);
 
   const { upcoming, loadUpcoming } = useUpcomingDividends();
+  const notice = upcomingLoadNotice(upcoming);
 
   // 환율 — 데스크톱 배당 화면과 같은 규칙: 달러 배당은 지급월 평균 환율(한국수출입은행), 그 달을 못 구하면 오늘 환율(수동 > 실시간).
   // 실시간이 없으면 대체 환율(PC 기준·마지막 조회)이고 그 시각·출처를 아래에 표시한다. 다시 볼 때·시트나 파일을 반영한 뒤에도 다시 받는다.
@@ -251,10 +253,11 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
               {upcoming.error}
             </p>
           )}
-          {cards === null ? (
+          {notice && !upcoming.error && <p className="notice text-critical">{notice}</p>}
+          {cards === null || (cards.length === 0 && !upcoming.builtAt && upcoming.refreshing) ? (
             !upcoming.error && <p className="text-muted">불러오는 중…</p>
           ) : cards.length === 0 ? (
-            <p className="text-muted">예정된 배당이 없습니다(확정 120일 · 예상·추정 이번 달).</p>
+            !!upcoming.builtAt && <p className="text-muted">예정된 배당이 없습니다(확정 120일 · 예상·추정 이번 달).</p>
           ) : (
             <>
               <p className="m-note text-muted">

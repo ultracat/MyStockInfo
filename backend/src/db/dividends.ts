@@ -1,5 +1,6 @@
 import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
+import { marketOf, normalizeSymbol } from '../importRows';
 
 export type DividendCurrency = 'KRW' | 'USD';
 
@@ -40,8 +41,23 @@ export interface NewDividendInput {
   tax?: number | null;
 }
 
+/** 배당 기록 파일 — 데스크톱 Platform이 이 이름을 보고 열 때 옛 원화 종목코드를 한 번 고친다(desktopPlatform.ts). */
+export const DIVIDENDS_FILE = 'dividends.json';
+
+/** 앞자리 0이 빠진 채 저장된 원화 종목코드를 채운다(`migrateKrwTradeSymbols`와 같은 이유). 기록을 합치거나 지우지는 않는다. 바뀔 게 없으면 null. */
+export function migrateKrwDividendSymbols(records: DividendRecord[]): DividendRecord[] | null {
+  let changed = false;
+  const next = records.map((r) => {
+    const symbol = normalizeSymbol(r.symbol, marketOf(null, r.currency));
+    if (symbol === r.symbol) return r;
+    changed = true;
+    return { ...r, symbol };
+  });
+  return changed ? next : null;
+}
+
 function store() {
-  return appStore<DividendRecord[]>('dividends.json', []);
+  return appStore<DividendRecord[]>(DIVIDENDS_FILE, []);
 }
 
 // accountId 필드가 생기기 전에 저장된 기존 기록은 이 필드가 아예 없다(JSON에

@@ -40,3 +40,14 @@ test('수량을 다시 세는 다른 계산도 없는 주식을 남기지 않는
   const rows = monthlyAmountRows([{ broker: 'kis', accountId: '1', symbol: 'A', name: '가짜', currency: 'USD', quantity: 4, lastPrice: 50, purchaseAmount: 200, marketValue: 200 }] as never, trades, {}, (a) => a, new Date('2026-01-20T00:00:00'));
   assert.equal(rows[0].investedKrw, 200);
 });
+
+test('다른 계좌·증권사의 보유나 매수가 이 계좌의 매도를 채우지 않는다', () => {
+  const b = { accountId: '2' };
+  // 계좌 1의 매도(산 기록이 빠짐)를 계좌 2가 그날 산 것으로 채우지 않는다
+  const missing = [t('SELL', '2026-01-05', 5, 200), t('BUY', '2026-01-05', 5, 190, b)];
+  assert.equal(short(tradesInOrder(missing)), 'SA5 BA5');
+  assert.deepEqual(computeRealizedSales(missing, () => 1).sales, []);
+  // 계좌 1이 가지고 있어도 계좌 2의 당일 매매는 매수가 먼저다
+  assert.equal(short(tradesInOrder([t('BUY', '2026-01-02', 10, 90), t('SELL', '2026-01-05', 7, 110, b), t('BUY', '2026-01-05', 7, 100, b)])), 'BA10 BA7 SA7');
+  assert.equal(short(tradesInOrder([t('SELL', '2026-01-05', 5, 1), t('BUY', '2026-01-05', 5, 1, { broker: 'toss' })])), 'SA5 BA5');
+});

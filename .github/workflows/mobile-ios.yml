@@ -4,7 +4,7 @@
 # - ad-hoc 서명(`CODE_SIGN_IDENTITY=-`, 팀·인증서·비밀 값 없음) — 서명을 아예 끄면 entitlements가 빠져 시뮬레이터 키체인이 -34018로 실패한다.
 #   결과물은 시뮬레이터 전용이라 실기기에는 설치할 수 없다. 배포(TestFlight·App Store)는 아직 없다.
 # - 웹 쪽 빌드·테스트는 ci.yml이 이미 돈다 — 여기는 네이티브 빌드가 깨지지 않는지만 본다.
-# - 트리거·경로 필터·액션 해시 고정은 mobile-android.yml과 같게 — 고치면 두 곳을 같이 본다. 노트: mobile/notes/모바일-골격.md "iOS"
+# - main 트리거·경로 필터·액션 해시 고정은 mobile-android.yml과 같게 — 고치면 두 곳을 같이 본다(PR 필터만 여기가 더 좁다). 노트: mobile/notes/모바일-골격.md "iOS"
 name: Mobile iOS
 
 on:
@@ -23,18 +23,11 @@ on:
       - 'package-lock.json'
       - '.nvmrc'
       - '.github/workflows/mobile-ios.yml'
+  # PR은 iOS 쪽만 — macOS 러너를 못 받아 15분 뒤 실패하는 일이 잦고(코드와 무관한 빨간 표시), 공용 코드의 웹 번들은 ci.yml이 모든 PR에서
+  # 빌드한다. 공용 코드가 네이티브 빌드를 깨는 드문 경우는 머지 뒤 위 main 실행이 잡는다(2026-12-31).
   pull_request:
     paths:
       - 'mobile/**'
-      - 'frontend/src/**'
-      - 'backend/src/**'
-      - 'backend/brokers/src/**'
-      - 'package.json'
-      - 'backend/package.json'
-      - 'backend/brokers/package.json'
-      - 'frontend/package.json'
-      - 'package-lock.json'
-      - '.nvmrc'
       - '.github/workflows/mobile-ios.yml'
 
 permissions:

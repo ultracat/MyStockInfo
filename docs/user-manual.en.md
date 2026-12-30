@@ -258,7 +258,7 @@ When the app starts, you see your **saved holdings** first. New values load mean
 
 - **"저장된 보유입니다 — 마지막 조회 …"** (saved holdings — last fetched …) — the values this PC last received from your brokerages. If the times differ by brokerage, the oldest is shown.
 - **Today's P&L** — calculated once the new values arrive.
-- **If no API-connected brokerage can be loaded** — the saved holdings stay on screen with their time, even if you also have CSV-managed brokerages. They aren't recorded as net worth.
+- **If no API-connected brokerage can be loaded** — the saved holdings stay on screen with their time. Holdings of CSV-managed brokerages still update when you import. They aren't recorded as net worth.
 - **If only some brokerages can't be loaded** — the total covers the newly loaded brokerages and CSV-managed ones only. The missing brokerages are left out of the total and named at the top.
 - **When they don't appear right away** — after you add or change a key, and the first time you start a version with this feature, you see "불러오는 중" (loading). Once the accounts have been checked, saved holdings appear first from the next start.
 

@@ -1,6 +1,7 @@
 import type { AccountTaxType, AccountTaxTypeEntry, BrokerId, DividendRecord, StoredTrade } from '../types';
 import { BROKER_ORDER } from '../brokers';
 import { sortByText, sortByValue } from './sort';
+import { tradesInOrder } from './tradeOrder';
 
 // 실현손익 계산(순수 함수) — RealizedGains.tsx에서 옮겼다(2026-11-17, 테스트: frontend/test/realizedGains.test.ts).
 // 계산 방식·과세 범위에 대한 긴 설명은 RealizedGains.tsx 상단 주석을 본다.
@@ -55,9 +56,7 @@ export function computeRealizedSales(
   const excluded: string[] = [];
 
   for (const [symbol, symTrades] of bySymbol) {
-    const sorted = [...symTrades].sort((a, b) =>
-      a.executedAt < b.executedAt ? -1 : a.executedAt > b.executedAt ? 1 : 0
-    );
+    const sorted = tradesInOrder(symTrades);
 
     // 이 종목의 모든 달러 거래가 환산 가능한지 먼저 확인한다 — 하나라도
     // 못 구하면(월평균도 없고 effectiveFxRate도 없음) 이 종목 전체를 계산에서

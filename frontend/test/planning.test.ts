@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RealizedValue, ReportTradesSection } from '../src/pages/report/ReportTradesSection';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendarEntries, calendarGrid, monthsFrom, projectionRows, rowsKrw, shiftMonth } from '../src/calc/projection';
@@ -5,9 +8,10 @@ import { isaContributionRoom, isaStatuses, pensionStatus, withAccountPlan } from
 import { rebalance } from '../src/calc/rebalance';
 import { flowsFromMonthlyNet, xirr } from '../src/calc/xirr';
 import { dividendYields, fxEffect, lookThrough, usdCostBasis } from '../src/calc/insights';
-import { buildReport } from '../src/calc/report';
+import { buildReport, reportRatesReady } from '../src/calc/report';
 import type { DividendRecord, StoredHolding, StoredTrade, TaxLimits, UpcomingDividend } from '../src/types';
 import type { RealizedSale } from '../src/calc/realizedGains';
+import { computeRealizedSales } from '../src/calc/realizedGains';
 
 // 2026-11-17 추가 기능(12개월 예상·달력, ISA·연금 한도, 리밸런싱, XIRR, 환율 효과·ETF 겹침·배당수익률, 보고서)의 계산 — 값은 전부 지어낸 것.
 
@@ -250,4 +254,73 @@ test('보고서: 기간 안 배당·매매·실현손익(세제혜택 계좌 제
   assert.equal(r.realized.overseasKrw, 3_000_000);
   assert.equal(r.realized.estimatedOverseasTaxKrw, 110_000);
   assert.equal(r.netWorth.changeKrw, 500);
+});
+
+// ---- 2차 리뷰(2026-12-30) ----
+test('ISA: 국내 상장 주식은 차익을 빼고 차손만 넣는다. ETF·이름을 모르는 종목은 그대로 넣는다', () => {
+  const held = (name: string, profitLossAmount: number) => ({ broker: 'kis', accountId: 'isa', symbol: '000001', name, currency: 'KRW', profitLossAmount }) as StoredHolding;
+  const [s] = isaStatuses(
+    [{ broker: 'kis', accountId: 'isa', taxType: 'ISA' }],
+    [],
+    LIMITS,
+    [
+      sale({ symbol: '000001', name: '가짜보통주', gainKrw: 7_000_000 }),
+      sale({ symbol: '000002', name: '가짜우', gainKrw: -400_000 }),
+      sale({ symbol: '000003', name: 'KODEX 가짜지수', gainKrw: 1_000_000 }),
+      sale({ symbol: '000004', name: null, gainKrw: 100_000 }),
+    ],
+    [],
+    [held('가짜보통주', 5_000_000), held('가짜우', -300_000), held('TIGER 가짜', 200_000)],
+    (d) => d.accountId,
+    () => null,
+    '2026',
+    '2026-12'
+  );
+  assert.deepEqual([s.realizedKrw, s.exemptGainKrw, s.netIncomeKrw, s.overKrw], [700_000, 7_000_000, 700_000, 0]);
+  assert.deepEqual([s.unrealizedKrw, s.exemptUnrealizedKrw], [-100_000, 5_000_000]);
+});
+
+test('리밸런싱: 환율이 없으면 가진 달러 종목은 목표까지 빼고, 갖고 있지 않은 종목의 목표는 남긴다', () => {
+  const h = (symbol: string, value: number, currency = 'KRW') => ({ symbol, name: symbol, currency, quantity: 1, lastPrice: value, marketValue: value });
+  const w = (symbol: string, weight: number) => ({ symbol, name: symbol, weight });
+  const holdings = [h('A', 500), h('B', 500), h('U', 1, 'USD')];
+  const targets = [w('A', 25), w('B', 25), w('U', 50)];
+  const r = rebalance(holdings, targets, null);
+  assert.deepEqual(r.unconverted, ['U']);
+  assert.deepEqual(r.rows.map((x) => [x.symbol, x.targetPct, x.diffKrw]), [['A', 50, 0], ['B', 50, 0]]); // 팔아서 U를 사라고 하지 않는다
+  assert.equal(r.targetSum, 50);
+  assert.equal(rebalance(holdings, targets, 1000).rows.find((x) => x.symbol === 'U')!.diffKrw, 0);
+  assert.ok(rebalance([h('A', 500)], [w('A', 50), w('N', 50)], null).rows.some((x) => x.symbol === 'N' && x.diffKrw === 250));
+});
+
+test('보고서: 환율이 없어 뺀 종목이 있으면 세금은 모름이고, 이 기간·일반 계좌에서 판 것만 적는다', () => {
+  const t = (symbol: string, side: 'BUY' | 'SELL', executedAt: string, accountId = '1') =>
+    ({ id: symbol + side + executedAt, broker: 'toss', accountId, symbol, name: `가짜${symbol}`, side, quantity: 1, price: 10, amount: 10, currency: 'USD', commission: 0, tax: 0, executedAt }) as StoredTrade;
+  const trades = [t('U', 'BUY', '2026-01-02'), t('U', 'SELL', '2026-02-02'), t('H', 'BUY', '2026-01-02'), t('I', 'SELL', '2026-02-02', 'isa'), t('O', 'SELL', '2025-02-02')];
+  const { sales, excludedSymbols } = computeRealizedSales(trades, () => null);
+  const report = (rateFor: (m: string) => number | null, x: { sales: RealizedSale[]; excludedSymbols: string[] }) =>
+    buildReport({ period: '2026', dividends: [], trades, snapshots: [], rateFor, ...x }, (_b, a) => a === 'isa');
+  const r = report(() => null, { sales, excludedSymbols });
+  assert.deepEqual(r.realized.excluded, ['가짜U']);
+  assert.equal(r.realized.estimatedOverseasTaxKrw, null);
+  assert.equal(r.trades.unconvertedUsd, 40);
+  const html = renderToStaticMarkup(createElement('div', null, createElement(RealizedValue, { report: r }), createElement(ReportTradesSection, { report: r })));
+  assert.match(html, /계산하지 못한 종목: 가짜U/);
+  assert.match(html, /해외주식 양도소득세[^]*?알 수 없음/);
+  assert.match(html, /1종목 제외/);
+  assert.match(html, /뺀 달러 매매: [^<]*40/);
+  const ok = report(() => 1000, computeRealizedSales(trades, () => 1000));
+  assert.deepEqual([ok.realized.excluded.length, ok.realized.estimatedOverseasTaxKrw], [0, 0]);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ReportTradesSection, { report: ok })), /알 수 없음|환율이 없어/);
+});
+
+test('보고서: 월평균 환율 조회가 끝나야 저장할 수 있고, 빈 달이 있으면 작성일 환율도 기다린다', () => {
+  const months = ['2026-01', '2026-02'];
+  const full = { '2026-01': { rate: 1000 }, '2026-02': { rate: 1000 } };
+  assert.equal(reportRatesReady([], {}, null, false), true);
+  assert.equal(reportRatesReady(months, {}, null, true), false);
+  assert.equal(reportRatesReady(months, full, '2026-01', true), false); // 달이 늘어 다시 받는 중
+  assert.equal(reportRatesReady(months, full, '2026-01,2026-02', false), true);
+  assert.equal(reportRatesReady(months, { ...full, '2026-02': null }, '2026-01,2026-02', false), false);
+  assert.equal(reportRatesReady(months, {}, '2026-01,2026-02', true), true); // 실패 — 작성일 환율로 환산하고 적는다
 });

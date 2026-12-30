@@ -1,5 +1,6 @@
 // 분석 카드 계산 — 환율 효과 분해(대시보드), ETF 포함 실질 보유 비중(대시보드), 종목별 배당수익률(배당금 화면).
 // 순수 함수, 테스트 frontend/test/insights.test.ts.
+import { tradesInOrder } from './tradeOrder';
 import type { DividendRecord, StoredTrade } from '../types';
 
 // ---- 1) 달러 자산 손익 = 주가 효과 + 환율 효과 ------------------------------------------------------------------------------
@@ -32,7 +33,7 @@ export interface FxEffectRow {
 /** 매매내역(달러)을 이동평균으로 다시 굴려 종목별 {수량, 달러 원가, 원화 원가}. */
 export function usdCostBasis(trades: StoredTrade[], rateFor: (month: string) => number | null): Map<string, { qty: number; costUsd: number; costKrw: number; missingRate: boolean }> {
   const out = new Map<string, { qty: number; costUsd: number; costKrw: number; missingRate: boolean }>();
-  const sorted = trades.filter((t) => t.currency === 'USD').sort((a, b) => (a.executedAt < b.executedAt ? -1 : 1));
+  const sorted = tradesInOrder(trades.filter((t) => t.currency === 'USD'));
   for (const t of sorted) {
     const cur = out.get(t.symbol) ?? { qty: 0, costUsd: 0, costKrw: 0, missingRate: false };
     if (t.side === 'BUY') {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { holdingsForCalc, loadAllHoldings, type HoldingLine } from '../allHoldings';
 import { computeRealizedSales } from '../calc/realizedGains';
-import { buildReport } from '../calc/report';
+import { buildReport, reportRatesReady } from '../calc/report';
 import { monthlyRateOr } from '../fx';
 import { formatSignedKrw, isHidingAmounts, krw, localToday, usdFmt } from '../format';
 import { accountLabelKey } from '../accountLabels';
@@ -10,6 +10,7 @@ import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import type { AccountTaxTypeEntry, DividendRecord, MonthlySummaryRow, SnapshotRecord, StoredTrade } from '../types';
 import DividendsChart from '../components/DividendsChart';
 import StockCell from '../components/StockCell';
+import { RealizedValue, ReportTradesSection } from './report/ReportTradesSection';
 import { ReportHoldingsSection } from './report/ReportHoldingsSection';
 
 const won = (v: number) => `${krw.format(Math.round(v))}원`;
@@ -39,6 +40,8 @@ export default function Report() {
   const [taxTypes, setTaxTypes] = useState<AccountTaxTypeEntry[]>([]);
   const [holdings, setHoldings] = useState<{ lines: HoldingLine[] | null; fxRate: number | null; error: string | null } | null>(null); // lines null = 보유를 모름(0원이 아니다)
   const [rates, setRates] = useState<Record<string, { rate: number } | null>>({});
+  const [ratesDone, setRatesDone] = useState<{ key: string; failed: boolean } | null>(null); // 어느 달 목록의 환율 조회가 끝났나
+  const [ratesTry, setRatesTry] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false); // 받기 전엔 "0원·없음" 대신 불러오는 중 — 그 상태로 PDF가 저장되지 않게
   const [saving, setSaving] = useState(false);
@@ -74,25 +77,32 @@ export default function Report() {
     () => [...new Set([...dividends.filter((d) => d.currency === 'USD').map((d) => d.paidDate.slice(0, 7)), ...trades.filter((t) => t.currency === 'USD').map((t) => t.executedAt.slice(0, 7))])].sort(),
     [dividends, trades]
   );
+  const ratesKey = usdMonths.join(',');
+  const ratesReady = reportRatesReady(usdMonths, rates, ratesDone?.key ?? null, holdings !== null);
+  const ratesFailed = ratesReady && !!ratesKey && !!ratesDone?.failed;
   useEffect(() => {
     if (!usdMonths.length) return;
     let alive = true;
     api
       .getMonthlyAvgUsdKrwRates(usdMonths)
-      .then((r) => alive && setRates(r))
-      .catch(() => {});
+      .then((r) => {
+        if (!alive) return;
+        setRates(r);
+        setRatesDone({ key: ratesKey, failed: false });
+      })
+      .catch(() => alive && setRatesDone({ key: ratesKey, failed: true }));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usdMonths.join(',')]); // 내용이 같으면 다시 부르지 않는다
+  }, [ratesKey, ratesTry]); // 내용이 같으면 다시 부르지 않는다
   const fxNow = holdings?.fxRate ?? null;
   const rateFor = useCallback((m: string) => monthlyRateOr(rates, m, fxNow), [rates, fxNow]);
   const taxAdvantaged = useMemo(() => new Set(taxTypes.filter((t) => t.taxType !== 'GENERAL').map((t) => accountLabelKey(t.broker, t.accountId))), [taxTypes]);
 
   const report = useMemo(() => {
-    const { sales } = computeRealizedSales(trades, rateFor);
-    return buildReport({ period, dividends, trades, sales, snapshots, rateFor }, (b, a) => taxAdvantaged.has(accountLabelKey(b as never, a)));
+    const { sales, excludedSymbols } = computeRealizedSales(trades, rateFor);
+    return buildReport({ period, dividends, trades, sales, excludedSymbols, snapshots, rateFor }, (b, a) => taxAdvantaged.has(accountLabelKey(b as never, a)));
   }, [period, dividends, trades, snapshots, rateFor, taxAdvantaged]);
 
   // 연간 보고서의 월별 배당 막대(예전엔 표만 있어 한 해의 흐름이 안 보였다, 2026-11-18 UX 점검). 세후 기록 그대로, 달러는 DividendsChart가 지급월 환율로.
@@ -146,7 +156,7 @@ export default function Report() {
             </option>
           ))}
         </select>
-        <button type="button" className="primary" onClick={() => void savePdf()} disabled={saving || !loaded || !holdings?.lines} title={loaded && holdings?.lines ? undefined : holdings?.error ? '보유를 불러오지 못해 저장할 수 없습니다' : '자료를 받는 중입니다'}>
+        <button type="button" className="primary" onClick={() => void savePdf()} disabled={saving || !loaded || !ratesReady || !holdings?.lines} title={loaded && ratesReady && holdings?.lines ? undefined : holdings?.error ? '보유를 불러오지 못해 저장할 수 없습니다' : '자료를 받는 중입니다'}>
           {saving ? 'PDF 만드는 중...' : 'PDF로 저장'}
         </button>
       </div>
@@ -159,17 +169,23 @@ export default function Report() {
       {saved && <p className="no-print" style={{ fontSize: 13 }}>{saved}</p>}
       {error && <p className="text-critical">{error}</p>}
 
-      {!loaded && !error && (
+      {!(loaded && ratesReady) && !error && (
         <div className="card no-print">
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>불러오는 중...</p>
         </div>
       )}
-      {loaded && (<>
+      {loaded && ratesReady && (<>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>MyStock {kind === 'year' ? '연간' : '월간'} 보고서 — {periodLabel}</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: 12, margin: 0 }}>
           작성일 {today}. 배당은 세후, 달러는 그 달 평균 환율(없으면 작성일 환율)로 원화 환산. 보유 현황은 작성 시점 값입니다. 참고용 자료이며 세무 자문이 아닙니다.
         </p>
+        {ratesFailed && (
+          <p className="text-critical" style={{ fontSize: 13, margin: '8px 0 0' }}>
+            월평균 환율을 받지 못했습니다. {fxNow ? '달러는 모두 작성일 환율로 환산했습니다.' : '작성일 환율도 없어 달러 금액은 뺐습니다.'}{' '}
+            <button type="button" className="ghost no-print" onClick={() => { setRatesDone(null); setRatesTry((n) => n + 1); }}>다시 시도</button>
+          </p>
+        )}
       </div>
 
       <div className="card report-section">
@@ -178,12 +194,11 @@ export default function Report() {
           <div className="stat-tile">
             <div className="label">받은 배당(세후)</div>
             <div className="value">{won(report.dividends.totalKrw)}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{report.dividends.count}건</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{report.dividends.count}건{report.dividends.unconvertedUsd > 0 ? ` · 환율이 없는 ${usdFmt.format(report.dividends.unconvertedUsd)} 제외` : ''}</div>
           </div>
           <div className="stat-tile">
             <div className="label">실현손익(일반 계좌)</div>
-            <div className={`value ${report.realized.totalKrw > 0 ? 'text-good' : report.realized.totalKrw < 0 ? 'text-critical' : ''}`}>{signedWon(report.realized.totalKrw)}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>매도 {report.realized.count}건</div>
+            <RealizedValue report={report} />
           </div>
           <div className="stat-tile">
             <div className="label">순자산 변화(기록 기준)</div>
@@ -253,42 +268,7 @@ export default function Report() {
         )}
       </div>
 
-      <div className="card report-section">
-        <h3 style={{ marginTop: 0 }}>매매와 실현손익</h3>
-        <table className="num2">
-          <tbody>
-            <tr>
-              <td style={{ textAlign: 'left' }}>매수</td>
-              <td>
-                {won(report.trades.buyKrw)} ({report.trades.buyCount}건)
-              </td>
-            </tr>
-            <tr>
-              <td style={{ textAlign: 'left' }}>매도</td>
-              <td>
-                {won(report.trades.sellKrw)} ({report.trades.sellCount}건)
-              </td>
-            </tr>
-            <tr>
-              <td style={{ textAlign: 'left' }}>실현손익 — 해외 상장</td>
-              <td>{signedWon(report.realized.overseasKrw)}</td>
-            </tr>
-            <tr>
-              <td style={{ textAlign: 'left' }}>실현손익 — 국내 상장</td>
-              <td>{signedWon(report.realized.domesticKrw)}</td>
-            </tr>
-            {report.realized.estimatedOverseasTaxKrw !== null && (
-              <tr>
-                <td style={{ textAlign: 'left' }}>해외주식 양도소득세 추정(기본공제 250만원 후 22%)</td>
-                <td>{won(report.realized.estimatedOverseasTaxKrw)}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          실현손익은 매매내역으로 이동평균해 계산한 추정이며 ISA·연금저축·IRP 계좌는 뺐습니다(실현손익 화면과 같은 규칙).
-        </p>
-      </div>
+      <ReportTradesSection report={report} />
 
       <ReportHoldingsSection lines={holdings?.lines ?? null} fxRate={fxNow} error={holdings?.error ?? null} onRetry={retryHoldings} />
       </>)}

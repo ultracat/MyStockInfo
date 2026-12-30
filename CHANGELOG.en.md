@@ -41,6 +41,11 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - **Fixed — importing trades and dividends**: leading zeros that Excel strips from stock codes are restored, as they already were for holdings (5930 → 005930). When two trades had the same content, the one with a blank `id` could disappear or get a duplicate `id`; that is fixed too.
 - **Fixed — damaged key files**: if the exchange-rate key, OpenDART key or Google connection file was damaged, you could neither enter it again nor restore a password backup. Now you can, and the damaged file is kept separately in the data folder.
 - **Fixed — notifications**: target-price alerts for US stocks no longer arrive twice when the session crosses midnight Korean time. Old holdings of a brokerage whose key you removed no longer trigger disclosure or purchase-caution notifications.
+- **Fixed — buying and selling on the same day**: with a brokerage that lists the newest trades first (Korea Investment & Securities), the realized gain of a stock bought and sold on the same day disappeared, and later gains and quantities were wrong too. The fix applies to Realized Gains, Reports, the Dashboard and Dividends.
+- **Fixed — ISA tax-free limit**: gains on domestically listed stocks aren't taxable, but they were counted in the net gain and made the estimated tax too high. Losses are still deducted. The app can't tell domestic equity ETFs apart, so it includes all ETFs; the card now says so.
+- **Fixed — no exchange rate**: Rebalancing treated dollar stocks you hold as ₩0 and told you to buy them, and **Fill with current weights** erased their targets. Reports no longer show realized gains and tax as ₩0; they list the stocks and dollar amounts left out, in the PDF too.
+- **Fixed — report PDF**: it could be saved before the monthly average rates arrived. If the rates can't be downloaded, the report now says so.
+- **Year of overseas gains**: the card and the yearly report now say that years are split by trade date, while tax follows the settlement date, so a year-end sale may belong to the next year.
 
 ## v1.8.0 — 2026-12-28
 

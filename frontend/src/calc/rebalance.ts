@@ -1,7 +1,8 @@
 // 목표 비중·리밸런싱(리밸런싱 화면) — 순수 함수, 테스트 frontend/test/rebalance.test.ts.
 //
 // 규칙:
-// - 같은 종목은 모든 증권사·계좌를 합친다(원화 환산 평가금액). 달러 종목은 환율이 있을 때만(없으면 계산에서 빼고 알린다).
+// - 같은 종목은 모든 증권사·계좌를 합친다(원화 환산 평가금액). 달러 종목은 환율이 있을 때만 — 없으면 **목표까지** 계산에서 빼고 알린다
+//   (목표만 남기면 가진 종목을 0원으로 보고 다른 종목을 팔아 사라고 한다). 저장된 목표는 화면이 그대로 둔다.
 // - **목표를 정한 종목끼리만** 맞춘다 — 목표가 없는 보유 종목은 "유지"(손대지 않음)로 따로 보여 준다. 목표 합이 100%가 아니면 100%로
 //   비례 환산해 쓰고 화면이 알린다.
 // - **현금 목표**(선택, `CASH_TARGET_SYMBOL`): 있으면 원화 예수금을 종목 하나처럼 목표 대상에 넣는다. 없으면 현금은 계산에 전혀 들어가지 않는다.
@@ -45,7 +46,7 @@ export interface RebalanceResult {
   baseKrw: number;
   totalKrw: number;
   targetSum: number;
-  /** 환율이 없어 뺀 달러 종목. */
+  /** 환율이 없어 뺀 달러 종목(목표도 뺐다). */
   unconverted: string[];
   /** 현금 목표가 있지만 예수금을 몰라 뺐다. */
   cashIgnored: boolean;
@@ -60,15 +61,12 @@ export function rebalance(
 ): RebalanceResult {
   const hasCashTarget = allTargets.some((t) => t.symbol === CASH_TARGET_SYMBOL);
   const cashIgnored = hasCashTarget && cashKrw === null;
-  const targets = cashIgnored ? allTargets.filter((t) => t.symbol !== CASH_TARGET_SYMBOL) : allTargets;
   const bySymbol = new Map<string, { name: string; valueKrw: number; priceKrw: number | null }>();
-  const unconverted = new Set<string>();
+  const unconverted = new Set(fxRate ? [] : holdings.filter((h) => h.currency === 'USD').map((h) => h.symbol));
+  const targets = allTargets.filter((t) => !(cashIgnored && t.symbol === CASH_TARGET_SYMBOL) && !unconverted.has(t.symbol));
   for (const h of holdings) {
-    const rate = h.currency === 'USD' ? fxRate : 1;
-    if (!rate) {
-      unconverted.add(h.symbol);
-      continue;
-    }
+    if (unconverted.has(h.symbol)) continue;
+    const rate = h.currency === 'USD' ? fxRate! : 1;
     const cur = bySymbol.get(h.symbol) ?? { name: h.name, valueKrw: 0, priceKrw: h.lastPrice > 0 ? h.lastPrice * rate : null };
     cur.valueKrw += h.marketValue * rate;
     bySymbol.set(h.symbol, cur);

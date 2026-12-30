@@ -70,6 +70,9 @@ export function OverseasGainsCard({
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
             기본공제 250만원 적용 후 22% — 참고용 추정치, 일반계좌의 해외 상장 종목만 포함
           </div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+            연도는 체결일로 나눕니다. 세금은 결제일 기준이라 연말에 판 것은 다음 해 몫일 수 있습니다.
+          </div>
         </div>
       </div>
 

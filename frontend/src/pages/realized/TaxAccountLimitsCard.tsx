@@ -120,8 +120,8 @@ export function TaxAccountLimitsCard({
     <div className="card">
       <h3 style={{ marginTop: 0 }}>ISA·연금 한도</h3>
       <Hint>
-        <b>ISA</b>는 가입일부터의 매매 손익과 배당을 합친 순이익이 비과세 한도 안이면 세금이 없고, 넘는 몫만 만기·해지 때 {ISA_OVER_LIMIT_TAX_RATE * 100}%
-        분리과세됩니다(가입일을 비우면 기록 전체). <b>생산적금융 ISA</b>는 이자·배당이 전액 비과세라 한도가 없습니다. <b>연금저축·IRP</b>는 올해 납입액에 세액공제를 받습니다(총급여 5,500만원 이하 16.5%, 초과 13.2%). 2027년부터 청년의 IRP 납입액은 소득과 상관없이 16.5%입니다(청년 나이 기준은 시행령에서 정함, 아래 예상 세액공제에는 따로 반영하지 않음).
+        <b>ISA</b>는 가입일부터의 과세 대상 매매 손익과 배당을 합친 순이익이 비과세 한도 안이면 세금이 없고, 넘는 몫만 만기·해지 때 {ISA_OVER_LIMIT_TAX_RATE * 100}%
+        분리과세됩니다(가입일을 비우면 기록 전체). 국내 상장 주식을 판 이익은 과세 대상이 아니라 빼고, 손실은 넣습니다. <b>국내 주식형 ETF</b>의 매매 손익도 대부분 과세 대상이 아니지만 앱이 구분하지 못해 모두 넣으므로, 이익이 났으면 순이익과 세금이 실제보다 크게 나올 수 있습니다(손실이면 작게). <b>생산적금융 ISA</b>는 이자·배당이 전액 비과세라 한도가 없습니다. <b>연금저축·IRP</b>는 올해 납입액에 세액공제를 받습니다(총급여 5,500만원 이하 16.5%, 초과 13.2%). 2027년부터 청년의 IRP 납입액은 소득과 상관없이 16.5%입니다(청년 나이 기준은 시행령에서 정함, 아래 예상 세액공제에는 따로 반영하지 않음).
         납입액은 증권사 API로 알 수 없어 직접 적습니다. 참고용 추정이며 세무 자문이 아닙니다.
       </Hint>
       {message && <p className="text-critical">{message}</p>}
@@ -133,7 +133,7 @@ export function TaxAccountLimitsCard({
               <tr>
                 <th style={{ textAlign: 'left' }}>ISA 계좌</th>
                 <th style={{ textAlign: 'left' }}>유형 · 가입일</th>
-                <th title="위: 매매 손익, 아래: 배당">매매 손익 · 배당</th>
+                <th title="위: 과세 대상 매매 손익, 아래: 배당">매매 손익 · 배당</th>
                 <th>순이익 / 한도</th>
                 <th>초과분 세금(추정)</th>
                 <th>지금 해지하면</th>
@@ -175,6 +175,7 @@ export function TaxAccountLimitsCard({
                     <td>
                       {won(s.realizedKrw)}
                       <span className="cell-sub">배당 {won(s.dividendsKrw)}</span>
+                      {s.exemptGainKrw > 0 && <span className="cell-sub">국내 주식 이익 {won(s.exemptGainKrw)} 제외</span>}
                     </td>
                     <td>
                       {won(s.netIncomeKrw)}
@@ -191,6 +192,7 @@ export function TaxAccountLimitsCard({
                         <>
                           {won(s.netIncomeKrw + s.unrealizedKrw)}
                           <span className="cell-sub">평가손익 {won(s.unrealizedKrw)} 포함</span>
+                          {s.exemptUnrealizedKrw > 0 && <span className="cell-sub">국내 주식 평가이익 {won(s.exemptUnrealizedKrw)} 제외</span>}
                         </>
                       )}
                     </td>

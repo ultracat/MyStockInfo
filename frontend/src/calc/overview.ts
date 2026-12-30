@@ -1,5 +1,6 @@
 // 대시보드(Overview.tsx) 계산 — 화면 파일에서 순수 함수로 뺐다(2026-11-17). 환율은 함수로 받는다:
 // `toKrw`(오늘/수동 환율, USD인데 환율이 없으면 null), `rateFor(month)`(배당 지급월 평균 환율, 없으면 오늘 환율 대체).
+import { tradesInOrder } from './tradeOrder';
 import { accountParts, findAccountLabel } from '../accountLabels';
 import { BROKER_LABELS, BROKER_ORDER } from '../brokers';
 import { dividendKey, groupDividendsByAccountSymbol } from '../dividendMatch';
@@ -391,7 +392,7 @@ export function monthlyAmountRows(
   const perSymbolMonthly = new Map<string, Map<string, number>>();
   let earliestMonth: string | null = null;
   for (const [symbol, symTrades] of bySymbol) {
-    const sorted = [...symTrades].sort((a, b) => (a.executedAt < b.executedAt ? -1 : 1));
+    const sorted = tradesInOrder(symTrades);
     let qty = 0;
     const checkpoints = new Map<string, number>();
     for (const t of sorted) {

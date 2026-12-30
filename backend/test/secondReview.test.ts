@@ -6,7 +6,8 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
 import { clearCredential, setCredentialFields } from '../src/credentials';
-import { listTrades, replaceAllTrades, upsertFromImport, type ImportTradeInput } from '../src/db/tradesStore';
+import { listDividends } from '../src/db/dividends';
+import { listTrades, migrateKrwTradeSymbols, replaceAllTrades, upsertFromImport, type ImportTradeInput } from '../src/db/tradesStore';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
 import { updatePlanner } from '../src/db/planner';
 import { parseDividendImportRow, parseHoldingImportRow, parseTradeImportRow } from '../src/importRows';
@@ -115,6 +116,51 @@ test('1. 처음부터 하나도 못 받으면 저장하지 않고 쉬며, 새로
   assert.ok((await getUpcomingDividends({ refresh: true })).builtAt);
 });
 
+test('1. 늘 실패하는 종목 하나가 받은 시각을 멈추지 않는다 — 이어서 세 번 실패하면 알리고 하루 한 번만 해 본다', async () => {
+  await setKis();
+  replaceAllHoldings([held('samsung', '000010'), held('samsung', 'BADFUND')], () => false);
+  failing = new Set(['BADFUND']);
+  assert.equal((await settle()).builtAt, null);
+  advance(11);
+  assert.equal((await settle()).builtAt, null);
+  advance(21);
+  const r = await settle();
+  assert.ok(r.builtAt);
+  assert.deepEqual(r.failed, [{ symbol: 'BADFUND', name: '가짜BADFUND' }]);
+  kisCalls = [];
+  advance(40);
+  await settle();
+  assert.deepEqual(kisCalls, [], '그날은 더 부르지 않는다');
+
+  advance(24 * 60);
+  let next = await settle();
+  assert.notEqual(next.builtAt, r.builtAt, '다음 날은 한 번에 받은 날을 적는다');
+  assert.equal(kisCalls.filter((c) => c === 'BADFUND').length, 1);
+  assert.equal(next.failed?.length, 1);
+
+  // 하루에 한 번만 켜도 세 번째 날에는 적는다(횟수는 날이 바뀌어도 이어 센다)
+  replaceAllHoldings([held('samsung', '000010'), held('samsung', 'BADFUND'), held('samsung', 'BADFUND2')], () => false);
+  failing.add('BADFUND2');
+  for (const stamped of [false, false, true]) {
+    advance(24 * 60);
+    assert.equal((await settle()).builtAt !== next.builtAt, stamped);
+  }
+  next = await settle();
+  assert.equal(next.failed?.length, 2);
+
+  // 종목이 아니라 조회 자체가 안 되면 포기하지 않는다
+  advance(24 * 60);
+  failing = new Set(['BADFUND', 'BADFUND2', '000010']);
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await settle()).builtAt, next.builtAt);
+    advance(31);
+  }
+  failing.clear();
+  const ok = await settle();
+  assert.notEqual(ok.builtAt, next.builtAt);
+  assert.deepEqual(ok.failed, []);
+});
+
 test('2. 가져오기: 원화 행의 종목코드 앞자리 0을 채운다(달러·영문 코드는 그대로)', () => {
   const trade = { broker: 'samsung', accountId: 'a', side: 'BUY', quantity: 1, price: 1, amount: 1, executedAt: '2026-12-01' };
   const div = { broker: 'samsung', amount: 1, paidDate: '2026-12-01' };
@@ -152,6 +198,35 @@ const planned = (symbol: string, records: string[], c: UpcomingDividend[], today
   const h = { ...held('kis', symbol), accountId: 'K' } as unknown as Parameters<typeof itemsFromSnapshot>[1][number];
   return itemsFromSnapshot({ confirmed: c, krCalendar: {}, kr: { [symbol]: rows }, us: {} }, [h], today, 'K', () => false, until).map((i) => `${i.status} ${i.recordDate}`);
 };
+
+test('2. 앞자리 0이 빠진 채 저장된 옛 원화 행은 파일을 열 때 한 번 채운다 — id는 그대로, 달러·영문은 그대로, 옛 백업을 복원해도', async () => {
+  const uuid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
+  const t = (id: string, symbol: string, p: object = {}) => ({ broker: 'samsung', accountId: 'a', id, symbol, name: null, side: 'BUY', quantity: 1, price: 100, amount: 100, currency: 'KRW', commission: null, tax: null, executedAt: '2026-12-01', ...p });
+  const old = [
+    t(uuid(1), '10'), t(uuid(2), '10'), // 같은 거래 두 건 — 둘 다 옛 행이면 합치지 않는다
+    t(uuid(3), '20'), t(uuid(4), '000020'), // 고쳐서 다시 넣은 사본 — 옛 행을 버린다
+    t('broker-1', '30'), t(uuid(5), '000030'), // 증권사 id는 버리지 않는다
+    t(uuid(6), '10', { currency: 'USD' }), t(uuid(7), 'K55301B12345'), t(uuid(8), '0000A0'),
+  ];
+  const want = [[uuid(1), '000010'], [uuid(2), '000010'], [uuid(4), '000020'], ['broker-1', '000030'], [uuid(5), '000030'], [uuid(6), '10'], [uuid(7), 'K55301B12345'], [uuid(8), '0000A0']];
+  const file = path.join(DATA_DIR, 'trades.json');
+  const div = { id: 'd', broker: 'samsung', accountId: 'a', symbol: '10', name: '가짜', currency: 'KRW', amount: 1, paidDate: '2026-12-01', memo: null, tax: null };
+  const writeOld = () => {
+    fs.writeFileSync(file, JSON.stringify(old));
+    fs.writeFileSync(path.join(DATA_DIR, 'dividends.json'), JSON.stringify([div, { ...div, id: 'u', currency: 'USD' }]));
+  };
+  const check = () => {
+    assert.deepEqual(listTrades().map((x) => [x.id, x.symbol]), want);
+    assert.deepEqual(readJson<{ id: string; symbol: string }[]>('trades.json').map((x) => [x.id, x.symbol]), want);
+    assert.deepEqual(listDividends().map((d) => [d.id, d.symbol]).sort(), [['d', '000010'], ['u', '10']]);
+  };
+  writeOld();
+  const backup = (await createBackupZip('password123')).buffer; // 옛 행이 든 백업
+  check();
+  assert.equal(migrateKrwTradeSymbols(listTrades()), null, '두 번째부터는 바꿀 것이 없다');
+  await restoreBackupZip(backup, 'password123');
+  check();
+});
 
 test('4. 확정 건은 기준일이 같은 배당만 가린다 — 매주 분배의 같은 달 다른 배당은 남고, 매달·분기는 두 번 세지 않는다', () => {
   const weekly = ['2026-11-06', '2026-11-13', '2026-11-20', '2026-11-27', '2026-12-04', '2026-12-11', '2026-12-18', '2026-12-24'];

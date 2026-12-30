@@ -64,7 +64,8 @@ export function looksLikeFund(name: string): boolean {
   return (
     /^(KODEX|TIGER|ACE|SOL|RISE|KBSTAR|PLUS|ARIRANG|HANARO|KOSEF|KIWOOM|KINDEX|TIMEFOLIO|TIME|WON|WOORI|BNK|FOCUS|TREX|UNICORN|1Q|ITF|KOACT|DAISHIN343|TRUSTON|KCGI|VITA|더제이|아이엠에셋|마이다스|마이티|파워|히어로즈|에셋플러스)\s/i.test(n) ||
     /^HK\s+(?!이노엔|inno)/i.test(n) ||
-    /(^|[\s(])ET[FN]([\s)]|$)/i.test(n) ||
+    /(^|[\s(])ET[FN]([\s()]|$)/i.test(n) || // "… ETN(H)"처럼 괄호가 바로 붙기도 한다
+    /투자신탁|펀드/.test(n) ||
     /(리츠|인프라)$/.test(n) ||
     /^(이리츠코크렙|맵스리얼티|한국ANKOR유전)/i.test(n) // 끝 글자로 못 잡는 상장 리츠·펀드
   );

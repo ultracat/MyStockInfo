@@ -1,5 +1,6 @@
 import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
+import { marketOf, normalizeSymbol } from '../importRows';
 import { type TradeRecord } from '@ultracat/korea-broker-api';
 
 export interface StoredTrade {
@@ -76,7 +77,29 @@ export function migrateKisDomesticTradeIds(trades: StoredTrade[]): StoredTrade[]
   return next;
 }
 
-/** 체결 내역 파일 — 데스크톱 Platform이 이 이름을 보고 열 때 KIS 국내 체결 id를 한 번 이관한다(desktopPlatform.ts). */
+// ─── 한 번만 하는 이관: 앞자리 0이 빠진 원화 종목코드 `5930` → `005930` ───────────────────────────────────
+// 가져올 때 0을 채우기 전에(2026-12-30) 저장된 행을 그대로 두면 새로 가져온 `005930`과 다른 종목으로 계산된다. id는 그대로 두고
+// 달러·영문 코드는 건드리지 않는다. 채운 뒤 내용이 같은 `005930` 행이 이미 있으면 같은 거래를 고쳐 다시 넣은 사본이라 1:1로 버린다
+// (가져오기가 발급한 id일 때만 — 위 "중복 방지"와 같은 기준). 바뀔 게 없으면 null.
+export function migrateKrwTradeSymbols(trades: StoredTrade[]): StoredTrade[] | null {
+  const padded = trades.map((t) => normalizeSymbol(t.symbol, marketOf(null, t.currency)));
+  if (padded.every((s, i) => s === trades[i].symbol)) return null;
+  const existing = new Map<string, number>();
+  trades.forEach((t, i) => {
+    if (padded[i] === t.symbol) existing.set(fingerprint(t), (existing.get(fingerprint(t)) ?? 0) + 1);
+  });
+  const next: StoredTrade[] = [];
+  trades.forEach((t, i) => {
+    if (padded[i] === t.symbol) return void next.push(t);
+    const fixed = { ...t, symbol: padded[i] };
+    const copies = existing.get(fingerprint(fixed)) ?? 0;
+    if (copies > 0 && isImportGeneratedId(t.id)) existing.set(fingerprint(fixed), copies - 1);
+    else next.push(fixed);
+  });
+  return next;
+}
+
+/** 체결 내역 파일 — 데스크톱 Platform이 이 이름을 보고 열 때 옛 행을 한 번 이관한다(KIS 국내 체결 id, 원화 종목코드 — desktopPlatform.ts). */
 export const TRADES_FILE = 'trades.json';
 
 function store() {
@@ -124,9 +147,7 @@ function fingerprint(t: {
   price: number;
   executedAt: string;
 }): string {
-  // 엑셀이 앞자리 0을 지운 채 저장된 옛 행(5930)도 같은 종목(005930)으로 본다 — 지금은 가져올 때 채운다(importRows.ts)
-  const symbol = /^\d{1,5}$/.test(t.symbol) ? t.symbol.padStart(6, '0') : t.symbol.toUpperCase();
-  return [t.broker, t.accountId, symbol, t.side, t.quantity, t.price, t.executedAt].join('\u0000');
+  return [t.broker, t.accountId, t.symbol.toUpperCase(), t.side, t.quantity, t.price, t.executedAt].join('\u0000');
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

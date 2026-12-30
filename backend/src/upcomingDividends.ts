@@ -301,6 +301,8 @@ export interface UpcomingSnapshot {
   kr: Record<string, ScheduleRow[]>;
   /** 미국 종목별 ICE+기간별권리를 합친 줄(`overseasScheduleRows`) — 배당 없는 종목은 빈 배열. */
   us: Record<string, ScheduleRow[]>;
+  /** 종목(`kr:코드`·`us:코드`)마다 이어서 실패한 횟수 — 받으면 지운다. 날이 바뀌거나 앱을 다시 켜도 이어 세어, 하루에 한 번만 켜도 `GIVE_UP_AFTER`에 닿는다. */
+  failCounts?: Record<string, number>;
 }
 
 export interface UpcomingDividendsResult {
@@ -311,6 +313,8 @@ export interface UpcomingDividendsResult {
   available: boolean;
   /** 지금 보여 주는 일정을 받은 시각(ISO) — 없으면 null. */
   builtAt: string | null;
+  /** 일정을 받지 못한 채 받은 날을 적은 보유 종목 — 화면이 빠졌다고 알린다. */
+  failed?: { symbol: string; name: string }[];
   /** 백그라운드로 다시 받는 중 — 화면은 잠시 뒤 다시 부른다. */
   refreshing: boolean;
 }
@@ -582,6 +586,8 @@ let missingJob: Promise<void> | null = null;
 const missingRetryAt = new Map<string, number>();
 const RETRY_MIN_MS = 10 * 60_000;
 const RETRY_MAX_MS = 30 * 60_000;
+/** 이만큼 이어서 실패한 종목은 하루에 한 번만 해 보고, 못 받아도 받은 날을 적는다. */
+const GIVE_UP_AFTER = 3;
 
 /** 덜 받은 갱신 — 못 받은 것만 10·20·30분 뒤(그 뒤 30분마다) 다시 받는다. 다 받으면 null. 메모리에만 둔다(다시 켜면 바로 다시 받는다). */
 interface PartialRebuild {
@@ -597,7 +603,8 @@ let partial: PartialRebuild | null = null;
 /**
  * 지금 보유 종목 전체를 다시 받아 저장한다(같은 시각에 두 번 돌지 않음). 확정 건이나 종목 하나라도 못 받았으면 받은 것만 섞어 저장하고
  * **받은 날·시각은 예전 그대로** 둔다 — 다 받은 것처럼 적으면 내일까지 다시 받지 않고 화면의 "기준" 시각도 틀린다. 못 받은 것은 `partial`의 시각에
- * 다시 받는다. `all`이면 오늘 받은 것까지 전부(새로고침 단추).
+ * 다시 받는다. 단 확정 건은 받았고 남은 종목이 모두 `GIVE_UP_AFTER`번 넘게 이어서 실패했으면(펀드 코드처럼 늘 실패하는 종목) 다 받은 것으로 친다 —
+ * 한 종목 때문에 받은 시각이 영영 멈추지 않게. `all`이면 오늘 받은 것까지 전부(새로고침 단추).
  */
 function startRebuild(kisAccountId: string, all = false): Promise<void> {
   if (rebuildJob) return rebuildJob;
@@ -628,11 +635,14 @@ function startRebuild(kisAccountId: string, all = false): Promise<void> {
     for (const s of Object.keys(krRows)) got.add(`kr:${s}`);
     for (const s of Object.keys(usRows)) got.add(`us:${s}`);
     const missing = [...kr.filter((s) => !krRows[s]).map((s) => `kr:${s}`), ...us.filter((s) => !usRows[s]).map((s) => `us:${s}`)];
-    for (const m of missing) missingRetryAt.set(m, Date.now() + RETRY_MAX_MS); // 바로 이어서 `fetchMissing`이 또 부르지 않게
     // 휴장일은 표로 대신할 수 있어 못 받아도 덜 받은 것으로 치지 않는다
-    const complete = got.has('confirmed') && missing.length === 0;
-    partial = complete ? null : nextPartial(key, before, got);
     const prev = usable();
+    // 하나도 못 받았는데 예전에 받아 둔 종목이 있으면 그 종목이 아니라 조회 자체가 안 되는 것 — 세지 않는다
+    const outage = ![...got].some((g) => /^(kr|us):/.test(g)) && missing.some((m) => (m.startsWith('kr:') ? prev?.kr : prev?.us)?.[m.slice(3)]);
+    const failCounts = Object.fromEntries(missing.map((m) => [m, (prev?.failCounts?.[m] ?? 0) + (outage ? 0 : 1)]));
+    const complete = got.has('confirmed') && !(outage && missing.length) && missing.every((m) => failCounts[m] >= GIVE_UP_AFTER);
+    for (const m of missing) missingRetryAt.set(m, Date.now() + RETRY_MAX_MS); // 바로 이어서 `fetchMissing`이 또 부르지 않게
+    partial = complete ? null : nextPartial(key, before, got);
     if (!complete && !prev && !confirmed && Object.keys(krRows).length + Object.keys(usRows).length === 0) return; // 하나도 못 받음 — 저장할 것이 없다
     // 받는 사이 보유가 바뀌었을 수 있다 — 지금 보유 기준으로 남긴다.
     const held = heldSymbols(currentHoldings(kisAccountId));
@@ -645,6 +655,7 @@ function startRebuild(kisAccountId: string, all = false): Promise<void> {
       krCalendar: krCalendar ?? prev?.krCalendar ?? {},
       kr: mergeRows(prev?.kr, krRows, held.kr),
       us: mergeRows(prev?.us, usRows, held.us),
+      failCounts,
     });
   })()
     .catch((e) => {
@@ -703,7 +714,8 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
   const holdings = currentHoldings(kisAccountId);
   if (snap && !rebuildJob) {
     const held = heldSymbols(holdings);
-    const due = (k: string) => Date.now() >= (missingRetryAt.get(k) ?? 0);
+    const { builtDate, failCounts } = snap;
+    const due = (k: string) => !(builtDate === today && (failCounts?.[k] ?? 0) >= GIVE_UP_AFTER) && Date.now() >= (missingRetryAt.get(k) ?? 0);
     const kr = held.kr.filter((s) => !(s in snap!.kr) && due(`kr:${s}`));
     const us = held.us.filter((s) => !(s in snap!.us) && due(`us:${s}`));
     if (kr.length || us.length) {
@@ -729,6 +741,10 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
           .sort((a, b) => (a.lastBuyDate === b.lastBuyDate ? 0 : a.lastBuyDate < b.lastBuyDate ? -1 : 1))
       : [],
     available: true,
+    failed: Object.entries(snap?.failCounts ?? {}).flatMap(([m, n]) => {
+      const h = n >= GIVE_UP_AFTER && holdings.find((x) => x.symbol === m.slice(3) && x.quantity > 0);
+      return h ? [{ symbol: h.symbol, name: h.name ?? h.symbol }] : [];
+    }),
     builtAt: snap?.builtAt || null, // 처음부터 덜 받았으면 빈 값
     refreshing: rebuildJob !== null,
   };

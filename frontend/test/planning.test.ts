@@ -4,7 +4,7 @@ import { RealizedValue, ReportTradesSection } from '../src/pages/report/ReportTr
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendarEntries, calendarGrid, monthsFrom, projectionRows, rowsKrw, shiftMonth } from '../src/calc/projection';
-import { isaContributionRoom, isaStatuses, pensionStatus, withAccountPlan } from '../src/calc/taxAccounts';
+import { countedInIsa, isaContributionRoom, isaStatuses, pensionStatus, withAccountPlan } from '../src/calc/taxAccounts';
 import { rebalance } from '../src/calc/rebalance';
 import { flowsFromMonthlyNet, xirr } from '../src/calc/xirr';
 import { dividendYields, fxEffect, lookThrough, usdCostBasis } from '../src/calc/insights';
@@ -323,4 +323,12 @@ test('보고서: 월평균 환율 조회가 끝나야 저장할 수 있고, 빈 
   assert.equal(reportRatesReady(months, full, '2026-01,2026-02', false), true);
   assert.equal(reportRatesReady(months, { ...full, '2026-02': null }, '2026-01,2026-02', false), false);
   assert.equal(reportRatesReady(months, {}, '2026-01,2026-02', true), true); // 실패 — 작성일 환율로 환산하고 적는다
+});
+
+test('ISA: 차익을 빼는 것은 상장 주식 모양의 코드뿐 — ETN(H)·펀드·예금의 이익은 넣는다', () => {
+  const counted = (name: string, symbol: string) => countedInIsa({ name, symbol, currency: 'KRW' }, 1);
+  assert.equal(counted('가짜전자', '000010'), false);
+  assert.equal(counted('가짜우선주', '00001K'), false);
+  for (const [n, s] of [['가짜 레버리지 WTI원유 선물 ETN(H)', '500000'], ['가짜 미국지수 ETF(H)', '400000'], ['가짜글로벌증권투자신탁(주식)', 'K55301B12345'], ['가짜코리아인덱스펀드 C-e', '000020'], ['가짜은행 정기예금', 'DEP001']])
+    assert.equal(counted(n, s), true, n);
 });

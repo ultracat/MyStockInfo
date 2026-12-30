@@ -10,6 +10,7 @@ import {
   quantityBySymbol,
   excludeReceived,
   sortUpcoming,
+  upcomingLoadNotice,
   upcomingMonthlyRows,
 } from '../src/calc/dividends';
 import type { BuyableDividend, DividendRecord, StoredTrade, UpcomingDividend } from '../src/types';
@@ -143,4 +144,18 @@ test('보유수량: 전체면 증권사 합, 특정 증권사면 그 증권사�
   const m = { toss: new Map([['A', cost(2)]]), kis: new Map([['A', cost(3)], ['B', cost(1)]]) };
   assert.deepEqual([...quantityBySymbol(m, 'ALL')], [['A', 5], ['B', 1]]);
   assert.deepEqual([...quantityBySymbol(m, 'toss')], [['A', 2]]);
+});
+
+test('다가오는 배당: 못 받은 것을 "없습니다"로 보이지 않는다', () => {
+  const s = { items: [] as unknown[], available: true, builtAt: null as string | null, refreshing: false };
+  assert.match(upcomingLoadNotice(s)!, /^배당 일정을 받지 못했습니다/);
+  assert.match(upcomingLoadNotice({ ...s, items: [1] })!, /일부 받지 못했습니다/);
+  assert.equal(upcomingLoadNotice({ ...s, refreshing: true }), null);
+  assert.equal(upcomingLoadNotice({ ...s, items: null }), null);
+  assert.equal(upcomingLoadNotice({ ...s, available: false }), null);
+  const built = { ...s, builtAt: '2026-12-30T00:00:00Z' };
+  assert.equal(upcomingLoadNotice({ ...built, failed: [] }), null);
+  const f = (n: number) => Array.from({ length: n }, (_, i) => ({ symbol: `F${i}`, name: `가짜펀드${i}` }));
+  assert.match(upcomingLoadNotice({ ...built, failed: f(1) })!, /종목: 가짜펀드0\. 내일/);
+  assert.match(upcomingLoadNotice({ ...built, failed: f(5) })!, /가짜펀드2 외 2종목/);
 });

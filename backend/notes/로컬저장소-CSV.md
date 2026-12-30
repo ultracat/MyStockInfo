@@ -75,7 +75,7 @@
 지금은 `db/tradesStore.ts`가 내용(broker/accountId/symbol/side/quantity/price/
 executedAt)으로도 같은 거래를 식별한다: `id` 없는 가져오기 행은 같은 내용의 기존
 행 id를 1:1로 물려받고(`createIdReuser`, Sheets 전체 교체도 동일 — 같은 파일의 다른 행이
-직접 적은 id는 물려주지 않는다. 앞자리 0이 빠져 저장된 옛 행도 같은 종목으로 본다), 실시간 조회
+직접 적은 id는 물려주지 않는다), 실시간 조회
 (`upsertTrades`)는 같은 내용의 UUID 사본을 지운다. 이미 쌓였던 중복은 일회성 정리
 엔드포인트(`POST /api/trades-store/dedupe`, `removeImportedDuplicates`)로 정리했고, 그 도구는 2026-11-16에 지웠다 —
 화면에서 부르지 않고(API 토큰이 실행마다 바뀌어 손으로도 못 부름) 원인은 그 전에 고쳐져 공개 릴리스엔 해당 중복이 없다.
@@ -128,3 +128,5 @@ purchaseAmount`의 순수 산술 결과라 값을 몇 번 다시 계산해도 �
 덮어쓰기 방식 덕분에 memo는 더 이상 행 식별에 쓰이지 않는다 — CSV에 같은 심볼이 여러
 번 나오면(memo가 있든 없든) 그대로 각각 별도 행이 된다. 실시간 동기화(`replaceSnapshot`)는
 이 필드를 채우지 않는다(라이브 브로커 API가 이런 구분을 안 줌) — CSV 가져오기 전용.
+- **앞자리 0이 빠진 옛 원화 행 이관(2026-12-30)**: `trades.json`·`dividends.json`을 열 때 `5930` → `005930`으로 한 번 고친다(`migrateKrwTradeSymbols`·`migrateKrwDividendSymbols`, `desktopPlatform.ts`). 그대로 두면 새로 가져온 `005930`과 다른 종목으로 계산된다.
+  id는 유지, 달러·영문 코드는 그대로, 바뀔 게 없으면 쓰지 않는다. 옛 백업을 복원해도 다시 열 때 고쳐진다. 매매는 내용이 같은 `005930` 행이 이미 있으면 가져오기 id인 옛 행만 1:1로 버린다(배당은 버리지 않는다).

@@ -33,10 +33,11 @@ export interface TaxAccountRef {
  * ISA 순이익에 넣을 손익인가. 한도와 견주는 것은 이자·배당소득이고(조특법 제91조의18제1항), 상장주식의 양도차익은 소득이 아니지만
  * 양도차손은 뺀다(시행령 제93조의4제9항, 시행규칙 제42조의3). ETF·리츠·펀드는 차익이 배당소득이라 넣는다 — 국내 주식형 ETF의 손익은
  * 원래 대부분 빠지지만 이름만으로 가를 수 없어 화면에 적는다. 이름을 모르는 종목도 가를 수 없어 넣는다.
+ * 차익을 빼는 것은 상장 종목 모양의 코드(6자리)뿐이다 — 펀드·예금 코드의 이익은 넣는다.
  */
 export function countedInIsa(x: { name: string | null; symbol: string; currency: string | null }, gainKrw: number): boolean {
   const known = !!x.name?.trim() && x.name.trim() !== x.symbol;
-  return gainKrw <= 0 || x.currency !== 'KRW' || !known || looksLikeFund(x.name!);
+  return gainKrw <= 0 || x.currency !== 'KRW' || !known || !/^\d[0-9A-Z]{5}$/.test(x.symbol) || looksLikeFund(x.name!);
 }
 
 export interface IsaStatus {

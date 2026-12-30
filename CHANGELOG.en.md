@@ -20,6 +20,7 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - Fixed trades made after your last visit in December going missing in the new year. Opening Trades now fetches the previous year once more in the background (including KB Securities' API-linked account).
 - When only US trades can't be fetched from KIS, NH or DB Securities, a notice now appears at the top instead of the list looking complete.
 - Changing, deleting, swapping or correcting Toss display account numbers no longer duplicates dividend records. Switching to another Toss login's key keeps the earlier login's dividend records.
+- Toss dividends already duplicated by an earlier number change are cleaned up at the next sync when one Toss account is connected.
 - Importing a Dividends sheet that has only API-synced rows no longer deletes dividends you entered yourself.
 - Re-importing a dividend CSV skips records you already have and tells you how many.
 - Copying a trade row together with its `id` and editing it no longer loses trades or deletes two at once. Copied rows are saved with a new `id`, and you're told how many. Export again before editing the file further.

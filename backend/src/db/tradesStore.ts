@@ -1,5 +1,6 @@
 import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
+import { KNOWN_BROKERS } from '../knownBrokers';
 import { marketOf, normalizeSymbol } from '../importRows';
 import { type TradeRecord } from '@ultracat/korea-broker-api';
 
@@ -225,6 +226,24 @@ function resolveCopiedIds<T extends ImportTradeInput>(input: T[], existing: Stor
   return { rows, newIds };
 }
 
+/** 예전 시트 가져오기가 한 id로 저장해 둔 여러 거래를 나눈다 — 그대로 두면 화면에서 하나를 고칠 때 다른 행이 바뀌고, 하나를 지우면 둘 다
+ *  지워진다. 첫 행이 id를 갖고 나머지는 새 id를 받는다. 증권사 체결번호는 바꾸지 않는다: API 연동 증권사의 행은 빼고, KB증권(연동 계좌와
+ *  직접 관리하는 계좌가 섞여 있다)은 가져오기가 발급한 id만 본다. 나눌 게 없으면 null. */
+export function splitSharedTradeIds(trades: StoredTrade[]): StoredTrade[] | null {
+  const seen = new Set<string>();
+  const shared = trades.some((t) => {
+    const key = tradeKey(t.broker, t.accountId, t.id);
+    return seen.has(key) || !seen.add(key);
+  });
+  if (!shared) return null;
+  const manual = (t: StoredTrade) =>
+    !KNOWN_BROKERS.some((b) => b.id === t.broker && b.hasApiIntegration) && (t.broker !== 'kb' || isImportGeneratedId(t.id));
+  const { rows, newIds } = resolveCopiedIds(trades.filter(manual), [], false);
+  if (newIds === 0) return null;
+  let i = 0;
+  return trades.map((t) => (manual(t) ? rows[i++] : t));
+}
+
 function toStored(row: ImportTradeInput, id: string): StoredTrade {
   return {
     broker: row.broker,
@@ -312,8 +331,8 @@ export function upsertTrades(broker: BrokerId, accountId: string, records: Trade
 export function upsertFromImport(input: ImportTradeInput[]): TradeImportSummary {
   const result: TradeImportSummary = { saved: [], newIds: 0 };
   store().update((stored) => {
-    // 예전 시트 가져오기가 한 id로 저장해 둔 여러 행도 먼저 나눈다 — 안 나누면 그중 하나를 덮어쓴다.
-    const current = resolveCopiedIds(stored, [], false).rows;
+    // 데스크톱은 저장소를 열 때 이미 나눴다(desktopPlatform.ts) — 여기는 그 이관이 없는 휴대폰 몫.
+    const current = splitSharedTradeIds(stored) ?? stored;
     const { rows, newIds } = resolveCopiedIds(input, current, true);
     const next = [...current];
     const index = indexByKey(next);
@@ -351,7 +370,8 @@ export function updateTrade(input: ImportTradeInput): boolean {
  *  같은 방식으로 기존 행의 id를 이어받는다 — 안 그러면 다음 실시간 조회가 같은
  *  체결을 브로커 id로 또 저장해 중복이 생긴다. */
 export function replaceAllTrades(input: ImportTradeInput[], preserve: (t: StoredTrade) => boolean): TradeImportSummary {
-  const current = resolveCopiedIds(store().read(), [], false).rows;
+  const stored = store().read();
+  const current = splitSharedTradeIds(stored) ?? stored;
   const { rows, newIds } = resolveCopiedIds(input, current, false);
   const reuseId = createIdReuser(current, rows);
   const saved = rows.map((row) => toStored(row, row.id || reuseId(row) || globalThis.crypto.randomUUID()));

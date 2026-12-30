@@ -9,6 +9,7 @@ import {
 import Hint from '../../components/Hint';
 import StockCell from '../../components/StockCell';
 import { krw } from '../../format';
+import type { PlannerPatch } from '../../usePlanner';
 import type { AccountTaxType, DividendRecord, PlannerState } from '../../types';
 import TaxMoneyInput, { parseTaxMoney, withYearAmount } from './TaxMoneyInput';
 
@@ -31,7 +32,7 @@ export function HighDividendCard({
   taxTypeOf: (d: DividendRecord) => AccountTaxType;
   rateFor: (month: string) => number | null;
   planner: PlannerState | null;
-  onUpdate: (patch: Partial<PlannerState>) => Promise<unknown>;
+  onUpdate: (patch: PlannerPatch) => Promise<unknown>;
 }) {
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -44,7 +45,7 @@ export function HighDividendCard({
   if (!planner || !summary) return null;
   const c = compareHighDividend(summary, otherBase, year);
 
-  const save = async (patch: Partial<PlannerState>) => {
+  const save = async (patch: PlannerPatch) => {
     setSaving(true);
     try {
       await onUpdate(patch);
@@ -56,13 +57,15 @@ export function HighDividendCard({
     }
   };
   const toggle = (row: HighDividendRow, on: boolean) => {
-    const rest = planner.highDividendMarks.filter((m) => !(m.year === String(year) && m.symbol === row.symbol));
-    void save({ highDividendMarks: on ? [...rest, { year: String(year), symbol: row.symbol, name: row.name.slice(0, 100) }] : rest });
+    void save((latest) => {
+      const rest = latest.highDividendMarks.filter((m) => !(m.year === String(year) && m.symbol === row.symbol));
+      return { highDividendMarks: on ? [...rest, { year: String(year), symbol: row.symbol, name: row.name.slice(0, 100) }] : rest };
+    });
   };
   const saveBase = (raw: string) => {
     const v = parseTaxMoney(raw);
     if (v === undefined) return setMessage('과세표준은 0 이상의 숫자로 입력하세요.');
-    void save({ otherTaxBaseKrw: withYearAmount(planner.otherTaxBaseKrw, String(year), v) });
+    void save((latest) => ({ otherTaxBaseKrw: withYearAmount(latest.otherTaxBaseKrw, String(year), v) }));
   };
 
   if (c.status === 'NOT_APPLICABLE') {

@@ -175,12 +175,13 @@ function parseWatchRow(r: Record<string, string>): RowResult<WatchRow> {
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export type TabSkipReason = 'missing' | 'header' | 'rows';
+/** 'apiRows'는 탭 전체가 아니라 API 증권사 매매만 이전 것을 둔 경우다 — CSV 증권사 매매는 새로 받았다. */
+export type TabSkipReason = 'missing' | 'header' | 'rows' | 'apiRows';
 
 export interface TabSkip {
   tab: SheetTab;
   reason: TabSkipReason;
-  /** reason 'rows' — 틀린 행 번호(헤더 다음 줄이 1). */
+  /** reason 'rows'·'apiRows' — 틀린 행 번호(헤더 다음 줄이 1). */
   rows?: number[];
 }
 
@@ -406,7 +407,7 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
       const rows = inputs.filter((x) => isApiBroker(String(x.input.broker))).map((x) => ({ row: x.row, result: parseTradeImportRow(x.input) }));
       const ok = rows.flatMap((x) => ('input' in x.result ? [toTrade(x.result.input, x.row, nameOf)] : []));
       // 온전한 행이 하나도 없으면 탭의 칸이 깨진 것이다 — 앞서 받은 매매를 빈 목록으로 덮지 않는다(보유의 `checkHoldingRows`와 같은 생각).
-      if (rows.length > 0 && ok.length === 0 && readSheetTrades()?.trades.length) skipped.push({ tab: 'trades', reason: 'rows', rows: rows.map((x) => x.row) });
+      if (rows.length > 0 && ok.length === 0 && readSheetTrades()?.trades.length) skipped.push({ tab: 'trades', reason: 'apiRows', rows: rows.map((x) => x.row) });
       else apiTrades = { trades: ok, dropped: rows.length - ok.length };
     }
   }

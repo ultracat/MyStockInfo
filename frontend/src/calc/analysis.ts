@@ -270,15 +270,17 @@ export interface CostYear {
   costRatePct: number | null;
   /** 수수료·세금 칸이 비어 있는 거래 수(증권사가 안 줌 — 실제 비용이 더 클 수 있다). */
   unknownTrades: number;
-  /** 환율이 없어 금액에서 뺀 달러 거래·배당 수. */
-  unconverted: number;
+  /** 환율이 없어 금액에서 뺀 달러 거래 수. */
+  unconvertedTrades: number;
+  /** 환율이 없어 원천징수에서 뺀 달러 배당 수. */
+  unconvertedDividends: number;
 }
 
 export function costByYear(trades: StoredTrade[], dividends: DividendRecord[], rateFor: (month: string) => number | null): CostYear[] {
   const years = new Map<string, CostYear>();
   const get = (y: string) => {
     let r = years.get(y);
-    if (!r) years.set(y, (r = { year: y, tradedKrw: 0, commissionKrw: 0, tradeTaxKrw: 0, dividendTaxKrw: 0, costRatePct: null, unknownTrades: 0, unconverted: 0 }));
+    if (!r) years.set(y, (r = { year: y, tradedKrw: 0, commissionKrw: 0, tradeTaxKrw: 0, dividendTaxKrw: 0, costRatePct: null, unknownTrades: 0, unconvertedTrades: 0, unconvertedDividends: 0 }));
     return r;
   };
   /** 그 달 환율 — 없으면 null(0원으로 세지 않고 건너뛴 건수를 알린다). */
@@ -288,7 +290,7 @@ export function costByYear(trades: StoredTrade[], dividends: DividendRecord[], r
     if (t.commission === null && t.tax === null) y.unknownTrades++;
     const rate = rateOf(t.currency, t.executedAt.slice(0, 7));
     if (rate === null) {
-      y.unconverted++;
+      y.unconvertedTrades++;
       continue;
     }
     y.tradedKrw += t.amount * rate;
@@ -299,7 +301,7 @@ export function costByYear(trades: StoredTrade[], dividends: DividendRecord[], r
     if (!d.tax) continue;
     const y = get(d.paidDate.slice(0, 4));
     const rate = rateOf(d.currency, d.paidDate.slice(0, 7));
-    if (rate === null) y.unconverted++;
+    if (rate === null) y.unconvertedDividends++;
     else y.dividendTaxKrw += d.tax * rate;
   }
   return [...years.values()]

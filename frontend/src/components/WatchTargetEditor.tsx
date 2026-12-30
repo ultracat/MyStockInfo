@@ -18,9 +18,11 @@ export function WatchTargetEditor({ symbol, currency }: { symbol: string; curren
     const a = parse(above);
     const b = parse(below);
     if ((a !== null && !(a > 0)) || (b !== null && !(b > 0))) return setMsg('목표가는 0보다 큰 숫자로 입력하세요.');
-    const rest = planner.watchTargets.filter((w) => w.symbol !== symbol);
     try {
-      await update({ watchTargets: a === null && b === null ? rest : [...rest, { symbol, above: a, below: b }] });
+      await update((latest) => {
+        const rest = latest.watchTargets.filter((w) => w.symbol !== symbol);
+        return { watchTargets: a === null && b === null ? rest : [...rest, { symbol, above: a, below: b }] };
+      });
       setMsg(a === null && b === null ? '목표가 알림을 지웠습니다.' : '저장했습니다.');
     } catch (e) {
       setMsg((e as Error).message);

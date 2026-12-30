@@ -44,6 +44,14 @@ test('sheetsSkippedText', () => {
   );
 });
 
+test('sheetsSkippedText: API 증권사 매매만 이전 것을 뒀으면 탭 전체를 안 가져왔다고 하지 않는다', () => {
+  const api = { tab: 'trades', reason: 'apiRows', rows: [2, 3] } as const;
+  const only = sheetsSkippedText([{ ...api, rows: [...api.rows] }]) ?? '';
+  assert.doesNotMatch(only, /가져오지 않은 탭/);
+  assert.match(only, /2·3행 형식 오류.*이전 것을 그대로.*나머지 매매내역은 새로/);
+  assert.match(sheetsSkippedText([{ tab: 'holdings', reason: 'missing' }, { ...api, rows: [...api.rows] }]) ?? '', /^가져오지 않은 탭: 보유종목\(탭 없음\) — .*나머지 매매내역은 새로/);
+});
+
 test('shortSheetId', () => {
   assert.equal(shortSheetId('FAKE_sheet-id_0123456789abcdef'), '…abcdef');
 });

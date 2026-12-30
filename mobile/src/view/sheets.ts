@@ -42,19 +42,24 @@ export function sheetsFxRow(rate: number | null, previous = false): SheetsRow | 
   return rate !== null && rate > 0 ? { label: `${previous ? '이전 시트 · ' : ''}PC 기준 환율`, value: `${plain.krw2dp.format(rate)}원` } : null;
 }
 
-function skipReason(s: TabSkip): string {
-  if (s.reason === 'missing') return '탭 없음';
-  if (s.reason === 'header') return '헤더가 맞지 않음';
-  const rows = s.rows ?? [];
+function badRows(rows: number[] = []): string {
   const shown = rows.slice(0, 5).join('·');
   return `${shown}${rows.length > 5 ? ` 외 ${rows.length - 5}` : ''}행 형식 오류`;
 }
 
+function skipReason(s: TabSkip): string {
+  if (s.reason === 'missing') return '탭 없음';
+  if (s.reason === 'header') return '헤더가 맞지 않음';
+  return badRows(s.rows);
+}
+
 /** 건너뛴 탭 한 줄 — 없으면 null. */
 export function sheetsSkippedText(skipped: TabSkip[]): string | null {
-  if (skipped.length === 0) return null;
-  const parts = skipped.map((s) => `${TAB_LABELS[s.tab]}(${skipReason(s)})`);
-  return `가져오지 않은 탭: ${parts.join(', ')} — 이 탭은 이전 데이터를 그대로 둡니다.`;
+  const tabs = skipped.filter((s) => s.reason !== 'apiRows').map((s) => `${TAB_LABELS[s.tab]}(${skipReason(s)})`);
+  const lines = tabs.length > 0 ? [`가져오지 않은 탭: ${tabs.join(', ')} — 이 탭은 이전 데이터를 그대로 둡니다.`] : [];
+  const api = skipped.find((s) => s.reason === 'apiRows');
+  if (api) lines.push(`API로 연결하는 증권사의 매매내역은 가져오지 못해(${badRows(api.rows)}) 이전 것을 그대로 둡니다. 나머지 매매내역은 새로 가져왔습니다.`);
+  return lines.length > 0 ? lines.join(' ') : null;
 }
 
 /** 보유 탭에서 뺀 행(수량 0이거나 형식이 틀림) — 없으면 null. */

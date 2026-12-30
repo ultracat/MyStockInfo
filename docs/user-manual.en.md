@@ -447,7 +447,7 @@ So the totals here can be larger than on the Dashboard. This is what "different 
 **Dividends** ("배당금") in the sidebar records the **after-tax amount actually received**. The withheld **tax** is recorded separately (pre-tax = dividend + tax). Dividend totals on every screen are after tax.
 
 - **Year** — shows the chosen year's total dividends, total investment, dividend yield, monthly chart and totals by brokerage.
-- **Some lookups failed** ("일부 조회 실패") — if a brokerage's Korean or US balance couldn't be fetched, total invested and dividend yield aren't calculated.
+- **Some lookups failed** ("일부 조회 실패") — if a brokerage's Korean or US balance couldn't be fetched, total invested and dividend yield aren't calculated. The brokerages that failed, and why, are listed below the totals.
 - **Dollar dividends** — converted to won at **the average exchange rate of the month they were received**. Without a [Korea Eximbank exchange rate API key](#korea-eximbank-exchange-rate-api-key), today's rate is used and a notice appears at the top of the screen.
 
 ### Dividend charts and calendar
@@ -1578,6 +1578,7 @@ The phone app reads the data the PC app exported to Google Sheets. Set up [Googl
 
 - ⚠ **Don't edit the phone sheet by hand** — the PC overwrites it whole every time its data changes. Make changes in the PC app, or edit the "MyStock" sheet and import it on the PC.
 - **The phone only reads** — if the PC is still exporting or the sheet's format doesn't match, nothing changes. A missing or malformed tab is skipped and keeps its previous data.
+  - If every API-brokerage row in the trades tab is malformed, only those trades keep their previous data. The other trades are imported.
   - In the holdings tab, rows with quantity 0 and malformed rows of API brokerages are left out one by one, and the app tells you how many.
 - **After changing the sheet** — the times and exchange rate on the card are marked "이전 시트" (previous sheet) until the new sheet is imported.
 - **Disconnect** ("연결 해제") — only stops importing. Data already imported stays.

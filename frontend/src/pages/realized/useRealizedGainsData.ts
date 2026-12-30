@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
 import { monthlyRateOr } from '../../fx';
-import { useFxRates } from '../../useFxRates';
+import { useFxRatesState } from '../../useFxRates';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '../../pageActivity';
 import { usePlanner } from '../../usePlanner';
 import type { AccountLabel, AccountTaxTypeEntry, DividendRecord, StoredHolding, StoredTrade } from '../../types';
@@ -15,7 +15,7 @@ export function useRealizedGainsData() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const effectiveFxRate = useFxRates();
+  const { rate: effectiveFxRate, settled: fxSettled } = useFxRatesState();
   const [monthlyAvgFxRates, setMonthlyAvgFxRates] = useState<
     Record<string, { rate: number; sampleCount: number } | null>
   >({});
@@ -99,6 +99,7 @@ export function useRealizedGainsData() {
     loading,
     error,
     effectiveFxRate,
+    fxSettled,
     monthlyRateFor,
     allDividends,
     accountLabels,

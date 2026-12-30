@@ -17,7 +17,7 @@ export const AUTO_SYNC_MIN_INTERVAL_MS = 5 * 60_000;
  * 시트 반영 규칙(sheetImport.ts — 무엇을 어떻게 저장하는가)의 버전. `appliedKey`에 들어가므로, 올리면 앱 업데이트 뒤 첫 자동 가져오기가
  * PC가 새로 내보내지 않았어도 한 번 다시 반영한다. **반영 결과가 달라지는 변경을 하면 올린다.**
  */
-export const IMPORT_RULES_VERSION = 3; // 2: Meta의 PC 조회 시각(holdingsFetchedAt.*)을 함께 저장, 3: Snapshots의 총자산(totalAssetsKrw) + API 증권사 매매내역·관심종목
+export const IMPORT_RULES_VERSION = 4; // 2: Meta의 PC 조회 시각(holdingsFetchedAt.*)을 함께 저장, 3: Snapshots의 총자산(totalAssetsKrw) + API 증권사 매매내역·관심종목, 4: 보유의 수량 0·틀린 API 행은 그 행만 뺌
 
 export const META_INVALID_MESSAGE = 'PC에서 내보내는 중이거나 시트 형식이 맞지 않습니다. 이전 데이터를 그대로 둡니다.';
 export const INVALID_ID_MESSAGE = 'Google 시트 주소나 ID를 알아볼 수 없습니다. 주소 전체를 붙여 넣어 보세요.';
@@ -30,6 +30,11 @@ export interface SheetsPersisted {
   spreadsheetId: string | null;
   /** 마지막으로 시트를 반영한 시각(ISO). */
   lastImportAt: string | null;
+  /**
+   * 마지막으로 반영한 시트의 ID — 아래 시각·환율은 **이 시트의** 것이다. 연결만 바꾸고 아직 못 가져왔으면 `spreadsheetId`와 다르다
+   * (화면은 "이전 시트"로 적는다). 없으면(이 칸이 생기기 전 파일) `spreadsheetId`로 본다. 해제한 옛 파일이라 알 수 없으면 `UNKNOWN_SHEET`.
+   */
+  importedFrom?: string | null;
   /** 그때 시트 Meta의 PC 내보낸 시각. */
   exportedAt: string | null;
   usdKrwRate: number | null;
@@ -45,7 +50,15 @@ export interface SheetsSyncState extends SheetsPersisted {
   needsReconnect: boolean;
 }
 
-const EMPTY: SheetsPersisted = { spreadsheetId: null, lastImportAt: null, exportedAt: null, usdKrwRate: null, skipped: [], appliedKey: null };
+/** 이미 해제한 옛 상태 파일이라 어느 시트에서 가져왔는지 모른다(실제 시트 ID는 20자 이상이라 겹치지 않는다). */
+export const UNKNOWN_SHEET = 'unknown';
+
+/** 가져온 적이 있으면 그 시트의 ID, 없으면 null. */
+function importedSheet(p: SheetsPersisted): string | null {
+  return p.lastImportAt ? (p.importedFrom ?? p.spreadsheetId ?? UNKNOWN_SHEET) : null;
+}
+
+const EMPTY: SheetsPersisted = { spreadsheetId: null, lastImportAt: null, exportedAt: null, usdKrwRate: null, skipped: [], appliedKey: null, importedFrom: null };
 
 export interface SheetsSyncDeps {
   read(id: string, opts: { interactive: boolean }): Promise<SheetSnapshot>;
@@ -169,6 +182,7 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
           ...EMPTY,
           ...p,
           lastImportAt: new Date(now()).toISOString(),
+          importedFrom: id,
           exportedAt: result.exportedAt,
           usdKrwRate: result.usdKrwRate,
           skipped: result.skipped,
@@ -207,7 +221,8 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
     setSpreadsheet(input) {
       const id = parseSpreadsheetId(input);
       if (!id) return { ok: false, error: INVALID_ID_MESSAGE };
-      file().update((p) => (p.spreadsheetId === id ? { ...EMPTY, ...p } : { ...EMPTY, ...p, spreadsheetId: id, skipped: [], appliedKey: null }));
+      // 가져온 데이터는 새 시트를 반영할 때까지 이전 시트 것이다 — 그 시각·환율은 지우지 않고 어느 시트 것인지(`importedFrom`) 적어 둔다.
+      file().update((p) => (p.spreadsheetId === id ? { ...EMPTY, ...p } : { ...EMPTY, ...p, spreadsheetId: id, importedFrom: importedSheet(p), skipped: [], appliedKey: null }));
       runtime = { ...runtime, error: null, needsReconnect: false };
       emit();
       return { ok: true };
@@ -218,7 +233,7 @@ export function createSheetsSync(deps: SheetsSyncDeps): SheetsSync {
       emit();
     },
     async disconnect() {
-      file().update((p) => ({ ...EMPTY, ...p, spreadsheetId: null }));
+      file().update((p) => ({ ...EMPTY, ...p, spreadsheetId: null, importedFrom: importedSheet(p) }));
       runtime = { ...runtime, error: null, needsReconnect: false };
       emit();
       await deps.signOut();

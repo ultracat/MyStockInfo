@@ -26,6 +26,7 @@ import {
 import { readPcTrades } from '../src/sheets/pcTrades';
 import {
   applySheetSnapshot,
+  droppedHoldings,
   normalizeSheetDate,
   readSheetFallback,
   readSheetFxMonthly,
@@ -466,5 +467,49 @@ test('관심종목: 형식이 틀린 행·빈 탭·너무 많은 행이면 탭�
     assert.deepEqual(r.skipped.map((s) => s.tab), ['watchlist']);
     if (kind === 'rows') assert.equal(r.skipped[0].reason, 'rows');
     assert.deepEqual(listWatchlist().map((w) => w.symbol), ['000001']);
+  }
+});
+
+test('보유: 틀린 API 증권사 행과 수량 0(전량 매도) 행은 그 행만 빼고 센다 — 옛 PC 앱의 내보내기로도 나머지가 새 값으로 바뀐다', () => {
+  seedLocal();
+  const holdings = tab(HOLDINGS_SHEET_HEADER, [
+    holding('kb', '123-45-678901', '000001'),
+    holding('kb', '123-45-678901', '000004', { quantity: '0', averagePurchasePrice: '0' }),
+    holding('toss', '111-22-333333', '000002'),
+    holding('toss', '111-22-333333', '000003', { quantity: 'abc' }),
+    holding('kis', '12345678-01', '000005', { quantity: '0', averagePurchasePrice: '0' }),
+  ]);
+  const r = applySheetSnapshot(fullSheet({ holdings }), 'sheet-a');
+  assert.deepEqual(r.ok && r.skipped, []);
+  assert.deepEqual(listHoldings({ broker: 'kb' }).map((h) => h.symbol), ['000001']);
+  assert.deepEqual(readSheetFallback()?.holdings.map((h) => h.symbol), ['000002']);
+  assert.deepEqual(readSheetFallback()?.dropped, { kb: 1, toss: 1, kis: 1 });
+  assert.equal(droppedHoldings({ source: 'sheet-a' }), 3);
+  assert.equal(droppedHoldings({ source: 'file' }), 0);
+  assert.equal(droppedHoldings({ broker: 'toss' }), 1);
+});
+
+test('보유가 전량 매도한 행뿐이면 정말 빈 것 — 이전 보유를 비운다', () => {
+  applySheetSnapshot(fullSheet());
+  const r = applySheetSnapshot(fullSheet({ holdings: tab(HOLDINGS_SHEET_HEADER, [holding('toss', '111-22-333333', '000002', { quantity: '0' })]) }));
+  assert.deepEqual(r.ok && r.skipped, []);
+  assert.deepEqual(readSheetFallback()?.holdings, []);
+});
+
+test('보유 탭이 깨졌으면(온전한 API 행이 없음·수량 칸이 빔·CSV 증권사 행이 틀림) 전처럼 탭 전체를 건너뛴다', () => {
+  applySheetSnapshot(fullSheet());
+  const before = readSheetFallback();
+  const kb = holding('kb', '123-45-678901', '000001');
+  const toss = holding('toss', '111-22-333333', '000002');
+  for (const [rows, bad] of [
+    [[kb, { ...toss, quantity: 'abc' }], [2]],
+    [[kb, { ...toss, quantity: '' }], [2]],
+    [[{ ...kb, quantity: '' }, toss], [1]],
+    [[{ ...kb, quantity: '0', currency: '' }, toss], [1]],
+  ] as const) {
+    const r = applySheetSnapshot(fullSheet({ meta: meta({ exportedAt: '2026-12-23T06:05:00.000Z' }), holdings: tab(HOLDINGS_SHEET_HEADER, [...rows]) }));
+    assert.deepEqual(r.ok && r.skipped, [{ tab: 'holdings', reason: 'rows', rows: bad }]);
+    assert.deepEqual(readSheetFallback(), before);
+    assert.equal(listHoldings({ broker: 'kb' }).length, 1);
   }
 });

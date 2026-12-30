@@ -39,6 +39,8 @@ let created: { title: string; tabs: string[] }[] = [];
 let driveFiles: Record<string, string> = {};
 /** 시트별로 지금 있는 탭 */
 let sheetTabs: Record<string, string[]> = {};
+/** 탭의 행 수(없으면 새 탭 기본값 1,000) — '<시트 ID>:<탭>' */
+let gridRows: Record<string, number> = {};
 
 /** 가짜 Sheets·Drive API — 시트마다 있는 탭으로 답하고, 쓰기·탭 추가·생성을 순서대로 기록한다. */
 const fakeSheets = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -58,8 +60,19 @@ const fakeSheets = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   const sheet = url.pathname.split('/')[3].replace(/:batchUpdate$/, '');
   if (url.pathname.endsWith(':batchUpdate')) {
-    const title = (JSON.parse(String(init?.body)) as { requests: { addSheet: { properties: { title: string } } }[] }).requests[0].addSheet
-      .properties.title;
+    const request = (
+      JSON.parse(String(init?.body)) as {
+        requests: { addSheet?: { properties: { title: string } }; appendDimension?: { sheetId: number; dimension: string; length: number } }[];
+      }
+    ).requests[0];
+    if (request.appendDimension) {
+      const { sheetId, dimension, length } = request.appendDimension;
+      assert.equal(dimension, 'ROWS');
+      const key = `${sheet}:${sheetTabs[sheet][sheetId]}`;
+      gridRows[key] = (gridRows[key] ?? 1000) + length;
+      return Response.json({});
+    }
+    const title = request.addSheet!.properties.title;
     addedTabs.push(`${sheet}:${title}`);
     sheetTabs[sheet] = [...(sheetTabs[sheet] ?? []), title];
     return Response.json({});
@@ -67,12 +80,14 @@ const fakeSheets = (async (input: string | URL | Request, init?: RequestInit) =>
   if (init?.method === 'PUT') {
     const { range, values } = JSON.parse(String(init.body)) as { range: string; values: string[][] };
     if (range === failTab) return Response.json({ error: { message: 'fake failure' } }, { status: 500 });
+    // 실제 API가 모자란 행을 늘려 주는지는 문서에 없다 — 가짜 서버는 엄격하게 거절한다.
+    if (values.length > (gridRows[`${sheet}:${range}`] ?? 1000)) return Response.json({ error: { message: 'exceeds grid limits' } }, { status: 400 });
     writes.push({ sheet, tab: range, values });
   }
   if (/\/values\/[^:]+$/.test(url.pathname) && init?.method !== 'PUT') {
     return Response.json({ values: [] });
   }
-  return Response.json({ spreadsheetId: sheet, sheets: (sheetTabs[sheet] ?? []).map((title) => ({ properties: { title } })) });
+  return Response.json({ spreadsheetId: sheet, sheets: (sheetTabs[sheet] ?? []).map((title, sheetId) => ({ properties: { sheetId, title, gridProperties: { rowCount: gridRows[`${sheet}:${title}`] ?? 1000 } } })) });
 }) as typeof fetch;
 
 beforeEach(async () => {
@@ -82,6 +97,7 @@ beforeEach(async () => {
   addedTabs = [];
   created = [];
   driveFiles = {};
+  gridRows = {};
   sheetTabs = { [SHEET_ID]: [...MAIN_TABS], [PHONE_ID]: [...TABS] };
   globalThis.fetch = fakeSheets;
   await googleStore.setTokens({ refreshToken: 'fake-refresh', accessToken: 'fake-access', expiresAt: Date.now() + 3_600_000 });
@@ -312,4 +328,25 @@ test('Watchlist 탭이 없는 옛 휴대폰용 시트에는 내보낼 때 탭을
   sheetTabs[PHONE_ID] = TABS.filter((t) => t !== 'Watchlist');
   await exportAll();
   assert.deepEqual(addedTabs, [`${PHONE_ID}:Watchlist`]);
+});
+
+test('탭의 행 수(새 탭 1,000행)보다 긴 내보내기 — 모자란 만큼만 행을 늘린 뒤 쓴다', async () => {
+  replaceAllHoldings(
+    Array.from({ length: 1500 }, (_, i) => ({ broker: 'samsung' as const, accountId: '123-45-678901', symbol: `F${i}`, name: '가짜', quantity: 1, averagePurchasePrice: 1 })),
+    () => false
+  );
+  await exportAll();
+  assert.equal(writes.find((w) => w.tab === 'Holdings')?.values.length, 1501);
+  assert.deepEqual(gridRows, { [`${PHONE_ID}:Holdings`]: 1501 });
+  await exportAll(); // 이미 넉넉하다 — 더 늘리지 않는다
+  await exportDataType('holdings');
+  assert.deepEqual(gridRows, { [`${PHONE_ID}:Holdings`]: 1501, [`${SHEET_ID}:Holdings`]: 1501 });
+});
+
+test('수량 0으로 저장된 보유(예전 버전이 저장한 전량 매도 종목)는 휴대폰용·기본 시트 어디에도 쓰지 않는다', async () => {
+  const held = (symbol: string, quantity: number) => ({ broker: 'kb' as const, accountId: '123-45-678901', symbol, name: '가짜', quantity, averagePurchasePrice: 1 });
+  replaceAllHoldings([held('000001', 2), held('000002', 0)], () => false);
+  assert.deepEqual((await buildExportPayload()).holdings.slice(1).map((r) => r[2]), ['000001']);
+  await exportDataType('holdings');
+  assert.deepEqual(writes.at(-1)?.values.slice(1).map((r) => r[2]), ['000001']);
 });

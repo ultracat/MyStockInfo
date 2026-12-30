@@ -49,6 +49,7 @@ import type { SheetSnapshot } from './sheetsClient';
 //  1. Meta 탭이 있고 schemaVersion이 '1', exportedAt이 비지 않은 ISO 시각일 때만 반영한다 — 아니면(PC가 내보내는 중·옛 PC·다른 시트) 아무것도 안 바꾼다.
 //  2. 데이터 탭이 없거나(빈 탭 포함 — PC 수동 탭 내보내기는 지운 뒤 쓴다) 헤더 컬럼이 모자라거나 형식이 틀린 행이 하나라도 있으면
 //     **그 탭만** 건너뛰고 이전 로컬 데이터를 둔다. 헤더만 있는 탭은 정말 빈 것(비운다).
+//     예외 — API 증권사의 매매·보유 행과 수량 0인 보유 행은 그 행만 빼고 센다(`checkHoldingRows`).
 //  3. 배당·계좌 별칭·스냅숏은 통째 교체(폰은 배당 동기화·스냅숏 쓰기를 하지 않는다). CSV 전용 증권사(KB 포함)의 보유·매매도 통째 교체 —
 //     폰이 실시간 조회로 쓴 API 증권사 행은 남긴다. API 증권사 보유 행은 전부 대체 보유 저장소(sheetFallback.json)로 — 키가 있는 증권사도
 //     (조회 실패 때 쓰도록). 화면에 넣을지는 작업 5가 정한다.
@@ -72,10 +73,19 @@ export interface SheetFallback {
   fetchedAt?: Partial<Record<string, string>>;
   usdKrwRate: number | null;
   holdings: StoredHolding[];
+  /** 증권사 → 보유 탭에서 뺀 행 수(수량 0이거나 형식이 틀림) — 화면이 알린다. 없으면 0. */
+  dropped?: Partial<Record<string, number>>;
 }
 
 export function readSheetFallback(): SheetFallback | null {
   return appStore<SheetFallback | null>(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' }).read();
+}
+
+/** 지금 대체 보유를 받을 때 뺀 행 수 — 출처(시트 ID 또는 `'file'`)나 증권사를 주면 그것만. */
+export function droppedHoldings(of: { source?: string | null; broker?: string }): number {
+  const fb = readSheetFallback();
+  if (!fb?.dropped || (of.source !== undefined && fb.spreadsheetId !== of.source)) return 0;
+  return Object.entries(fb.dropped).reduce((sum, [broker, n]) => sum + (of.broker === undefined || of.broker === broker ? (n ?? 0) : 0), 0);
 }
 
 export const SHEET_FX_MONTHLY_FILE = 'sheetFxMonthly.json';
@@ -279,6 +289,30 @@ function validateAll<T>(tab: SheetTab, items: Array<{ row: number; result: RowRe
   return items.map((i) => (i.result as { input: T }).input);
 }
 
+/**
+ * 보유 행 검증 — 뺄 행(세기만 한다)과 나머지(하나라도 틀리면 탭 전체를 건너뛴다)로 나눈다.
+ * - 수량이 0인 것만 빼면 온전한 행: 당일 전량 매도한 종목(옛 PC 앱이 내보냈다). 보유가 아니므로 어느 증권사든 뺀다.
+ * - 형식이 틀린 API 증권사 행: 매매처럼 그 행만 뺀다. 단 온전한 API 행이 하나도 없으면 탭이 깨진 것으로 보고 빼지 않는다(탭 전체를 건너뛴다).
+ */
+function checkHoldingRows(recs: Record<string, string>[]): { items: Array<{ row: number; result: RowResult<HoldingImportRow> }>; dropped: Record<string, number> } {
+  // 표시 번호를 그대로 둔다(빈 역맵) — 대체 행은 시트의 계좌 id를 그대로 저장하고, 화면에 넘길 때 별칭으로 내부 id(토스 accountSeq)로
+  // 되돌린다(fallbackProvider.ts `toInternalAccountIds` — 별칭 탭이 나중에 와도 맞게, 이미 저장된 파일도 그대로 쓰게).
+  const rows = recs.map((r, i) => {
+    const input = holdingsRowToInput(r, new Map());
+    const result: RowResult<HoldingImportRow> = parseHoldingImportRow(input);
+    const soldOut = r.quantity.trim() !== '' && input.quantity === 0 && 'input' in parseHoldingImportRow({ ...input, quantity: 1 });
+    return { row: i + 1, result, soldOut, broker: String(input.broker), api: isApiBroker(String(input.broker)) };
+  });
+  const anyApiOk = rows.some((r) => r.api && 'input' in r.result);
+  const dropped: Record<string, number> = {};
+  const items = rows.filter((r) => {
+    const drop = r.soldOut || ('error' in r.result && r.api && anyApiOk);
+    if (drop) dropped[r.broker] = (dropped[r.broker] ?? 0) + 1;
+    return !drop;
+  });
+  return { items, dropped };
+}
+
 export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, opts: ApplyOptions = {}): ApplyResult {
   const meta = readMeta(snap.tabs.meta);
   if (!meta) return { ok: false, reason: 'meta' };
@@ -377,12 +411,12 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
 
   // ---- 보유
   let holdingRows: HoldingImportRow[] | null = null;
+  let droppedRows: Record<string, number> = {};
   const holdingRecs = tabRecords(snap, 'holdings', HOLDINGS_SHEET_HEADER, skipped);
   if (holdingRecs) {
-    // 표시 번호를 그대로 둔다(빈 역맵) — 대체 행은 시트의 계좌 id를 그대로 저장하고, 화면에 넘길 때 별칭으로 내부 id(토스 accountSeq)로
-    // 되돌린다(fallbackProvider.ts `toInternalAccountIds` — 별칭 탭이 나중에 와도 맞게, 이미 저장된 파일도 그대로 쓰게).
-    const items = holdingRecs.map((r, i) => ({ row: i + 1, result: parseHoldingImportRow(holdingsRowToInput(r, new Map())) }));
-    holdingRows = validateAll('holdings', items, skipped)?.map((h) => ({ ...h, accountId: localAccountId(h.broker, h.accountId) })) ?? null;
+    const checked = checkHoldingRows(holdingRecs);
+    droppedRows = checked.dropped;
+    holdingRows = validateAll('holdings', checked.items, skipped)?.map((h) => ({ ...h, accountId: localAccountId(h.broker, h.accountId) })) ?? null;
   }
 
   // ---- 배당
@@ -454,7 +488,7 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
       full.filter((h) => !isApiBroker(h.broker)),
       (h) => isApiBroker(h.broker),
     );
-    const fallback: SheetFallback = { spreadsheetId, exportedAt: meta.exportedAt, fetchedAt: meta.fetchedAt, usdKrwRate: meta.usdKrwRate, holdings: full.filter((h) => isApiBroker(h.broker)) };
+    const fallback: SheetFallback = { spreadsheetId, exportedAt: meta.exportedAt, fetchedAt: meta.fetchedAt, usdKrwRate: meta.usdKrwRate, holdings: full.filter((h) => isApiBroker(h.broker)), ...(Object.keys(droppedRows).length > 0 ? { dropped: droppedRows } : {}) };
     appStore<SheetFallback | null>(SHEET_FALLBACK_FILE, null, { onCorrupt: 'reset' }).write(fallback);
   }
   if (dividends) replaceAllDividends(dividends);

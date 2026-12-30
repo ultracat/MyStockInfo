@@ -33,6 +33,9 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
   It links daily returns using actual month-end closes and trade prices, that day's exchange rate, dividends (can be turned off) and recorded fees and taxes; prices on the days in between are estimated. Periods of a year or longer also show an annualized return.
   Stocks whose quantity doesn't match your current holdings (transfers in, stock splits, missing trades) or that have no close or exchange rate are left out rather than guessed; the card lists them with the reason and shows how much is covered.
 - **Fixed — missing month-end closes**: about nine months after a stock's month-end closes were first downloaded, the months in between went missing. Newly finalized months are now saved, and gaps that already exist are filled on the next lookup.
+- **Fixed — stocks fully sold that day (quantity 0)**: with Korea Investment & Securities (domestic) and KB Securities, a stock fully sold that day stayed in Holdings with quantity 0. It is also no longer written to the phone sheet, the phone file or the "MyStock" sheet. A single such row kept the phone from updating the holdings of every brokerage.
+- **Fixed — importing holdings from Google Sheets**: a malformed row in an API-connected account no longer cancels the whole import. Those rows are never imported anyway.
+- **Long Google Sheets exports**: when there are more rows to export than the sheet tab has (usually 1,000), rows are added first.
 
 ## v1.8.0 — 2026-12-28
 

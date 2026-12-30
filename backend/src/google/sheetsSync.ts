@@ -209,7 +209,12 @@ function displayAccountId(broker: string, accountId: string, tossMap: Map<string
   return broker === 'toss' ? (tossMap.get(accountId) ?? accountId) : accountId;
 }
 
-function holdingsToRows(tossMap: Map<string, string>, holdings: StoredHolding[] = listHoldings()): string[][] {
+/** 내보낼 보유 — 수량 0 이하(예전 버전이 저장한, 당일 전량 매도한 종목)는 보유가 아니다. 가져오기가 틀린 행으로 보므로 쓰지 않는다. */
+function exportableHoldings(): StoredHolding[] {
+  return listHoldings().filter((h) => h.quantity > 0);
+}
+
+function holdingsToRows(tossMap: Map<string, string>, holdings: StoredHolding[] = exportableHoldings()): string[][] {
   return holdings.map((h) => [
     h.broker,
     displayAccountId(h.broker, h.accountId, tossMap),
@@ -383,13 +388,13 @@ async function fxMonthlyToRows(): Promise<string[][]> {
 
 /**
  * 휴대폰용에 넣는 보유 — 키를 지운 API 증권사가 남긴 옛 행만 뺀다(넣으면 폰 합계가 PC보다 커진다). CSV 전용·KB증권은 그대로. 기본 "MyStock"
- * 시트와 CSV는 저장소 그대로 내보낸다. `upcomingHoldings`를 쓰지만 **계좌 목록은 주지 않으므로** 다가오는 배당과 규칙이 같지는 않다 —
+ * 시트는 그 행도 내보낸다(수량 0 이하만 뺀다). `upcomingHoldings`를 쓰지만 **계좌 목록은 주지 않으므로** 다가오는 배당과 규칙이 같지는 않다 —
  * 키를 다른 계좌로 바꾼 뒤 남은 옛 계좌 행은 여기서는 그대로 나간다.
  * ⚠ 키 저장 파일을 **못 읽었거나 손상돼 비워진** 것은 "키 없음"이 아니다 — 행이 폰에서 사라지지 않게 그때는 전부 둔다
  * (손상된 경우는 키를 하나라도 다시 넣기 전까지 — 그 뒤로는 키가 없는 증권사의 행이 빠진다).
  */
 function phoneHoldings(): StoredHolding[] {
-  const holdings = listHoldings();
+  const holdings = exportableHoldings();
   const configured = (broker: BrokerId): boolean => {
     try {
       return getBrokerAdapter(broker).isConfigured();

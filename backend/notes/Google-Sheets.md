@@ -84,6 +84,10 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
   만든 파일을 찾는 것이라 `drive.file` 범위로 충분하다. `writeValues`는 범위를 탭 이름만으로
   줘서(Sheets API가 이걸 "그 탭 전체"로 해석) 쓰기 전에 항상 전체를 지운다(clear)
   — 이전 내보내기보다 행이 줄었을 때 마지막 행들이 stale하게 안 남게.
+  비우기 전에 탭의 `gridProperties.rowCount`를 보고 모자라면 `appendDimension`으로 행을 늘린다(2026-12-30). 공식 문서(values.update·values 가이드·
+  오류 안내)에는 그리드보다 긴 값을 쓰면 실패하는지 저절로 늘어나는지, 새 탭의 기본 행 수가 몇인지 적혀 있지 않다 — 실서버로 확인하지 않았고, 어느 쪽이든 안전하게 늘려 둔다.
+- 수량 0 이하 보유는 내보내지 않는다(`exportableHoldings`, 2026-12-30) — 당일 전량 매도한 종목이 예전 버전에서 수량 0으로 저장됐고, 폰은 그 한 행 때문에 보유 탭 전체를 건너뛰었다.
+  가져오기(`importHoldingsRecords`)는 동기화 소유 행을 **형식 검증보다 먼저** 뺀다 — 쓰지 않을 행의 오류로 전체 교체가 취소되지 않게.
 - **`sheetsSync.ts`** — `ensureSpreadsheet()`가 먼저 로컬에 캐시해둔
   `spreadsheetId`를 재사용하고(`spreadsheetExists()`로 확인), 없거나 404면
   `sheetsApi.findSpreadsheetByName('MyStock')`으로 Drive에서 같은 이름의 기존

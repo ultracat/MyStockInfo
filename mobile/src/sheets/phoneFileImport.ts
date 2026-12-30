@@ -44,15 +44,16 @@ export interface PcSource {
 /**
  * 지금 "PC 기준" 값의 출처 — 연결된 시트와 가져온 파일 중 **나중에 반영한 쪽**(둘 다 같은 저장소를 통째로 바꾸므로 마지막에 쓴 쪽이 지금 값이다).
  * Meta의 PC 환율에 쓴다. 대체 보유·월평균 환율은 파일마다 적힌 **자기 출처**로 따로 본다(아래 `isPcSourceValid`).
+ * 다른 시트로 바꾸고 아직 못 가져왔으면 시각·환율은 이전 시트의 것이라 출처도 이전 시트로 돌려준다(`importedFrom`).
  * 시트를 연결만 하고 아직 못 가져왔으면(7일 만료 등) 파일이 그대로 쓰인다. 파일보다 나중에 시트를 가져온 뒤 연결을 해제하면 출처가 없다
  * (저장소는 시트 값이라 옛 파일로 돌아가지 않는다 — 파일을 다시 가져오면 된다).
  */
 export function currentPcSource(
-  sheet: { spreadsheetId: string | null; lastImportAt: string | null; exportedAt: string | null; usdKrwRate: number | null },
+  sheet: { spreadsheetId: string | null; importedFrom?: string | null; lastImportAt: string | null; exportedAt: string | null; usdKrwRate: number | null },
   file: PhoneFilePersisted | null,
 ): PcSource {
   const sheetSource: PcSource | null = sheet.spreadsheetId
-    ? { spreadsheetId: sheet.spreadsheetId, exportedAt: sheet.exportedAt, usdKrwRate: sheet.usdKrwRate }
+    ? { spreadsheetId: sheet.importedFrom ?? sheet.spreadsheetId, exportedAt: sheet.exportedAt, usdKrwRate: sheet.usdKrwRate }
     : null;
   const fileSource: PcSource | null = file ? { spreadsheetId: FILE_SOURCE_ID, exportedAt: file.exportedAt, usdKrwRate: file.usdKrwRate } : null;
   const none: PcSource = { spreadsheetId: null, exportedAt: null, usdKrwRate: null };

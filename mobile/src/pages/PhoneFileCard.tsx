@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { FILE_READ_MESSAGE, FILE_TOO_LARGE_MESSAGE, importPhoneFile, phoneFileSizeOk, readPhoneFileState } from '../sheets/phoneFileImport';
-import { applySheetSnapshot } from '../sheets/sheetImport';
+import { FILE_READ_MESSAGE, FILE_SOURCE_ID, FILE_TOO_LARGE_MESSAGE, importPhoneFile, phoneFileSizeOk, readPhoneFileState } from '../sheets/phoneFileImport';
+import { applySheetSnapshot, droppedHoldings } from '../sheets/sheetImport';
 import { deviceKbAccountId, notifyPcDataApplied, sheetsSync, useSheetsSync } from '../sheets/useSheetsSync';
 import { PHONE_FILE_DONE_TEXT, PHONE_FILE_HELP, PHONE_FILE_SHEET_NOTE, phoneFileBasisText, phoneFileSupersededText } from '../view/phoneFile';
 import { phoneFileAccept } from '../view/platform';
-import { sheetsSkippedText } from '../view/sheets';
+import { droppedHoldingsText, sheetsSkippedText } from '../view/sheets';
 
 // 설정의 "파일에서 가져오기" 카드 — PC가 암호로 잠가 내보낸 휴대폰용 파일을 시스템 파일 고르기(<input type="file"> — 권한·플러그인 없음)로 열고,
 // 암호를 받아 WebCrypto로 풀어 시트 가져오기와 같은 길로 반영한다(sheets/phoneFileImport.ts). 한 번 가져온 값이고 자동 갱신은 없다.
@@ -77,6 +77,7 @@ export function PhoneFileCard() {
   }
 
   const skippedText = state ? sheetsSkippedText(state.skipped) : null;
+  const droppedText = state ? droppedHoldingsText(droppedHoldings({ source: FILE_SOURCE_ID })) : null;
   const superseded = phoneFileSupersededText(state, sheet);
 
   return (
@@ -90,6 +91,7 @@ export function PhoneFileCard() {
             {superseded && <span className="m-row-sub text-muted">{superseded}</span>}
           </p>
         )}
+        {droppedText && <p className="text-muted m-note">{droppedText}</p>}
         {state && skippedText && <p className="text-muted m-note">{skippedText}</p>}
         {done && (
           <p role="status" className="text-good">

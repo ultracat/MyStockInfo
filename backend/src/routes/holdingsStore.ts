@@ -49,10 +49,13 @@ export async function importHoldingsRecords(
   options?: { fullReplace?: boolean }
 ): Promise<ImportResult> {
   const isSyncOwned = await loadSyncOwnership();
-  const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseHoldingImportRow(r) }));
-  const shapedRows = shapeResults.filter((r): r is { row: number; input: HoldingImportRow } => 'input' in r);
-  const validRows = shapedRows.filter((r) => !isSyncOwned(r.input.broker, r.input.accountId));
-  const skipped = shapedRows.length - validRows.length;
+  // 동기화 소유 행은 형식 검증보다 먼저 뺀다 — 어차피 쓰지 않을 행의 형식 오류(수량 0 등) 때문에 전체 교체가 취소되지 않게.
+  const manual = records
+    .map((record, i) => ({ row: i + 1, record: (record ?? {}) as Record<string, unknown> }))
+    .filter(({ record: { broker, accountId } }) => !isSyncOwned(broker as BrokerId, accountId as string));
+  const skipped = records.length - manual.length;
+  const shapeResults = manual.map(({ row, record }) => ({ row, ...parseHoldingImportRow(record) }));
+  const validRows = shapeResults.filter((r): r is { row: number; input: HoldingImportRow } => 'input' in r);
   const failed: Array<{ row: number; error: string }> = shapeResults
     .filter((r): r is { row: number; error: string } => 'error' in r)
     .map(({ row, error }) => ({ row, error }));
@@ -61,7 +64,7 @@ export async function importHoldingsRecords(
   const failedKeys: Array<{ broker: string; accountId: string; symbol: string }> = [];
   shapeResults.forEach((r, i) => {
     if (!('error' in r)) return;
-    const { broker, accountId, symbol, market } = (records[i] ?? {}) as Record<string, unknown>;
+    const { broker, accountId, symbol, market } = manual[i].record;
     if (typeof broker === 'string' && typeof accountId === 'string' && typeof symbol === 'string' && symbol) {
       failedKeys.push({
         broker,

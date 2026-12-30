@@ -307,11 +307,13 @@ export const api = {
       commission?: number | null;
       tax?: number | null;
       executedAt: string;
-    }[]
+    }[],
+    /** `update`: 화면의 인라인 수정 — 적힌 id의 행을 그대로 바꾼다. */
+    options?: { update?: boolean }
   ) =>
     request<ImportResult>('/trades-store/import', {
       method: 'POST',
-      body: JSON.stringify({ records }),
+      body: JSON.stringify({ records, ...options }),
     }),
   deleteTradeStore: (broker: BrokerId, accountId: string, id: string) =>
     request<void>(`/trades-store/${broker}/${encodeURIComponent(accountId)}/${id}`, { method: 'DELETE' }),

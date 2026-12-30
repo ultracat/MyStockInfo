@@ -5,6 +5,7 @@ import {
   listTrades,
   replaceAllTrades,
   updateTradeNames,
+  updateTrade,
   upsertFromImport,
   type ImportTradeInput,
 } from '../db/tradesStore';
@@ -53,7 +54,7 @@ tradesStoreRouter.post('/refresh-names', asyncRoute(async (_req, res) => {
 // (src/rowOwnership.ts) — 그 체결은 브로커 id로 실시간 조회/동기화가 쓴다.
 export async function importTradesRecords(
   records: unknown[],
-  options?: { fullReplace?: boolean }
+  options?: { fullReplace?: boolean; update?: boolean }
 ): Promise<ImportResult> {
   const isSyncOwned = await loadSyncOwnership();
   const shapeResults = records.map((r, i) => ({ row: i + 1, ...parseTradeImportRow(r) }));
@@ -81,21 +82,27 @@ export async function importTradesRecords(
     // 않는다 — 시트가 진짜로 비어 있으면 records.length가 0이라 이 조건에 안 걸린다.
     if (toInsert.length === 0 && records.length > 0) return { added: 0, failed, skipped };
     const replaced = replaceAllTrades(toInsert, (t) => isSyncOwned(t.broker, t.accountId));
-    return { added: replaced.length, failed, skipped };
+    return { added: replaced.saved.length, failed, skipped, newIds: replaced.newIds };
   }
 
-  const inserted = upsertFromImport(toInsert);
-  return { added: inserted.length, failed, skipped, duplicates: toInsert.length - inserted.length };
+  if (options?.update) {
+    const missing = validRows.filter((_, i) => !updateTrade(toInsert[i])).map(({ row }) => ({ row, error: '수정할 매매내역을 찾을 수 없습니다.' }));
+    return { added: toInsert.length - missing.length, failed: [...failed, ...missing], skipped };
+  }
+
+  const { saved, newIds } = upsertFromImport(toInsert);
+  return { added: saved.length, failed, skipped, duplicates: toInsert.length - saved.length, newIds };
 }
 
 // Express 4는 async 핸들러의 예외를 잡지 않는다 — next(err)로 server.ts 전역 오류 처리기에 넘긴다.
 tradesStoreRouter.post('/import', async (req, res, next) => {
-  const records = (req.body as { records?: unknown })?.records;
+  // update: 화면의 인라인 수정 — 적힌 id의 행을 그대로 바꾼다(db/tradesStore.ts `updateTrade`).
+  const { records, update } = (req.body ?? {}) as { records?: unknown; update?: unknown };
   if (!Array.isArray(records) || records.length === 0) {
     return res.status(400).json({ error: 'records(배열)가 필요합니다.' });
   }
   try {
-    res.json(await importTradesRecords(records));
+    res.json(await importTradesRecords(records, { update: update === true }));
   } catch (err) {
     next(err);
   }

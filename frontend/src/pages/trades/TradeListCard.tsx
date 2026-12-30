@@ -99,8 +99,7 @@ export function TradeListCard({
     setEditError(null);
   }
 
-  // 같은 (broker, accountId, id)로 다시 import를 호출하면 upsertFromImport가
-  // 기존 행을 찾아 덮어쓴다(신규 라우트 불필요 — 수동 추가와 같은 엔드포인트).
+  // 수동 추가·CSV와 같은 엔드포인트에 `update`를 붙인다 — 적힌 id의 행을 그대로 바꾸고, 가져오기의 "복사한 행" 처리를 거치지 않는다.
   async function saveEditTrade(t: DisplayTrade) {
     if (!editDraft) return;
     const quantityNum = Number(editDraft.quantity);
@@ -138,7 +137,7 @@ export function TradeListCard({
           commission: editDraft.commission.trim() ? Number(editDraft.commission) : null,
           tax: editDraft.tax.trim() ? Number(editDraft.tax) : null,
         },
-      ]);
+      ], { update: true });
       const editFailure = singleRowImportError(result);
       if (editFailure) {
         setEditError(editFailure);

@@ -11,4 +11,6 @@ export interface ImportResult {
   aborted?: boolean;
   /** CSV 전용 — 배당은 이미 저장된 기록과 같은 행(db/dividends.ts `addDividends`), 매매는 파일 안에서 `id`와 내용이 모두 같은 행을 뺀 수. */
   duplicates?: number;
+  /** 매매내역 전용 — 다른 행과 `id`가 겹쳐(행 복사) 다른 id로 저장한 수. */
+  newIds?: number;
 }

@@ -597,7 +597,7 @@ In **Trade History** ("매매내역") in the sidebar, choose a **brokerage** (or
 - **Executed amount** — quantity × price **plus fees and taxes**. The included fees and taxes are in small text below.
 - **Sorting** — click the date, stock or executed amount header. The default is most recent first.
 - **Edit/delete** — only for rows of CSV-managed accounts (KB, Samsung, Mirae Asset). Rows from API-linked brokerages and **KB Securities API-linked accounts** are synced, so they have no buttons. Deleting asks once more, and if it fails, the reason appears above the table (the same goes for dividend records).
-- **Import CSV** — columns are `broker, accountId, symbol, name, side, quantity, price, amount, currency, executedAt, commission, tax` (+ optional `id`). `id` prevents duplicates when you import the same trades again.
+- **Import CSV** — columns are `broker, accountId, symbol, name, side, quantity, price, amount, currency, executedAt, commission, tax` (+ optional `id`). `id` prevents duplicates when you import the same trades again. If you copy a row together with its `id` and edit it, the copy is saved with a new `id`. Export again before editing the file further.
 
 **To add a trade for a CSV-managed account (KB, Samsung, Mirae Asset)**, click **+ Add trade manually** ("+ 매매내역 직접 추가").
 

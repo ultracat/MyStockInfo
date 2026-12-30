@@ -26,8 +26,8 @@ export interface HoldingImportRow {
 // 국내(KR) 심볼은 6자리다 — CSV에 "5930"처럼 앞자리 0이 빠진 채로 입력되면
 // 이름/현재가 자동조회(토스 API)가 못 찾는다. market이 KR이고 숫자만 6자리
 // 이하면 0으로 채워 6자리로 맞춘다. 해외 심볼(예: AAPL)이나 market이 KR이
-// 아닌 행은 그대로 둔다. 통화가 원화면 시장 칸이 비었거나 국내 시장 이름(KOSPI·KOSDAQ 등)일 때 국내로 본다(`marketOf`).
-// 해외 시장(HK 등)이 적혀 있으면 통화가 원화여도 채우지 않는다.
+// 아닌 행은 그대로 둔다. 통화가 원화면 해외 시장(HK 등)이 적힌 행만 빼고 국내로 본다(`marketOf`) —
+// 국내 시장은 코스피·국내·KOR·NXT 등 적는 말이 많아 다 셀 수 없다.
 export function normalizeSymbol(symbol: string, market: string | null | undefined): string {
   if (market === 'KR' && /^\d{1,6}$/.test(symbol)) {
     return symbol.padStart(6, '0');
@@ -35,10 +35,13 @@ export function normalizeSymbol(symbol: string, market: string | null | undefine
   return symbol;
 }
 
+const FOREIGN_MARKET_RE =
+  /^(US|USA|NAS|NASD|NASDAQ|NYS|NYSE|AMS|AMEX|ARCA|BATS|HK|HKG|HKS|HKEX|SEHK|JP|JPN|TSE|TYO|CN|CHN|SHS|SHA|SHAA|SSE|SZS|SHE|SZAA|SZSE|TW|TWN|TWSE|VN|VNM|HNX|HSX|HASE|HOSE|VNSE|SG|SGX|UK|GB|GBR|LSE|LON|DE|DEU|FR|FRA|EU|CA|CAN|TSX|AU|AUS|ASX|IN|IND)$|해외|외국|미국|나스닥|뉴욕|아멕스|홍콩|일본|도쿄|중국|상해|상하이|심천|선전|대만|베트남|싱가포르|영국|독일|프랑스|유럽|캐나다|호주|인도/i;
+
 export function marketOf(market: unknown, currency: unknown): string | null {
   const name = typeof market === 'string' ? market.trim() : '';
   const krw = typeof currency === 'string' && currency.trim().toUpperCase() === 'KRW';
-  if (krw && (!name || /^(KR|KRX|KOSPI|KOSDAQ|KONEX)$/i.test(name))) return 'KR';
+  if (krw && !FOREIGN_MARKET_RE.test(name)) return 'KR';
   return name || null;
 }
 

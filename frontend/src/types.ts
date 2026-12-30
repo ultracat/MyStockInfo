@@ -114,6 +114,8 @@ export interface ImportResult {
   aborted?: boolean;
   /** CSV 전용 — 이미 있는 배당 기록, 또는 파일 안에서 통째로 겹친 매매 행이라 넣지 않은 수. */
   duplicates?: number;
+  /** 매매내역 전용 — 다른 행과 `id`가 겹쳐(행 복사) 다른 id로 저장한 수. */
+  newIds?: number;
 }
 
 export interface StoredTrade {

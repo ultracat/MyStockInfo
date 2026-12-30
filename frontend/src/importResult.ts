@@ -10,7 +10,10 @@ export function formatImportResult(result: ImportResult): string {
   // 내보낸 파일을 다시 가져오면 늘 생기는 정상 상황이라 실패로 세지 않는다.
   const skippedText = result.skipped > 0 ? ` · API·동기화 계좌 ${result.skipped}건은 건너뜀` : '';
   const duplicateText = result.duplicates ? ` · 중복 ${result.duplicates}건은 건너뜀` : '';
-  const base = `${result.added}건 추가됨${skippedText}${duplicateText}`;
+  const newIdText = result.newIds
+    ? ` · id가 겹친 ${result.newIds}건은 다른 id로 저장(더 고치려면 먼저 다시 내보내 새 파일에서 고치세요)`
+    : '';
+  const base = `${result.added}건 추가됨${skippedText}${duplicateText}${newIdText}`;
   return result.failed.length > 0 ? `${base} (실패 ${result.failed.length}건: ${failedText})` : base;
 }
 

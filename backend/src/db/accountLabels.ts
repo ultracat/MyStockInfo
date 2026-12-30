@@ -1,7 +1,6 @@
 import { appStore } from '../core/platform';
 import type { BrokerId } from '../brokerIds';
-import { renameDividendAccount } from './dividends';
-import { changeTossDisplayNumber } from './tossDividendAccounts';
+import { relabelTossDividends } from './tossDividends';
 
 // (broker, accountId) → 사람이 읽을 수 있는 별칭/표시용 계좌번호. CSV 전용 브로커(KB/삼성/
 // 미래에셋)는 실시간 계좌 목록 API가 없어 accountId가 사용자가 CSV/수동 입력에
@@ -24,19 +23,10 @@ function store() {
   return appStore<AccountLabel[]>('accountLabels.json', []);
 }
 
-/** 토스의 표시용 번호가 바뀌거나 지워지면 그 번호로 저장된 배당 기록의 계좌 표기도 맞춘다(tossDividendAccounts.ts). */
-function followTossNumber(broker: BrokerId, accountId: string, from: string | undefined, to: string | undefined): void {
-  if (broker !== 'toss' || !from || from === to) return;
-  if (store().read().some((l) => l.broker === 'toss' && l.accountId !== accountId && (l.accountNumber === from || (to && l.accountNumber === to)))) {
-    changeTossDisplayNumber(accountId, from, undefined); // 두 계좌에 같은 번호가 적혀 있었다 — 기억만 하고 동기화에 맡긴다
-    return;
-  }
-  const next = changeTossDisplayNumber(accountId, from, to);
-  if (next) renameDividendAccount('toss', from, next);
+/** 토스의 표시용 번호(accountSeq → 번호). */
+export function tossDisplayNumbers(): Map<string, string> {
+  return new Map(listAccountLabels('toss').flatMap((l) => (l.accountNumber ? [[l.accountId, l.accountNumber] as const] : [])));
 }
-
-const numberOf = (broker: BrokerId, accountId: string) =>
-  store().read().find((l) => l.broker === broker && l.accountId === accountId)?.accountNumber;
 
 export function listAccountLabels(broker?: BrokerId): AccountLabel[] {
   const all = store().read();
@@ -51,7 +41,6 @@ export function upsertAccountLabel(
   const entry: AccountLabel = { broker, accountId };
   if (fields.label) entry.label = fields.label;
   if (fields.accountNumber) entry.accountNumber = fields.accountNumber;
-  const previous = numberOf(broker, accountId);
   store().update((current) => {
     const idx = current.findIndex((a) => a.broker === broker && a.accountId === accountId);
     if (idx === -1) return [...current, entry];
@@ -59,19 +48,18 @@ export function upsertAccountLabel(
     next[idx] = entry;
     return next;
   });
-  followTossNumber(broker, accountId, previous, entry.accountNumber);
+  if (broker === 'toss') relabelTossDividends(tossDisplayNumbers());
   return entry;
 }
 
 export function deleteAccountLabel(broker: BrokerId, accountId: string): boolean {
   let removed = false;
-  const previous = numberOf(broker, accountId);
   store().update((current) => {
     const next = current.filter((a) => !(a.broker === broker && a.accountId === accountId));
     removed = next.length !== current.length;
     return next;
   });
-  followTossNumber(broker, accountId, previous, undefined);
+  if (broker === 'toss') relabelTossDividends(tossDisplayNumbers());
   return removed;
 }
 

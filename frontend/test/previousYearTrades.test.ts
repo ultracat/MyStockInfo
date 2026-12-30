@@ -9,6 +9,7 @@ import {
   needsPreviousYear,
   previousYearComplete,
   previousYearLog,
+  previousYearPartial,
   previousYearRun,
   recordPreviousYear,
   type FetchEntry,
@@ -16,6 +17,7 @@ import {
   type TradesResult,
 } from '../src/pages/trades/previousYear';
 import { api } from '../src/api';
+import { credentialsChanged } from '../src/brokerSession';
 import type { BrokerId } from '../src/types';
 
 const done = (day: string): FetchEntry => ({ day, complete: true, partialDays: 0 });
@@ -23,6 +25,7 @@ const memoryLog = (data: Record<string, FetchEntry> = {}): FetchLog & { data: Re
   data,
   get: (b, a) => data[`${b}|${a}`] ?? null,
   set: (b, a, e) => void (data[`${b}|${a}`] = e),
+  list: (b) => Object.entries(data).flatMap(([k, e]) => (k.startsWith(`${b}|`) ? [e] : [])),
 });
 
 test('지난해를 다시 받을 때: 받은 적 없거나 해가 바뀌기 전 기록이면 받고, 1월 8일 전엔 하루 한 번, 그 뒤 받았으면 끝', () => {
@@ -46,8 +49,54 @@ test('미국 거래만 계속 못 받는 계좌(해외 거래 미신청 등)는 
   assert.equal(log.data['kis|a'].partialDays, 5);
   assert.equal(needsPreviousYear(log.get('kis', 'a'), '2027-01-15'), false);
   assert.equal(needsPreviousYear(log.get('kis', 'a'), '2028-01-02'), true);
-  recordPreviousYear(log, 'kis', 'a', '2028-01-02', false);
+  recordPreviousYear(log, 'kis', 'a', '2028-01-08', false);
   assert.equal(log.data['kis|a'].partialDays, 1);
+});
+
+test('미국 거래 실패는 1월 8일부터 센다 — 1월 초 내내 실패해도 9일에 풀리면 다시 받아 끝낸다', async () => {
+  const run = async (log: FetchLog, day: number, ok: boolean) =>
+    (
+      await fetchPreviousYear({
+        brokers: ['kis'],
+        today: `2027-01-${String(day).padStart(2, '0')}`,
+        listAccounts: async () => [{ id: 'a' }],
+        fetchTrades: async () => (ok ? {} : { failedMarkets: ['US'] }),
+        log,
+      })
+    ).fetched;
+  const recovering = memoryLog();
+  const fetched: number[] = [];
+  for (let d = 1; d <= 11; d++) fetched.push(await run(recovering, d, d >= 9));
+  assert.deepEqual(fetched, [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]);
+  assert.equal(recovering.get('kis', 'a')?.complete, true);
+  const failing = memoryLog();
+  let days = 0;
+  for (let d = 1; d <= 20; d++) days += await run(failing, d, false);
+  assert.equal(days, 12); // 1~7일 + 8~12일
+  // 더 받지 않아도 안내는 기록에서 나와 남고, 해가 바뀌면 사라진다.
+  assert.deepEqual(previousYearPartial(failing, ['kis', 'nh'], '2027-06-01'), ['kis']);
+  assert.deepEqual(previousYearPartial(recovering, ['kis'], '2027-06-01'), []);
+  assert.deepEqual(previousYearPartial(failing, ['kis'], '2028-01-02'), []);
+});
+
+test('도는 사이 키가 바뀌면 옛 로그인의 결과를 기록하지 않고 멈춘다', async () => {
+  const log = memoryLog();
+  let current = true;
+  const calls: string[] = [];
+  await fetchPreviousYear({
+    brokers: ['toss', 'kis'],
+    today: '2027-01-10',
+    listAccounts: async () => [{ id: '1' }, { id: '2' }],
+    fetchTrades: async (b, a) => {
+      calls.push(`${b}|${a}`);
+      current = false;
+      return {};
+    },
+    log,
+    isCurrent: () => current,
+  });
+  assert.deepEqual(calls, ['toss|1']);
+  assert.deepEqual(log.data, {});
 });
 
 test('안내를 지울 때: 그 증권사 계좌를 올해 모두 다 받았어야 한다(미국을 못 받은 계좌가 있으면 아니다)', () => {
@@ -88,9 +137,9 @@ test('API 증권사: 계좌마다 지난해를 차례로 한 번 — 이미 받�
     },
     log: memoryLog({ 'toss|2': done('2027-01-09') }),
   };
-  assert.deepEqual(await fetchPreviousYear(deps), { fetched: 2, failed: [], partial: [] });
+  assert.deepEqual(await fetchPreviousYear(deps), { fetched: 2, failed: [] });
   assert.deepEqual(calls, ['toss|1|2026-01-01~2026-12-31', 'kis|123-45-678901|2026-01-01~2026-12-31']);
-  assert.deepEqual(await fetchPreviousYear(deps), { fetched: 0, failed: [], partial: [] });
+  assert.deepEqual(await fetchPreviousYear(deps), { fetched: 0, failed: [] });
 });
 
 test('API 증권사: 실패한 증권사는 남은 계좌를 건너뛰고 다른 증권사는 계속, 실패·저장 실패는 기록하지 않고 미국만 실패는 따로 알린다', async () => {
@@ -109,7 +158,8 @@ test('API 증권사: 실패한 증권사는 남은 계좌를 건너뛰고 다른
     log,
   });
   assert.deepEqual(calls, ['toss|a', 'kis|a', 'kis|b', 'nh|a', 'nh|b']);
-  assert.deepEqual(r, { fetched: 3, failed: ['toss', 'nh'], partial: ['kis'] });
+  assert.deepEqual(r, { fetched: 3, failed: ['toss', 'nh'] });
+  assert.deepEqual(previousYearPartial(log, ['toss', 'kis', 'nh'], '2027-01-10'), ['kis']);
   assert.deepEqual(log.data, { 'kis|a': { day: '2027-01-10', complete: false, partialDays: 1 }, 'kis|b': done('2027-01-10'), 'nh|b': done('2027-01-10') });
 });
 
@@ -145,6 +195,20 @@ test('받은 날 기록은 백업을 복원하면 지워진다(두 복원 경로
     items.set('mystock.previousYearTrades', '{broken');
     assert.equal(previousYearLog.get('toss', '1'), null);
     clearPreviousYearLog();
+
+    // 키가 바뀌면 그 증권사의 기록만 버린다 — 다른 로그인의 계좌가 같은 id를 쓸 수 있다(토스). null이면 전부.
+    mark();
+    previousYearLog.set('kis', '1', done('2027-01-10'));
+    const { generation } = previousYearRun;
+    previousYearRun.running = true;
+    credentialsChanged({ broker: 'toss', configured: true });
+    assert.deepEqual(previousYearLog.list('toss'), []);
+    assert.deepEqual(previousYearLog.list('kis'), [done('2027-01-10')]);
+    assert.deepEqual([previousYearRun.running, previousYearRun.startedAt, previousYearRun.generation], [false, 0, generation + 1]);
+    assert.equal(kbPreviousYearDone.size, 1);
+    credentialsChanged({ broker: null, configured: true });
+    assert.deepEqual(previousYearLog.list('kis'), []);
+    assert.equal(kbPreviousYearDone.size, 0);
   } finally {
     Object.assign(g, saved);
   }

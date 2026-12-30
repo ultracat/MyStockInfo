@@ -158,7 +158,11 @@ export function rowsOf<R>(v: R | readonly R[] | null | undefined): R[] {
 }
 
 // ── 잔고·예수금 ────────────────────────────────────────────────────────────────
-/** 국내 잔고(CSPAQ03420, 전체 QryTpCode0 0) — Out 합계 + Out1 종목(연속조회). ⚠ 명세에 평균단가 필드가 없다 — 매입금액 ÷ 수량. */
+/**
+ * Fetches only the domestic balance (totals and items, raw broker fields). A single request path, so using it to check whether a key works issues at most one token when issuance fails.
+ *
+ * 국내 잔고(CSPAQ03420, 전체 QryTpCode0 0) — Out 합계 + Out1 종목(연속조회). ⚠ 명세에 평균단가 필드가 없다 — 매입금액 ÷ 수량.
+ */
 export function fetchDbDomesticBalance(opts: FetchOpts = {}) {
   return withCache(
     'db:balance',

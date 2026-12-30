@@ -595,7 +595,7 @@ CSV 가져오기는 기존 기록에 **더합니다**.
 - **체결금액** — 수량 × 단가에 **수수료와 세금을 더한** 금액입니다. 포함된 수수료·세금은 아래 작은 글씨로 보입니다.
 - **정렬** — 일자·종목·체결금액 제목을 누릅니다. 기본은 최근 순서입니다.
 - **수정/삭제** — CSV로 관리하는 계좌(KB·삼성·미래에셋) 행만 됩니다. API로 연동되는 증권사와 **KB증권의 API 연동 계좌** 행은 동기화되므로 버튼이 없습니다. 삭제는 한 번 더 묻고, 실패하면 표 위에 이유가 뜹니다(배당 기록도 같음).
-- **CSV 가져오기** — 컬럼은 `broker, accountId, symbol, name, side, quantity, price, amount, currency, executedAt, commission, tax`(+ 선택 `id`)입니다. `id`는 같은 거래를 다시 가져올 때 중복을 막습니다.
+- **CSV 가져오기** — 컬럼은 `broker, accountId, symbol, name, side, quantity, price, amount, currency, executedAt, commission, tax`(+ 선택 `id`)입니다. `id`는 같은 거래를 다시 가져올 때 중복을 막습니다. 행을 `id`까지 복사해 고치면 복사한 행은 새 `id`로 저장됩니다. 그 뒤 파일을 더 고치려면 먼저 다시 내보내세요.
 
 **CSV로 관리하는 계좌(KB·삼성·미래에셋)의 매매를 추가하려면** **+ 매매내역 직접 추가**를 누릅니다.
 

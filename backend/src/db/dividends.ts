@@ -27,6 +27,8 @@ export interface DividendRecord {
    *  (2026-11-09 사용자 결정 — 모든 화면의 배당 합계는 세후). 모르면 null(직접 입력 기록 대부분).
    *  토스 미국 배당은 현지 원천징수 후 금액이 와서 tax가 0이다(토스가 현지 세금을 알려주지 않음). */
   tax: number | null;
+  /** 토스 동기화가 저장한 행에만 — 어느 토스 계좌의 기록인지(db/tossDividends.ts). `seq`가 없으면 지금 키로는 보이지 않는 계좌다. */
+  tossAccount?: { seq?: string; accountNo?: string };
 }
 
 export interface NewDividendInput {
@@ -56,25 +58,25 @@ export function migrateKrwDividendSymbols(records: DividendRecord[]): DividendRe
   return changed ? next : null;
 }
 
-function store() {
+export function dividendStore() {
   return appStore<DividendRecord[]>(DIVIDENDS_FILE, []);
 }
 
 // accountId 필드가 생기기 전에 저장된 기존 기록은 이 필드가 아예 없다(JSON에
 // 키 자체가 없음) — 읽을 때 항상 null로 정규화해서, 이 모듈 밖의 코드는
 // `string | null`만 다루면 되게 한다(undefined 케이스를 안 신경 써도 됨).
-function normalize(r: DividendRecord): DividendRecord {
+export function normalizeDividend(r: DividendRecord): DividendRecord {
   return { ...r, accountId: r.accountId ?? null, tax: r.tax ?? null };
 }
 
 export function listDividends(): DividendRecord[] {
-  return store()
+  return dividendStore()
     .read()
-    .map((r) => (r.accountId === undefined ? normalize(r) : r))
+    .map((r) => (r.accountId === undefined ? normalizeDividend(r) : r))
     .sort((a, b) => (a.paidDate < b.paidDate ? 1 : -1));
 }
 
-function toRecord(input: NewDividendInput): DividendRecord {
+export function toDividendRecord(input: NewDividendInput): DividendRecord {
   return {
     id: globalThis.crypto.randomUUID(),
     broker: input.broker,
@@ -90,8 +92,8 @@ function toRecord(input: NewDividendInput): DividendRecord {
 }
 
 export function addDividend(input: NewDividendInput): DividendRecord {
-  const record = toRecord(input);
-  store().update((current) => [...current, record]);
+  const record = toDividendRecord(input);
+  dividendStore().update((current) => [...current, record]);
   return record;
 }
 
@@ -104,31 +106,24 @@ export function addDividend(input: NewDividendInput): DividendRecord {
 export function addDividends(inputs: NewDividendInput[]): { added: DividendRecord[]; duplicates: number } {
   const key = (r: NewDividendInput | DividendRecord) => `${r.broker}|${r.accountId ?? ''}|${syncKey(r)}`;
   const added: DividendRecord[] = [];
-  store().update((current) => {
+  dividendStore().update((current) => {
     const existing = new Map<string, number>();
     for (const r of current) existing.set(key(r), (existing.get(key(r)) ?? 0) + 1);
     for (const input of inputs) {
       const left = existing.get(key(input)) ?? 0;
       if (left > 0) existing.set(key(input), left - 1);
-      else added.push(toRecord(input));
+      else added.push(toDividendRecord(input));
     }
     return [...current, ...added];
   });
   return { added, duplicates: inputs.length - added.length };
 }
 
-/** 계좌 칸의 표기만 바꾼다 — 토스 표시용 번호를 고치거나 지울 때(db/accountLabels.ts). */
-export function renameDividendAccount(broker: BrokerId, from: string, to: string): void {
-  const hit = (r: DividendRecord) => r.broker === broker && r.accountId === from;
-  if (from === to || !store().read().some(hit)) return;
-  store().update((current) => current.map((r) => (hit(r) ? { ...r, accountId: to } : r)));
-}
-
 /** 배당 기록 화면의 인라인 수정용 — id를 뺀 모든 필드를 통째로 교체한다(부분
  *  patch가 아니라 폼 전체 재검증 후 덮어쓰기, 단건 추가와 같은 검증 통과 전제). */
 export function updateDividend(id: string, input: NewDividendInput): DividendRecord | null {
   let updated: DividendRecord | null = null;
-  store().update((current) =>
+  dividendStore().update((current) =>
     current.map((r) => {
       if (r.id !== id) return r;
       updated = {
@@ -173,11 +168,11 @@ export function replaceAllDividends(
     memo: input.memo ?? null,
     tax: input.tax ?? null,
   }));
-  store().write([...kept, ...fresh]);
+  dividendStore().write([...kept, ...fresh]);
   return fresh;
 }
 
-function syncKey(r: { symbol: string; currency: string; paidDate: string; amount: number; tax?: number | null }): string {
+export function syncKey(r: { symbol: string; currency: string; paidDate: string; amount: number; tax?: number | null }): string {
   return `${r.symbol.toUpperCase()}|${r.currency}|${r.paidDate}|${Math.round(r.amount * 100)}|${Math.round((r.tax ?? 0) * 100)}`;
 }
 
@@ -210,14 +205,14 @@ export function replaceSyncedDividends(
   // 증권사가 일시적으로 "성공 + 0건"을 주면 그 계좌 배당 기록이 통째로 지워진다 — 이제 백그라운드 동기화(alerts.ts)도 무인으로 돌아서
   // 0건 응답으로는 기존 기록을 지우지 않는다(2026-11-17 점검). 정말 다 없어진 경우는 거의 없고, 남은 기록은 사용자가 지울 수 있다.
   if (rows.length === 0) {
-    const scopedCount = store().read().map(normalize).filter((r) => r.broker === broker && inScope(r)).length;
+    const scopedCount = dividendStore().read().map(normalizeDividend).filter((r) => r.broker === broker && inScope(r)).length;
     if (scopedCount > 0) {
       console.warn(`[dividends] ${broker} 동기화가 0건이라 기존 기록 ${scopedCount}건을 그대로 둡니다.`);
       return { added: 0, removed: 0, unchanged: scopedCount };
     }
   }
-  store().update((current) => {
-    const all = current.map(normalize);
+  dividendStore().update((current) => {
+    const all = current.map(normalizeDividend);
     const scoped = all.filter((r) => r.broker === broker && inScope(r));
     const others = all.filter((r) => !(r.broker === broker && inScope(r)));
     const pool = new Map<string, DividendRecord[]>();
@@ -225,7 +220,7 @@ export function replaceSyncedDividends(
     const next: DividendRecord[] = rows.map((input) => {
       const candidates = pool.get(syncKey(input));
       const prev = candidates?.shift();
-      const record = { ...toRecord(input), id: prev?.id ?? globalThis.crypto.randomUUID() };
+      const record = { ...toDividendRecord(input), id: prev?.id ?? globalThis.crypto.randomUUID() };
       if (!prev) result.added++;
       else if (prev.name === record.name && prev.memo === record.memo && prev.accountId === record.accountId) result.unchanged++;
       return record;
@@ -238,7 +233,7 @@ export function replaceSyncedDividends(
 
 export function deleteDividend(id: string): boolean {
   let removed = false;
-  store().update((current) => {
+  dividendStore().update((current) => {
     const next = current.filter((r) => r.id !== id);
     removed = next.length !== current.length;
     return next;
@@ -250,7 +245,7 @@ export function deleteDividend(id: string): boolean {
  *  routes/dividends.ts's 이름 갱신 to bulk-replace manually-typed names with API-resolved ones. */
 export function updateDividendNames(namesBySymbol: Record<string, string>): number {
   let updated = 0;
-  store().update((current) =>
+  dividendStore().update((current) =>
     current.map((r) => {
       const resolved = namesBySymbol[r.symbol];
       if (resolved === undefined || resolved === r.name) return r;

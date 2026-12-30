@@ -179,70 +179,74 @@ function createIdReuser(existing: StoredTrade[], rows: ImportTradeInput[]): (row
   return (row) => pool.get(fingerprint(row))?.shift();
 }
 
-/** 내용으로 정해지는 UUID 모양 id(암호용 아님, 여기는 node:crypto를 못 쓴다) — 같은 입력이면 늘 같은 값이라, 같은 파일을 어떤 순서로
- *  다시 가져와도 같은 행을 찾는다. */
-function derivedId(text: string): string {
-  const hash = (seed: number): string => {
-    let a = 0xdeadbeef ^ seed;
-    let b = 0x41c6ce57 ^ seed;
-    for (let i = 0; i < text.length; i++) {
-      const c = text.charCodeAt(i);
-      a = Math.imul(a ^ c, 2654435761);
-      b = Math.imul(b ^ c, 1597334677);
-    }
-    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-    return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
-  };
-  const h = hash(1) + hash(2);
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
 /** 스프레드시트에서 행을 `id`까지 복사해 고친 행을 푼다(2026-12-31) — 그대로 두면 CSV는 뒤 행이 앞 행을 덮어써 한 건이 사라지고, 시트는
- *  두 건이 한 id가 돼 하나를 지우면 둘 다 지워진다. 같은 (증권사, 계좌, id)를 적은 행 중
- *  - 저장된 그 id의 행과 내용이 같은 행이 id를 갖는다(파일 순서를 바꿔도 원래 행이 유지되게). 없으면 첫 행 — 내용을 고친 것으로 본다.
- *  - 나머지는 `적힌 id + 내용`으로 정해지는 새 id를 받는다. 다음에 그 행만 다시 가져와도 그 id로 찾아가 원본을 덮어쓰지 않는다.
- *  - 금액·수수료·세금까지 전부 같은 행은 `dropIdentical`(CSV)일 때만 뺀다. 전체 교체(시트)에서는 실제 두 체결일 수 있어 둘 다 남긴다. */
-function resolveCopiedIds<T extends ImportTradeInput>(rows: T[], existing: StoredTrade[], dropIdentical: boolean): T[] {
+ *  두 건이 한 id가 돼 하나를 지우면 둘 다 지워진다. 적힌 id마다:
+ *  1. 저장된 그 id의 행과 내용이 전부 같은 행이 id를 갖는다(파일 순서를 바꿔도 원래 행이 유지되게).
+ *  2. 다른 저장된 행과 전부 같은 행은 그 행이다(지난번에 나눠 저장한 복사본) — 1:1로만, 파일의 다른 행이 직접 적은 id는 빼고.
+ *  3. 1이 없었으면 남은 행 중 하나(체결 내용이 같은 행, 없으면 첫 행)가 id를 갖는다 — 그 거래를 고친 것으로 본다.
+ *  4. 나머지는 새 id를 받는다. 파일에는 여전히 옛 id가 적혀 있어, 다시 내보내지 않고 그 행을 또 고치면 다른 거래로 쌓인다 —
+ *     그래서 바뀐 수(`newIds`)를 화면에 알린다.
+ *  금액·수수료·세금까지 전부 같은 행은 `dropIdentical`(CSV)일 때만 뺀다. 전체 교체(시트)에서는 실제 두 체결일 수 있어 둘 다 남긴다. */
+function resolveCopiedIds<T extends ImportTradeInput>(input: T[], existing: StoredTrade[], dropIdentical: boolean): { rows: T[]; newIds: number } {
   const full = (r: ImportTradeInput) => [fingerprint(r), r.amount, r.commission ?? '', r.tax ?? ''].join('\u0000');
-  const stored = new Map(existing.map((t) => [tradeKey(t.broker, t.accountId, t.id), t]));
+  const keyOf = (r: ImportTradeInput) => tradeKey(r.broker, r.accountId, r.id!);
+  const seen = new Set<string>();
+  const rows = input.filter((r) => {
+    if (!dropIdentical || !r.id) return true;
+    const key = `${keyOf(r)}\u0000${full(r)}`;
+    return !seen.has(key) && !!seen.add(key);
+  });
   const groups = new Map<string, number[]>();
   rows.forEach((r, i) => {
-    if (!r.id) return;
-    const key = tradeKey(r.broker, r.accountId, r.id);
-    groups.set(key, [...(groups.get(key) ?? []), i]);
+    if (r.id) groups.set(keyOf(r), [...(groups.get(keyOf(r)) ?? []), i]);
   });
-  const result: Array<T | null> = [...rows];
-  for (const [key, all] of groups) {
+  const stored = new Map(existing.map((t) => [keyOf(t), t]));
+  const free = new Map<string, string[]>();
+  for (const t of existing) if (!groups.has(keyOf(t))) free.set(full(t), [...(free.get(full(t)) ?? []), t.id]);
+
+  let newIds = 0;
+  const reassign = (i: number, id: string) => {
+    rows[i] = { ...rows[i], id };
+    newIds++;
+  };
+  for (const [key, group] of groups) {
     const at = stored.get(key);
-    const seen = new Set<string>();
-    const group = all.filter((i) => {
-      if (dropIdentical && seen.has(full(rows[i]))) {
-        result[i] = null;
-        return false;
-      }
-      seen.add(full(rows[i]));
-      return true;
+    if (!at && group.length === 1) continue; // 처음 보는 id 하나 — 직접 추가. 내용이 같은 거래가 있어도 별개다.
+    let owner = at && group.find((i) => full(rows[i]) === full(at));
+    const rest = group.filter((i) => {
+      if (i === owner) return false;
+      const id = free.get(full(rows[i]))?.shift();
+      if (id) reassign(i, id);
+      return !id;
     });
-    const idFor = (i: number, n: number) => derivedId([key, fingerprint(rows[i]), n].join('\u0000'));
-    // 예전에 복사본으로 저장한 행인가 — 그러면 원본의 id를 차지하지 않는다.
-    const savedCopy = (i: number, same: (r: ImportTradeInput) => string) => {
-      const copy = stored.get(tradeKey(rows[i].broker, rows[i].accountId, idFor(i, 0)));
-      return copy !== undefined && same(copy) === same(rows[i]);
-    };
-    const owner =
-      (at && group.find((i) => full(rows[i]) === full(at))) ??
-      (at && group.find((i) => fingerprint(rows[i]) === fingerprint(at) && !savedCopy(i, full))) ??
-      group.find((i) => !savedCopy(i, fingerprint));
-    const copies = new Map<string, number>();
-    for (const i of group) {
-      if (i === owner) continue;
-      const n = copies.get(fingerprint(rows[i])) ?? 0;
-      copies.set(fingerprint(rows[i]), n + 1);
-      result[i] = { ...rows[i], id: idFor(i, n) };
-    }
+    if (owner === undefined) owner = (at && rest.find((i) => fingerprint(rows[i]) === fingerprint(at))) ?? rest[0];
+    for (const i of rest) if (i !== owner) reassign(i, globalThis.crypto.randomUUID());
   }
-  return result.filter((r): r is T => r !== null);
+  return { rows, newIds };
+}
+
+function toStored(row: ImportTradeInput, id: string): StoredTrade {
+  return {
+    broker: row.broker,
+    accountId: row.accountId,
+    id,
+    symbol: row.symbol,
+    name: row.name ?? null,
+    side: row.side,
+    quantity: row.quantity,
+    price: row.price,
+    amount: row.amount,
+    currency: row.currency,
+    commission: row.commission ?? null,
+    tax: row.tax ?? null,
+    executedAt: row.executedAt,
+  };
+}
+
+export interface TradeImportSummary {
+  saved: StoredTrade[];
+  /** 파일에 적힌 id가 겹쳐 다른 id로 저장한 행 수. */
+  newIds: number;
 }
 
 // 기존 저장분엔 name 필드 자체가 없던 레코드가 있다(이 필드가 생기기 전에 저장된
@@ -305,38 +309,36 @@ export function upsertTrades(broker: BrokerId, accountId: string, records: Trade
 /** CSV 가져오기용 — `id`가 있으면 그 id로 upsert. 없으면(`id` 컬럼이 없던
  *  예전 CSV — 화면의 직접 추가는 새 id를 보낸다) 내용이 같은 기존 행의 id를 이어받아 덮어쓰고, 그런 행도
  *  없을 때만 새로 발급한다. */
-export function upsertFromImport(input: ImportTradeInput[]): StoredTrade[] {
-  const inserted: StoredTrade[] = [];
+export function upsertFromImport(input: ImportTradeInput[]): TradeImportSummary {
+  const result: TradeImportSummary = { saved: [], newIds: 0 };
   store().update((stored) => {
     // 예전 시트 가져오기가 한 id로 저장해 둔 여러 행도 먼저 나눈다 — 안 나누면 그중 하나를 덮어쓴다.
-    const current = resolveCopiedIds(stored, [], false);
-    const rows = resolveCopiedIds(input, current, true);
+    const current = resolveCopiedIds(stored, [], false).rows;
+    const { rows, newIds } = resolveCopiedIds(input, current, true);
     const next = [...current];
     const index = indexByKey(next);
     const reuseId = createIdReuser(current, rows);
-    for (const row of rows) {
-      const id = row.id || reuseId(row) || globalThis.crypto.randomUUID();
-      const entry: StoredTrade = {
-        broker: row.broker,
-        accountId: row.accountId,
-        id,
-        symbol: row.symbol,
-        name: row.name ?? null,
-        side: row.side,
-        quantity: row.quantity,
-        price: row.price,
-        amount: row.amount,
-        currency: row.currency,
-        commission: row.commission ?? null,
-        tax: row.tax ?? null,
-        executedAt: row.executedAt,
-      };
-      upsertInto(next, index, entry);
-      inserted.push(entry);
-    }
+    result.saved = rows.map((row) => toStored(row, row.id || reuseId(row) || globalThis.crypto.randomUUID()));
+    result.newIds = newIds;
+    for (const entry of result.saved) upsertInto(next, index, entry);
     return next;
   });
-  return inserted;
+  return result;
+}
+
+/** 화면의 인라인 수정 — 적힌 id의 행을 그대로 바꾼다. 가져오기와 달리 복사본인지 따지지 않는다(다른 거래와 같은 내용으로 고치는 것도 수정이다).
+ *  그 행이 없으면 false. */
+export function updateTrade(input: ImportTradeInput): boolean {
+  let found = false;
+  store().update((current) => {
+    const i = current.findIndex((t) => t.broker === input.broker && t.accountId === input.accountId && t.id === input.id);
+    if (i < 0) return current;
+    found = true;
+    const next = [...current];
+    next[i] = toStored(input, current[i].id);
+    return next;
+  });
+  return found;
 }
 
 /** Google Sheets 가져오기 전용 — `preserve`가 true인 기존 행(API·동기화 계좌,
@@ -348,27 +350,13 @@ export function upsertFromImport(input: ImportTradeInput[]): StoredTrade[] {
  *  비어 있는 행(예전에 내보낸 시트, 시트에서 직접 추가한 행)은 upsertFromImport와
  *  같은 방식으로 기존 행의 id를 이어받는다 — 안 그러면 다음 실시간 조회가 같은
  *  체결을 브로커 id로 또 저장해 중복이 생긴다. */
-export function replaceAllTrades(input: ImportTradeInput[], preserve: (t: StoredTrade) => boolean): StoredTrade[] {
-  const current = store().read();
-  const rows = resolveCopiedIds(input, resolveCopiedIds(current, [], false), false);
+export function replaceAllTrades(input: ImportTradeInput[], preserve: (t: StoredTrade) => boolean): TradeImportSummary {
+  const current = resolveCopiedIds(store().read(), [], false).rows;
+  const { rows, newIds } = resolveCopiedIds(input, current, false);
   const reuseId = createIdReuser(current, rows);
-  const fresh: StoredTrade[] = rows.map((row) => ({
-    broker: row.broker,
-    accountId: row.accountId,
-    id: row.id || reuseId(row) || globalThis.crypto.randomUUID(),
-    symbol: row.symbol,
-    name: row.name ?? null,
-    side: row.side,
-    quantity: row.quantity,
-    price: row.price,
-    amount: row.amount,
-    currency: row.currency,
-    commission: row.commission ?? null,
-    tax: row.tax ?? null,
-    executedAt: row.executedAt,
-  }));
-  store().write([...current.filter(preserve), ...fresh]);
-  return fresh;
+  const saved = rows.map((row) => toStored(row, row.id || reuseId(row) || globalThis.crypto.randomUUID()));
+  store().write([...current.filter(preserve), ...saved]);
+  return { saved, newIds };
 }
 
 /** 이미 저장된 매매내역 중 이름이 비어 있는 행만 채운다(`routes/tradesStore.ts`의

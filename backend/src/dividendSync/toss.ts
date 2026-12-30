@@ -1,7 +1,7 @@
-import { fetchTossDividendCandidates, tossHeldShareClass, type DividendSyncKind } from '@ultracat/korea-broker-api';
-import { listDividends, replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
-import { listAccountLabels } from '../db/accountLabels';
-import { rememberTossDividendAccount, resolveTossDividendAccounts, type TossAccountRef } from '../db/tossDividendAccounts';
+import { fetchTossDividendCandidates, tossHeldShareClass } from '@ultracat/korea-broker-api';
+import { listDividends } from '../db/dividends';
+import { tossDisplayNumbers } from '../db/accountLabels';
+import { replaceTossDividends } from '../db/tossDividends';
 import { listHoldings } from '../db/holdingsStore';
 import { listTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
@@ -45,58 +45,41 @@ async function runSync(): Promise<DividendSyncResult> {
     if (r.name && r.name !== r.symbol && !knownNames.has(r.symbol.toUpperCase())) knownNames.set(r.symbol.toUpperCase(), r.name);
   }
 
-  const refs: TossAccountRef[] = accounts.map((a) => ({ seq: String(a.accountSeq), accountNo: a.accountNo }));
-  const labelNumbers = new Map(listAccountLabels('toss').flatMap((l) => (l.accountNumber ? [[l.accountId, l.accountNumber] as const] : [])));
-  const names = resolveTossDividendAccounts(refs, labelNumbers);
-
-  const perAccount: Array<{ ref: TossAccountRef; accountId: string; aliases: Set<string>; rows: Array<NewDividendInput & { kind: DividendSyncKind }> }> = [];
-  for (const { account: acc, candidates, skipped } of fetched) {
-    const seq = String(acc.accountSeq);
-    // 배당 기록의 계좌 칸은 토스 accountSeq·API 계좌번호·별칭의 표시용 번호(예전 것 포함) 중 무엇으로든 적혀 있을 수 있다 —
-    // 전부 같은 계좌로 보고 교체한다. 새 기록은 사람이 읽는 번호(표시용 번호 > API 계좌번호)로 쓴다.
-    const { accountId, aliases } = names.get(seq)!;
-
-    result.skipped += skipped;
-    perAccount.push({
-      ref: { seq, accountNo: acc.accountNo },
-      accountId,
-      aliases,
-      rows: candidates.map((c) => ({
-        broker: 'toss',
-        accountId,
-        symbol: tossHeldShareClass(c.symbol, positionSymbols, recordedSymbols),
-        name: '',
-        currency: c.currency,
-        amount: c.amount,
-        tax: c.tax,
-        paidDate: c.paidDate,
-        memo: c.memo,
-        kind: c.kind,
-      })),
-    });
-  }
-
+  const symbolOf = (symbol: string) => tossHeldShareClass(symbol, positionSymbols, recordedSymbols);
   const unknown = [
-    ...new Set(perAccount.flatMap((a) => a.rows.map((r) => r.symbol.toUpperCase())).filter((s) => !knownNames.has(s))),
+    ...new Set(fetched.flatMap((a) => a.candidates.map((c) => symbolOf(c.symbol).toUpperCase())).filter((s) => !knownNames.has(s))),
   ];
   if (unknown.length > 0) {
     const { namesBySymbol } = await resolveStockNames(unknown).catch(() => ({ namesBySymbol: {} as Record<string, string> }));
     for (const [s, n] of Object.entries(namesBySymbol)) knownNames.set(s, n);
   }
 
-  for (const { ref, accountId: name, aliases, rows } of perAccount) {
-    const r = replaceSyncedDividends(
-      'toss',
-      // 계좌 칸이 빈 토스 기록은 토스 계좌가 하나뿐일 때만 그 계좌 것으로 본다.
-      ({ accountId }) => (accountId ? aliases.has(accountId) : accounts.length === 1),
-      rows.map(({ kind: _kind, ...row }) => ({ ...row, name: knownNames.get(row.symbol.toUpperCase()) ?? row.symbol }))
-    );
-    rememberTossDividendAccount(ref, name);
-    result.added += r.added;
-    result.removed += r.removed;
-    result.unchanged += r.unchanged;
-    result.total += rows.length;
-    for (const row of rows) result.byKind[row.kind]++;
+  const bySeq = new Map(fetched.map((f) => [String(f.account.accountSeq), f]));
+  const replaced = replaceTossDividends(
+    accounts.map((a) => ({
+      seq: String(a.accountSeq),
+      accountNo: a.accountNo,
+      rows: (bySeq.get(String(a.accountSeq))?.candidates ?? []).map((c) => {
+        const symbol = symbolOf(c.symbol);
+        return {
+          broker: 'toss' as const,
+          symbol,
+          name: knownNames.get(symbol.toUpperCase()) ?? symbol,
+          currency: c.currency,
+          amount: c.amount,
+          tax: c.tax,
+          paidDate: c.paidDate,
+          memo: c.memo,
+        };
+      }),
+    })),
+    tossDisplayNumbers()
+  );
+  Object.assign(result, replaced);
+  for (const { candidates, skipped } of fetched) {
+    result.skipped += skipped;
+    result.total += candidates.length;
+    for (const c of candidates) result.byKind[c.kind]++;
   }
   return result;
 }

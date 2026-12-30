@@ -5,6 +5,46 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
+## Unreleased
+
+### Numbers
+- Fixed Toss dividends already received still being listed as upcoming and counted twice.
+- The Analysis total and weights, ETF look-through weights and dollar asset P&L now use the same market value as the dashboard. CSV holdings without a current price are no longer left out of Analysis.
+- The year-end tax helper and ISA figures no longer include holdings from brokerages whose key was removed or from old accounts.
+- Dollar shares with zero cost (free or event shares) are now included in the Holdings totals even when they are the only dollar holdings.
+- Dividends — when a market's balance can't be fetched, total invested shows "일부 조회 실패" (some lookups failed), and the brokerages that failed are listed with the reason.
+- Without an exchange rate, cost analysis and the year-end tax helper show "환율 미적용" (no rate applied) instead of ₩0.
+- Renamed the report's "Change in net worth" to "Change in stock market value" to match what it shows.
+
+### Data
+- Fixed trades made after your last visit in December going missing in the new year. Opening Trades now fetches the previous year once more in the background (including KB Securities' API-linked account).
+- When only US trades can't be fetched from KIS, NH or DB Securities, a notice now appears at the top instead of the list looking complete.
+- Changing or deleting a Toss display account number no longer duplicates dividend records.
+- Importing a Dividends sheet that has only API-synced rows no longer deletes dividends you entered yourself.
+- Re-importing a dividend CSV skips records you already have and tells you how many.
+- Copying a trade row together with its `id` and editing it no longer loses trades or deletes two at once, and re-importing the file in a different order doesn't add duplicates.
+- If a trade CSV contains the same row twice with the same `id`, it is imported once and you're told how many were skipped.
+- When importing holdings without a live price or market value, the value is calculated as quantity × last price instead of 0.
+- Won-denominated stock codes get their leading zeros back even when the market column says KOSPI, KOSDAQ, KONEX or KRX.
+- Quick successive edits to ISA/pension limits, alerts, high-dividend marks, target prices and savings plans no longer overwrite each other.
+- If every brokerage fails during background dividend sync, it retries after 30 minutes instead of 4 hours.
+
+### Screens
+- When you first open the Dashboard, your saved holdings appear right away with the time they were last fetched. New values replace them automatically; if no API-connected brokerage can be loaded, the saved holdings stay. After this update or a key change, they appear once your accounts have been checked.
+- On weekdays when you don't open the Dashboard, the app now records net worth once after 3:40 PM Korea time if it is running. If any brokerage can't be queried, nothing is recorded and the app tries again an hour later. With Toss Securities, it records only while this PC is already connected, so your phone isn't disconnected.
+- Saving an API key now makes one query to the brokerage and shows "연결 확인됨 · 계좌 N개" (connection verified, N accounts) or the reason it failed. The key is kept either way. Until it is verified, the status reads "키 저장됨" (key saved) instead of "연결됨" (connected).
+- Success and error messages in Settings now appear inside the card you used, not at the top of the screen.
+- Muted text and blue buttons are easier to read in light mode.
+- Input labels, Esc and Tab in dialogs, and the current menu item now work properly with keyboards and screen readers.
+- Purchase caution periods, monthly amounts in installment plans, 52-week low/high dates, why Google buttons are unavailable, and collapsed menu names are now visible on screen.
+
+### Security
+- Fixed the Windows user folder name possibly remaining in the log file, or hiding it removing the text after it.
+- Restoring a small crafted backup file can no longer use excessive memory.
+- Restoring a backup no longer turns on automatic export to the phone sheet.
+- Disconnecting Google while a login is finishing no longer brings the connection back.
+- Updated to Electron 45.8.3 (includes Chromium security fixes).
+
 ## v1.9.0 — 2026-12-30
 
 - **ISA contribution carryover**: the **ISA and pension limits** ("ISA·연금 한도") card in Realized P&L shows the unused limit carried over, how much more you can contribute this year, and what's left of the total cap. Enter the opening date and each year's contributions; years without an entry count as ₩0.

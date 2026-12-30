@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_ACCOUNTS, buildPortfolioFromStored, dividendTotals, failedMarketsNotice, holdingRows, mergePortfolios, sortHoldingRows } from '../src/calc/portfolio';
+import { ALL_ACCOUNTS, buildPortfolioFromStored, dividendTotals, failedMarketsNotice, hasUsdHoldings, holdingRows, mergePortfolios, sortHoldingRows } from '../src/calc/portfolio';
 import type { DividendRecord, StoredHolding } from '../src/types';
 
 function h(p: Partial<StoredHolding>): StoredHolding {
@@ -101,4 +101,10 @@ test('보유 종목 정렬: 달러는 원화로 환산해 비교하고, 환산 �
   ];
   assert.equal(order(sortHoldingRows(acc, 'account', true, null)), 'CAB');
   assert.equal(order(sortHoldingRows(acc, 'account', false, null)), 'ACB');
+});
+
+test('달러 보유 여부: 매입가가 0인 무상 주식만 달러로 있어도 달러가 섞인 것으로 본다', () => {
+  const free = h({ symbol: 'FREE', currency: 'USD', purchaseAmount: 0, marketValue: 150, profitLossAmount: 150 });
+  assert.equal(hasUsdHoldings(buildPortfolioFromStored('kb', 'acc', [h({}), free])), true);
+  assert.equal(hasUsdHoldings(buildPortfolioFromStored('kb', 'acc', [h({})])), false);
 });

@@ -27,7 +27,7 @@ function recentMonths(today: string, n: number): string[] {
 }
 
 /**
- * 월간·연간 보고서 — 기간의 배당·매매·실현손익·순자산 변화와 작성 시점 보유 상위를 한 장에 모은다(calc/report.ts). "PDF로 저장"은 메인 프로세스가
+ * 월간·연간 보고서 — 기간의 배당·매매·실현손익·주식 평가금액 변화와 작성 시점 보유 상위를 한 장에 모은다(calc/report.ts). "PDF로 저장"은 메인 프로세스가
  * 이 화면을 그대로 PDF로 찍는다(backend routes/report.ts) — 인쇄 CSS(styles.css `@media print`)가 사이드바·버튼·줌을 걷어 낸다.
  */
 export default function Report() {
@@ -206,7 +206,7 @@ export default function Report() {
             <RealizedValue report={report} />
           </div>
           <div className="stat-tile">
-            <div className="label">순자산 변화(기록 기준)</div>
+            <div className="label">주식 평가금액 변화(기록 기준)</div>
             <div className="value">{report.netWorth.changeKrw === null ? '-' : signedWon(report.netWorth.changeKrw)}</div>
             {report.netWorth.start && report.netWorth.end && (
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>

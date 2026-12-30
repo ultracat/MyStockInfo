@@ -7,7 +7,10 @@ import {
   NET_WORTH_PERIODS,
   netWorthChange,
   netWorthLines,
+  netWorthRowsFor,
+  netWorthValue,
   type MonthlyDividendBars,
+  type NetWorthMode,
   type NetWorthPeriod,
   type StackedShare,
   type TopHoldings,
@@ -136,17 +139,39 @@ export function MonthBarsChart({ data, year, currentMonth }: { data: MonthlyDivi
 const LINE_W = 320;
 const LINE_H = 120;
 
-/** 순자산 흐름 — 기간 칩(1개월·3개월·1년·전체) + 평가금액·투자금 선 두 개(색은 데스크톱 NetWorthChart와 같게). */
-export function NetWorthLineChart({ rows, today }: { rows: SnapshotRecord[]; today: string }) {
+const NET_WORTH_VIEW: Record<NetWorthMode, { main: string; sub: string; mainColor: string; subColor: string }> = {
+  stock: { main: '평가금액', sub: '투자금', mainColor: 'var(--series-2)', subColor: 'var(--series-1)' },
+  total: { main: '총자산', sub: '평가금액', mainColor: 'var(--series-3)', subColor: 'var(--series-2)' },
+};
+
+/**
+ * 순자산 흐름 — 주식/총자산 칩(PC가 총자산을 기록한 날이 있을 때만) + 기간 칩 + 선 두 개(색은 데스크톱 NetWorthChart와 같게).
+ * 값은 PC가 그날 기록한 것이라 기록 날짜를 함께 적는다(위 총 평가금액은 지금 값).
+ */
+export function NetWorthLineChart({ rows: allRows, today }: { rows: SnapshotRecord[]; today: string }) {
+  const [pickedMode, setMode] = useState<NetWorthMode>('stock');
+  const hasTotal = netWorthRowsFor(allRows, 'total').length > 0;
+  const mode = hasTotal ? pickedMode : 'stock';
+  const view = NET_WORTH_VIEW[mode];
+  const rows = netWorthRowsFor(allRows, mode);
   // 고르기 전엔 기본(3개월, 그 기간에 기록이 없으면 기록이 있는 가장 짧은 기간 — defaultNetWorthPeriod). 칩도 그 기간을 선택으로 보인다.
   const [picked, setPeriod] = useState<NetWorthPeriod | null>(null);
   const period = picked ?? defaultNetWorthPeriod(rows, today);
   const visible = filterNetWorth(rows, period, today);
-  const geo = netWorthLines(visible, LINE_W, LINE_H);
-  const change = netWorthChange(visible);
+  const geo = netWorthLines(visible, LINE_W, LINE_H, mode);
+  const change = netWorthChange(visible, mode);
   const last = visible[visible.length - 1];
   return (
     <div>
+      {hasTotal && (
+        <div className="m-chips" role="group" aria-label="보기">
+          {(['stock', 'total'] as const).map((m) => (
+            <button key={m} type="button" className={`m-chip${m === mode ? ' active' : ''}`} aria-pressed={m === mode} onClick={() => setMode(m)}>
+              {m === 'stock' ? '주식' : '총자산'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="m-chips" role="group" aria-label="기간">
         {NET_WORTH_PERIODS.map((p) => (
           <button key={p.key} type="button" className={`m-chip${p.key === period ? ' active' : ''}`} aria-pressed={p.key === period} onClick={() => setPeriod(p.key)}>
@@ -159,25 +184,28 @@ export function NetWorthLineChart({ rows, today }: { rows: SnapshotRecord[]; tod
       ) : (
         <>
           <div className="m-line-summary">
-            <span className="m-line-value">{formatKrwValue(last.totalMarketValueKrw)}</span>
+            <span className="m-line-value">{formatKrwValue(netWorthValue(last, mode))}</span>
             {change && (
               <span className={change.amount >= 0 ? 'text-good' : 'text-critical'}>
                 {formatSignedKrw(change.amount)} ({formatRatePct(change.rate)})
               </span>
             )}
           </div>
+          <p className="m-note text-muted">
+            {last.date.replaceAll('-', '.')} PC 앱이 기록한 {view.main}
+          </p>
           <svg
             className="m-line"
             viewBox={`0 0 ${LINE_W} ${LINE_H}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`${visible[0].date}부터 ${last.date}까지 평가금액 ${formatKrwValue(visible[0].totalMarketValueKrw)}에서 ${formatKrwValue(last.totalMarketValueKrw)}, 투자금 ${formatKrwValue(last.totalPurchaseAmountKrw)}`}
+            aria-label={`${visible[0].date}부터 ${last.date}까지 ${view.main} ${formatKrwValue(netWorthValue(visible[0], mode))}에서 ${formatKrwValue(netWorthValue(last, mode))}, ${view.sub} ${formatKrwValue(mode === 'total' ? last.totalMarketValueKrw : last.totalPurchaseAmountKrw)}`}
           >
             {[0, 0.5, 1].map((f) => (
               <line key={f} x1={0} x2={LINE_W} y1={LINE_H * f} y2={LINE_H * f} stroke="var(--gridline)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
-            <path d={geo.invested} fill="none" stroke="var(--series-1)" strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-            <path d={geo.market} fill="none" stroke="var(--series-2)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            <path d={geo.sub} fill="none" stroke={view.subColor} strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+            <path d={geo.main} fill="none" stroke={view.mainColor} strokeWidth={2} vectorEffect="non-scaling-stroke" />
           </svg>
           <div className="m-line-axis text-muted">
             <span>{visible[0].date.slice(2).replaceAll('-', '.')}</span>
@@ -188,12 +216,12 @@ export function NetWorthLineChart({ rows, today }: { rows: SnapshotRecord[]; tod
           </div>
           <div className="m-legend-inline">
             <span>
-              <span className="m-legend-dot" style={{ background: 'var(--series-2)' }} aria-hidden="true" />
-              평가금액
+              <span className="m-legend-dot" style={{ background: view.mainColor }} aria-hidden="true" />
+              {view.main}
             </span>
             <span>
-              <span className="m-legend-dash" aria-hidden="true" />
-              투자금
+              <span className="m-legend-dash" style={{ borderColor: view.subColor }} aria-hidden="true" />
+              {view.sub}
             </span>
           </div>
         </>

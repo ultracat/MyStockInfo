@@ -86,6 +86,7 @@ export function Trades({ goTo }: { goTo: (tab: MobileTab) => void }) {
         data.exportedAt !== null && (
           <>
             <p className="text-muted">PC 앱에서 받은 매매내역이 없습니다.</p>
+            {dropped && <p className="notice">{dropped}</p>}
             <p className="m-note text-muted">{tradesBasisText(data.exportedAt)}</p>
           </>
         )

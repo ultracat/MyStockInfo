@@ -27,6 +27,8 @@ export interface YearEndPlan {
   /** 손실 종목을 모두 팔면 줄어드는 세금. */
   harvestSavingKrw: number;
   totalLossKrw: number;
+  /** 환율이 없어 원화로 바꾸지 못한 종목 수 — 0보다 크면 위 목록·합계에 그만큼 빠져 있다. */
+  unconverted: number;
 }
 
 export function yearEndPlan(
@@ -36,10 +38,14 @@ export function yearEndPlan(
   usdRate: number | null
 ): YearEndPlan {
   const bySymbol = new Map<string, { name: string; krw: number }>();
+  const unconverted = new Set<string>();
   for (const h of holdings) {
     if (!h.currency || h.currency === 'KRW' || !isGeneral(h.broker, h.accountId)) continue;
     const rate = h.currency === 'USD' ? usdRate : null;
-    if (!rate) continue;
+    if (!rate) {
+      unconverted.add(h.symbol);
+      continue;
+    }
     const cur = bySymbol.get(h.symbol) ?? { name: h.name, krw: 0 };
     cur.krw += h.profitLossAmount * rate;
     bySymbol.set(h.symbol, cur);
@@ -58,5 +64,6 @@ export function yearEndPlan(
     gainers,
     harvestSavingKrw: taxNowKrw - tax(realizedOverseasKrw - totalLossKrw),
     totalLossKrw,
+    unconverted: unconverted.size,
   };
 }

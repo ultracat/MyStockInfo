@@ -1,11 +1,12 @@
 // 분석 카드 계산 — 환율 효과 분해(대시보드), ETF 포함 실질 보유 비중(대시보드), 종목별 배당수익률(배당금 화면).
 // 순수 함수, 테스트 frontend/test/insights.test.ts.
 import { tradesInOrder } from './tradeOrder';
+import { holdingValue } from './overview';
 import type { DividendRecord, StoredTrade } from '../types';
 
 // ---- 1) 달러 자산 손익 = 주가 효과 + 환율 효과 ------------------------------------------------------------------------------
-// 원화 손익 = 수량×(지금가×지금환율) − 매입금액(달러)×매입환율 를 둘로 나눈다:
-//   주가 효과 = 수량×(지금가 − 평단가)×지금환율       (달러로 번 것을 지금 환율로)
+// 원화 손익 = 평가금액(달러)×지금환율 − 매입금액(달러)×매입환율 를 둘로 나눈다:
+//   주가 효과 = (평가금액 − 매입금액)(달러)×지금환율    (달러로 번 것을 지금 환율로)
 //   환율 효과 = 매입금액(달러)×(지금환율 − 매입환율)  (원금을 달러로 들고 있어서 생긴 것)
 // 매입환율은 매매내역의 매수 달(月) 평균 환율로 이동평균한 값 — 매매내역으로 재구성한 수량이 지금 보유와 1% 넘게 다르면(내역이 다 없으면)
 // 그 종목은 매입환율을 모른다고 보고 뺀다.
@@ -17,6 +18,8 @@ export interface FxEffectHolding {
   quantity: number;
   lastPrice: number;
   purchaseAmount: number;
+  /** 증권사가 준 평가금액(달러) — 대시보드 달러 손익과 맞게 이것을 먼저 쓴다(`holdingValue`). */
+  marketValue?: number;
 }
 
 export interface FxEffectRow {
@@ -61,12 +64,13 @@ export function fxEffect(
   currentFx: number | null
 ): { rows: FxEffectRow[]; unknown: string[] } {
   if (!currentFx) return { rows: [], unknown: [] };
-  const bySymbol = new Map<string, { name: string; qty: number; costUsd: number; lastPrice: number }>();
+  const bySymbol = new Map<string, { name: string; qty: number; costUsd: number; valueUsd: number }>();
   for (const h of holdings) {
     if (h.currency !== 'USD' || h.quantity <= 0) continue;
-    const cur = bySymbol.get(h.symbol) ?? { name: h.name, qty: 0, costUsd: 0, lastPrice: h.lastPrice };
+    const cur = bySymbol.get(h.symbol) ?? { name: h.name, qty: 0, costUsd: 0, valueUsd: 0 };
     cur.qty += h.quantity;
     cur.costUsd += h.purchaseAmount;
+    cur.valueUsd += holdingValue(h);
     bySymbol.set(h.symbol, cur);
   }
   const basis = usdCostBasis(trades, rateFor);
@@ -79,7 +83,7 @@ export function fxEffect(
       continue;
     }
     const purchaseFx = b.costKrw / b.costUsd;
-    const valueUsd = h.qty * h.lastPrice;
+    const valueUsd = h.valueUsd;
     const priceEffectKrw = (valueUsd - h.costUsd) * currentFx;
     const fxEffectKrw = h.costUsd * (currentFx - purchaseFx);
     rows.push({

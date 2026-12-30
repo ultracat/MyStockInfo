@@ -7,7 +7,7 @@ import { useAmountMemo } from '@frontend/hideAmounts';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { upcomingLoadNotice } from '@frontend/calc/dividends';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
-import type { BrokerId, DividendRecord } from '@frontend/types';
+import type { AccountLabel, BrokerId, DividendRecord } from '@frontend/types';
 import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
 import { MonthBarsChart } from '../components/DashboardCharts';
 import { KeyStatusGate } from '../KeyStatusGate';
@@ -43,7 +43,10 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   // null = 받는 중
   const [records, setRecords] = useState<DividendRecord[] | null>(null);
   const [recordsError, setRecordsError] = useState<string | null>(null);
+  // 토스 배당 기록의 계좌는 표시용 번호다 — 다가오는 배당(내부 id)과 맞추려면 별칭이 필요하다.
+  const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
   const loadRecords = useCallback(() => {
+    api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api
       .listDividends()
       .then((r) => {
@@ -114,8 +117,8 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   );
   const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackOf(fx));
   const cards = useAmountMemo(
-    () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today)) : null),
-    [upcoming.items, records, today],
+    () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today, accountLabels)) : null),
+    [upcoming.items, records, today, accountLabels],
   );
 
   const reason = emptyReason(keyed, records === null && recordsError === null, recordsError, records?.length ?? 0);

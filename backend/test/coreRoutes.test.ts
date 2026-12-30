@@ -46,6 +46,12 @@ test('저장소 GET: 비어 있으면 빈 목록, broker·accountId 쿼리 거�
   assert.deepEqual((await call('GET', '/holdings-store?broker=kb&broker=samsung')).json, [holding, other]);
 });
 
+test('GET /holdings-store/current: 키가 없는 API 증권사의 옛 행은 빼고 CSV 증권사 행은 준다', async () => {
+  const kb = { broker: 'kb', accountId: ACCOUNT, symbol: '000001', quantity: 1, updatedAt: '2026-12-01T00:00:00.000Z' };
+  platform().store<unknown[]>('holdings.json', []).write([kb, { ...kb, broker: 'toss', accountId: '1' }]);
+  assert.deepEqual(await call('GET', '/holdings-store/current'), { status: 200, json: [kb] });
+});
+
 test('GET /dividends/upcoming: KIS 키가 없으면 available:false', async () => {
   assert.deepEqual(await call('GET', '/dividends/upcoming?months=12'), {
     status: 200,

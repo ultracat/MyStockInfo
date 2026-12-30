@@ -166,33 +166,52 @@ export function defaultNetWorthPeriod(rows: SnapshotRecord[], today: string, pre
   return NET_WORTH_PERIODS.find((p) => filterNetWorth(rows, p.key, today).length > 0)?.key ?? 'ALL';
 }
 
-/** 기간 처음 → 끝 평가금액 변화(원, 비율). 기록이 둘 미만이면 null. */
-export function netWorthChange(rows: SnapshotRecord[]): { amount: number; rate: number | null } | null {
+/** 순자산 흐름의 보기 — 주식(평가금액·투자금) / 총자산(PC가 기록한 총자산·평가금액). 데스크톱 `NetWorthChart`의 `mode`와 같다. */
+export type NetWorthMode = 'stock' | 'total';
+
+const NET_WORTH_LINES: Record<NetWorthMode, { main: (r: SnapshotRecord) => number; sub: (r: SnapshotRecord) => number }> = {
+  stock: { main: (r) => r.totalMarketValueKrw, sub: (r) => r.totalPurchaseAmountKrw },
+  total: { main: (r) => r.totalAssetsKrw ?? 0, sub: (r) => r.totalMarketValueKrw },
+};
+
+/** 그 보기에 그릴 기록 — 총자산은 기록한 날만(빈 날을 주식 금액으로 채우면 첫날 튀어 보인다). */
+export function netWorthRowsFor(rows: SnapshotRecord[], mode: NetWorthMode): SnapshotRecord[] {
+  return mode === 'total' ? rows.filter((r) => r.totalAssetsKrw !== undefined) : rows;
+}
+
+/** 큰 글씨로 보일 금액(주식 = 평가금액, 총자산 = 총자산). */
+export const netWorthValue = (r: SnapshotRecord, mode: NetWorthMode): number => NET_WORTH_LINES[mode].main(r);
+
+/** 기간 처음 → 끝 금액 변화(원, 비율). 기록이 둘 미만이면 null. */
+export function netWorthChange(rows: SnapshotRecord[], mode: NetWorthMode = 'stock'): { amount: number; rate: number | null } | null {
   if (rows.length < 2) return null;
-  const first = rows[0].totalMarketValueKrw;
-  const last = rows[rows.length - 1].totalMarketValueKrw;
+  const first = netWorthValue(rows[0], mode);
+  const last = netWorthValue(rows[rows.length - 1], mode);
   return { amount: last - first, rate: first > 0 ? (last - first) / first : null };
 }
 
 export interface LineGeometry {
-  market: string;
-  invested: string;
+  /** 굵은 선 — 주식 보기는 평가금액, 총자산 보기는 총자산. */
+  main: string;
+  /** 견주는 선 — 주식 보기는 투자금, 총자산 보기는 평가금액. */
+  sub: string;
   /** 세로축 위·아래 끝 금액(여백 포함). */
   lo: number;
   hi: number;
 }
 
 /**
- * 선 두 개(평가금액·투자금)의 SVG 경로 — 0이 아니라 기록 범위(최저~최고)에 15% 여백을 둔다(데스크톱 NetWorthChart와 같은 이유: 0부터면 선이 평평).
+ * 선 두 개의 SVG 경로 — 0이 아니라 기록 범위(최저~최고)에 15% 여백을 둔다(데스크톱 NetWorthChart와 같은 이유: 0부터면 선이 평평).
  * 점이 하나면 가운데 짧은 가로선.
  */
-export function netWorthLines(rows: SnapshotRecord[], width: number, height: number): LineGeometry | null {
+export function netWorthLines(rows: SnapshotRecord[], width: number, height: number, mode: NetWorthMode = 'stock'): LineGeometry | null {
   if (rows.length === 0) return null;
-  const values = rows.flatMap((r) => [r.totalMarketValueKrw, r.totalPurchaseAmountKrw]);
+  const { main, sub } = NET_WORTH_LINES[mode];
+  const values = rows.flatMap((r) => [main(r), sub(r)]);
   const vMin = Math.min(...values);
   const vMax = Math.max(...values, 1);
   const pad = Math.max((vMax - vMin) * 0.15, vMax * 0.01);
-  const lo = Math.max(0, vMin - pad);
+  const lo = vMin < 0 ? vMin - pad : Math.max(0, vMin - pad); // 총자산은 대출이 크면 음수일 수 있다
   const hi = vMax + pad;
   const y = (v: number) => height - ((v - lo) / (hi - lo)) * height;
   const x = (i: number) => (rows.length === 1 ? width / 2 : (i / (rows.length - 1)) * width);
@@ -200,7 +219,7 @@ export function netWorthLines(rows: SnapshotRecord[], width: number, height: num
     rows.length === 1
       ? `M ${round(width / 2 - 8)} ${round(y(pick(rows[0])))} L ${round(width / 2 + 8)} ${round(y(pick(rows[0])))}`
       : rows.map((r, i) => `${i === 0 ? 'M' : 'L'} ${round(x(i))} ${round(y(pick(r)))}`).join(' ');
-  return { market: path((r) => r.totalMarketValueKrw), invested: path((r) => r.totalPurchaseAmountKrw), lo, hi };
+  return { main: path(main), sub: path(sub), lo, hi };
 }
 
 const round = (v: number) => Math.round(v * 10) / 10;

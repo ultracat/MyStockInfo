@@ -2,7 +2,7 @@ import { BROKER_LABELS } from '@frontend/brokers';
 import { dividendMonthlyRows, yearDividendTotal, type RateFor } from '@frontend/calc/overview';
 import { excludeReceived, monthlySummaryRows, sortUpcoming } from '@frontend/calc/dividends';
 import { formatKrwValue, formatMoneyIn, usdFmt } from '@frontend/format';
-import type { DividendRecord, UpcomingDividend } from '@frontend/types';
+import type { AccountLabel, DividendRecord, UpcomingDividend } from '@frontend/types';
 import { DIVIDENDS_EMPTY_TEXT, UNCONVERTED_DIVIDEND_TEXT, USD_CURRENT_RATE_TEXT, usesCurrentRate } from './overview';
 
 // 모바일 배당 화면 계산 — 받은 배당(로컬 배당 기록, Sheets로 받기 전엔 보통 비어 있음)과 다가오는 배당(한국투자증권 키로 만든 일정).
@@ -109,9 +109,9 @@ export function groupRecordsByMonth(rows: RecordRow[], months: Array<{ month: nu
  * 다가오는 배당 중 화면에 보일 것 — 데스크톱 배당 화면의 목록과 같은 규칙: 이미 받은 것(`excludeReceived`)은 빼고, 확정은 모두,
  * 예상·추정은 이번 달(`today`의 달) 지급분까지(지급일이 없으면 기준일로 본다).
  */
-export function visibleUpcoming(items: UpcomingDividend[], received: DividendRecord[], today: string): UpcomingDividend[] {
+export function visibleUpcoming(items: UpcomingDividend[], received: DividendRecord[], today: string, labels: AccountLabel[]): UpcomingDividend[] {
   const thisMonth = today.slice(0, 7);
-  return excludeReceived(items, received).filter(
+  return excludeReceived(items, received, labels).filter(
     (i) => i.status === 'confirmed' || (i.payDate ?? i.recordDate ?? '').slice(0, 7) <= thisMonth,
   );
 }

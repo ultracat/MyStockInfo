@@ -3,7 +3,7 @@
 // 내 월간 수익률은 대시보드 "지수와 비교"와 같은 단순 Dietz 근사((그 달 평가 변화 − 투자금 변화) ÷ 전월 평가, calc/overview.ts
 // monthlyAmountRows — 최근 12개월, 지금 보유 종목의 매매내역으로 재구성)다. 그래서 기간은 최대 12개월이고, 전량 매도한 종목은 빠진다.
 import type { DividendRecord, StoredTrade } from '../types';
-import type { FlatHolding, IndexCloses, MonthlyCloses } from './overview';
+import { holdingValue, type FlatHolding, type IndexCloses, type MonthlyCloses } from './overview';
 import type { MonthlyInvestmentRow } from '../components/MonthlyInvestmentChart';
 
 export interface MonthlyReturn {
@@ -231,7 +231,7 @@ export function diversification(
   const sym = new Map<string, number>();
   let total = 0;
   for (const h of holdings) {
-    const v = toKrw(h.quantity * h.lastPrice, h.currency);
+    const v = toKrw(holdingValue(h), h.currency);
     if (v === null || v <= 0) continue;
     total += v;
     add(cur, h.currency === 'USD' ? '달러(미국)' : '원화(국내)', v);
@@ -270,27 +270,37 @@ export interface CostYear {
   costRatePct: number | null;
   /** 수수료·세금 칸이 비어 있는 거래 수(증권사가 안 줌 — 실제 비용이 더 클 수 있다). */
   unknownTrades: number;
+  /** 환율이 없어 금액에서 뺀 달러 거래·배당 수. */
+  unconverted: number;
 }
 
 export function costByYear(trades: StoredTrade[], dividends: DividendRecord[], rateFor: (month: string) => number | null): CostYear[] {
   const years = new Map<string, CostYear>();
   const get = (y: string) => {
     let r = years.get(y);
-    if (!r) years.set(y, (r = { year: y, tradedKrw: 0, commissionKrw: 0, tradeTaxKrw: 0, dividendTaxKrw: 0, costRatePct: null, unknownTrades: 0 }));
+    if (!r) years.set(y, (r = { year: y, tradedKrw: 0, commissionKrw: 0, tradeTaxKrw: 0, dividendTaxKrw: 0, costRatePct: null, unknownTrades: 0, unconverted: 0 }));
     return r;
   };
-  const conv = (v: number, currency: string, month: string) => (currency === 'USD' ? (rateFor(month) ?? 0) * v : v);
+  /** 그 달 환율 — 없으면 null(0원으로 세지 않고 건너뛴 건수를 알린다). */
+  const rateOf = (currency: string, month: string) => (currency === 'USD' ? rateFor(month) || null : 1);
   for (const t of trades) {
     const y = get(t.executedAt.slice(0, 4));
-    const m = t.executedAt.slice(0, 7);
-    y.tradedKrw += conv(t.amount, t.currency, m);
     if (t.commission === null && t.tax === null) y.unknownTrades++;
-    y.commissionKrw += conv(t.commission ?? 0, t.currency, m);
-    y.tradeTaxKrw += conv(t.tax ?? 0, t.currency, m);
+    const rate = rateOf(t.currency, t.executedAt.slice(0, 7));
+    if (rate === null) {
+      y.unconverted++;
+      continue;
+    }
+    y.tradedKrw += t.amount * rate;
+    y.commissionKrw += (t.commission ?? 0) * rate;
+    y.tradeTaxKrw += (t.tax ?? 0) * rate;
   }
   for (const d of dividends) {
     if (!d.tax) continue;
-    get(d.paidDate.slice(0, 4)).dividendTaxKrw += conv(d.tax, d.currency, d.paidDate.slice(0, 7));
+    const y = get(d.paidDate.slice(0, 4));
+    const rate = rateOf(d.currency, d.paidDate.slice(0, 7));
+    if (rate === null) y.unconverted++;
+    else y.dividendTaxKrw += d.tax * rate;
   }
   return [...years.values()]
     .map((r) => ({

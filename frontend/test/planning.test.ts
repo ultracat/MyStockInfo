@@ -333,3 +333,9 @@ test('ISA: 차익을 빼는 것은 상장 주식 모양의 코드뿐 — ETN(H)�
   for (const [n, s] of [['가짜 레버리지 WTI원유 선물 ETN(H)', '500000'], ['가짜 미국지수 ETF(H)', '400000'], ['가짜글로벌증권투자신탁(주식)', 'K55301B12345'], ['가짜코리아인덱스펀드 C-e', '000020'], ['가짜은행 정기예금', 'DEP001']])
     assert.equal(counted(n, s), true, n);
 });
+
+test('환율 효과: 평가금액은 증권사 값(marketValue)을 먼저 쓴다 — 대시보드 달러 손익과 같게', () => {
+  const holdings = [{ symbol: 'X', name: 'X', currency: 'USD', quantity: 10, lastPrice: 100, purchaseAmount: 900, marketValue: 997 }];
+  const r = fxEffect(holdings, [trade({ quantity: 10, price: 90, amount: 900 })], () => 1300, 1400);
+  assert.equal(r.rows[0].totalKrw, 997 * 1400 - 900 * 1300);
+});

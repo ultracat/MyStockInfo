@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import CollapseToggle from '../../components/CollapseToggle';
 import { fxEffect, lookThrough } from '../../calc/insights';
-import type { FlatHolding } from '../../calc/overview';
+import { holdingValue, type FlatHolding } from '../../calc/overview';
 import { krw, formatSignedKrw, plain } from '../../format';
 import type { StoredTrade } from '../../types';
 import Hint from '../../components/Hint';
@@ -50,7 +50,7 @@ export function FxEffectCard({ holdings, trades, currentFx }: { holdings: FlatHo
       {!collapsed && (
         <>
           <Hint>
-            미국 주식의 원화 손익을 <b>주가 효과</b>(지금가 − 평단가, 지금 환율로 환산)와 <b>환율 효과</b>(달러 원금 × (지금 환율 − 매입 환율))로 나눕니다.
+            미국 주식의 원화 손익을 <b>주가 효과</b>(평가금액 − 매입금액, 지금 환율로 환산)와 <b>환율 효과</b>(달러 원금 × (지금 환율 − 매입 환율))로 나눕니다.
             매입 환율은 매매내역의 매수 달 평균 환율(한국수출입은행)로 이동평균한 값이라, 매매내역이 다 없는 종목은 뺍니다.
           </Hint>
           {!currentFx ? (
@@ -139,7 +139,7 @@ export function LookThroughCard({ holdings, toKrw }: { holdings: FlatHolding[]; 
     if (!etfs) return null;
     const rows: Array<{ symbol: string; name: string; valueKrw: number }> = [];
     for (const h of holdings) {
-      const v = toKrw(h.quantity * h.lastPrice, h.currency);
+      const v = toKrw(holdingValue(h), h.currency);
       if (v !== null && v > 0) rows.push({ symbol: h.symbol, name: h.name, valueKrw: v });
     }
     return lookThrough(rows, etfs);

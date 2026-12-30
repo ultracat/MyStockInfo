@@ -81,6 +81,13 @@ export function failedMarketsNotice(failedMarkets: string[] | undefined): string
   return `${names} 잔고를 불러오지 못해 ${names} 종목이 이번 조회에서 빠졌습니다(합계 포함). 저장된 기록은 그대로 두니 잠시 뒤 새로고침해 보세요.`;
 }
 
+/** 합계에 달러가 섞였는지 — 매입가가 0인 무상·이벤트 주식만 달러로 있어도 평가금액이 합계에서 빠지지 않게 매입금액만 보지 않는다. */
+export function hasUsdHoldings(
+  p: Pick<PortfolioOverview, 'totalPurchaseAmountUsd' | 'totalMarketValueUsd' | 'totalProfitLossUsd' | 'positions'>
+): boolean {
+  return !!p.totalPurchaseAmountUsd || !!p.totalMarketValueUsd || !!p.totalProfitLossUsd || p.positions.some((x) => x.currency === 'USD');
+}
+
 export function mergePortfolios(
   broker: BrokerId,
   parts: { accountId: string; overview: PortfolioOverview }[]

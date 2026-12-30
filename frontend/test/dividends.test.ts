@@ -7,6 +7,7 @@ import {
   buildAvgCostMap,
   grandTotal,
   investedAsOf,
+  investedOfPortfolios,
   quantityBySymbol,
   excludeReceived,
   sortUpcoming,
@@ -80,14 +81,14 @@ test('다가오는 배당: 받은 기록이 있는 것만 뺀다 — 같은 증�
   const up = (p: Partial<UpcomingDividend>): UpcomingDividend =>
     ({ status: 'estimated', broker: 'kb', accountId: '111-11', symbol: 'A', name: 'A', currency: 'KRW', payDate: '2026-11-17', recordDate: null, quantity: 1, perShare: null, grossAmount: 1000, tax: null, source: 'ksd-schedule', ...p }) as UpcomingDividend;
   const items = [up({}), up({ accountId: '222-22' }), up({ broker: 'kis', accountId: '333-33' }), up({ payDate: '2026-12-17' })];
-  const left = excludeReceived(items, [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-17' }]);
+  const left = excludeReceived(items, [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-17' }], []);
   assert.deepEqual(left.map((i) => `${i.broker}/${i.accountId}/${i.payDate}`), ['kb/222-22/2026-11-17', 'kis/333-33/2026-11-17', 'kb/111-11/2026-12-17']);
-  const byBroker = excludeReceived(items, [{ broker: 'kb', accountId: null, symbol: 'A', paidDate: '2026-11-17' }]);
+  const byBroker = excludeReceived(items, [{ broker: 'kb', accountId: null, symbol: 'A', paidDate: '2026-11-17' }], []);
   assert.deepEqual(byBroker.map((i) => `${i.broker}/${i.accountId}`), ['kis/333-33', 'kb/111-11']);
   // 입금일이 예상 지급일과 3일 안으로 어긋나도 같은 배당, 7일 뒤(주간 분배)는 다른 배당
-  assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-19' }]).length, 0);
-  assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-10' }]).length, 1);
-  assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'B', paidDate: '2026-11-17' }]).length, 1, '다른 종목');
+  assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-19' }], []).length, 0);
+  assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'A', paidDate: '2026-11-10' }], []).length, 1);
+  assert.equal(excludeReceived([up({})], [{ broker: 'kb', accountId: '111-11', symbol: 'B', paidDate: '2026-11-17' }], []).length, 1, '다른 종목');
 });
 
 test('다가오는 배당 순서: 지급일(미정은 뒤) → 증권사 순서 → 계좌 → 종목명', () => {
@@ -158,4 +159,27 @@ test('다가오는 배당: 못 받은 것을 "없습니다"로 보이지 않는�
   const f = (n: number) => Array.from({ length: n }, (_, i) => ({ symbol: `F${i}`, name: `가짜펀드${i}` }));
   assert.match(upcomingLoadNotice({ ...built, failed: f(1) })!, /종목: 가짜펀드0\. 내일/);
   assert.match(upcomingLoadNotice({ ...built, failed: f(5) })!, /가짜펀드2 외 2종목/);
+});
+
+test('다가오는 배당: 토스 기록은 표시용 번호·API 계좌번호로 적혀 있어도 같은 계좌로 알아본다', () => {
+  const up = (accountId: string): UpcomingDividend =>
+    ({ status: 'confirmed', broker: 'toss', accountId, symbol: '000001', name: '가짜전자', currency: 'KRW', payDate: '2026-12-31', recordDate: null, quantity: 1, perShare: null, grossAmount: 1000, tax: null, source: 'ksd-schedule' }) as UpcomingDividend;
+  const got = (accountId: string) => [{ broker: 'toss' as const, accountId, symbol: '000001', paidDate: '2026-12-31' }];
+  const labels = [
+    { broker: 'toss' as const, accountId: '1', accountNumber: '123-45-678901' }, // 별칭의 표시용 번호
+    { broker: 'toss' as const, accountId: '1', accountNumber: '12345678901' }, // 증권사가 준 번호
+  ];
+  assert.deepEqual(excludeReceived([up('1'), up('2')], got('123-45-678901'), labels).map((i) => i.accountId), ['2']);
+  assert.deepEqual(excludeReceived([up('1'), up('2')], got('12345678901'), labels).map((i) => i.accountId), ['2']);
+});
+
+test('투자금: 일부 시장 잔고를 못 받은 증권사는 부분합 대신 실패로 — 총합계·수익률도 내지 않는다', () => {
+  const p = (krw: number, usd: number | null, failedMarkets?: string[]) => ({ totalPurchaseAmountKrw: krw, totalPurchaseAmountUsd: usd, failedMarkets });
+  assert.deepEqual(investedOfPortfolios([p(100, null), p(200, 10)]), { invested: { krw: 300, usd: 10 }, error: null });
+  const failed = investedOfPortfolios([p(100, null, ['US']), p(200, 10)]);
+  assert.equal(failed.invested, null);
+  assert.match(failed.error!, /미국/);
+  // 받은 배당이 없는 증권사가 실패해도 나머지 합계를 총합처럼 보이지 않는다
+  assert.equal(grandTotal(new Map(), { toss: { krw: 100, usd: 0 } }, 1400, false, true).investedText, '일부 조회 실패');
+  assert.equal(grandTotal(new Map(), { toss: { krw: 100, usd: 0 } }, 1400, false).investedText, '100원');
 });

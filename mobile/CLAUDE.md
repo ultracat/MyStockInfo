@@ -155,7 +155,7 @@ pitfalls that span tasks; write new details and measurements in the note.
 - **The file-import `<input type="file">` must never offer the camera** — the app has no camera usage description (iOS would kill it). Keep `phoneFileAccept` free of image/video types,
   never add `capture`, and don't add file-sharing keys to Info.plist. The passphrase is never stored or logged; a failed open changes nothing.
 - **Sheets import never empties local data on a bad read** — no valid Meta = no change; a tab that is missing, header-less or has any bad row is skipped whole
-  (exceptions, dropped one by one and counted: bad API-broker trade/holding rows, and sold-out holdings with quantity 0).
+  (exceptions, dropped one by one and counted: bad API-broker trade/holding rows, and sold-out holdings with quantity 0; if no API-broker trade row is valid, the previously imported ones are kept).
   Disconnect keeps imported data. The phone never writes to the sheet.
 - **The phone has no Korea Eximbank key** (`mobilePlatform` secrets = null) — monthly-average USD rates come from the sheet's `FxMonthly` tab, served by
   `sheets/fxMonthlyRoute.ts` ahead of the core route (same source check, `isPcSourceValid`). Months not covered fall back to the current rate and are labelled (`USD_CURRENT_RATE_TEXT`).

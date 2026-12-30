@@ -1,5 +1,6 @@
 import { API_BROKER_IDS } from '@frontend/brokers';
 import { ipNotAllowedHint, isIpNotAllowed } from '@frontend/brokerErrors';
+import { hasUsdHoldings } from '@frontend/calc/portfolio';
 import { formatKrwValue, formatMoneyIn, formatMonthDayTime, formatRatePct, formatSignedKrw, qtyFmt, usdFmt } from '@frontend/format';
 import type { BrokerId, BrokerSummary, HoldingPosition, PortfolioOverview } from '@frontend/types';
 
@@ -65,12 +66,12 @@ export interface SummaryLine {
 
 /**
  * 보유 요약 한 줄(평가액·손익·손익률). 원화만이면 증권사가 준 손익률 그대로(데스크톱 RateTile `fallbackRate`).
- * 달러가 섞이면(`totalPurchaseAmountUsd`가 있으면 — 손익이 우연히 0이어도 같은 모양) 환율로 원화 합계·합계 손익률을 낸다.
+ * 달러가 섞이면(`hasUsdHoldings` — 매입가 0인 무상 주식만 있어도, 손익이 우연히 0이어도 같은 모양) 환율로 원화 합계·합계 손익률을 낸다.
  * 환율이 없으면 합계를 내지 않고 값 칸은 모두 "-" + `fxMissing`(안내 문구는 화면에 한 번만).
  */
 export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null): SummaryLine {
   const p = portfolio;
-  if (!p.totalPurchaseAmountUsd) {
+  if (!hasUsdHoldings(p)) {
     return {
       valueText: formatKrwValue(p.totalMarketValueKrw),
       plText: formatSignedKrw(p.totalProfitLossKrw),
@@ -85,7 +86,7 @@ export function summaryLine(portfolio: PortfolioOverview, fxRate: number | null)
   if (!fxRate) return { valueText: '-', plText: '-', rateText: '-', tone: 'flat', fxMissing: true };
   const value = p.totalMarketValueKrw + usdValue * fxRate;
   const pl = p.totalProfitLossKrw + usdPl * fxRate;
-  const invested = p.totalPurchaseAmountKrw + p.totalPurchaseAmountUsd * fxRate;
+  const invested = p.totalPurchaseAmountKrw + (p.totalPurchaseAmountUsd ?? 0) * fxRate;
   return {
     valueText: formatKrwValue(value),
     plText: formatSignedKrw(pl),

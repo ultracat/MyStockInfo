@@ -63,20 +63,25 @@ export default function Dividends() {
     setRecords(await api.listDividends());
   }
 
+  const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
+  const invested = useInvestedByBroker();
+  const { investedByBroker, investedErrors, investedLoading, avgCostByBroker, tradesByBroker, apiAccountLabels } = invested;
+
   const { upcoming: upcomingRaw, loadUpcoming } = useUpcomingDividends();
   // 이미 받은 배당(같은 증권사·계좌·종목·지급일 기록)은 다가오는 배당 목록·그래프에서 뺀다 — 지급일 당일까지 남는 항목이
   // 입금(기록) 뒤에도 남아 있지 않게(calc/dividends.ts excludeReceived).
   // 백엔드에서 12개월치를 한 번 받는다(2026-11-17 UI 점검 — 예전엔 12개월 카드가 따로 한 번 더 받아 표와 어긋날 수 있었다).
   // 목록·월별 그래프의 예상 막대는 예전처럼 "확정 + 이번 달 지급 예상·추정"만, 12개월 카드와 달력은 전부.
-  const upcomingAll = useMemo(() => (upcomingRaw.items ? excludeReceived(upcomingRaw.items, records) : null), [upcomingRaw, records]);
+  const upcomingAll = useMemo(
+    () => (upcomingRaw.items ? excludeReceived(upcomingRaw.items, records, [...accountLabels, ...apiAccountLabels]) : null),
+    [upcomingRaw, records, accountLabels, apiAccountLabels]
+  );
   const upcoming = useMemo(
     () => (upcomingAll ? { ...upcomingRaw, items: upcomingAll.filter((i) => i.status === 'confirmed' || ((i.payDate ?? i.recordDate) ?? '') <= monthEndLocal()) } : upcomingRaw),
     [upcomingRaw, upcomingAll]
   );
   const sync = useDividendSync(refresh);
   const { planner, update: updatePlanner } = usePlanner();
-  const invested = useInvestedByBroker();
-  const { investedByBroker, investedErrors, investedLoading, avgCostByBroker, tradesByBroker } = invested;
 
   useEffect(() => {
     refresh().catch((e) => setError((e as Error).message));
@@ -118,7 +123,6 @@ export default function Dividends() {
   }, [records]);
 
   // 계좌 별칭 — 관리는 Settings.tsx에서만 하고 여기선 읽기만 한다(마운트 시 한 번).
-  const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
   useEffect(() => {
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
   }, []);
@@ -155,13 +159,13 @@ export default function Dividends() {
     const result: Partial<Record<BrokerId, BrokerInvested>> = {};
     for (const brokerId of Object.keys(avgCostByBroker) as BrokerId[]) {
       const costs = avgCostByBroker[brokerId];
-      if (!costs) continue;
+      if (!costs || investedErrors[brokerId]) continue; // 일부 시장을 못 받았으면 평단가도 일부뿐이다
 
       // 연도 말 기준 투자금 재구성 — calc/dividends.ts(순수 함수, 테스트 있음).
       result[brokerId] = investedAsOf(costs, tradesByBroker[brokerId] ?? [], cutoff);
     }
     return result;
-  }, [year, investedByBroker, avgCostByBroker, tradesByBroker]);
+  }, [year, investedByBroker, investedErrors, avgCostByBroker, tradesByBroker]);
 
   // 올해는 렌더 때 계산한다(모듈 상수면 앱을 켜 둔 채 해가 바뀌어도 옛 연도로 남았다).
   const thisYear = currentYear();
@@ -197,8 +201,8 @@ export default function Dividends() {
     [sums, investedByBrokerForYear, effectiveFxRate, investedLoading, investedErrors]
   );
   const grandTotal = useAmountMemo(
-    () => grandTotalOf(sums, investedByBrokerForYear, effectiveFxRate, investedLoading),
-    [sums, investedByBrokerForYear, effectiveFxRate, investedLoading]
+    () => grandTotalOf(sums, investedByBrokerForYear, effectiveFxRate, investedLoading, Object.keys(investedErrors).length > 0),
+    [sums, investedByBrokerForYear, effectiveFxRate, investedLoading, investedErrors]
   );
 
   return (

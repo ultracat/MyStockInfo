@@ -28,6 +28,7 @@ export function YearEndTaxCard({
   year: number;
 }) {
   const plan = useMemo(() => yearEndPlan(realizedOverseasKrw, holdings, isGeneral, usdRate), [realizedOverseasKrw, holdings, isGeneral, usdRate]);
+  const fxMissing = plan.unconverted > 0;
   const ratio = dividendIncomeKrw / FINANCIAL_INCOME_THRESHOLD_KRW;
   return (
     <div className="card">
@@ -50,8 +51,8 @@ export function YearEndTaxCard({
         </div>
         <div className="stat-tile">
           <div className="label">손실 종목을 모두 팔면</div>
-          <div className="value">{plan.harvestSavingKrw > 0 ? `세금 −${won(plan.harvestSavingKrw)}` : '줄어드는 세금 없음'}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>평가손실 합계 {won(plan.totalLossKrw)}</div>
+          <div className="value">{plan.harvestSavingKrw > 0 ? `세금 −${won(plan.harvestSavingKrw)}` : fxMissing ? '환율 미적용' : '줄어드는 세금 없음'}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>평가손실 합계 {fxMissing && plan.totalLossKrw === 0 ? '환율 미적용' : won(plan.totalLossKrw)}</div>
         </div>
         <div className="stat-tile">
           <div className="label">금융소득(배당) / 2,000만원</div>
@@ -61,11 +62,12 @@ export function YearEndTaxCard({
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>올해 일반 계좌 세전 배당 {won(dividendIncomeKrw)} 기준(이자 제외)</div>
         </div>
       </div>
+      {fxMissing && <p className="text-critical" style={{ fontSize: 13 }}>환율을 가져오지 못해 해외 종목 {plan.unconverted}개의 평가손익을 계산하지 못했습니다(환율 미적용).</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
         <div>
           <h4 style={{ margin: '8px 0' }}>평가손실 종목 (손실 확정 후보)</h4>
           {plan.losers.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>없습니다.</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>{fxMissing ? '환율 미적용' : '없습니다.'}</p>
           ) : (
             <table className="num2">
               <tbody>
@@ -86,7 +88,7 @@ export function YearEndTaxCard({
           {plan.taxFreeRoomKrw === 0 ? (
             <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>올해 공제를 다 썼습니다 — 더 실현하면 22%가 붙습니다.</p>
           ) : plan.gainers.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>없습니다.</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>{fxMissing ? '환율 미적용' : '없습니다.'}</p>
           ) : (
             <table className="num2">
               <tbody>

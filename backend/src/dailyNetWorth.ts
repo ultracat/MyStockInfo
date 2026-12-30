@@ -3,11 +3,11 @@
 // - **평일(KST) 장 마감 뒤(15:40~), 오늘 기록이 없을 때만** 적는다. 화면이 적은 기록은 덮어쓰지 않고, 나중에 화면이 다시 받으면 화면이 덮어쓴다.
 // - 계산과 "빠진 것이 있으면 적지 않는다" 규칙은 화면과 같은 코드(`shared/netWorth.ts`). 증권사·계좌·시장·환율 하나라도 못 받으면 그날은 비워 둔다.
 // - 조회는 화면이 부르는 코어 라우트 핸들러를 그대로 쓴다(저장소 write-through·밀려남 알림 포함). `refresh`를 붙이지 않는다.
-// - **토큰을 억지로 받지 않는다** — 밀려난 증권사가 있으면 증권사를 부르지도 않는다. 다시 연결(`invalidateBrokerTokens`)은 사용자만 한다.
-//   받아 둔 토큰이 없으면 배당 백그라운드 동기화(alerts.ts)처럼 평소 조회가 하나 발급한다.
+// - **토스 토큰을 새로 받지 않는다** — 새로 받으면 휴대폰 연결이 끊긴다. 토스 키가 있는데 쓸 만한 토큰이 메모리에 없으면 건너뛰고 다음 확인(10분 뒤)에
+//   다시 본다. 밀려난 증권사가 있으면 증권사를 부르지도 않는다. 다시 연결(`invalidateBrokerTokens`)은 사용자만 한다.
 // - 실제 앱에서만 돈다(index.ts startServer). 테스트는 `maybeCaptureDailyNetWorth`를 직접 부르고, 휴대폰은 이 파일을 싣지 않는다.
 import { kstMinuteOfDay, kstToday, kstWeekday } from '@ultracat/korea-broker-api/util';
-import type { PortfolioOverview } from '@ultracat/korea-broker-api';
+import { hasUsableTossToken, isTossConfigured, type PortfolioOverview } from '@ultracat/korea-broker-api';
 import { getBrokerAdapter, type BrokerId } from './brokerIds';
 import { brokerResetCount, hasRevokedBroker } from './brokerRevokedNotice';
 import { matchRoute } from './core/http';
@@ -27,7 +27,10 @@ const CHECK_MS = 10 * 60_000;
 /** 못 적었으면(증권사 오류 등) 이만큼 뒤에 다시 — 계속 실패하는 증권사를 자주 부르지 않게. */
 const RETRY_MS = 60 * 60_000;
 
-export type DailyNetWorthResult = 'recorded' | 'not-due' | 'exists' | 'revoked' | 'waiting' | 'incomplete';
+/** 조회가 끝나기 전에 토큰이 만료돼 새로 발급되지 않게 — 이만큼은 남아 있어야 한다. */
+const TOSS_TOKEN_MARGIN_MS = 10 * 60_000;
+
+export type DailyNetWorthResult = 'recorded' | 'not-due' | 'exists' | 'revoked' | 'waiting' | 'no-token' | 'incomplete';
 
 let lastAttemptAt: number | null = null;
 let running: Promise<DailyNetWorthResult> | null = null;
@@ -54,6 +57,7 @@ async function capture(now: number): Promise<DailyNetWorthResult> {
   if (hasRecord(date)) return 'exists';
   if (hasRevokedBroker()) return 'revoked';
   if (lastAttemptAt !== null && now >= lastAttemptAt && now - lastAttemptAt < RETRY_MS) return 'waiting';
+  if (isTossConfigured() && !(await hasUsableTossToken({ minRemainingMs: TOSS_TOKEN_MARGIN_MS }))) return 'no-token';
   lastAttemptAt = now;
 
   const resets = brokerResetCount();

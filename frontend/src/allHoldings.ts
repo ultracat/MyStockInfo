@@ -67,6 +67,8 @@ export interface AllHoldings {
   lastLiveBrokers: Partial<Record<BrokerId, string>>;
   /** 실패가 있고 보유를 하나도 못 받았다(성공한 API 증권사도 없음) — 주식 합계 0원은 "없음"이 아니라 "모름"이다. */
   holdingsUnknown: boolean;
+  /** API 증권사가 하나도 성공하지 못했다 — CSV 증권사 보유는 `lines`에 있을 수 있다(저장된 보유를 보이는 대시보드가 그걸로 바꾸지 않게). */
+  apiAllFailed: boolean;
   /** API 증권사 계좌별 예수금(모의투자 제외) — 이번에 못 받은 계좌는 마지막으로 받은 값, 그것도 없으면 null(calc/totalAssets.ts). */
   cash: AccountCash[];
   /** 보유는 있지만 예수금을 주는 API가 없는 증권사(CSV 전용·KB). */
@@ -429,6 +431,7 @@ async function fetchAllHoldings(opts: { forceRefresh?: boolean }): Promise<AllHo
   return {
     lines,
     holdingsUnknown: lines.length === 0 && !apiSucceeded && failedBrokers.length + failedAccounts.length > 0,
+    apiAllFailed: !apiSucceeded && (failedAccounts.length > 0 || failedBrokers.some((b) => API_BROKER_IDS.includes(b))),
     cash: resolveCash(liveCash, Array.isArray(knownCash) ? knownCash : [], cashListFailed),
     cashUnsupported: brokers.map((b) => b.id).filter((id) => !API_BROKER_IDS.includes(id) && lines.some((l) => l.broker === id)),
     fxRate: effectiveRate(manual, live),

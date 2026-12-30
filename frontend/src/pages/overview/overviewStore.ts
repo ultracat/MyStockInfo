@@ -299,6 +299,26 @@ function fillStoredView(): void {
   void loadMonthlyAvgFxRates(state.dividends);
 }
 
+/**
+ * 저장된 보유를 보이는 중 API 증권사가 **모두** 실패했으면 그대로 둔다 — CSV 증권사 보유는 이 PC에서 늘 읽혀 `holdingsUnknown`이 아니지만, 그것만으로
+ * 바꾸면 합계가 확 줄어든다. 하나라도 성공했거나 저장된 보유에 API 증권사가 없으면 null(평소 규칙 — 받은 것만 합치고 빠진 곳을 알린다).
+ */
+function decideStored(all: AllHoldings): ReturnType<typeof decideShown> | null {
+  if (!state.storedView || !all.apiAllFailed) return null;
+  const brokers = [...new Set(state.holdings.map((h) => h.broker))].filter((b) => API_BROKER_IDS.includes(b));
+  if (!brokers.length) return null;
+  // 저장된 보유가 없는 증권사까지 "앞서 받은 보유를 보여 줍니다"라고 하지 않는다
+  const failed = [...new Set([...all.failedBrokers, ...all.failedAccounts.map((f) => f.broker)])];
+  const missing = { ...NO_GAPS, failedBrokers: failed.filter((b) => !brokers.includes(b)) };
+  const decided = decideShown({ ...all, holdingsUnknown: true }, { brokers, gaps: missing, at: state.storedView.at });
+  return decided.state === 'kept' ? decided : null;
+}
+
+/** 저장된 보유를 보이지 않는 화면(분석)의 오류 문구 — 저장된 보유만 있을 때 "앞서 받은 보유를 보여 줍니다"라고 하지 않는다. */
+export function errorWithoutStored(s: Pick<OverviewState, 'error' | 'storedView'>): string | null {
+  return s.error && s.storedView ? '보유를 불러오지 못해 분석을 보여 줄 수 없습니다. 새로고침을 눌러 다시 받으세요.' : s.error;
+}
+
 // ---- 한 번 받기 -----------------------------------------------------------------------------------------------------------
 
 async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): Promise<void> {
@@ -332,16 +352,8 @@ async function fetchAll(opts: { forceRefresh?: boolean; skipCache?: boolean }): 
   const totals = stockTotals(flat, resolvedFxRate);
   const cash = summarizeCash(all.cash, all.cashUnsupported);
   // 증권사나 계좌 하나가 실패해도 나머지는 보여 주고 알린다. 합계가 줄어든 값이라 그날 순자산 기록은 남기지 않는다.
-  const shownBrokers = [...new Set(state.holdings.map((h) => h.broker))];
-  const shown = state.lastLoadedAt
-    ? { brokers: shownBrokers, gaps, at: state.lastLoadedAt }
-    : state.storedView && {
-        brokers: shownBrokers,
-        // 저장된 보유가 없는 증권사까지 "앞서 받은 보유를 보여 줍니다"라고 하지 않는다
-        gaps: { ...NO_GAPS, failedBrokers: [...new Set([...all.failedBrokers, ...all.failedAccounts.map((f) => f.broker)])].filter((b) => !shownBrokers.includes(b)) },
-        at: state.storedView.at,
-      };
-  const decided = decideShown(all, shown);
+  const shown = state.lastLoadedAt && { brokers: [...new Set(state.holdings.map((h) => h.broker))], gaps, at: state.lastLoadedAt };
+  const decided = decideStored(all) ?? decideShown(all, shown);
   // 받는 도중에 키가 바뀌었으면 이 결과에는 옛 계좌가 섞였을 수 있다 — 화면에 넣은 뒤 그 증권사를 버리고 기록하지 않는다
   const changed = credentialChanges.slice(changesBefore);
   shownCash = { rows: [...all.cash], unsupported: all.cashUnsupported };

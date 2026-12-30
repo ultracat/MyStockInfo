@@ -6,7 +6,7 @@ Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). 
 The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
 [section 16 of the user manual](../docs/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
-## Unreleased
+## Mobile 0.2.0 — 2026-12-30
 
 - **Dashboard summary card**: "총자산" (total assets) is now **총 평가금액** (total market value), as on the PC. The calculation is unchanged. Total assets on the PC is a different figure that adds cash and manual assets.
 - **When every brokerage query fails**: holdings received earlier stay on screen with their time instead of being cleared.

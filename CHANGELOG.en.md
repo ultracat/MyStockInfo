@@ -5,7 +5,7 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
-## Unreleased
+## v1.9.0 — 2026-12-30
 
 - **ISA contribution carryover**: the **ISA and pension limits** ("ISA·연금 한도") card in Realized P&L shows the unused limit carried over, how much more you can contribute this year, and what's left of the total cap. Enter the opening date and each year's contributions; years without an entry count as ₩0.
 - **Productive-finance ISA** ("생산적금융 ISA"): you can choose the new ISA type that the law allows from January 1, 2027 (interest and dividends fully tax-exempt, ₩200 million total contribution cap). The actual sales start date is not confirmed.

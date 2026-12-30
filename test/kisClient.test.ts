@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchKisBusinessDays, fetchKisDividendSchedule, fetchKisOverseasDividendRights, fetchKisOverseasIceRights, fetchKisPeriodRights } from '../src';
 import { KisApiError } from '../src/kis/kisClient';
-import { kisAdapter } from '../src/kis/kisAdapter';
+import { kisAdapter, kisPreviousClose } from '../src/kis/kisAdapter';
 
 useMemoryBrokers();
 
@@ -324,4 +324,26 @@ test('KIS 업무 오류 메시지(msg1)에 섞인 긴 숫자열(계좌번호 등
     assert.doesNotMatch(err.message, /1234567890123/);
     return true;
   });
+});
+
+test('KIS 국내 잔고의 전일 종가: 현재가 − 전일대비증감, 등락율과 맞지 않거나 값이 없으면 null', async () => {
+  // 오른 날·내린 날·변동 없음
+  assert.equal(kisPreviousClose({ prpr: '60000', bfdy_cprs_icdc: '1200', fltt_rt: '2.04' }), 58800);
+  assert.equal(kisPreviousClose({ prpr: '58800', bfdy_cprs_icdc: '-1200', fltt_rt: '-2.00' }), 60000);
+  assert.equal(kisPreviousClose({ prpr: '60000', bfdy_cprs_icdc: '0', fltt_rt: '0.00' }), 60000);
+  // 부호 표기가 예상과 다르면(증감은 절댓값인데 등락율만 음수) 추정하지 않는다
+  assert.equal(kisPreviousClose({ prpr: '58800', bfdy_cprs_icdc: '1200', fltt_rt: '-2.00' }), null);
+  // 값이 비었거나 숫자가 아님
+  assert.equal(kisPreviousClose({ prpr: '60000', bfdy_cprs_icdc: '', fltt_rt: '0.00' }), null);
+  assert.equal(kisPreviousClose({ prpr: '60000' }), null);
+  assert.equal(kisPreviousClose({ prpr: '0', bfdy_cprs_icdc: '0', fltt_rt: '0' }), null);
+
+  const p0 = await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
+  assert.equal(p0.positions[0].previousClose, null, '응답에 전일대비 필드가 없으면 null');
+  assert.equal(p0.positions[1].previousClose, undefined, '해외 잔고 응답에는 전일 종가가 없다');
+
+  const base = defaultHandlers()[BALANCE]({} as never, 1).body as { output1: Record<string, string>[] };
+  handlers[BALANCE] = () => ({ body: { ...base, output1: [{ ...base.output1[0], bfdy_cprs_icdc: '-600', fltt_rt: '-0.99' }] } });
+  const p1 = await kisAdapter.getPortfolio('12345678-01', { forceRefresh: true });
+  assert.equal(p1.positions[0].previousClose, 60600);
 });

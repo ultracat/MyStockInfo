@@ -52,6 +52,8 @@ function mapPosition(item: Awaited<ReturnType<typeof fetchTossHoldings>>['items'
     profitLossRate: item.profitLoss.rateAfterCost,
     commission: item.cost.commission,
     tax: item.cost.tax,
+    // 공식 명세 HoldingsItem.dailyProfitLoss.amount("일간 손익금액", 거래 통화 기준) — 토스가 계산한 값 그대로.
+    dailyProfitLossAmount: item.dailyProfitLoss?.amount ?? null,
   };
 }
 

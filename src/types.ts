@@ -73,6 +73,18 @@ export interface HoldingPosition {
   commission: number | null;
   /** Tax, or `null` when the broker doesn't report it. / 세금 — 증권사가 안 주면 `null`. */
   tax: number | null;
+  /** Previous trading day's close per share (actual traded price, in the position currency), taken from the broker's
+   *  holdings response. Absent or `null` when that response has no such field (or its values don't agree with each other).
+   *  Currently filled for KIS domestic holdings only (current price − day-over-day change).
+   *
+   *  전일 종가(주당, 실제 거래 가격, 종목 통화) — 증권사 잔고 응답에 있는 값만. 응답에 없거나 값이 서로 맞지 않으면 없음/`null`.
+   *  지금은 KIS 국내 잔고(현재가 − 전일대비)만 채운다. */
+  previousClose?: number | null;
+  /** The position's profit or loss for the day as the broker itself reports it, in the position currency. Absent or
+   *  `null` when the broker's holdings response has no such field. Currently filled for Toss only.
+   *
+   *  증권사가 직접 알려 주는 이 종목의 일간 손익(종목 통화) — 잔고 응답에 없으면 없음/`null`. 지금은 토스만 채운다. */
+  dailyProfitLossAmount?: number | null;
 }
 
 /**

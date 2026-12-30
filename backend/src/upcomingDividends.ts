@@ -141,6 +141,13 @@ export function cadenceOf(gapDays: number): number | 'weekly' | null {
   return null;
 }
 
+/** 매주 분배하는 종목인가 — 최근 기준일 간격의 중간값(`planSymbolDividends`의 주기 판정과 같다). */
+function isWeeklyPayer(rows: ScheduleRow[]): boolean {
+  const dates = [...new Set(rows.filter((r) => Number(r.per_sto_divi_amt) > 0).map((r) => parseKsdDate(r.record_date)))].filter((d) => d !== null).sort().slice(-13);
+  const gap = median(dates.slice(1).map((d, i) => daysBetween(dates[i], d)));
+  return gap !== null && cadenceOf(gap) === 'weekly';
+}
+
 export interface PlannedDividend {
   status: 'estimated' | 'projected';
   source: 'ksd-schedule' | 'history';
@@ -377,14 +384,19 @@ function brokerConfigured(broker: BrokerId): boolean {
 }
 
 /** 한국투자증권은 키에 계좌번호가 들어 있어 목록을 받지 않아도 지금 계좌를 안다. */
-function currentHoldings(kisAccountId: string): StoredHolding[] {
+function currentHoldings(kisAccountId: string | null): StoredHolding[] {
   return upcomingHoldings(
     listHoldings(),
     brokerConfigured,
     holdingsFallback,
-    (b) => (b === 'kis' ? new Set([kisAccountId]) : knownAccountIds(b)),
+    (b) => (b !== 'kis' ? knownAccountIds(b) : kisAccountId ? new Set([kisAccountId]) : null),
     holdingFetchTimes()
   );
+}
+
+/** 지금 보유로 치는 저장소 행 — 키를 지운 API 증권사·바꾸기 전 계좌의 옛 행은 뺀다(`upcomingHoldings`). 공시·매수 유의사항 알림도 이걸 본다. */
+export async function listCurrentHoldings(): Promise<StoredHolding[]> {
+  return currentHoldings(isKisConfigured() ? await getKisAccountId().catch(() => null) : null);
 }
 
 function heldSymbols(holdings: HoldingRow[]): { kr: string[]; us: string[] } {
@@ -402,7 +414,7 @@ function monthEndOf(today: string): string {
 /**
  * 저장된 일정 + 지금 보유 수량 → 화면 줄(순수 함수). `taxDeferred`(계좌가 ISA·연금이면 true)가 있으면 그 계좌의 원화 건은 세금 0 —
  * 계좌 세금 유형을 바꾸면 저장본을 다시 받지 않아도 바로 반영된다. 확정은 지급일 당일까지, 예상·추정은 `planSymbolDividends`를
- * 오늘 기준으로 다시 돌린다(이번 달 지급분까지). KIS 계좌에 확정 건이 있는 종목·기준월은 그 계좌엔 예상·추정을 안 만든다.
+ * 오늘 기준으로 다시 돌린다(이번 달 지급분까지). KIS 계좌에 확정된 배당은 그 계좌엔 예상·추정을 안 만든다.
  */
 export function itemsFromSnapshot(
   snap: Pick<UpcomingSnapshot, 'confirmed' | 'krCalendar' | 'kr' | 'us'>,
@@ -419,7 +431,20 @@ export function itemsFromSnapshot(
   const items: UpcomingDividend[] = snap.confirmed
     .filter((c) => c.payDate !== null && c.payDate >= today) // 지급일 당일까지
     .map((c) => (deferred(c.broker, c.accountId, c.currency) ? { ...c, tax: 0 } : c));
-  const confirmedKeys = new Set(items.map((c) => `${c.symbol}:${(c.recordDate ?? c.payDate!).slice(0, 7)}`));
+  // KIS 계좌에 확정 건이 있는 배당은 그 계좌에 예상·추정을 또 만들지 않는다. 기준일이 3일 안이면 같은 배당이다. 달로만 견주면 매주 분배 ETF의
+  // 같은 달 다른 배당이 빠진다 → 달은 짐작한 기준일이 며칠 어긋날 수 있는 **추정**(매주가 아닌 종목)과, 확정 건에 기준일이 없을 때만 본다.
+  const confirmed = [...items];
+  const weekly = new Map<string, boolean>();
+  const isConfirmed = (symbol: string, p: PlannedDividend) =>
+    confirmed.some((c) => {
+      if (c.symbol !== symbol) return false;
+      const sameMonth = (c.recordDate ?? c.payDate!).slice(0, 7) === p.recordDate.slice(0, 7);
+      if (!c.recordDate) return sameMonth;
+      if (Math.abs(daysBetween(c.recordDate, p.recordDate)) <= 3) return true;
+      if (p.announced || !sameMonth) return false;
+      if (!weekly.has(symbol)) weekly.set(symbol, isWeeklyPayer(snap.kr[symbol] ?? []));
+      return !weekly.get(symbol);
+    });
 
   const krPlans = new Map<string, PlannedDividend[]>();
   const usPlans = new Map<string, PlannedDividend[]>();
@@ -445,7 +470,7 @@ export function itemsFromSnapshot(
       plans.set(h.symbol, rows ? planSymbolDividends(rows, today, monthEnd, usd ? usCal : krCal) : []);
     }
     for (const p of plans.get(h.symbol)!) {
-      if (!usd && h.broker === 'kis' && h.accountId === kisAccountId && confirmedKeys.has(`${h.symbol}:${p.recordDate.slice(0, 7)}`)) continue;
+      if (!usd && h.broker === 'kis' && h.accountId === kisAccountId && isConfirmed(h.symbol, p)) continue;
       items.push({
         status: p.status, broker: h.broker, accountId: h.accountId, symbol: h.symbol, name: h.name, currency: usd ? 'USD' : 'KRW',
         payDate: p.payDate, recordDate: p.recordDate, quantity: h.quantity, perShare: p.perShare,
@@ -553,31 +578,68 @@ function mergeRows(prev: Record<string, ScheduleRow[]> | undefined, next: Record
 
 let rebuildJob: Promise<void> | null = null;
 let missingJob: Promise<void> | null = null;
-/** 저장본에 없는 종목을 받다가 실패한 날 — 같은 날 요청마다 다시 시도해 화면이 느려지지 않게. */
-const missingTried = new Map<string, string>();
+/** 저장본에 없는 종목을 받다가 실패했을 때 다시 해 볼 시각(ms) — 요청마다 다시 시도해 화면이 느려지지 않게. */
+const missingRetryAt = new Map<string, number>();
+const RETRY_MIN_MS = 10 * 60_000;
+const RETRY_MAX_MS = 30 * 60_000;
 
-/** 지금 보유 종목 전체를 다시 받아 저장한다(같은 시각에 두 번 돌지 않음). */
-function startRebuild(): Promise<void> {
+/** 덜 받은 갱신 — 못 받은 것만 10·20·30분 뒤(그 뒤 30분마다) 다시 받는다. 다 받으면 null. 메모리에만 둔다(다시 켜면 바로 다시 받는다). */
+interface PartialRebuild {
+  /** `받은 날|KIS 계좌` — 달라지면 버린다. */
+  key: string;
+  failures: number;
+  retryAt: number;
+  /** 이미 받은 것 — `confirmed`·`calendar`·`kr:코드`·`us:코드`. */
+  got: Set<string>;
+}
+let partial: PartialRebuild | null = null;
+
+/**
+ * 지금 보유 종목 전체를 다시 받아 저장한다(같은 시각에 두 번 돌지 않음). 확정 건이나 종목 하나라도 못 받았으면 받은 것만 섞어 저장하고
+ * **받은 날·시각은 예전 그대로** 둔다 — 다 받은 것처럼 적으면 내일까지 다시 받지 않고 화면의 "기준" 시각도 틀린다. 못 받은 것은 `partial`의 시각에
+ * 다시 받는다. `all`이면 오늘 받은 것까지 전부(새로고침 단추).
+ */
+function startRebuild(kisAccountId: string, all = false): Promise<void> {
   if (rebuildJob) return rebuildJob;
+  const today = kstToday();
+  const key = `${today}|${kisAccountId}`;
+  const before = !all && partial?.key === key ? partial : null;
+  const got = new Set(before?.got);
   rebuildJob = (async () => {
-    const today = kstToday();
-    const kisAccountId = await getKisAccountId();
-    const { kr, us } = heldSymbols(currentHoldings(kisAccountId));
+    const store = snapshotStore();
+    const usable = () => {
+      const s = store.read();
+      return s && s.kisAccountId === kisAccountId ? s : null;
+    };
+    const saved = usable();
+    if (!saved) got.clear(); // 저장본이 없어졌으면 받은 것도 없다
+    const wanted = heldSymbols(currentHoldings(kisAccountId));
+    const kr = wanted.kr.filter((s) => !(got.has(`kr:${s}`) && saved?.kr[s]));
+    const us = wanted.us.filter((s) => !(got.has(`us:${s}`) && saved?.us[s]));
+    missingRetryAt.clear();
     const [confirmed, krCalendar, krRows, usRows] = await Promise.all([
-      fetchConfirmed(today, kisAccountId),
-      kr.length ? fetchKrCalendar(today) : Promise.resolve({} as BusinessDays),
+      got.has('confirmed') ? null : fetchConfirmed(today, kisAccountId),
+      got.has('calendar') ? null : wanted.kr.length ? fetchKrCalendar(today) : ({} as BusinessDays),
       fetchKrRows(kr, today),
       fetchUsRows(us, today),
     ]);
-    const store = snapshotStore();
-    const cur = store.read();
-    const prev = cur && cur.kisAccountId === kisAccountId ? cur : null;
+    if (confirmed) got.add('confirmed');
+    if (krCalendar) got.add('calendar');
+    for (const s of Object.keys(krRows)) got.add(`kr:${s}`);
+    for (const s of Object.keys(usRows)) got.add(`us:${s}`);
+    const missing = [...kr.filter((s) => !krRows[s]).map((s) => `kr:${s}`), ...us.filter((s) => !usRows[s]).map((s) => `us:${s}`)];
+    for (const m of missing) missingRetryAt.set(m, Date.now() + RETRY_MAX_MS); // 바로 이어서 `fetchMissing`이 또 부르지 않게
+    // 휴장일은 표로 대신할 수 있어 못 받아도 덜 받은 것으로 치지 않는다
+    const complete = got.has('confirmed') && missing.length === 0;
+    partial = complete ? null : nextPartial(key, before, got);
+    const prev = usable();
+    if (!complete && !prev && !confirmed && Object.keys(krRows).length + Object.keys(usRows).length === 0) return; // 하나도 못 받음 — 저장할 것이 없다
     // 받는 사이 보유가 바뀌었을 수 있다 — 지금 보유 기준으로 남긴다.
     const held = heldSymbols(currentHoldings(kisAccountId));
     store.write({
-      version: SNAPSHOT_VERSION,
-      builtDate: today,
-      builtAt: new Date().toISOString(),
+      version: complete ? SNAPSHOT_VERSION : prev?.version,
+      builtDate: complete ? today : (prev?.builtDate ?? ''),
+      builtAt: complete ? new Date().toISOString() : (prev?.builtAt ?? ''),
       kisAccountId,
       confirmed: confirmed ?? prev?.confirmed ?? [],
       krCalendar: krCalendar ?? prev?.krCalendar ?? {},
@@ -585,18 +647,26 @@ function startRebuild(): Promise<void> {
       us: mergeRows(prev?.us, usRows, held.us),
     });
   })()
-    .catch((e) => console.warn(`[upcoming-dividends] 다가오는 배당 갱신 실패: ${(e as Error).message}`))
+    .catch((e) => {
+      partial = nextPartial(key, before, got);
+      console.warn(`[upcoming-dividends] 다가오는 배당 갱신 실패: ${(e as Error).message}`);
+    })
     .finally(() => {
       rebuildJob = null;
     });
   return rebuildJob;
 }
 
+function nextPartial(key: string, before: PartialRebuild | null, got: Set<string>): PartialRebuild {
+  const failures = (before?.failures ?? 0) + 1;
+  return { key, failures, retryAt: Date.now() + Math.min(RETRY_MAX_MS, failures * RETRY_MIN_MS), got };
+}
+
 /** 저장본에 없는 보유 종목만 받아 더한다(그날 새로 산 종목). */
 function fetchMissing(kr: string[], us: string[], today: string): Promise<void> {
   if (missingJob) return missingJob;
-  for (const s of kr) missingTried.set(`kr:${s}`, today);
-  for (const s of us) missingTried.set(`us:${s}`, today);
+  for (const s of kr) missingRetryAt.set(`kr:${s}`, Date.now() + RETRY_MAX_MS);
+  for (const s of us) missingRetryAt.set(`us:${s}`, Date.now() + RETRY_MAX_MS);
   missingJob = (async () => {
     const [krRows, usRows] = await Promise.all([fetchKrRows(kr, today), fetchUsRows(us, today)]);
     snapshotStore().update((cur) =>
@@ -621,18 +691,21 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
   };
 
   let snap = usable();
+  // 덜 받았으면 정한 시각까지 쉰다 — 새로고침은 바로 다시 받는다
+  const waiting = !opts.refresh && partial?.key === `${today}|${kisAccountId}` && Date.now() < partial.retryAt;
   if (!snap) {
-    await startRebuild(); // 처음(또는 KIS 계좌가 바뀜) — 보여 줄 게 없으니 기다린다
+    if (!waiting) await startRebuild(kisAccountId, opts.refresh); // 처음(또는 KIS 계좌가 바뀜) — 보여 줄 게 없으니 기다린다
     snap = usable();
-  } else if (opts.refresh || snap.builtDate !== today || snap.version !== SNAPSHOT_VERSION) {
-    void startRebuild(); // 저장본을 먼저 보여 주고 뒤에서 다시 받는다
+  } else if (!waiting && (opts.refresh || snap.builtDate !== today || snap.version !== SNAPSHOT_VERSION)) {
+    void startRebuild(kisAccountId, opts.refresh); // 저장본을 먼저 보여 주고 뒤에서 다시 받는다
   }
 
   const holdings = currentHoldings(kisAccountId);
   if (snap && !rebuildJob) {
     const held = heldSymbols(holdings);
-    const kr = held.kr.filter((s) => !(s in snap!.kr) && missingTried.get(`kr:${s}`) !== today);
-    const us = held.us.filter((s) => !(s in snap!.us) && missingTried.get(`us:${s}`) !== today);
+    const due = (k: string) => Date.now() >= (missingRetryAt.get(k) ?? 0);
+    const kr = held.kr.filter((s) => !(s in snap!.kr) && due(`kr:${s}`));
+    const us = held.us.filter((s) => !(s in snap!.us) && due(`us:${s}`));
     if (kr.length || us.length) {
       await fetchMissing(kr, us, today);
       snap = usable();
@@ -656,7 +729,7 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
           .sort((a, b) => (a.lastBuyDate === b.lastBuyDate ? 0 : a.lastBuyDate < b.lastBuyDate ? -1 : 1))
       : [],
     available: true,
-    builtAt: snap?.builtAt ?? null,
+    builtAt: snap?.builtAt || null, // 처음부터 덜 받았으면 빈 값
     refreshing: rebuildJob !== null,
   };
 }

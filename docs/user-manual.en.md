@@ -11,7 +11,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 > The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
 > label in quotes the first time it appears.
 >
-> This manual covers **v1.8.0**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
+> This manual covers **v1.8.0**, plus the next version's features listed under **Unreleased** in the changelog. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
 
 ## Contents
 
@@ -519,6 +519,7 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 #### Schedule updates
 
 - **Once a day** — the dividend schedule is fetched and saved. The first time you open the screen after the date changes, yesterday's schedule shows first and is then replaced. Meanwhile the card header shows when the data was fetched, such as "As of 11-16 09:12 · updating…" ("기준 11-16 09:12 · 갱신 중…").
+- **If part of it fails** — Opening this screen 10–30 minutes later fetches only what failed. The "기준" (as of) time stays as it was until everything has arrived.
 - **Reflected immediately** — quantities bought or sold that day and newly bought stocks.
 - **Refresh** — click to fetch again now. The very first time, with no saved schedule, it takes tens of seconds depending on how many stocks you hold.
 
@@ -789,7 +790,7 @@ Reading the list:
 ### Target price alerts
 
 1. At the top of the stock detail, enter **at or above** ("이상") and **at or below** ("이하") prices and save.
-2. You get a computer [notification](#notifications) when the current price reaches them. Prices are checked every 5 minutes, and each condition alerts once a day.
+2. You get a computer [notification](#notifications) when the current price reaches them. Prices are checked every 5 minutes, and each condition alerts once a day (for US stocks, once per session even when it crosses midnight Korean time).
 3. To delete them, clear both and save.
 
 ### Stock detail

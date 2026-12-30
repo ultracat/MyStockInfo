@@ -74,7 +74,8 @@
 (배당금 화면 연도별 투자금이 2배로 부풀려져 발견, 2026-10-19 — 350행 정리).
 지금은 `db/tradesStore.ts`가 내용(broker/accountId/symbol/side/quantity/price/
 executedAt)으로도 같은 거래를 식별한다: `id` 없는 가져오기 행은 같은 내용의 기존
-행 id를 1:1로 물려받고(`createIdReuser`, Sheets 전체 교체도 동일), 실시간 조회
+행 id를 1:1로 물려받고(`createIdReuser`, Sheets 전체 교체도 동일 — 같은 파일의 다른 행이
+직접 적은 id는 물려주지 않는다. 앞자리 0이 빠져 저장된 옛 행도 같은 종목으로 본다), 실시간 조회
 (`upsertTrades`)는 같은 내용의 UUID 사본을 지운다. 이미 쌓였던 중복은 일회성 정리
 엔드포인트(`POST /api/trades-store/dedupe`, `removeImportedDuplicates`)로 정리했고, 그 도구는 2026-11-16에 지웠다 —
 화면에서 부르지 않고(API 토큰이 실행마다 바뀌어 손으로도 못 부름) 원인은 그 전에 고쳐져 공개 릴리스엔 해당 중복이 없다.

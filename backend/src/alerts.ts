@@ -18,7 +18,6 @@
 import { getDataDir } from './paths';
 import { JsonStore } from './jsonStore';
 import { getPlanner } from './db/planner';
-import { listHoldings } from './db/holdingsStore';
 import { resolveStockPrices } from './stockNameResolver';
 import { getActiveWarningsDetailed } from './marketInsights';
 import { isKisConfigured, isTossConfigured } from '@ultracat/korea-broker-api';
@@ -28,7 +27,7 @@ import { listDividends, type DividendRecord } from './db/dividends';
 import { listSnapshots, type SnapshotRecord } from './db/portfolioSnapshots';
 import { listTrades } from './db/tradesStore';
 import { resolveUsdKrwRate } from './exchangeRateResolver';
-import { getAnnouncedDividends, getDividendHistoryRows, getUpcomingDividends, type AnnouncedDividend, type BusinessDays, type ScheduleRow } from './upcomingDividends';
+import { getAnnouncedDividends, getDividendHistoryRows, getUpcomingDividends, listCurrentHoldings, type AnnouncedDividend, type BusinessDays, type ScheduleRow } from './upcomingDividends';
 import { canStillBuy, inLastBuyNoticeWindow } from './lastBuyDay';
 import { findDividendChange, type DividendChange } from './dividendChange';
 import { checkDartFilings, type DartFiling } from './dart/dartFilings';
@@ -36,7 +35,7 @@ import type { SavingsPlan } from './db/planner';
 import { getHideAmounts } from './desktopSettings';
 
 interface AlertState {
-  /** `${symbol}:above|below` → 마지막으로 알린 날(KST). */
+  /** `${symbol}:above|below` → 마지막으로 알린 장의 날짜(`sessionDate`). */
   priceNotified: Record<string, string>;
   /** 종목 → 지금 붙어 있다고 본 유의사항 유형. */
   warningsSeen: Record<string, string[]>;
@@ -144,6 +143,8 @@ function notify(title: string, body: string, bodyWithoutAmounts: string = OPEN_A
 const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;
 const money = (v: number, currency: string) => (currency === 'USD' ? `$${v.toFixed(2)}` : won(v));
 
+const KR_SYMBOL = /^[0-9][0-9A-Z]{5}$/;
+
 /** 한 번에 확인하는 목표가 종목 수 — 토스 없이 KIS로만 시세를 받으면 종목마다 한 건씩이라 화면과 같은 리미터를 오래 붙잡는다. */
 const MAX_PRICE_CHECKS = 40;
 
@@ -155,13 +156,17 @@ const MAX_PRICE_CHECKS = 40;
 export function marketMaybeOpen(symbol: string, now = Date.now()): boolean {
   const day = kstWeekday(now);
   const min = kstMinuteOfDay(now);
-  if (/^[0-9][0-9A-Z]{5}$/.test(symbol)) return day >= 1 && day <= 5 && min >= 8 * 60 + 50 && min <= 15 * 60 + 40;
+  if (KR_SYMBOL.test(symbol)) return day >= 1 && day <= 5 && min >= 8 * 60 + 50 && min <= 15 * 60 + 40;
   return (day >= 1 && day <= 5 && min >= 21 * 60) || (day >= 2 && day <= 6 && min <= 7 * 60);
 }
 
-/** 관심종목 목표가 — 장이 열려 있을 만한 종목만, 조건마다 하루 한 번. 돌려준 값은 알린 건수. */
+/** 목표가 알림을 "하루 한 번"으로 세는 날 — 국내는 KST 오늘. 미국은 장이 KST 21시~다음 날 7시라 8시간을 당겨 한 장이 한 날이 되게 한다(자정에 같은 장에서 또 알리지 않게). */
+function sessionDate(symbol: string, now: number): string {
+  return kstToday(KR_SYMBOL.test(symbol) ? now : now - 8 * 3600_000);
+}
+
+/** 관심종목 목표가 — 장이 열려 있을 만한 종목만, 조건마다 장 하루에 한 번. 돌려준 값은 알린 건수. */
 export async function checkTargetPrices(now = Date.now()): Promise<number> {
-  const today = kstToday(now);
   const { alerts, watchTargets: all } = getPlanner();
   const watchTargets = all.filter((w) => marketMaybeOpen(w.symbol, now)).slice(0, MAX_PRICE_CHECKS);
   if (!alerts.targetPrice || watchTargets.length === 0) return 0;
@@ -176,10 +181,11 @@ export async function checkTargetPrices(now = Date.now()): Promise<number> {
     const hits: Array<['above' | 'below', number]> = [];
     if (w.above !== null && price >= w.above) hits.push(['above', w.above]);
     if (w.below !== null && price <= w.below) hits.push(['below', w.below]);
+    const session = sessionDate(w.symbol, now);
     for (const [dir, target] of hits) {
       const key = `${w.symbol}:${dir}`;
-      if (notified[key] === today) continue;
-      notified[key] = today;
+      if (notified[key] === session) continue;
+      notified[key] = session;
       count++;
       notify(
         `목표가 도달 — ${w.symbol}`,
@@ -195,13 +201,14 @@ export async function checkTargetPrices(now = Date.now()): Promise<number> {
 /** 보유 종목의 새 매수 유의사항(토스) — 처음 실행은 기록만. */
 export async function checkNewWarnings(): Promise<number> {
   if (!getPlanner().alerts.warnings) return 0;
-  const symbols = [...new Set(listHoldings().filter((h) => h.quantity > 0).map((h) => h.symbol))];
+  const holdings = await listCurrentHoldings();
+  const symbols = [...new Set(holdings.filter((h) => h.quantity > 0).map((h) => h.symbol))];
   // 토스 키가 없으면 아무것도 적지 않는다 — 적으면 "첫 실행은 기록만" 표시가 먼저 서서, 나중에 키를 넣을 때 기존 경고를 전부 알린다.
   if (symbols.length === 0 || !isTossConfigured()) return 0;
   const { active, failed, checked } = await getActiveWarningsDetailed(symbols);
   const store = stateStore();
   const state = store.read();
-  const names = new Map(listHoldings().map((h) => [h.symbol, h.name]));
+  const names = new Map(holdings.map((h) => [h.symbol, h.name]));
   let count = 0;
   // 조회에 실패한 종목은 이전에 본 경고를 그대로 둔다(실패를 "경고 없음"으로 적으면 다음 확인 때 같은 경고를 다시 알린다)
   const seen: Record<string, string[]> = {};

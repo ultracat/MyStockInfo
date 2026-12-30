@@ -26,12 +26,17 @@ export interface HoldingImportRow {
 // 국내(KR) 심볼은 6자리다 — CSV에 "5930"처럼 앞자리 0이 빠진 채로 입력되면
 // 이름/현재가 자동조회(토스 API)가 못 찾는다. market이 KR이고 숫자만 6자리
 // 이하면 0으로 채워 6자리로 맞춘다. 해외 심볼(예: AAPL)이나 market이 KR이
-// 아닌 행은 그대로 둔다.
+// 아닌 행은 그대로 둔다. 시장 칸이 없는 행(매매내역·배당, 시장을 비운 보유)은 통화가 원화면 국내로 본다(`marketOf`).
 export function normalizeSymbol(symbol: string, market: string | null | undefined): string {
   if (market === 'KR' && /^\d{1,6}$/.test(symbol)) {
     return symbol.padStart(6, '0');
   }
   return symbol;
+}
+
+export function marketOf(market: unknown, currency: unknown): string | null {
+  if (typeof market === 'string' && market) return market;
+  return typeof currency === 'string' && currency.trim().toUpperCase() === 'KRW' ? 'KR' : null;
 }
 
 export function parseHoldingImportRow(body: unknown): { input: HoldingImportRow } | { error: string } {
@@ -82,7 +87,7 @@ export function parseHoldingImportRow(body: unknown): { input: HoldingImportRow 
     input: {
       broker: broker as BrokerId,
       accountId,
-      symbol: normalizeSymbol(symbol, marketValueNorm),
+      symbol: normalizeSymbol(symbol, marketOf(market, currency)),
       currency,
       quantity,
       averagePurchasePrice,
@@ -140,7 +145,7 @@ export function parseTradeImportRow(body: unknown): { input: ImportTradeInput } 
       broker: broker as BrokerId,
       accountId,
       id: typeof id === 'string' && id ? id : undefined,
-      symbol,
+      symbol: normalizeSymbol(symbol, marketOf(null, currency)),
       name: typeof name === 'string' && name.trim() ? name.trim() : null,
       side,
       quantity,
@@ -186,7 +191,7 @@ export function parseDividendImportRow(body: unknown): { input: DividendImportRo
     input: {
       broker: broker as BrokerId,
       accountId: typeof accountId === 'string' && accountId.trim() ? accountId.trim() : null,
-      symbol,
+      symbol: normalizeSymbol(symbol, marketOf(null, currency)),
       currency,
       amount,
       paidDate,

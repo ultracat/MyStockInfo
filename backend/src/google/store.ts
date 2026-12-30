@@ -56,7 +56,8 @@ export const AUTO_EXPORT_STATE_FILE = 'google-auto-export.json';
 type StoredBlob = StoredEnvelope;
 
 function blobStore() {
-  return new JsonStore<StoredBlob | null>('google-account.json', getDataDir(), null);
+  // 손상되면 격리하고 "연결 안 됨"으로 — 다시 연결하면 되는 값이다(sealedValueStore.ts와 같은 이유)
+  return new JsonStore<StoredBlob | null>('google-account.json', getDataDir(), null, { onCorrupt: 'reset' });
 }
 
 // 복호화 결과 캐시 — credentials.ts의 getCredentialFields와 같은 이유. Sheets

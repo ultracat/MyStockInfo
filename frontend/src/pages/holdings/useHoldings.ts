@@ -770,8 +770,11 @@ export function useHoldings() {
     !!kbLink.linkedAccountId &&
     (accountId === kbLink.linkedAccountId || accountId === ALL_ACCOUNTS);
 
+  // 증권사 effect가 계좌 목록·환율까지 받고 loading을 내린 뒤에도 고른 계좌의 보유는 아직 오는 중일 수 있다 — 그동안 "데이터가 없습니다"로 보이지 않게
+  const awaitingSelected = !error && !!accountId && (fetchedFor?.broker !== selectedBroker || fetchedFor?.accountId !== accountId);
+
   return {
-    loading,
+    loading: loading || awaitingSelected,
     error,
     brokers,
     configuredBrokers,

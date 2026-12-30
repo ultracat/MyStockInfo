@@ -4,7 +4,7 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
-## 미출시
+## 0.5.1 — 2026-12-30
 
 - 고침: 보유수량이 0인 잔고 줄(당일 전량 매도한 종목 등)을 보유 종목에서 뺀다 — KIS 국내(`TTTC8434R`)와 `fetchKbPortfolio`(`SSQM2952`). 수량이 없거나 숫자가 아닌 줄은 남긴다. 합계와 예수금은 그대로다
 

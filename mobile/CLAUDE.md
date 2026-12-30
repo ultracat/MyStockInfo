@@ -98,7 +98,7 @@ pitfalls that span tasks; write new details and measurements in the note.
 - **CI is the build of record for iOS.** The owner's Mac has Xcode and a simulator runtime, but agents still don't install Xcode components or SDKs and don't build
   locally — simulator testing installs the CI artifact (`mystock-ios-simulator-app`). Exception while GitHub's macOS job is disabled (it was off 2026-12-22…24, re-enabled 2026-12-25 —
   check `gh workflow list` before relying on either): a local simulator build is allowed, with `-derivedDataPath` outside the repo; don't commit what it generates (`swiftpm/Package.resolved`). The CI app is ad-hoc signed; an unsigned build loses keychain entitlements.
-- **iOS never persists cookies** (`HTTPCookieStorage` accept policy `.never` in `AppDelegate`) — don't add a feature that relies on server cookies.
+- **Neither platform persists cookies** (iOS: `HTTPCookieStorage` accept policy `.never` in `AppDelegate`; Android: `CapacitorCookies.disabled` in `capacitor.config.ts` — `enabled: false` alone still stores them) — don't add a feature that relies on server cookies.
 - **iOS rename is delete-then-move** (not atomic) — `loadStores` recovers a lone `<name>.json.tmp`; keep that.
 - **Core store reads are synchronous**, so every store file is read into memory at boot. Store files are not fsynced, so a file can end up empty or corrupt —
   **the phone never blocks on that** (unlike desktop `JsonStore` `'block'`; the phone has no backup restore and all its data can be fetched again): a corrupt or unreadable

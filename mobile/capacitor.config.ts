@@ -6,6 +6,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
 //   네이티브 fetch(src/platform/nativeFetch.ts)로만 보낸다. 노트: mobile/notes/모바일-골격.md
 // - loggingBehavior 'none': 디버그 빌드 기본값은 플러그인 호출 옵션·결과를 logcat에 찍는다 — 보안 저장소 값(API 키), HTTP 헤더(토큰),
 //   파일 내용이 그대로 남는다. logcat은 adb·다른 도구가 볼 수 있으니 끈다.
+// - CapacitorCookies는 등록 자체를 끈다(disabled): 기본값은 `enabled: false`여도 Android에서 모든 응답의 쿠키를 WebView 저장소(디스크)에 남긴다.
+//   증권사는 토큰 헤더로 인증하므로 쿠키가 필요 없다(iOS는 AppDelegate가 막는다). 예전 버전이 남긴 쿠키는 MainActivity가 한 번 지운다.
 const config: CapacitorConfig = {
   appId: 'io.github.ultracat.mystock',
   appName: 'MyStock',
@@ -22,6 +24,9 @@ const config: CapacitorConfig = {
   plugins: {
     CapacitorHttp: {
       enabled: false,
+    },
+    CapacitorCookies: {
+      disabled: true,
     },
   },
 };

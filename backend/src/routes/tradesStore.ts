@@ -85,7 +85,7 @@ export async function importTradesRecords(
   }
 
   const inserted = upsertFromImport(toInsert);
-  return { added: inserted.length, failed, skipped };
+  return { added: inserted.length, failed, skipped, duplicates: toInsert.length - inserted.length };
 }
 
 // Express 4는 async 핸들러의 예외를 잡지 않는다 — next(err)로 server.ts 전역 오류 처리기에 넘긴다.

@@ -117,12 +117,11 @@ export function addDividends(inputs: NewDividendInput[]): { added: DividendRecor
   return { added, duplicates: inputs.length - added.length };
 }
 
-/** 계좌 칸의 표기만 바꾼다(옛 표기 → 새 표기) — 토스 배당은 표시용 계좌번호로 저장되므로, 그 번호를 고치거나 지울 때 같이 옮기지
- *  않으면 다음 동기화가 옛 기록을 자기 계좌 것으로 알아보지 못해 한 벌을 더 쌓는다(db/accountLabels.ts가 부른다). */
-export function renameDividendAccounts(broker: BrokerId, renames: Map<string, string>): void {
-  const target = (r: DividendRecord) => (r.broker === broker && r.accountId ? renames.get(r.accountId) : undefined);
-  if (renames.size === 0 || !store().read().some((r) => target(r) !== undefined)) return;
-  store().update((current) => current.map((r) => ({ ...r, accountId: target(r) ?? r.accountId })));
+/** 계좌 칸의 표기만 바꾼다 — 토스 표시용 번호를 고치거나 지울 때(db/accountLabels.ts). */
+export function renameDividendAccount(broker: BrokerId, from: string, to: string): void {
+  const hit = (r: DividendRecord) => r.broker === broker && r.accountId === from;
+  if (from === to || !store().read().some(hit)) return;
+  store().update((current) => current.map((r) => (hit(r) ? { ...r, accountId: to } : r)));
 }
 
 /** 배당 기록 화면의 인라인 수정용 — id를 뺀 모든 필드를 통째로 교체한다(부분

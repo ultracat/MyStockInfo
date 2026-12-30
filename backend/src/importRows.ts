@@ -26,7 +26,8 @@ export interface HoldingImportRow {
 // 국내(KR) 심볼은 6자리다 — CSV에 "5930"처럼 앞자리 0이 빠진 채로 입력되면
 // 이름/현재가 자동조회(토스 API)가 못 찾는다. market이 KR이고 숫자만 6자리
 // 이하면 0으로 채워 6자리로 맞춘다. 해외 심볼(예: AAPL)이나 market이 KR이
-// 아닌 행은 그대로 둔다. 통화가 원화면 시장 칸에 뭐가 적혀 있든(KOSPI·KOSDAQ 등) 국내로 본다(`marketOf`).
+// 아닌 행은 그대로 둔다. 통화가 원화면 시장 칸이 비었거나 국내 시장 이름(KOSPI·KOSDAQ 등)일 때 국내로 본다(`marketOf`).
+// 해외 시장(HK 등)이 적혀 있으면 통화가 원화여도 채우지 않는다.
 export function normalizeSymbol(symbol: string, market: string | null | undefined): string {
   if (market === 'KR' && /^\d{1,6}$/.test(symbol)) {
     return symbol.padStart(6, '0');
@@ -35,8 +36,10 @@ export function normalizeSymbol(symbol: string, market: string | null | undefine
 }
 
 export function marketOf(market: unknown, currency: unknown): string | null {
-  if (typeof currency === 'string' && currency.trim().toUpperCase() === 'KRW') return 'KR';
-  return typeof market === 'string' && market ? market : null;
+  const name = typeof market === 'string' ? market.trim() : '';
+  const krw = typeof currency === 'string' && currency.trim().toUpperCase() === 'KRW';
+  if (krw && (!name || /^(KR|KRX|KOSPI|KOSDAQ|KONEX)$/i.test(name))) return 'KR';
+  return name || null;
 }
 
 export function parseHoldingImportRow(body: unknown): { input: HoldingImportRow } | { error: string } {

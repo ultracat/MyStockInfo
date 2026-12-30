@@ -112,7 +112,7 @@ export interface ImportResult {
   skipped: number;
   /** Sheets 가져오기에서 실패 행이 있어 아무것도 바꾸지 않았음. */
   aborted?: boolean;
-  /** 배당 CSV 전용 — 이미 저장된 기록과 같아 다시 넣지 않은 수. */
+  /** CSV 전용 — 이미 있는 배당 기록, 또는 파일 안에서 통째로 겹친 매매 행이라 넣지 않은 수. */
   duplicates?: number;
 }
 

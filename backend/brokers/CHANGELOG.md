@@ -4,7 +4,7 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
-## 출시 전
+## 0.6.0 — 2026-12-31
 
 - 추가: `hasUsableTossToken({ minRemainingMs })` — 지금 키의 토스 토큰이 메모리에 있고 만료 전인지 알려 준다. 발급도 네트워크도 하지 않는다
 - 추가: `getTradeHistory` 옵션 `onFailedMarkets`(타입 `TradeHistoryOpts`) — 해외 매매내역만 실패해 국내만 돌려줄 때 `['US']`로 한 번 부른다(KIS·NH·DB). 돌려주는 값과 옵션을 주지 않았을 때의 동작은 그대로다

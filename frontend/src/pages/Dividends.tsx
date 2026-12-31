@@ -289,7 +289,7 @@ export default function Dividends() {
 
 
       <div id="div-calendar" className="section-anchor" />
-      <DividendCalendarCard records={records} upcomingItems={upcomingAll} />
+      <DividendCalendarCard records={records} upcomingItems={upcomingAll} upcomingState={upcomingRaw} />
 
       <div id="div-yield" className="section-anchor" />
       <DividendYieldCard records={records} rateFor={dividendFxRateFor} />

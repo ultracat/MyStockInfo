@@ -5,6 +5,8 @@ import { calendarEntries, calendarGrid, shiftMonth, type CalendarEntry } from '.
 import { krw, localToday, usdFmt } from '../../format';
 import type { BrokerId, DividendRecord, UpcomingDividend } from '../../types';
 import StockCell from '../../components/StockCell';
+import type { UpcomingDividendsState } from '../../components/UpcomingDividends';
+import { DividendIcsMenu } from './DividendIcsMenu';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const money = (e: Pick<CalendarEntry, 'currency' | 'net'>) => (e.currency === 'USD' ? usdFmt.format(e.net) : `${krw.format(e.net)}원`);
@@ -13,7 +15,17 @@ const money = (e: Pick<CalendarEntry, 'currency' | 'net'>) => (e.currency === 'U
  * 배당 달력 — 한 달을 칸으로 그려 날짜마다 받은 배당(진한 점)과 다가오는 배당(흐린 점)을 보여 준다. 날짜를 누르면 아래에 그날 내역.
  * 다가오는 배당은 앞으로 12개월치(12개월 예상 카드와 같은 일정) — 지난달은 받은 기록만 보인다. 날짜(특히 몇 달 뒤 국내 휴일)는 추정이다.
  */
-export function DividendCalendarCard({ records, upcomingItems }: { records: DividendRecord[]; upcomingItems: UpcomingDividend[] | null }) {
+export function DividendCalendarCard({
+  records,
+  upcomingItems,
+  upcomingState,
+}: {
+  records: DividendRecord[];
+  /** 받은 것을 뺀 12개월치. */
+  upcomingItems: UpcomingDividend[] | null;
+  /** 받은 그대로(캘린더 파일이 매수 기한·받은 상태를 본다). */
+  upcomingState: UpcomingDividendsState;
+}) {
   const today = localToday();
   const [collapsed, setCollapsed] = useState(false);
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -53,6 +65,7 @@ export function DividendCalendarCard({ records, upcomingItems }: { records: Divi
             <span className="cal-dot cal-dot-received" /> 받은 배당(세후 기록) &nbsp;
             <span className="cal-dot cal-dot-upcoming" /> 다가오는 배당(세후 추정, 앞으로 12개월). 날짜를 누르면 그날 내역이 보입니다.
           </p>
+          <DividendIcsMenu state={upcomingState} pending={upcomingItems} />
           <div className="cal-grid" aria-label={`${month} 배당 달력`}>
             {WEEKDAYS.map((w) => (
               <div key={w} className="cal-head">

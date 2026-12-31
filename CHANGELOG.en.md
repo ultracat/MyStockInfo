@@ -5,6 +5,10 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
+## Unreleased
+
+- Dividends — save the payment dates and last days to buy of upcoming dividends as a calendar file (.ics) and see them in your phone's or computer's calendar ("캘린더 파일로 저장" on the dividend calendar card). Account numbers are never included, and amounts and quantities only if you choose to.
+
 ## v1.10.0 — 2026-12-31
 
 ### Numbers

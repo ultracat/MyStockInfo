@@ -315,6 +315,8 @@ export interface UpcomingDividendsResult {
   builtAt: string | null;
   /** 일정을 받지 못한 채 받은 날을 적은 보유 종목 — 화면이 빠졌다고 알린다. */
   failed?: { symbol: string; name: string }[];
+  /** 저장된 일정이 아예 없는 보유 종목(방금 산 종목의 조회 실패 등, 횟수와 무관) — 배당이 없는 종목과 다르다. 캘린더 파일이 덜 찼는지 본다. */
+  missing?: { symbol: string; name: string }[];
   /** 백그라운드로 다시 받는 중 — 화면은 잠시 뒤 다시 부른다. */
   refreshing: boolean;
 }
@@ -409,6 +411,14 @@ function heldSymbols(holdings: HoldingRow[]): { kr: string[]; us: string[] } {
     kr: [...new Set(live.filter((h) => h.currency !== 'USD').map((h) => h.symbol))],
     us: [...new Set(live.filter((h) => h.currency === 'USD').map((h) => h.symbol))],
   };
+}
+
+function missingSchedules(snap: Pick<UpcomingSnapshot, 'kr' | 'us'>, holdings: HoldingRow[]): { symbol: string; name: string }[] {
+  const out = new Map<string, { symbol: string; name: string }>();
+  for (const h of holdings) {
+    if (h.quantity > 0 && !(h.currency === 'USD' ? snap.us : snap.kr)[h.symbol]) out.set(h.symbol, { symbol: h.symbol, name: h.name || h.symbol });
+  }
+  return [...out.values()];
 }
 
 function monthEndOf(today: string): string {
@@ -745,6 +755,7 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
       const h = n >= GIVE_UP_AFTER && holdings.find((x) => x.symbol === m.slice(3) && x.quantity > 0);
       return h ? [{ symbol: h.symbol, name: h.name ?? h.symbol }] : [];
     }),
+    missing: snap ? missingSchedules(snap, holdings) : [],
     builtAt: snap?.builtAt || null, // 처음부터 덜 받았으면 빈 값
     refreshing: rebuildJob !== null,
   };

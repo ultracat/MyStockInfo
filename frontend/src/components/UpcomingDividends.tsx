@@ -26,6 +26,8 @@ export interface UpcomingDividendsState {
   builtAt: string | null;
   /** 여러 번 실패해 일정이 빠진 보유 종목. */
   failed?: { symbol: string; name: string }[];
+  /** 일정을 한 번도 받지 못한 보유 종목(한두 번 실패한 것 포함) — 캘린더 파일이 빠진 종목을 알린다. */
+  missing?: { symbol: string; name: string }[];
   /** 백엔드가 뒤에서 다시 받는 중. */
   refreshing: boolean;
 }

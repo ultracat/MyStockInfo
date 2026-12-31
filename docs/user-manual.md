@@ -9,7 +9,7 @@ MyStock은 여러 증권사 계좌의 보유 종목, 손익, 배당금, 매매�
 > 대시보드 첫 화면과 리밸런싱 스크린샷은 지어낸 보유·금액으로 찍었습니다. 모바일 앱 스크린샷은 앱에 들어 있는 **예시 데이터**(모두 지어낸 값)로 찍었습니다.
 > 화면 구성과 버튼 위치를 보는 용도로만 참고하세요.
 >
-> 이 매뉴얼은 **v1.10.0** 기준입니다. 버전별 변경 사항은 [변경 내역(CHANGELOG.md)](../CHANGELOG.md)을 보세요.
+> 이 매뉴얼은 **v1.11.0** 기준입니다. 버전별 변경 사항은 [변경 내역(CHANGELOG.md)](../CHANGELOG.md)을 보세요.
 
 ## 목차
 
@@ -1595,13 +1595,13 @@ Android 에뮬레이터에서 예시 데이터로 찍은 화면입니다. 앱의
 스토어를 거치지 않고 파일을 받아 직접 설치합니다. Google Play 스토어 출시는 **준비 중**이고, App Store에는 없습니다.
 
 - **필요한 버전** — Android 8.0 이상, iPhone·iPad는 iOS 16 이상.
-- **받는 곳** — GitHub Releases에서 **`mobile-v`로 시작하는 릴리스**를 찾으세요. 예: `mobile-v0.3.0`, **Pre-release** 표시가 붙습니다.
+- **받는 곳** — GitHub Releases에서 **`mobile-v`로 시작하는 릴리스**를 찾으세요. 예: `mobile-v0.4.0`, **Pre-release** 표시가 붙습니다.
 - **PC 앱과 구분** — 버전을 따로 매깁니다. 목록 맨 위의 "Latest"는 PC 앱입니다.
 - **파일 확인** — PC 앱과 같은 방법으로 확인할 수 있습니다. [받은 파일 확인하기](#받은-파일-확인하기-선택)를 보세요.
 
 아래 1~3번은 Android 순서입니다. iPhone·iPad는 [iPhone·iPad에 설치하기](#iphoneipad에-설치하기)를 마친 뒤 4번부터 따라 하세요.
 
-1. **APK 받기** — 휴대폰 브라우저로 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)를 엽니다. `mobile-v…` 릴리스에서 `mystock-<버전>.apk`(예: `mystock-0.3.0.apk`)를 받습니다.
+1. **APK 받기** — 휴대폰 브라우저로 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)를 엽니다. `mobile-v…` 릴리스에서 `mystock-<버전>.apk`(예: `mystock-0.4.0.apk`)를 받습니다.
    `.dmg`·`.exe`·`.deb`·`.AppImage`가 있는 `v…` 릴리스는 PC용입니다.
 2. **출처를 알 수 없는 앱 허용** — APK를 열면 Android가 "이 출처의 앱 설치를 허용하지 않음"이라고 막습니다.
    - 안내의 **설정**을 눌러 APK를 연 앱(Chrome·내 파일 등)에 **이 출처 허용**을 켭니다. 돌아와 **설치**를 누릅니다. 설치가 끝나면 다시 꺼도 됩니다.

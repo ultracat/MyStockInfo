@@ -5,7 +5,7 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
-## Unreleased
+## v1.11.0 — 2026-12-31
 
 - Added **AI connection** ("AI 연결") to Settings. You can ask Claude Desktop or Claude Code about your portfolio. It is read-only and off at first. Whatever the AI reads is sent to the company that makes it, so by default only weights are sent, in 5% ranges and without amounts. A rough estimate of the total still can't be fully ruled out. Account numbers, API keys and memos are never sent.
 - Added **profit contribution** ("수익 기여도") to the Analysis screen. It shows how much each stock made or lost over the chosen period, split into price, currency and dividends. Stocks you've sold completely are included, and the rows add up to the total. The period switches together with the time-weighted return card. Stocks that can't be calculated are left out with a reason.

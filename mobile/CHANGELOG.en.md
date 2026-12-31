@@ -6,7 +6,7 @@ Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). 
 The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
 [section 16 of the user manual](../docs/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
-## Unreleased
+## Mobile 0.4.0 — 2026-12-31
 
 - Fixed a dividend being counted twice in upcoming dividends when a stock with record dates around the 1st had one announced at the end of the previous month because of a holiday.
 

@@ -4,6 +4,7 @@ import { TaxAccountLimitsCard } from './realized/TaxAccountLimitsCard';
 import { OverseasGainsCard } from './realized/OverseasGainsCard';
 import { TaxFilingCard } from './realized/TaxFilingCard';
 import { DomesticSalesCard, OfficialCompareCards, TaxAdvantagedSalesCard } from './realized/SalesSections';
+import { AfterSaleCard } from './realized/AfterSaleCard';
 import { DividendIncomeCard } from './realized/DividendIncomeCard';
 import { HighDividendCard } from './realized/HighDividendCard';
 import { useRealizedGainsData } from './realized/useRealizedGainsData';
@@ -169,6 +170,7 @@ export default function RealizedGains() {
           { id: 'rg-overseas', label: '해외 양도소득' },
           { id: 'rg-filing', label: '양도세 신고 자료' },
           { id: 'rg-domestic', label: '국내 매도' },
+          { id: 'rg-aftersale', label: '판 뒤 주가' },
           { id: 'rg-dividend', label: '배당소득' },
           { id: 'rg-highdiv', label: '고배당 분리과세' },
           { id: 'rg-limits', label: 'ISA·연금 한도' },
@@ -215,6 +217,9 @@ export default function RealizedGains() {
       <DomesticSalesCard year={year} sales={domesticSales} showAccount={isAllMode} accountLabels={accountLabels} />
 
       <OfficialCompareCards year={year} broker={broker} yearSales={yearSales} />
+
+      <div id="rg-aftersale" className="section-anchor" />
+      <AfterSaleCard year={year} broker={broker} trades={allTrades} usdRate={effectiveFxRate} fxSettled={fxSettled} />
 
       <div id="rg-dividend" className="section-anchor" />
       <DividendIncomeCard year={year} summary={dividendSummary} />

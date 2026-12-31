@@ -211,6 +211,34 @@ export interface UpcomingDividend {
   lastBuyCertain?: boolean;
 }
 
+/** 보유 종목의 여러 해 주당 배당(`GET /dividends/history`, 백엔드 `dividendHistory.ts`). */
+export interface HeldStockRef {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+}
+export interface DividendHistoryEvent {
+  recordDate: string;
+  /** 주당 세전 금액(그 종목 통화) — 미정이면 null. */
+  perShare: number | null;
+  special?: true;
+  /** 같은 기준일에 다른 금액이 또 있다. */
+  conflict?: true;
+}
+export interface StockDividendHistory extends HeldStockRef {
+  events: DividendHistoryEvent[];
+  /** 주식 수가 바뀐 날(분할·병합·무상증자). */
+  splits: string[];
+  fetchedOn: string;
+  from: string;
+}
+export interface DividendHistoryResult {
+  available: boolean;
+  stocks: StockDividendHistory[];
+  failed: HeldStockRef[];
+  unsupported: HeldStockRef[];
+}
+
 /** 보유 종목의 발표된 배당 중 아직 살 수 있는 것 — 지급이 몇 달 뒤인 것까지(백엔드 `AnnouncedDividend`). */
 export interface BuyableDividend {
   symbol: string;
@@ -430,6 +458,25 @@ export interface DayQuote {
   previousClose: number;
   currency: 'KRW' | 'USD';
   source: 'toss' | 'kis';
+}
+
+/** 마지막 가격 하나(`GET /quotes/last`) — `tradedAt`은 마지막 체결 시각(한국투자증권은 주지 않아 null). */
+export interface LastPrice {
+  symbol: string;
+  price: number;
+  currency: 'KRW' | 'USD';
+  tradedAt: string | null;
+  source: 'toss' | 'kis';
+}
+
+/** `hasToss`·`hasKis`는 키 등록 여부, `incomplete`는 이번에 끝까지 묻지 못한 종목(시세가 없는 종목과 다르다), `tossError`는 관심종목 시세와 같은 모양. */
+export interface LastPrices {
+  quotes: LastPrice[];
+  hasToss: boolean;
+  hasKis: boolean;
+  incomplete: string[];
+  tossError: WatchlistQuotes['tossError'];
+  kisError: { error: string } | null;
 }
 
 /** 일봉 한 줄(관심종목 상세, `GET /watchlist/candles/:symbol`). */

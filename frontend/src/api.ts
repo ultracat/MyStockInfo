@@ -33,11 +33,13 @@ import type {
   BuyableDividend,
   UnpaidDividend,
   UpcomingDividend,
+  DividendHistoryResult,
   DartFilingsStatus,
   PlannerFields,
   PlannerState,
   TradeRecord,
   DayQuote,
+  LastPrices,
   WatchlistEntry,
   WatchlistQuotes,
   DailyCandle,
@@ -375,6 +377,8 @@ export const api = {
     request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; failed?: { symbol: string; name: string }[]; missing?: { symbol: string; name: string }[]; unpaid?: UnpaidDividend[]; refreshing: boolean }>(
       `/dividends/upcoming?${new URLSearchParams({ ...(refresh ? { refresh: 'true' } : {}), ...(months ? { months: String(months) } : {}) })}`
     ),
+  // 보유 종목의 여러 해 주당 배당 — 백엔드가 저장해 두고 종목마다 7일에 한 번만 다시 받는다. `retry`는 실패한 종목을 바로 다시.
+  getDividendHistory: (retry = false) => request<DividendHistoryResult>(`/dividends/history${retry ? '?retry=true' : ''}`),
   // 계획·목표 값 — 보낸 필드만 바뀐다(db/planner.ts).
   getPlanner: () => request<PlannerState>('/planner'),
   // 지금 화면(보고서)을 PDF로 — 메인 프로세스가 저장 대화상자를 띄운다. 취소하면 saved: null.
@@ -504,6 +508,14 @@ export const api = {
     const revokedBroker = parseRevoked(409, res.tossError);
     if (revokedBroker) markRevoked(revokedBroker, sentAt);
     return { quotes: res.quotes, untraded: res.untraded };
+  },
+  /** 마지막 가격(실현손익 "판 뒤 주가"용). 토스가 밀려났으면 위와 같이 배너에만 표시한다. */
+  getLastPrices: async (symbols: string[]) => {
+    const sentAt = revocationClock();
+    const res = await request<LastPrices>(`/quotes/last?symbols=${encodeURIComponent(symbols.join(','))}`);
+    const revokedBroker = parseRevoked(409, res.tossError);
+    if (revokedBroker) markRevoked(revokedBroker, sentAt);
+    return res;
   },
   addWatchlist: (symbol: string) =>
     request<WatchlistEntry>('/watchlist', { method: 'POST', body: JSON.stringify({ symbol }) }),

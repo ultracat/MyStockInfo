@@ -185,6 +185,12 @@ export interface TradeRecord {
    * / 결제일 — 증권사 매매내역 응답에 있는 값 그대로이며 추정하지 않는다. 없으면 null이거나 항목이 없다. 지금은 토스만 채운다(한국 날짜, 결제 전이면 예정일).
    */
   settlementDate?: string | null;
+  /**
+   * Time of the fill exactly as the broker's trade response states it: ISO 8601 with a UTC offset (for an order filled in parts, the last fill). Null or absent when not reported.
+   * Currently filled by Toss only (`execution.filledAt`, `+09:00`). `executedAt` stays the calendar date in the broker's own time zone.
+   * / 체결 시각 — 증권사 매매내역 응답에 있는 값 그대로(시차가 붙은 ISO 8601, 나눠 체결됐으면 마지막 체결). 없으면 null이거나 항목이 없다. 지금은 토스만 채운다.
+   */
+  filledAt?: string | null;
 }
 
 /**

@@ -181,6 +181,7 @@ test('토스 매매내역: status=CLOSED·기간 쿼리, 커서로 끝까지, �
   ]);
   // 결제일은 응답에 있는 값만 — 없으면 추정하지 않고 null
   assert.deepEqual(t.map((x) => x.settlementDate), [null, '2026-01-07']);
+  assert.deepEqual(t.map((x) => x.filledAt), ['2026-01-05T23:31:00+09:00', '2026-01-05T23:31:00+09:00']); // 응답 그대로
 });
 
 test('토스 거래내역(배당·입출금 원천): 종류 필터·커서 페이지를 끝까지', async () => {

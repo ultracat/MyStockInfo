@@ -807,6 +807,22 @@ Shows **how much the stocks you picked rose**, without the effect of adding or t
 | Trade prices and closes differ by a split ratio | Treated as a split after you sold. Large moves that don't look like a split stay in, and the card names the stocks. |
 | No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
+### Profit contribution
+
+Shows **which stocks made or lost money, and how much**, in won over the chosen period ("수익 기여도"). Stocks you've sold completely count too.
+
+1. Choose a period: **12 months, this year, 3 years or all** ("12개월·올해·3년·전체"). The [time-weighted return](#time-weighted-return-including-stocks-youve-sold) card just above switches with it.
+2. Read each stock's profit and contribution in the table. The 10 largest amounts come first, and the rest are grouped in one row. Click **Show all N stocks** ("전체 N종목 보기") to expand them.
+3. Expand **Stocks left out** ("계산에서 뺀 종목") to see what is missing and why. Their profit isn't in the total.
+
+- **Profit** ("수익") — end value − start value − purchases + sales + dividends. The rows add up exactly to the total.
+- **Start value** ("처음 평가") — market value on the day before the period begins. For this year, that is the last day of last year.
+- **Fees and taxes** — added to purchases and taken off sales. Dividends are after tax.
+- **Contribution (%p)** ("기여도") — profit divided by the average amount invested per day. Only days when you held stocks count. It includes the effect of adding or taking out money, so the total differs from the time-weighted return.
+- **Price and currency** ("가격·환율") — your dollar profit converted at the period-end rate is the price part, and the rest is the currency part. For a stock you've sold completely, the rate on the last sale date is used. Won stocks have a currency part of ₩0.
+- **Same stock** — combined into one row across accounts. If only some accounts could be calculated, the row says "일부 계좌 빠짐" (some accounts left out).
+- **Stocks left out** — the same rules as the time-weighted return. A stock is also left out here if any dollar rate it needs is missing. Click **Download missing data again** ("못 받은 자료 다시 받기").
+
 ### Risk metrics
 
 Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlation** against KOSPI, and the best/worst months. With only 12 months of monthly data, these are for reference.

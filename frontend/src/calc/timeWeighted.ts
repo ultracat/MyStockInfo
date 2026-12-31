@@ -25,7 +25,9 @@ export type TwrExcludeReason =
   | 'currency'
   | 'price'
   | 'price-mismatch'
-  | 'fx';
+  | 'fx'
+  /** 필요한 날의 환율이 일부만 없다 — 수익 기여도(calc/contribution.ts)만 쓴다. 수익률은 그 달을 비운다. */
+  | 'fx-gap';
 
 export interface TwrUnit {
   key: string;
@@ -60,8 +62,8 @@ export interface TwrUnits {
   unmatchedDividends: DividendRecord[];
 }
 
-const sameQty = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-5, 1e-6 * Math.max(Math.abs(a), Math.abs(b)));
-const dayOf = (t: StoredTrade) => t.executedAt.slice(0, 10);
+export const sameQty = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-5, 1e-6 * Math.max(Math.abs(a), Math.abs(b)));
+export const dayOf = (t: StoredTrade) => t.executedAt.slice(0, 10);
 
 export function buildTwrUnits(
   holdings: FlatHolding[],
@@ -172,7 +174,7 @@ export function twrMonths(units: TwrUnit[], period: TwrPeriod, today: string): s
 }
 
 /** unit의 월말 수량 — `months` 각 달과 그 직전 달(월초 수량). */
-function monthEndQty(u: TwrUnit, months: string[]): number[] {
+export function monthEndQty(u: TwrUnit, months: string[]): number[] {
   let i = 0;
   let q = 0;
   return [addMonths(months[0], -1), ...months].map((m) => {
@@ -183,7 +185,7 @@ function monthEndQty(u: TwrUnit, months: string[]): number[] {
     return q;
   });
 }
-const inMonths = (date: string, months: string[]) => date.slice(0, 7) >= months[0] && date.slice(0, 7) <= months[months.length - 1];
+export const inMonths = (date: string, months: string[]) => date.slice(0, 7) >= months[0] && date.slice(0, 7) <= months[months.length - 1];
 const activeIn = (u: TwrUnit, months: string[]) => u.trades.some((t) => inMonths(dayOf(t), months)) || monthEndQty(u, months).some((q) => q > 0);
 
 export interface TwrNeeds {
@@ -304,7 +306,7 @@ function looksSplit(u: TwrUnit, closeOf: (month: string) => number | null): bool
 }
 
 /** unit 하나의 한 달 — 배열 첨자는 날짜(0 = 월초, 곧 전달 말). 금액은 원화. */
-interface UnitMonth {
+export interface UnitMonth {
   qty: number[];
   /** 하루 끝 평가 / 어제 수량을 오늘 체결가(매매가 없으면 하루 끝 가격)로 평가한 값 / 매매 뒤 수량을 체결가로 평가한 값(말일은 종가와 다르다). */
   end: number[];
@@ -316,8 +318,8 @@ interface UnitMonth {
   sellPrior: number[];
   /** 그날 체결가나 월말 종가가 있는가(없으면 추정 가격). */
   known: boolean[];
-  /** 단가 0 매수를 분할이 아니라 들어온 돈으로 셌는가. */
-  gift: boolean;
+  /** 단가 0 매수를 분할이 아니라 들어온 돈으로 센 금액(`buy`에 들어 있다). */
+  gift: number[];
 }
 
 /** `p0`·`p1`은 월초·월말 원화 가격(안 들고 있으면 null), `rateOf`는 매매일 환율. 같은 날의 매매 순서는 결과에 영향을 주지 않는다. */
@@ -386,7 +388,7 @@ function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: num
   for (const [d] of raw) known[d] = true;
   let k = 0;
   const price = zeros();
-  let gift = false;
+  const gift = zeros();
   for (let d = 0; d <= days && marks.length; d++) {
     while (k < marks.length - 1 && marks[k + 1][0] <= d) k++;
     const [a, pa] = marks[k];
@@ -400,8 +402,8 @@ function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: num
     mid[d] = qty[d - 1] * trade * after[d - 1];
     traded[d] = paidQty[d] > 0 ? qty[d] * lastTrade(d) : end[d];
     if (free[d] > 0 && ratio[d] === 1) {
-      buy[d] += free[d] * trade * after[d]; // 분할이 아닌 공짜 주식은 수익이 아니라 그 값만큼 들어온 돈
-      gift = true;
+      gift[d] = free[d] * trade * after[d]; // 분할이 아닌 공짜 주식은 수익이 아니라 그 값만큼 들어온 돈
+      buy[d] += gift[d];
     }
     if (sold[d] > 0) sellPrior[d] = Math.max(0, sell[d]) * Math.min(1, (qty[d - 1] * ratio[d]) / sold[d]);
   }
@@ -414,15 +416,36 @@ const LATE_DIVIDEND_DAYS = 180;
 /** 그날 배당을 받을 수 있던 주식의 값 — 어제부터 들고 있던 것, 없으면 그날 산 것. */
 const dayValue = (m: UnitMonth, d: number) => m.mid[d] || Math.max(m.end[d], m.buy[d]);
 
-export function computeTwr(
+/** 기간의 종목별 평가·매매·배당(원화) — 수익률(computeTwr)과 수익 기여도(calc/contribution.ts)가 같은 자료와 같은 제외 규칙을 쓴다. */
+export interface TwrPrepared {
+  included: TwrUnit[];
+  excluded: TwrExcluded[];
+  bigMoves: TwrUnit[];
+  /** `included`와 같은 순서, 달마다. 들고 있지도 사고팔지도 않은 달은 null. */
+  byUnit: Array<Array<UnitMonth | null>>;
+  /** unit 열쇠 → 기간 직전 달부터의 월말 수량. */
+  qtys: Map<string, number[]>;
+  /** 달·날마다의 배당 합 — 하루의 앞 단계 / 뒤 단계. */
+  early: number[][];
+  late: number[][];
+  /** 종목별 배당 합(`included`와 같은 순서). */
+  dividendKrw: number[];
+  /** 환율이 없어 계산하지 못한 달. */
+  blank: boolean[];
+  /** 그 환율이 필요했던 종목(`included`의 번호) — 금액이 0으로 들어가 있어 쓰면 안 된다. */
+  noRate: Set<number>;
+  lastDays: number[];
+  skippedDividends: number;
+}
+
+export function prepareTwr(
   { units, unmatchedDividends }: TwrUnits,
   months: string[],
   today: string,
   closes: MonthlyCloses,
   rates: RatesByDate,
-  toKrw: ToKrw,
   includeDividends = true
-): TwrResult {
+): TwrPrepared {
   const excluded: TwrExcluded[] = [];
   const included: TwrUnit[] = [];
   const bigMoves: TwrUnit[] = [];
@@ -477,24 +500,29 @@ export function computeTwr(
   const qtys = new Map(included.map((u) => [u.key, monthEndQty(u, months)]));
 
   const blank = months.map(() => false);
-  const need = (mi: number, rate: number | null): number => {
-    if (rate === null) blank[mi] = true;
+  const noRate = new Set<number>();
+  const need = (ui: number, mi: number, rate: number | null): number => {
+    if (rate === null) {
+      blank[mi] = true;
+      noRate.add(ui);
+    }
     return rate ?? 0;
   };
   const lastDays = months.map((m) => Number(valuationDate(m, today).slice(8, 10)));
-  const byUnit = included.map((u) =>
+  const byUnit = included.map((u, ui) =>
     months.map((month, mi) => {
       const [q0, q1] = [qtys.get(u.key)![mi], qtys.get(u.key)![mi + 1]];
-      const priceAt = (m: string) => priceOf(u, m)! * need(mi, rateOn(u.currency, valuationDate(m, today)));
+      const priceAt = (m: string) => priceOf(u, m)! * need(ui, mi, rateOn(u.currency, valuationDate(m, today)));
       const list = u.trades.filter((t) => dayOf(t).slice(0, 7) === month);
       if (q0 === 0 && !list.length) return null;
-      return buildUnitMonth(list, lastDays[mi], q0, q0 > 0 ? priceAt(all[mi]) : null, q1 > 0 ? priceAt(month) : null, (t) => need(mi, rateOn(u.currency, dayOf(t))));
+      return buildUnitMonth(list, lastDays[mi], q0, q0 > 0 ? priceAt(all[mi]) : null, q1 > 0 ? priceAt(month) : null, (t) => need(ui, mi, rateOn(u.currency, dayOf(t))));
     })
   );
 
   // 배당은 받은 날의 수익. 단 그날 들고 있던 값의 10%를 넘으면 그 전에 판 주식의 배당일 수 있어, 10% 이하가 되는 가장 가까운 앞날로 옮긴다.
   // 그런 날이 없으면 아직 들고 있을 때는 받은 날(큰 특별배당), 다 팔았으면 가장 많이 들고 있던 날. 옮길 날이 기간 전이면 넣지 않고 센다.
   // 어제부터 들고 있던 종목의 배당(early)은 그날 새로 들어온 돈으로 나누지 않는다.
+  const dividendKrw = included.map(() => 0);
   const early = lastDays.map((n) => new Array<number>(n + 1).fill(0));
   const late = lastDays.map((n) => new Array<number>(n + 1).fill(0));
   const valued = blank.map((b) => !b); // 환율이 없는 달은 값을 모른다
@@ -542,9 +570,27 @@ export function computeTwr(
         const rate = d.currency === 'KRW' || d.currency === 'USD' ? rateOn(d.currency, paid) : undefined;
         const at = rate === undefined ? null : placeDividend(u, byUnit[ui], d.amount * (rate ?? 0), paid);
         if (!at || rate === undefined) skippedDividends++;
-        else (byUnit[ui][at[0]]!.qty[at[1] - 1] > 0 ? early : late)[at[0]][at[1]] += d.amount * need(at[0], rate);
+        else {
+          const krw = d.amount * need(ui, at[0], rate);
+          (byUnit[ui][at[0]]!.qty[at[1] - 1] > 0 ? early : late)[at[0]][at[1]] += krw;
+          dividendKrw[ui] += krw;
+        }
       }
     });
+  return { included, excluded, bigMoves, byUnit, qtys, early, late, dividendKrw, blank, noRate, lastDays, skippedDividends };
+}
+
+export function computeTwr(
+  built: TwrUnits,
+  months: string[],
+  today: string,
+  closes: MonthlyCloses,
+  rates: RatesByDate,
+  toKrw: ToKrw,
+  includeDividends = true
+): TwrResult {
+  const { units } = built;
+  const { included, excluded, bigMoves, byUnit, qtys, early, late, blank, lastDays, skippedDividends } = prepareTwr(built, months, today, closes, rates, includeDividends);
 
   let rows: TwrMonth[] = months.map((month, mi) => {
     const parts = byUnit.flatMap((u) => u[mi] ?? []);
@@ -617,7 +663,7 @@ export function computeTwr(
     emptyMonths: rows.filter((r) => r.status === 'empty').map((r) => r.month),
     largeFlowMonths: rows.filter((r) => r.largeFlow).map((r) => r.month),
     bigMoves,
-    freeShares: included.filter((_, i) => byUnit[i].some((m) => m?.gift)),
+    freeShares: included.filter((_, i) => byUnit[i].some((m) => m?.gift.some((g) => g > 0))),
     includedCount: included.length,
     closedCount: included.filter((u) => u.computedQty === 0).length,
     excluded: excluded.sort((a, b) => (b.unit.heldValueKrw ?? 0) - (a.unit.heldValueKrw ?? 0)),

@@ -72,13 +72,13 @@ const returnOf = (weightsOnly: boolean, gain: number, cost: number): number | nu
   const v = percent(gain, cost);
   return v === null || !weightsOnly ? v : Math.round((gain / cost) * 100) || 0;
 };
-/** 비중만 보내기에서 종목마다 곱하는 고정 배율(coarse.ts). 금액 보내기면 1. */
-function blurrer(weightsOnly: boolean): (key: string) => number {
+/** 비중만 보내기에서 곱하는 비밀 배율(coarse.ts) — 종목은 이름표와 수량으로 정해져, 수량이 바뀌면 배율도 바뀐다. 금액 보내기면 1. */
+function blurrer(weightsOnly: boolean): (key: string, size?: number) => number {
   if (!weightsOnly) return () => 1;
   const { blurSeed } = getAiSettings();
-  return (key) => blurOf(blurSeed, key);
+  return (key, size) => blurOf(blurSeed, size === undefined ? key : `${key}|${Number(size.toFixed(6))}`);
 }
-const BAND_NOTE = '비중은 5% 너비의 대략적인 구간입니다. 경계 근처에서는 한 칸 어긋날 수 있고, 같은 구간 안의 순서는 크기와 상관없습니다.';
+const BAND_NOTE = '비중과 전체 수익률은 사용자의 금액을 지키려고 일부러 최대 10%쯤 흐린 뒤 5% 너비 등의 구간으로 보냅니다. 실제와 보통 한 구간까지 다를 수 있고, 대출 비율은 더 다를 수 있습니다. 같은 구간 안의 순서는 크기와 상관없습니다.';
 /** 구간이면 구간·이름순, 숫자면 큰 것부터. */
 const bySize = (weightsOnly: boolean, whole: number) => (a: { name: string; size: number }, b: { name: string; size: number }) =>
   (weightsOnly ? bandRank(shareBand(b.size, whole)) - bandRank(shareBand(a.size, whole)) : b.size - a.size) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -150,10 +150,14 @@ async function loadHoldings(weightsOnly: boolean) {
   const blur = blurrer(weightsOnly);
   const { rows, fetchedAt, csvAsOf, unknown } = await storedCurrentHoldings();
   const fx = currentUsdRate();
+  // 배율은 종목의 전체 수량으로 — 계좌별로 나눠 묶는 도구도 같은 값을 쓴다
+  const quantities = new Map<string, number>();
+  for (const h of rows) quantities.set(stockKey(h), (quantities.get(stockKey(h)) ?? 0) + h.quantity);
+  const stockBlur = (h: StoredHolding) => blur(stockKey(h), quantities.get(stockKey(h)));
   const valued = rows.flatMap((h) => {
     const value = toKrw(holdingValue(h), h.currency, fx.rate);
     const cost = toKrw(h.purchaseAmount, h.currency, fx.rate);
-    return value === null || cost === null ? [] : [{ h, value: value * blur(h.symbol), cost: cost * blur(h.symbol) }];
+    return value === null || cost === null ? [] : [{ h, value: value * stockBlur(h), cost: cost * stockBlur(h) }];
   });
   const notes = [
     ...(unknown ? [UNKNOWN_HOLDINGS] : []),
@@ -163,7 +167,7 @@ async function loadHoldings(weightsOnly: boolean) {
   ];
   const totalValue = valued.reduce((s, v) => s + v.value, 0);
   const totalCost = valued.reduce((s, v) => s + v.cost, 0);
-  return { rows, valued, fx, blur, asOf: fetchedAt, csvAsOf, notes, totalValue, totalCost };
+  return { rows, valued, fx, blur, stockBlur, asOf: fetchedAt, csvAsOf, notes, totalValue, totalCost };
 }
 
 const stockKey = (h: Pick<StoredHolding, 'symbol' | 'currency'>) => `${h.symbol}|${h.currency ?? 'KRW'}`;
@@ -213,7 +217,7 @@ async function portfolioSummary(weightsOnly: boolean): Promise<Record<string, un
 }
 
 async function holdings(weightsOnly: boolean, privacy: Privacy): Promise<Record<string, unknown>> {
-  const { rows, fx, blur, asOf, csvAsOf, notes, totalValue } = await loadHoldings(weightsOnly);
+  const { rows, fx, stockBlur, asOf, csvAsOf, notes, totalValue } = await loadHoldings(weightsOnly);
   const groups = new Map<string, StoredHolding[]>();
   for (const h of rows) groups.set(stockKey(h), [...(groups.get(stockKey(h)) ?? []), h]);
   const list = [...groups.values()].map((hs) => {
@@ -228,7 +232,7 @@ async function holdings(weightsOnly: boolean, privacy: Privacy): Promise<Record<
       const name = privacy.accountName(h.broker, h.accountId);
       accounts.set(name, (accounts.get(name) ?? 0) + h.quantity);
     }
-    const size = valueKrw === null ? -1 : valueKrw * blur(hs[0].symbol);
+    const size = valueKrw === null ? -1 : valueKrw * stockBlur(hs[0]);
     const name = privacy.text(hs[0].name);
     return {
       name,
@@ -295,15 +299,19 @@ async function dividends(weightsOnly: boolean, privacy: Privacy, year: number): 
   const stocks = new Map<string, { name: string; symbol: string | null; krw: number }>();
   let total = 0;
   let skipped = false;
-  for (const d of listDividends()) {
-    if (!d.paidDate.startsWith(`${year}-`)) continue;
+  const rows = listDividends().filter((d) => d.paidDate.startsWith(`${year}-`));
+  // 배당 기록에는 수량이 없다 — 수량이 바뀌면 함께 바뀌는 '그날 그 종목이 준 금액'으로 배율을 정한다
+  const paidKey = (d: (typeof rows)[number]) => `dividend|${d.symbol}|${d.currency}|${d.paidDate}`;
+  const paid = new Map<string, number>();
+  for (const d of rows) paid.set(paidKey(d), (paid.get(paidKey(d)) ?? 0) + d.amount);
+  for (const d of rows) {
     const month = d.paidDate.slice(0, 7);
     const received = d.currency === 'USD' ? toKrw(d.amount, 'USD', fx.rateFor(month)) : d.amount;
     if (received === null) {
       skipped = true;
       continue;
     }
-    const krw = received * blur(d.symbol);
+    const krw = received * blur(`dividend|${d.symbol}|${d.currency}`, paid.get(paidKey(d)));
     total += krw;
     months.set(month, (months.get(month) ?? 0) + krw);
     const s = stocks.get(d.symbol) ?? { name: privacy.text(d.name), symbol: privacy.symbol(d.symbol), krw: 0 };

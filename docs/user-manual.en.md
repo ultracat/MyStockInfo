@@ -1305,14 +1305,7 @@ It is read-only. The AI cannot trade or change your records.
 1. Click **Copy command** ("명령 복사").
 2. Paste it into a terminal and run it.
 
-> ⚠ This command contains the token. It stays as is in your terminal history and in Claude Code's settings file. While the command runs, other programs on this PC may briefly see it too.
-
-You can also connect without the command. The token then stays only in the settings file.
-
-1. Click **Copy settings** ("설정 내용 복사").
-2. Open `.claude.json` in your home folder.
-3. Paste inside the braces of `"mcpServers": { }` and save. Create that entry if it is missing.
-4. Restart Claude Code.
+> ⚠ This command contains the token. It stays as is in the clipboard, your terminal history and Claude Code's settings file. While the command runs, other programs on this PC may briefly see it too.
 
 **What is sent to the AI**
 
@@ -1327,8 +1320,8 @@ You can also connect without the command. The token then stays only in the setti
 The right column is sent in addition to the middle one. With amounts, weights are sent to one decimal place instead of as ranges. The time of the values is always sent.
 
 - **Send weights only, no amounts** ("금액 빼고 비중만 보내기") — on from the start. Turn it off to send amounts too.
-- **Weight ranges** — weights are sent in 5%-wide ranges such as "10~15%" or "5% 미만" (under 5%). Near a boundary the range can be one step off the weight on screen. Returns are sent as whole percents.
-- **What remains possible** — amounts and quantities are not sent, but a rough estimate of your total from the ranges and public share prices can't be fully ruled out. This matters more if your portfolio is small or you hold only a few shares of expensive stocks. If that is a problem, don't turn the AI connection on.
+- **Weight ranges** — weights are sent in 5%-wide ranges such as "10~15%" or "5% 미만" (under 5%). Weights and the overall return are deliberately blurred by up to about 10%, to make amounts harder to guess. They are usually at most one range off the value on screen. The loan ratio can be further off. Returns of single stocks are not blurred and are sent as whole percents.
+- **What remains possible** — amounts and quantities are not sent, but a rough estimate of your total from the ranges and public share prices can't be fully ruled out. This matters more if your portfolio is small if you hold only a few shares of expensive stocks, or if the AI reads often over a long time while you keep buying the same number of shares. If that is a problem, don't turn the AI connection on.
 - **Hide amounts (⌘⇧H)** — while it is on, only weights are sent, whatever the setting above.
 - **Never sent** — account numbers, API keys, tokens, email addresses, memos, names of manual assets, file locations.
 - **Account names** — the alias is sent. If there is no alias, or it contains digits that look like an account number, a name like "토스증권 계좌 1" (Toss Securities account 1) is sent instead. A person's name in an alias can't be detected, so leave it out.

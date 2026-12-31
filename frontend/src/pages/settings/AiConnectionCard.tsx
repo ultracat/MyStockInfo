@@ -15,8 +15,6 @@ const AMOUNTS_WARNING = '금액도 보낼까요?\n\n평가금액·매입금액·
 
 const MASKED = '••••••••';
 const claudeCodeCommand = (url: string, token: string) => `claude mcp add --transport http --scope user mystock ${url} --header "Authorization: Bearer ${token}"`;
-/** `~/.claude.json`의 mcpServers에 넣는 내용 — 터미널 기록과 실행 중인 명령 목록에 토큰이 보이지 않는다. */
-const claudeCodeConfig = (url: string, token: string) => `"mystock": ${JSON.stringify({ type: 'http', url, headers: { Authorization: `Bearer ${token}` } }, null, 2)}`;
 
 /**
  * "AI 연결" 카드 — 이 PC에서만 열리는 읽기 전용 MCP 서버를 켜고 끈다(백엔드 aiConnection/). 토큰은 누를 때만 받아 온다(상태 조회에는 없다).
@@ -136,7 +134,7 @@ export function AiConnectionCard() {
         <input type="checkbox" checked={status.weightsOnly} disabled={busy} onChange={(e) => onWeightsOnly(e.target.checked)} />
         <span>
           금액 빼고 비중만 보내기
-          <span style={small}>금액·수량·단가를 빼고, 비중은 5% 너비의 구간(예: 10~15%)으로, 수익률은 정수로 보냅니다. 총액을 대강 짐작할 가능성까지 없애지는 못합니다. 화면의 금액 가리기를 켜 두면 이 설정과 상관없이 비중만 보냅니다.</span>
+          <span style={small}>금액·수량·단가를 빼고, 비중은 5% 너비의 구간(예: 10~15%)으로, 종목 수익률은 정수로 보냅니다. 비중과 전체 수익률은 일부러 최대 10%쯤 흐립니다. 총액을 대강 짐작할 가능성까지 없애지는 못합니다. 화면의 금액 가리기를 켜 두면 이 설정과 상관없이 비중만 보냅니다.</span>
         </span>
       </label>
       {status.hideAmounts && !status.weightsOnly && <p className="card-notice card-notice-info">지금은 금액 가리기가 켜져 있어 비중만 보냅니다.</p>}
@@ -170,19 +168,13 @@ export function AiConnectionCard() {
           </div>
 
           <h4 style={{ marginBottom: 4 }}>Claude Code</h4>
-          <p style={{ margin: 0 }}>명령을 복사해 터미널에 붙여 넣습니다. 토큰이 터미널 기록과 Claude Code 설정 파일에 그대로 남고, 명령이 도는 잠깐 동안 이 PC의 다른 프로그램에도 보일 수 있습니다.</p>
+          <p style={{ margin: 0 }}>명령을 복사해 터미널에 붙여 넣습니다. 토큰이 클립보드, 터미널 기록, Claude Code 설정 파일에 그대로 남고, 명령이 도는 잠깐 동안 이 PC의 다른 프로그램에도 보일 수 있습니다.</p>
           <code style={{ display: 'block', margin: '8px 0', fontSize: 12, overflowWrap: 'anywhere' }}>{claudeCodeCommand(url, MASKED)}</code>
           <div style={buttons}>
             <button className="ghost" disabled={busy} onClick={() => void copy((t) => claudeCodeCommand(url, t), '명령을')}>
               명령 복사
             </button>
-            <button className="ghost" disabled={busy} onClick={() => void copy((t) => claudeCodeConfig(url, t), '설정 내용을')}>
-              설정 내용 복사
-            </button>
           </div>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-            명령을 쓰지 않으려면 "설정 내용 복사"를 누르고 ~/.claude.json 파일의 "mcpServers" 안에 붙여 넣으세요. 토큰은 그 파일에만 남습니다.
-          </p>
 
           <h4 style={{ marginBottom: 4 }}>토큰과 포트</h4>
           <code style={{ display: 'block', margin: '8px 0', fontSize: 12, overflowWrap: 'anywhere' }}>{shownToken ?? MASKED}</code>

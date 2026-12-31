@@ -282,6 +282,19 @@ test('비중만 보내기 — 같은 구간 안의 순서는 크기가 아니라
   assert.deepEqual(list.map((h) => h.name), list.map((h) => h.name).sort());
 });
 
+test('비중만 보내기 — 흐리는 배율은 수량이 같으면 같고, 바뀌면 바뀐다', async () => {
+  write('ai-connection.json', { blurSeed: '5'.repeat(64) }); // 결과가 늘 같게
+  // 크기가 같은 두 묶음: 앞 종목의 수량과 주가를 거꾸로 바꿔도 평가금액은 같으므로, 구간이 달라지면 배율이 달라진 것이다
+  const read = async (quantity: number) => {
+    writeStocks([{ name: '가짜가', price: 1_000_000 / quantity, quantity }, { name: '가짜나', price: 1000, quantity: 1222 }]);
+    return JSON.stringify(JSON.parse(await runTool('get_holdings', {})).holdings.map((h: any) => [h.name, h.weightBand]));
+  };
+  const seen = new Map<number, string>();
+  for (const q of [10, 20, 40, 50, 80, 100, 125, 200, 250, 400, 500, 625]) seen.set(q, await read(q));
+  assert.ok(new Set(seen.values()).size > 1, '수량이 바뀌면 배율도 바뀐다');
+  for (const [q, v] of seen) assert.equal(await read(q), v, '수량이 돌아오면 배율도 돌아온다');
+});
+
 test('비중만 보내기 — 정수 수량과 공개 주가를 맞춰도 총액을 되짚지 못한다(소수 첫째 자리 비중이면 되짚는다)', async () => {
   let x = 777;
   const rnd = () => (x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;

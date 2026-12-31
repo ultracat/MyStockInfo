@@ -63,10 +63,15 @@ export function loadPrivacy(): Privacy {
   const names = new Map<string, string>();
   for (const b of KNOWN_BROKERS) {
     const ids = [...new Set(refs.filter((r) => r.broker === b.id).map((r) => r.accountId))].sort();
-    ids.forEach((id, i) => {
+    const own = ids.map((id, i) => {
       const alias = labels.find((l) => l.broker === b.id && l.accountId === id)?.label;
       const usable = alias && isSafeAlias(alias, accountDigits) ? cleanText(alias) : '';
-      names.set(`${b.id}|${id}`, usable ? `${b.displayName} ${usable}` : `${b.displayName} 계좌 ${i + 1}`);
+      return usable ? `${b.displayName} ${usable}` : `${b.displayName} 계좌 ${i + 1}`;
+    });
+    // 별칭이 같은 계좌는 번호를 붙인다 — 이름으로 묶는 곳(보유·배분)에서 한 계좌로 합쳐지지 않게
+    ids.forEach((id, i) => {
+      const same = own.filter((n) => n === own[i]).length > 1;
+      names.set(`${b.id}|${id}`, same ? `${own[i]} (${own.slice(0, i + 1).filter((n) => n === own[i]).length})` : own[i]);
     });
   }
   const hasAccountNumber = (s: string) => {
@@ -85,20 +90,22 @@ export function loadPrivacy(): Privacy {
   };
 }
 
-/** 비중만 보내기에서 나갈 수 있는 숫자 — `…Percent`와 연도·종목 수뿐이다. 다른 숫자가 섞이면 결과를 통째로 버린다. */
-const WEIGHTS_ONLY_NUMBER = /^(?:\w*Percent|year|stockCount)$/;
+/** 비중만 보내기에서 나갈 수 있는 숫자 — 정수 수익률과 연도·종목 수뿐이다(몫은 숫자가 아니라 구간 글자, coarse.ts). 다른 숫자가 섞이면 결과를 통째로 버린다. */
+const WEIGHTS_ONLY_NUMBER = /^(?:returnPercent|year|stockCount)$/;
+const BAND = /^(?:없음|5% 미만|-?\d+~-?\d+%)$/;
 
 /**
  * 도구 결과가 나가기 직전의 마지막 검사(서버에서 강제) — 도구를 고치다 금액 칸을 잘못 넣어도 여기서 멈춘다.
- * - 비중만 보내기: 허용한 이름의 숫자 말고는 모두 거부.
+ * - 비중만 보내기: 허용한 이름의 정수 말고는 모두 거부. 구간 칸에는 구간만.
  * - 두 방식 모두: 아는 계좌번호가 든 글자를 가린다(날짜·시각은 뺀다).
  */
 export function sealOutput(value: unknown, privacy: Privacy, weightsOnly: boolean, key = ''): unknown {
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return null;
-    if (weightsOnly && !WEIGHTS_ONLY_NUMBER.test(key)) throw new Error(`비중만 보내기에서 나갈 수 없는 숫자: ${key}`);
+    if (weightsOnly && !(WEIGHTS_ONLY_NUMBER.test(key) && Number.isInteger(value))) throw new Error(`비중만 보내기에서 나갈 수 없는 숫자: ${key}`);
     return value;
   }
+  if (typeof value === 'string' && key.endsWith('Band') && !BAND.test(value)) throw new Error(`구간이 아닌 값: ${key}`);
   if (typeof value === 'string') return !/^\d{4}-\d\d-\d\d(?:T[\d:.]+Z)?$/.test(value) && privacy.hasAccountNumber(value) ? HIDDEN : value;
   if (Array.isArray(value)) return value.map((v) => sealOutput(v, privacy, weightsOnly, key));
   if (value && typeof value === 'object') {

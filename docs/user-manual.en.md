@@ -1281,33 +1281,42 @@ It is read-only. The AI cannot trade or change your records.
 1. Click **Copy command** ("명령 복사").
 2. Paste it into a terminal and run it.
 
-> ⚠ This command contains the token. It stays as is in your terminal history and in Claude Code's settings file.
+> ⚠ This command contains the token. It stays as is in your terminal history and in Claude Code's settings file. While the command runs, other programs on this PC may briefly see it too.
+
+You can also connect without the command. The token then stays only in the settings file.
+
+1. Click **Copy settings** ("설정 내용 복사").
+2. Open `.claude.json` in your home folder.
+3. Paste inside the braces of `"mcpServers": { }` and save. Create that entry if it is missing.
+4. Restart Claude Code.
 
 **What is sent to the AI**
 
 | What you can ask about | Weights only (default) | With amounts |
 |---|---|---|
-| Portfolio summary | Number of stocks, return, share of stocks, cash, other assets and loans | Market value and cost, profit, broker cash, total assets, exchange rate used |
-| Holdings | Stock name, code and currency, weight, return, accounts holding it | Quantity, price, average cost, cost and market value, profit |
-| Dividends | Each month's and stock's share of the year's dividends, schedule for the next 3 months | Amounts by month and stock, per-share amount, quantity and pre-tax amount of upcoming dividends |
-| Realized gains | Return by year (domestic and overseas) | Proceeds, cost, gain and number of sales by year |
-| Allocation | Weights by currency, brokerage, account and tax type | Market value of each |
+| Portfolio summary | Number of stocks, range of the overall return, ranges for the share of stocks, cash, other assets and loans | Market value and cost, profit, broker cash, total assets, exchange rate used |
+| Holdings | Stock name, code and currency, weight range, return, accounts holding it | Quantity, price, average cost, cost and market value, profit |
+| Dividends | Range for each month's and stock's share of the year's dividends, schedule for the next 3 months | Amounts by month and stock, per-share amount, quantity and pre-tax amount of upcoming dividends |
+| Realized gains | Return by year (general accounts overseas and domestic, tax-advantaged accounts) | Proceeds, cost, gain and number of sales by year |
+| Allocation | Weight ranges by currency, brokerage, account and tax type | Market value of each |
 
-The right column is sent in addition to the middle one.
+The right column is sent in addition to the middle one. With amounts, weights are sent to one decimal place instead of as ranges. The time of the values is always sent.
 
 - **Send weights only, no amounts** ("금액 빼고 비중만 보내기") — on from the start. Turn it off to send amounts too.
+- **Weight ranges** — weights are sent in 5%-wide ranges such as "10~15%" or "5% 미만" (under 5%). Near a boundary the range can be one step off the weight on screen. Returns are sent as whole percents.
+- **What remains possible** — amounts and quantities are not sent, but a rough estimate of your total from the ranges and public share prices can't be fully ruled out. This matters more if your portfolio is small or you hold only a few shares of expensive stocks. If that is a problem, don't turn the AI connection on.
 - **Hide amounts (⌘⇧H)** — while it is on, only weights are sent, whatever the setting above.
 - **Never sent** — account numbers, API keys, tokens, email addresses, memos, names of manual assets, file locations.
 - **Account names** — the alias is sent. If there is no alias, or it contains digits that look like an account number, a name like "토스증권 계좌 1" (Toss Securities account 1) is sent instead. A person's name in an alias can't be detected, so leave it out.
-- **If you mention an amount yourself** — once the AI knows one amount, it can work out the others from the weights.
-- **How recent the values are** — they are the last values saved in the app. The AI's questions never query a brokerage. Open the dashboard first if you need the latest values.
+- **If you mention an amount yourself** — once the AI knows one amount, it can roughly work out the others from the weights.
+- **How recent the values are** — they are the last values saved in the app. The AI's questions never query a brokerage. Open the dashboard first if you need the latest values. For brokerages managed by CSV, the oldest date is given separately.
 
 **Checking and disconnecting**
 
 - **See whether it is used** — the card shows the time of the last connection and how many times data was read.
 - **Disconnect** — clear **Turn on AI connection** and it stops at once. Quitting MyStock also stops it.
 - **If the token leaks** — click **Regenerate token** ("토큰 다시 만들기"). The old token stops working at once. Connect the AI app again with the new one.
-- **If it says another program is using the port** — quit that program and click **Try again** ("다시 시도"). If that doesn't work, pick another number with **Change port** ("포트 바꾸기") and connect the AI app again.
+- **If it says another program is using the port** — quit that program and click **Try again** ("다시 시도"). If that doesn't work, pick another number with **Change port** ("포트 바꾸기") and connect the AI app again. If you don't know which program it is, click **Regenerate token** too. That program may have received the token from your AI app.
 - **If the AI app can't connect to MyStock** — check that MyStock is running and the AI connection is on.
 - **Backups** — this setting and the token are not included in backups. On a new PC, turn it on and connect again.
 

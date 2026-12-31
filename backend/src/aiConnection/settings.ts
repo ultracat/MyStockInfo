@@ -21,7 +21,12 @@ export interface AiConnectionSettings {
   /** 도구를 부른 누적 횟수와, 토큰이 맞은 요청이 마지막으로 온 시각. */
   readCount: number;
   lastAccessAt: string | null;
+  /** 비중 구간을 흐리는 비밀 씨앗(coarse.ts) — 켤 때 만들고, 토큰을 바꿔도 그대로 둔다(바뀌면 여러 번 읽어 평균을 낼 수 있다). */
+  blurSeed: string;
 }
+
+/** 아직 저장한 씨앗이 없을 때 이 실행 동안 쓴다 — 도구는 파일에 쓰지 않는다. */
+const temporarySeed = randomBytes(32).toString('hex');
 
 const store = () => new JsonStore<Partial<AiConnectionSettings>>(AI_CONNECTION_FILE, getDataDir(), {}, { onCorrupt: 'reset' });
 
@@ -39,6 +44,7 @@ export function getAiSettings(): AiConnectionSettings {
     port: isAllowedPort(s.port) ? s.port : DEFAULT_AI_PORT,
     readCount: Number.isInteger(s.readCount) && (s.readCount as number) >= 0 ? (s.readCount as number) : 0,
     lastAccessAt: typeof s.lastAccessAt === 'string' ? s.lastAccessAt : null,
+    blurSeed: typeof s.blurSeed === 'string' && /^[0-9a-f]{64}$/.test(s.blurSeed) ? s.blurSeed : temporarySeed,
   };
 }
 

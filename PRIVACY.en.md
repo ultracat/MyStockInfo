@@ -51,8 +51,15 @@ Any server the app connects to can see my IP address. This is why some brokerage
 MyStock itself sends nothing to an AI company. The AI app I connect reads MyStock inside this PC and sends what it reads to the servers of the company that makes the AI.
 What is sent is governed by that company's privacy policy, and MyStock cannot delete it.
 
-- **What it can read** — stock names with weights and returns, brokerage names and account aliases, monthly dividend shares and schedule, realized return by year, allocation.
-- **Amounts** — amounts and quantities can be read only if I turn off "금액 빼고 비중만 보내기" (send weights only, no amounts). It is on from the start.
+- **What it can read**
+  - Summary: number of stocks, overall return, share of stocks, cash, other assets and loans.
+  - Holdings: name, code and currency, weight, return, accounts holding it (brokerage name and alias).
+  - Dividends: each month's and stock's share of the year's dividends, schedule for the next 3 months.
+  - Realized gains: return by year (general accounts overseas and domestic, tax-advantaged accounts).
+  - Allocation: weights by currency, brokerage, account and tax type (general, ISA, pension and so on).
+  - The time of these values.
+- **Amounts** — amounts, quantities, prices per share and the exchange rate can be read only if I turn off "금액 빼고 비중만 보내기" (send weights only, no amounts). It is on from the start.
+- **Limits of leaving amounts out** — weights are given only as 5%-wide ranges. Even so, a rough estimate of the total from those ranges and public share prices can't be fully ruled out, especially for a small portfolio.
 - **What it cannot read** — account numbers, API keys and tokens, email addresses, memos, names of manual assets.
 - **Turning it off** — turning it off in Settings disconnects it at once. The Android and iOS apps don't have this feature.
 

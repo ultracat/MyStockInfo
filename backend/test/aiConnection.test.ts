@@ -8,7 +8,8 @@ import net, { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { kstToday } from '@ultracat/korea-broker-api/util';
-import { stopAiConnection } from '../src/aiConnection';
+import { aiConnectionStatus, regenerateAiToken, stopAiConnection, updateAiConnection } from '../src/aiConnection';
+import { proofOf } from '../src/aiConnection/listener';
 import { isSafeAlias, loadPrivacy, sealOutput } from '../src/aiConnection/privacy';
 import { runTool, TOOLS } from '../src/aiConnection/tools';
 import { createBackupZip, restoreBackupZip } from '../src/backup';
@@ -248,23 +249,84 @@ test('인자를 검사한다', async () => {
   assert.equal(r.json.result.isError, true);
 });
 
-test('비중만 보내기 — 모든 금액·수량을 7.3배로 늘려도 결과가 똑같다(금액을 되짚을 수 없다), 비밀 글자도 없다', async () => {
+test('비중만 보내기 — 몫은 5% 구간, 수익률은 정수이고 금액·수량·비밀 글자가 없다', async () => {
   await seed(1);
   const a = await ALL();
-  await seed(7.3);
-  const b = await ALL();
-  const strip = (o: unknown) => JSON.stringify(o).replace(/"(asOf|cashAsOf)":"[^"]+"/g, '');
-  assert.equal(strip(a), strip(b));
   const text = JSON.stringify(a);
   for (const s of SECRETS) assert.ok(!text.includes(s), s);
   assert.doesNotMatch(text, /Krw"|quantity|[pP]rice|perShare|grossAmount|"cost"|"value"|saleCount/);
-  // 비어 있어서 통과한 것이 아니다
+  const bands = [...text.matchAll(/"(\w+Band)":("[^"]*"|null)/g)];
+  assert.ok(bands.length > 20);
+  for (const [, k, v] of bands) assert.match(v, k === 'stockReturnBand' ? /^"-?\d+~-?\d+%"$/ : /^"(없음|5% 미만|\d*[05]~\d*[05]%)"$/, `${k} ${v}`);
+  for (const [, k, v] of text.matchAll(/"(\w+)":(-?[\d.]+)[,}]/g)) assert.ok(['returnPercent', 'year', 'stockCount'].includes(k) && Number.isInteger(Number(v)), `${k} ${v}`);
+  assert.equal(text, JSON.stringify(await ALL()), '다시 읽어도 같다(여러 번 읽어 평균을 낼 수 없다)');
   assert.equal(a.get_holdings.holdings.length, 3);
-  assert.equal(a.get_holdings.holdings[0].name, '가짜전자');
   assert.equal(a.get_dividends.upcoming.length, 1);
-  assert.equal(a.get_dividends.byMonth[2].sharePercent, 51.8);
+  assert.equal(a.get_dividends.byMonth[0].shareBand, '없음');
   assert.deepEqual(a.get_realized_gains.years.map((y: any) => y.year), [2025]);
   assert.equal(a.get_portfolio_summary.stockCount, 3);
+});
+
+/** 국내 종목만 든 가짜 포트폴리오. */
+const writeStocks = (rows: { name: string; price: number; quantity: number }[]) =>
+  write('holdings.json', rows.map((r, i) => ({
+    broker: 'kb', accountId: ACCOUNTS.kb, symbol: `FK${String(i).padStart(4, '0')}`, name: r.name, market: 'KR', currency: 'KRW', quantity: r.quantity, lastPrice: r.price, averagePurchasePrice: r.price,
+    purchaseAmount: r.price * r.quantity, marketValue: r.price * r.quantity, profitLossAmount: 0, profitLossRate: 0, commission: null, tax: null, memo: null, updatedAt: '2026-12-01T00:00:00.000Z',
+  })));
+
+test('비중만 보내기 — 같은 구간 안의 순서는 크기가 아니라 이름순이다', async () => {
+  // 30종목이 모두 5% 미만 — 크기는 이름의 거꾸로
+  writeStocks(Array.from({ length: 30 }, (_, i) => ({ name: `가짜${String(i).padStart(2, '0')}`, price: 1000, quantity: 100 + i })));
+  const list = JSON.parse(await runTool('get_holdings', {})).holdings as { name: string; weightBand: string }[];
+  assert.ok(list.every((h) => h.weightBand === '5% 미만'));
+  assert.deepEqual(list.map((h) => h.name), list.map((h) => h.name).sort());
+});
+
+test('비중만 보내기 — 정수 수량과 공개 주가를 맞춰도 총액을 되짚지 못한다(소수 첫째 자리 비중이면 되짚는다)', async () => {
+  let x = 777;
+  const rnd = () => (x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const grid: number[] = [];
+  for (let t = 1e6; t <= 1e9; t *= 1.001) grid.push(t);
+  /** 비중 범위와 주가로 총액을 되짚는다 — 모든 종목의 수량이 1 이상의 정수가 되는 총액마다 그럴듯함을 매긴다. */
+  const attack = (ranges: [number, number][], prices: number[]) => {
+    const like = grid.map((t) => {
+      let l = 1;
+      ranges.forEach(([a, b], i) => {
+        const [lo, hi] = [(a * t) / prices[i], (b * t) / prices[i]];
+        l *= Math.max(0, Math.floor(hi + 1e-9) - Math.max(1, Math.ceil(lo - 1e-9)) + 1) / (hi - lo);
+      });
+      return l;
+    });
+    const total = like.reduce((p, c) => p + c, 0);
+    const at = (q: number) => { let c = 0; return grid[like.findIndex((l) => (c += l / total) >= q)]; };
+    return { smallest: grid[like.findIndex((l) => l > 0)], width: at(0.95) / at(0.05) };
+  };
+  const near = (a: number, b: number) => Math.abs(a / b - 1) < 0.1;
+  for (const [target, n] of [[5e6, 10], [20e6, 10], [50e6, 6], [150e6, 15]]) {
+    let before = 0;
+    let now = 0;
+    const widths: number[] = [];
+    for (let k = 0; k < 10; k++) {
+      const rows = Array.from({ length: n }, (_, i) => {
+        const price = Math.round((20_000 * 60 ** rnd()) / 100) * 100;
+        return { name: `가짜${i}`, price, quantity: Math.max(1, Math.round(((target / n) * (0.4 + 1.2 * rnd())) / price)) };
+      });
+      const total = rows.reduce((p, r) => p + r.price * r.quantity, 0);
+      writeStocks(rows);
+      const out = JSON.parse(await runTool('get_holdings', {})).holdings as { symbol: string; weightBand: string }[];
+      const of = (symbol: string) => rows[Number(symbol.slice(2))];
+      const prices = out.map((h) => of(h.symbol).price);
+      if (near(attack(out.map((h) => { const w = Math.round(((of(h.symbol).price * of(h.symbol).quantity) / total) * 1000) / 1000; return [Math.max(0, w - 0.0005), w + 0.0005]; }), prices).smallest, total)) before++;
+      // 공격자는 배율이 ±10%라는 것까지 안다
+      const got = attack(out.map((h) => { const m = /^(\d+)~(\d+)%$/.exec(h.weightBand); return [((m ? Number(m[1]) : 0) / 100) * (0.9 / 1.1), ((m ? Number(m[2]) : 5) / 100) * (1.1 / 0.9)]; }), prices);
+      if (near(got.smallest, total)) now++;
+      widths.push(got.width);
+    }
+    const label = `${target / 1e4}만 원 ${n}종목: 예전 ${before}/10, 지금 ${now}/10, 90% 범위 ${Math.min(...widths).toFixed(0)}배 이상`;
+    if (target === 20e6) assert.ok(before >= 8, `공격이 통하지 않는 시험은 쓸모없다 — ${label}`);
+    assert.ok(now <= 2, label);
+    assert.ok(Math.min(...widths) > 10, label);
+  }
 });
 
 test('금액 보내기 — 금액은 나가도 계좌번호·키·메모·자산 이름·이메일·경로는 나가지 않는다', async () => {
@@ -278,7 +340,9 @@ test('금액 보내기 — 금액은 나가도 계좌번호·키·메모·자산
   assert.equal(all.get_holdings.holdings[0].quantity, 50);
   assert.equal(all.get_dividends.totalKrw, Math.round(18_430 + 12.34 * 1391.7));
   assert.equal(all.get_dividends.upcoming[0].grossAmount, 13 * 361);
-  assert.equal(all.get_realized_gains.years[0].domesticListed.gainKrw, 11 * (14_900 - 10_300));
+  assert.equal(all.get_realized_gains.years[0].taxAdvantaged.saleCount, 2, 'IRP 계좌의 매도는 일반 계좌와 섞지 않는다');
+  assert.equal(all.get_realized_gains.years[0].generalDomestic.saleCount, 0);
+  assert.equal(all.get_realized_gains.years[0].taxAdvantaged.gainKrw, Math.round(11 * (14_900 - 10_300) + 3 * (77.31 - 51.23) * 1391.7));
   assert.deepEqual(all.get_allocation.byAccount.map((x: any) => x.name).sort(), ['KB증권 연금 통장', '토스증권 계좌 1', '한국투자증권 계좌 1'].sort());
 });
 
@@ -293,12 +357,58 @@ test('앱에서 금액 가리기를 켜면 금액 보내기로 두었어도 비�
 test('마지막 검사 — 비중만 보내기에 다른 숫자가 섞이면 결과를 버리고, 아는 계좌번호가 든 글은 가린다', async () => {
   await seed(1);
   const p = loadPrivacy();
-  assert.throws(() => sealOutput({ rows: [{ amountKrw: 1 }] }, p, true));
+  for (const bad of [{ amountKrw: 1 }, { weightPercent: 12.3 }, { returnPercent: 1.5 }, { weightBand: '12.3%' }]) assert.throws(() => sealOutput({ rows: [bad] }, p, true), JSON.stringify(bad));
   assert.deepEqual(sealOutput({ a: '계좌 123 45 678901', d: '2026-12-31' }, p, false), { a: '(가려짐)', d: '2026-12-31' });
   assert.equal(isSafeAlias('ISA 2026', ['12345678901']), true);
   for (const bad of ['끝자리 8901', '２０２６', 'a@b', '12-34', 'x/y']) assert.equal(isSafeAlias(bad, ['1112026', '12345678901']), false, bad);
   assert.equal(p.symbol('12345678-01'), null);
   assert.equal(p.symbol('005930'), '005930');
+});
+
+test('실현손익은 화면처럼 일반 계좌(해외·국내)와 절세 계좌를 나누고, 별칭이 같은 계좌는 번호로 가른다', async () => {
+  const other = '123-45-000002';
+  const base = { broker: 'kb', name: '가짜', commission: null, tax: null, memo: null };
+  write('holdings.json', [ACCOUNTS.kb, other].map((accountId) => ({ ...base, accountId, symbol: 'FAKE01', market: 'KR', currency: 'KRW', quantity: 1, lastPrice: 1000, averagePurchasePrice: 1000, purchaseAmount: 1000, marketValue: 1000, profitLossAmount: 0, profitLossRate: 0, updatedAt: '2026-12-01T00:00:00.000Z' })));
+  write('accountLabels.json', [ACCOUNTS.kb, other].map((accountId) => ({ broker: 'kb', accountId, label: '주식' })));
+  write('account-tax-types.json', [{ broker: 'kb', accountId: other, taxType: 'ISA' }]);
+  write('settings.json', { usdKrwRate: 1000 });
+  const t = (id: string, accountId: string, side: string, price: number, executedAt: string, currency = 'KRW') => ({ ...base, commission: 0, tax: 0, accountId, id, symbol: `F${currency}`, side, quantity: 10, price, amount: 10 * price, currency, executedAt });
+  write('trades.json', [
+    t('1', ACCOUNTS.kb, 'BUY', 1000, '2025-01-05'), t('2', ACCOUNTS.kb, 'SELL', 1100, '2025-02-05'),
+    t('3', other, 'BUY', 1000, '2025-01-05'), t('4', other, 'SELL', 5000, '2025-02-05'),
+    t('5', ACCOUNTS.kb, 'BUY', 10, '2025-01-05', 'USD'), t('6', ACCOUNTS.kb, 'SELL', 12, '2025-02-05', 'USD'),
+  ]);
+  await turnOn({ weightsOnly: false });
+  const y = JSON.parse(await runTool('get_realized_gains', {})).years[0];
+  assert.deepEqual([y.generalDomestic.returnPercent, y.generalOverseas.returnPercent, y.taxAdvantaged.returnPercent, y.gainKrw], [10, 20, 400, undefined]);
+  assert.deepEqual(JSON.parse(await runTool('get_allocation', {})).byAccount.map((x: any) => x.name).sort(), ['KB증권 주식 (1)', 'KB증권 주식 (2)']);
+});
+
+test('CSV 증권사의 가장 오래된 날짜를 따로 알려 준다', async () => {
+  await seed(1);
+  const rows = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'holdings.json'), 'utf8'));
+  rows.find((h: any) => h.broker === 'kb').updatedAt = '2024-01-02T00:00:00.000Z';
+  write('holdings.json', rows);
+  for (const name of ['get_holdings', 'get_allocation', 'get_portfolio_summary']) {
+    const r = JSON.parse(await runTool(name, {}));
+    assert.deepEqual([r.asOf, r.csvAsOf], ['2026-12-01T01:02:03.000Z', '2024-01-02T00:00:00.000Z'], name);
+    assert.ok(r.notes.some((n: string) => n.includes('CSV') && n.includes('2024-01-02')), name);
+  }
+});
+
+test('이번 달 달러 배당 환율 — 저장된 오늘 환율까지 넣어 화면과 같다', async () => {
+  const { setEximbankAuthKey } = await import('../src/fx/eximbankKey');
+  const { fetchEximbankMonthlyAvgUsdKrwRate } = await import('../src/fx/eximbankClient');
+  await setEximbankAuthKey('app-key-fake');
+  const today = kstToday();
+  const ratesByDate: Record<string, number> = {};
+  for (let d = 1; d <= Number(today.slice(8)); d++) ratesByDate[today.slice(0, 7).replace('-', '') + String(d).padStart(2, '0')] = 1400;
+  ratesByDate[today.replaceAll('-', '')] = 1630;
+  write('eximbank-cache.json', { ratesByDate });
+  write('dividends.json', [{ id: 'd', broker: 'kb', accountId: ACCOUNTS.kb, symbol: 'FAKEUS', name: 'Fake', currency: 'USD', amount: 1000, paidDate: `${today.slice(0, 7)}-01`, memo: null, tax: null }]);
+  await turnOn({ weightsOnly: false });
+  const screen = await fetchEximbankMonthlyAvgUsdKrwRate(today.slice(0, 7));
+  assert.equal(JSON.parse(await runTool('get_dividends', {})).totalKrw, Math.round(1000 * Number(typeof screen === 'number' ? screen : (screen as any).rate)));
 });
 
 test('도구는 바깥으로 요청하지 않고, 데이터 파일을 바꾸지 않는다', async () => {
@@ -343,6 +453,37 @@ test('끄면 바로 끊긴다 — 열려 있던 연결까지', async () => {
   await assert.rejects(mcp(token, list), /ECONNREFUSED/);
 });
 
+test('토큰 없이 반쯤 연 연결이 아무리 많아도 맞는 토큰은 들어온다', async () => {
+  const token = await turnOn();
+  const socks = Array.from({ length: 200 }, () => {
+    const c = net.connect(port, '127.0.0.1');
+    c.on('error', () => {});
+    c.write('POST /mcp HTTP/1.1\r\nHost: x');
+    return c;
+  });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await mcp(token, list)).status, 200);
+  socks.forEach((c) => c.destroy());
+});
+
+test('켜기·끄기·다시 만들기가 겹치면 마지막 요청이 남고, 끄기는 바로 닫는다', async () => {
+  const last = async (...work: Promise<unknown>[]) => {
+    await Promise.all(work);
+    return aiConnectionStatus();
+  };
+  const state = (s: { enabled: boolean; state: string }) => [s.enabled, s.state];
+  await updateAiConnection({ port });
+  assert.deepEqual(state(await last(updateAiConnection({ enabled: true }), updateAiConnection({ enabled: false }))), [false, 'off']);
+  assert.deepEqual(state(await last(updateAiConnection({ enabled: true }), updateAiConnection({ enabled: false }), updateAiConnection({ enabled: true }))), [true, 'on']);
+  const off = last(regenerateAiToken(), updateAiConnection({ enabled: false }));
+  assert.equal(aiConnectionStatus().state, 'off');
+  assert.deepEqual(state(await off), [false, 'off']);
+  await assert.rejects(mcp('x', list), /ECONNREFUSED/);
+  assert.deepEqual(state(await last(updateAiConnection({ enabled: true }), regenerateAiToken())), [true, 'on']);
+  await last(updateAiConnection({ weightsOnly: false }), updateAiConnection({ weightsOnly: true }));
+  assert.equal(aiConnectionStatus().weightsOnly, true);
+});
+
 test('토큰을 다시 만들면 예전 토큰은 바로 못 쓴다', async () => {
   const old = await turnOn();
   assert.equal((await api('POST', '/token/regenerate')).json.state, 'on');
@@ -358,6 +499,7 @@ test('포트를 다른 프로그램이 쓰면 이유를 알려 주고, 다른 �
   const s = (await api('PUT', '', { enabled: true, port })).json;
   assert.equal(s.state, 'error');
   assert.match(s.error, new RegExp(`포트 ${port}`));
+  assert.match(s.error, /토큰 다시 만들기/);
   assert.equal(s.port, port);
   await new Promise<void>((r) => blocker.close(() => r()));
   assert.equal((await api('PUT', '', { enabled: true })).json.state, 'on', '다시 시도');
@@ -463,6 +605,37 @@ test('Claude Desktop 확장 파일 — 토큰은 들어 있지 않고, 다리가
   const off = await runBridge({ MYSTOCK_PORT: String(port), MYSTOCK_TOKEN: token }, script);
   assert.equal(off[1].result.tools.length, TOOLS.length, '꺼져 있어도 연결은 맺어 둔다');
   assert.match(off[2].error.message, /MyStock을 켜고/);
+});
+
+test('다리는 포트를 가로챈 프로그램에 토큰을 보내지 않는다 — 다른 포트의 진짜 MyStock에 물어 온 답도 믿지 않는다', async () => {
+  const token = await turnOn();
+  await downloadBundle();
+  const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_holdings', arguments: {} } };
+  const nonce = 'a'.repeat(64);
+  assert.equal((await send(port, 'GET', '/proof', { 'X-MyStock-Nonce': nonce })).json.proof, proofOf(token, port, nonce));
+  assert.equal((await send(port, 'GET', '/proof', { 'X-MyStock-Nonce': 'short' })).status, 400);
+  assert.equal((await send(port, 'GET', '/proof', { 'X-MyStock-Nonce': nonce, Origin: 'https://evil.example' })).status, 403);
+  const real = port;
+  // 0: 아무 답이나, 1: 진짜에 물어 온 답을 그대로, 2: 맞는 답을 준 뒤 연결을 끊는다(다음 연결은 확인되지 않은 것)
+  for (const mode of [0, 1, 2]) {
+    const seen: string[] = [];
+    let fakePort = 0;
+    const squatter = http.createServer((req, res) => {
+      seen.push(`${req.url} ${JSON.stringify(req.rawHeaders)}`);
+      const n = String(req.headers['x-mystock-nonce']);
+      if (mode === 0) return void res.end('{"proof":"00"}');
+      if (mode === 2) return void res.writeHead(200, { Connection: 'close' }).end(JSON.stringify({ proof: proofOf(token, fakePort, n) }));
+      void send(real, 'GET', '/proof', { 'X-MyStock-Nonce': n }).then((r) => res.end(r.text));
+    }).listen(0, '127.0.0.1');
+    await new Promise<void>((r) => squatter.once('listening', () => r()));
+    fakePort = (squatter.address() as AddressInfo).port;
+    const got = await runBridge({ MYSTOCK_PORT: String(fakePort), MYSTOCK_TOKEN: token }, [call]);
+    assert.ok(got[0].error, String(mode));
+    if (mode < 2) assert.match(got[0].error.message, /토큰을 보내지 않았습니다/);
+    assert.ok(seen.length > 0 && !seen.join().includes(token) && !seen.some((l) => l.startsWith('/mcp')), String(mode));
+    squatter.close();
+    squatter.closeAllConnections();
+  }
 });
 
 test('휴대폰에는 실리지 않는다 — 코어에서 닿지 않고 코어 라우트에도 없다, 함께 쓰는 계산은 아무것도 import하지 않는다', async () => {

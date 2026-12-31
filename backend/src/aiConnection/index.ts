@@ -58,12 +58,22 @@ const listenOnce = (s: http.Server, port: number) =>
     });
   });
 
+// 켜고 끄기·포트·토큰 바꾸기는 하나씩 차례로 한다 — 겹치면 늦게 끝난 앞 요청이 마지막 요청을 덮는다.
+let queue: Promise<unknown> = Promise.resolve();
+/** 차례를 기다리는 끄기 — 있으면 앞 차례의 켜기가 문을 열지 않는다. */
+let pendingOff = 0;
+function inOrder(work: () => Promise<void>): Promise<void> {
+  const run = queue.then(work);
+  queue = run.catch(() => {});
+  return run;
+}
+
 /** 설정대로 문을 다시 연다(꺼져 있으면 닫기만). `retries`는 앱을 다시 띄울 때 옛 프로세스가 포트를 놓기를 기다리는 횟수. */
 async function restart(retries = 0): Promise<void> {
   stopAiConnection();
   const mine = generation;
   const { enabled, port } = getAiSettings();
-  if (!enabled) return;
+  if (!enabled || pendingOff > 0) return;
   state = 'starting';
   const token = await readAiToken();
   if (mine !== generation) return;
@@ -97,7 +107,7 @@ async function restart(retries = 0): Promise<void> {
       state = 'error';
       error =
         code === 'EADDRINUSE'
-          ? `포트 ${port}을(를) 다른 프로그램이 쓰고 있어 AI 연결을 시작하지 못했습니다. 그 프로그램을 끝낸 뒤 "다시 시도"를 누르거나, 포트를 바꾸고 AI 앱에 다시 연결하세요.`
+          ? `포트 ${port}을(를) 다른 프로그램이 쓰고 있어 AI 연결을 시작하지 못했습니다. 그 프로그램을 끝낸 뒤 "다시 시도"를 누르거나, 포트를 바꾸고 AI 앱에 다시 연결하세요. 어떤 프로그램인지 모르면 "토큰 다시 만들기"도 누르세요 — MyStock 대신 AI 앱의 토큰을 받았을 수 있습니다.`
           : `AI 연결을 시작하지 못했습니다(${code ?? '알 수 없는 오류'}).`;
       console.error(`[ai-connection] 시작 실패: ${code ?? (err as Error)?.name}`);
       return;
@@ -107,7 +117,7 @@ async function restart(retries = 0): Promise<void> {
 
 /** 앱을 켤 때 — 켜 둔 적이 있을 때만 문을 연다. */
 export function startAiConnection(): void {
-  void restart(5).catch((err: unknown) => console.error(`[ai-connection] 시작 실패: ${(err as Error)?.name}`));
+  void inOrder(() => restart(5)).catch((err: unknown) => console.error(`[ai-connection] 시작 실패: ${(err as Error)?.name}`));
 }
 
 export interface AiConnectionStatus {
@@ -138,11 +148,24 @@ export function aiConnectionStatus(): AiConnectionStatus {
   };
 }
 
-/** 설정을 바꾸고 문에 반영한다. 끄는 것은 저장보다 먼저 한다 — 저장이 실패해도 닫혀 있게. */
+/** 설정을 바꾸고 문에 반영한다. 끄는 것은 차례도 저장도 기다리지 않고 먼저 닫는다. 겹쳐 부르면 마지막 요청이 남는다. */
 export async function updateAiConnection(patch: { enabled?: boolean; weightsOnly?: boolean; port?: number }): Promise<void> {
-  if (patch.enabled === false) stopAiConnection();
+  if (patch.weightsOnly === true) saveAiSettings({ weightsOnly: true }); // 금액을 막는 것도 차례를 기다리지 않는다
+  const off = patch.enabled === false;
+  if (off) {
+    pendingOff++;
+    stopAiConnection();
+  }
+  await inOrder(async () => {
+    if (off) pendingOff--;
+    await applyPatch(patch);
+  });
+}
+
+async function applyPatch(patch: { enabled?: boolean; weightsOnly?: boolean; port?: number }): Promise<void> {
   // 안전하게 저장할 수 없으면(키링 없는 Linux) 여기서 던진다 — 켜지지 않는다
   if (patch.enabled === true && (await readAiToken()) === null) await createAiToken();
+  // 구간을 흐리는 씨앗은 켤 때 정해 둔다(saveAiSettings가 지금 값을 함께 적는다)
   saveAiSettings(patch);
   if (patch.enabled !== undefined || patch.port !== undefined) await restart();
 }
@@ -150,9 +173,12 @@ export async function updateAiConnection(patch: { enabled?: boolean; weightsOnly
 /** 새 토큰을 만든다 — 예전 토큰은 열린 연결까지 바로 끊긴다. */
 export async function regenerateAiToken(): Promise<void> {
   stopAiConnection();
-  try {
-    await createAiToken();
-  } finally {
-    await restart();
-  }
+  await inOrder(async () => {
+    stopAiConnection();
+    try {
+      await createAiToken();
+    } finally {
+      await restart();
+    }
+  });
 }

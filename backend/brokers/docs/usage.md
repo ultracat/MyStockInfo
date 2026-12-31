@@ -127,7 +127,7 @@ try {
 | `isConfigured()` | 자격증명이 있는지(동기) |
 | `listAccounts({ includePaper? })` | `BrokerAccount[]` — `id`(다른 메서드에 넘김)·`accountNumber`·`accountType`(증권사가 주는 표시용 문구)·`paper` |
 | `getPortfolio(accountId)` | `PortfolioOverview` — 합계(원화·달러), 예수금, `positions: HoldingPosition[]`, 일부 시장 실패 시 `failedMarkets` |
-| `getTradeHistory?(accountId, { from, to })` | `TradeRecord[]` — 날짜는 `YYYY-MM-DD`(포함 범위). 없는 증권사는 메서드가 없음 |
+| `getTradeHistory?(accountId, { from, to })` | `TradeRecord[]` — 날짜는 `YYYY-MM-DD`(포함 범위). `settlementDate`(결제일)는 응답에 있을 때만 채움(지금은 토스). 없는 증권사는 메서드가 없음 |
 | `getExchangeRate?(base, quote)` | `ExchangeRate` — 제공하는 증권사만 |
 | `isPaperAccount?(accountId)` | 모의투자 계좌인지(NH) |
 

@@ -4,6 +4,10 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
+## 출시 전
+
+- 추가: `TradeRecord.settlementDate`(선택) — 증권사 매매내역 응답에 적힌 결제일. 추정하지 않으며, 지금은 토스(`execution.settlementDate`, 한국 날짜)만 채운다. 결제 전이면 예정일이고, 토스가 값을 주지 않으면 `null`이다. 다른 증권사는 항목이 없다
+
 ## 0.6.0 — 2026-12-31
 
 - 추가: `hasUsableTossToken({ minRemainingMs })` — 지금 키의 토스 토큰이 메모리에 있고 만료 전인지 알려 준다. 발급도 네트워크도 하지 않는다

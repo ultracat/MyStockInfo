@@ -81,6 +81,9 @@ test('ETF 구성종목 쪼개기: 비중대로 섹터 배분, 여러 섹터면 �
     ],
     (s) => map[s]
   )!;
+  // 여러 섹터에 속한 B(20%)는 어림이라 범위를 같이 준다
+  const range = (k: string) => r.filter((x) => x.sector === k).map((x) => [x.min, x.max].map((v) => v && Math.round(v * 100)))[0];
+  assert.deepEqual([range('반도체'), range('IT'), range('금융')], [[40, 60], [0, 20], [undefined, undefined]]);
   const get = (k: string | null) => r.find((x) => x.sector === k)?.weight ?? 0;
   assert.ok(Math.abs(get('반도체') - 0.5) < 1e-9);
   assert.ok(Math.abs(get('IT') - 0.1) < 1e-9);

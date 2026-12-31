@@ -5,9 +5,9 @@ import type { HoldingGaps } from '../../calc/timeWeighted';
 import type { CashSummary } from '../../calc/totalAssets';
 import CardNotice from '../../components/CardNotice';
 import Hint from '../../components/Hint';
-import { domesticSymbols, useLoadedEtfComponents } from '../../etfComponents';
+import { domesticSymbols } from '../../domesticEtf';
+import { useEtfState } from '../../etfComponents';
 import { useWarningCheck } from '../../marketInsights';
-import type { useWhenActive } from '../../pageActivity';
 import type { CheckLimits } from '../../types';
 import { useSectorWeights } from '../overview/useSectorWeights';
 import { errorText, useCardNotice } from '../settings/notify';
@@ -134,7 +134,6 @@ export function PortfolioCheckCard({
   toKrw,
   cash,
   fxRate,
-  whenActive,
   limits,
   plannerError,
   onSave,
@@ -144,25 +143,24 @@ export function PortfolioCheckCard({
   toKrw: ToKrw;
   cash: CashSummary;
   fxRate: number | null;
-  whenActive: ReturnType<typeof useWhenActive>;
   limits: CheckLimits | null;
   plannerError: string | null;
   onSave: (limits: CheckLimits | null) => Promise<unknown>;
 }) {
   const held = useMemo(() => holdings.filter((h) => h.quantity > 0), [holdings]);
-  const { weights, available } = useSectorWeights(held, whenActive);
+  const sectors = useSectorWeights(held);
   const warnings = useWarningCheck(held.map((h) => h.symbol));
-  const etfs = useLoadedEtfComponents(useMemo(() => domesticSymbols(held), [held]));
+  const etfs = useEtfState(useMemo(() => domesticSymbols(held), [held]));
   const rows = useMemo(
-    () => (limits ? portfolioCheck({ holdings: held, holdingGaps, toKrw, limits, sectors: weights && { weights, available }, cash, fxRate, etfs, warnings }) : null),
-    [held, holdingGaps, toKrw, limits, weights, available, cash, fxRate, etfs, warnings]
+    () => (limits ? portfolioCheck({ holdings: held, holdingGaps, toKrw, limits, sectors, cash, fxRate, etfs, warnings }) : null),
+    [held, holdingGaps, toKrw, limits, sectors, cash, fxRate, etfs, warnings]
   );
   return (
     <div className="card">
       <h3 style={{ marginTop: 0 }}>포트폴리오 점검</h3>
       <Hint>
         지금 비중을 내가 정한 기준과 견줍니다. 기준은 <b>스스로 정하는 참고 값</b>이고, 처음 값도 권하는 비중이 아닙니다. "확인"은 기준을 벗어났다는 뜻일 뿐 사거나 팔라는 뜻이 아닙니다. 모든 계좌의 주식
-        평가금액을 합쳐 계산하고(모의투자 계좌 제외), 예수금만 주식과 예수금을 더한 금액으로 나눕니다. ETF도 한 종목으로 셉니다. 자료가 없어 판단하지 못한 항목은 통과로 치지 않고 "확인할 수 없음"으로 적습니다.
+        평가금액을 합쳐 계산하고(모의투자 계좌 제외), 예수금만 주식과 예수금을 더한 금액으로 나눕니다. ETF도 한 종목으로 셉니다. 여러 섹터에 속한 종목은 똑같이 나눠 섹터를 셉니다. 자료가 없어 판단하지 못한 항목은 통과로 치지 않고 "확인할 수 없음"으로 적습니다.
       </Hint>
       {!holdings.some((h) => h.quantity > 0) ? (
         <p style={{ color: 'var(--text-muted)' }}>보유 종목이 없습니다.</p>

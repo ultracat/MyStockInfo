@@ -232,9 +232,14 @@ export type SectorSource = 'stock' | 'preferred' | 'etf-components' | 'etf-secto
 export interface SectorWeight {
   sector: string | null;
   weight: number;
+  /** 여러 섹터에 속한 종목을 똑같이 나눈 몫이 `weight`에 들어 있을 때만 — 그 종목을 이 섹터로 전혀 세지 않을 때와 다 셀 때의 몫.
+   *  균등 분할은 어림이라, 기준과 견주는 화면(포트폴리오 점검)이 이 범위로 판단한다. */
+  min?: number;
+  max?: number;
 }
 
-const evenSplit = (sectors: string[]): SectorWeight[] => sectors.map((s) => ({ sector: s, weight: 1 / sectors.length }));
+const evenSplit = (sectors: string[]): SectorWeight[] =>
+  sectors.map((s) => (sectors.length > 1 ? { sector: s, weight: 1 / sectors.length, min: 0, max: 1 } : { sector: s, weight: 1 }));
 
 /** 국내 ETF 구성종목(한국투자증권, 비중 상위 30개)을 종목 섹터 표로 쪼갠다. 구성종목이 없거나 하나도 분류되지 않으면
  *  null(→ 토스 ETF 분류로 넘어감). 표에 없는 구성종목과 상위 30개 밖 나머지 비중은 `sector: null`. */
@@ -242,7 +247,11 @@ export function lookThroughEtf(
   components: Array<{ symbol: string; weightPct: number }>,
   stockSectors: (symbol: string) => string[] | undefined
 ): SectorWeight[] | null {
-  const acc = new Map<string | null, number>();
+  const acc = new Map<string | null, { weight: number; min: number; max: number }>();
+  const add = (sector: string | null, w: number, parts = 1) => {
+    const a = acc.get(sector) ?? { weight: 0, min: 0, max: 0 };
+    acc.set(sector, { weight: a.weight + w / parts, min: a.min + (parts > 1 ? 0 : w), max: a.max + w });
+  };
   let mapped = 0;
   let total = 0;
   for (const c of components) {
@@ -251,16 +260,19 @@ export function lookThroughEtf(
     total += w;
     const sectors = stockSectors(c.symbol);
     if (!sectors || sectors.length === 0) {
-      acc.set(null, (acc.get(null) ?? 0) + w);
+      add(null, w);
       continue;
     }
     mapped += w;
-    for (const s of sectors) acc.set(s, (acc.get(s) ?? 0) + w / sectors.length);
+    for (const s of sectors) add(s, w, sectors.length);
   }
   if (mapped <= 0) return null;
   // 비중 합이 100%를 넘게 오면(반올림·레버리지 등) 그 합으로 정규화한다.
   const denom = Math.max(1, total);
-  const out = [...acc.entries()].map(([sector, w]) => ({ sector, weight: w / denom }));
+  const out = [...acc.entries()].map(([sector, a]): SectorWeight => {
+    const x = { sector, weight: a.weight / denom };
+    return a.max > a.min ? { ...x, min: a.min / denom, max: a.max / denom } : x;
+  });
   const rest = 1 - out.reduce((s, x) => s + x.weight, 0);
   if (rest > 1e-6) {
     const unk = out.find((x) => x.sector === null);
@@ -282,8 +294,13 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   date: string | null;
   /** 토스 ETF 분류표를 아직(오늘 것으로) 만드는 중 — 화면이 잠시 뒤 다시 부른다. */
   etfPending: boolean;
+  /** 키가 있는가 — 화면이 "키가 없음"과 "받지 못함"을 가려 적는다. */
+  tossKey: boolean;
+  kisKey: boolean;
 }> {
-  if (!isTossConfigured()) return { bySymbol: {}, weights: {}, sources: {}, date: null, etfPending: false };
+  const kis = isKisConfigured();
+  const none = { bySymbol: {}, weights: {}, sources: {}, date: null, etfPending: false, kisKey: kis };
+  if (!isTossConfigured()) return { ...none, tossKey: false };
 
   let cache = sectorStore().read();
   if (!cache || cache.date !== kstToday()) {
@@ -294,7 +311,7 @@ export async function getSectorsFor(symbols: string[]): Promise<{
       cache = await sectorBuild;
     } catch {
       // 새로 못 만들면 어제 표라도 쓴다(섹터는 거의 안 바뀐다).
-      if (!cache) return { bySymbol: {}, weights: {}, sources: {}, date: null, etfPending: false };
+      if (!cache) return { ...none, tossKey: true };
     }
   }
   // ETF 분류표: 오늘 것이 없으면 백그라운드로 만들기 시작하고, 있던 표(어제 것이라도)로 먼저 답한다. **종목 표를 다 받은
@@ -315,7 +332,6 @@ export async function getSectorsFor(symbols: string[]): Promise<{
 
   const stockMap = cache.bySymbol;
   const etfMap = etfCache?.etfBySymbol ?? {};
-  const kis = isKisConfigured();
   const bySymbol: Record<string, string[]> = {};
   const weights: Record<string, SectorWeight[]> = {};
   const sources: Record<string, SectorSource> = {};
@@ -353,5 +369,5 @@ export async function getSectorsFor(symbols: string[]): Promise<{
       sources[s] = 'etf-sector';
     }
   }
-  return { bySymbol, weights, sources, date: cache.date, etfPending: !etfFresh };
+  return { bySymbol, weights, sources, date: cache.date, etfPending: !etfFresh, tossKey: true, kisKey: kis };
 }

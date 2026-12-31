@@ -24,12 +24,12 @@ test('유의사항: 토스 키가 없으면 checked 0, 있으면 확인한 종�
   try {
     const get = async () => {
       const res = await realFetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/market-info/warnings?symbols=000071,000072,000073`, { headers: { Authorization: 'Bearer fake-token' } });
-      return (await res.json()) as { bySymbol: Record<string, unknown[]>; checked: number };
+      return (await res.json()) as { bySymbol: Record<string, unknown[]>; checked: number; tossKey: boolean };
     };
-    assert.deepEqual(await get(), { bySymbol: {}, checked: 0 });
+    assert.deepEqual(await get(), { bySymbol: {}, checked: 0, tossKey: false });
     await setCredentialFields('toss', { clientId: 'fake', clientSecret: 'fake' });
     const r = await get();
-    assert.deepEqual([Object.keys(r.bySymbol), r.checked], [['000072'], 2]);
+    assert.deepEqual([Object.keys(r.bySymbol), r.checked, r.tossKey], [['000072'], 2, true]);
   } finally {
     server.close();
   }

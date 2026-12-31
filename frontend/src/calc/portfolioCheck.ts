@@ -2,9 +2,11 @@
 //
 // - 기준은 사용자의 참고 값이다(planner.json `checkLimits`). 문구는 사실만 적고 사고팔라고 하지 않는다.
 // - **모르는 것은 통과가 아니다** — 보유·환율·현재가·섹터·예수금·유의사항 중 필요한 것을 모르면 'unknown'. 단 아는 것만으로 이미 기준을 넘었으면 'check'다.
+// - 모르는 몫은 범위로 센다: 가장 작을 때(low)도 넘으면 'check', 가장 클 때(high)도 안 넘으면 'pass', 사이면 'unknown'.
 // - 비중의 분모는 모든 계좌의 주식 평가금액(예수금 줄만 주식 + 예수금). 모의투자 계좌는 보유 목록(loadAllHoldings)에 처음부터 없다.
 import { BROKER_LABELS } from '../brokers';
-import type { CheckLimits } from '../types';
+import { isDomesticCode, type EtfState } from '../domesticEtf';
+import type { ActiveWarning, CheckLimits } from '../types';
 import { lookThrough } from './insights';
 import { holdingValue, type FlatHolding, type SectorWeights, type ToKrw } from './overview';
 import type { HoldingGaps } from './timeWeighted';
@@ -42,19 +44,38 @@ export const CHECK_IDS = Object.keys(CHECK_LABELS) as CheckId[];
 /** 이 항목만 기준보다 작으면 "확인"이다. */
 export const isMinimum = (id: CheckId) => id === 'cash';
 
+export interface WarningCheck {
+  bySymbol: Record<string, ActiveWarning[]>;
+  /** 확인한 종목 수 — 물은 수보다 적으면 나머지는 "없음"이 아니라 모르는 것이다. */
+  checked: number;
+  /** 확인하지 못한 까닭 — no-key = 토스증권 키 없음, failed = 받기 실패(일부 실패면 `checked`만 적고 null). */
+  problem: 'no-key' | 'failed' | null;
+}
+
+/** 섹터 분류(useSectorWeights) — `problem`이 있으면 쓰지 않는다. */
+export interface CheckSectors {
+  weights: SectorWeights | null;
+  /** 종목마다 무엇으로 나눴는가 — stock·preferred면 ETF가 아닌 주식이다. */
+  sources: Record<string, string>;
+  etfPending: boolean;
+  problem: 'loading' | 'no-key' | 'failed' | null;
+  /** 오늘 표를 만들지 못해 예전 표를 쓰는 중이면 그 날짜. */
+  oldDate: string | null;
+  kisKey: boolean | null;
+}
+
 export interface CheckInput {
   holdings: FlatHolding[];
   holdingGaps: HoldingGaps;
   toKrw: ToKrw;
   limits: CheckLimits;
-  /** null = 받는 중. */
-  sectors: { weights: SectorWeights; available: boolean } | null;
+  sectors: CheckSectors;
   cash: CashSummary;
   fxRate: number | null;
-  /** 이미 받아 둔 ETF 구성 종목 — 없으면 null. */
-  etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>> | null;
+  /** 이미 받아 둔 ETF 구성 종목. */
+  etfs: EtfState;
   /** null = 받는 중. */
-  warnings: { bySymbol: Record<string, unknown[]>; checked: number } | null;
+  warnings: WarningCheck | null;
 }
 
 /** 소수 첫째 자리로. 0이 아니면 적어도 0.1 — "0.0%인데 기준 0%를 넘음"처럼 보이지 않게. */
@@ -71,6 +92,8 @@ interface Measured {
   unknownPct?: number;
   /** 알지 못한 까닭. `pct`가 있어도 있으면 "적어도"로 본다. */
   why?: string;
+  /** `pct`가 어림일 때 있을 수 있는 가장 작은·큰 값 — 있으면 `unknownPct` 대신 이것으로 견준다. */
+  range?: { low: number; high: number };
   note?: string;
 }
 
@@ -80,14 +103,16 @@ function judge(id: CheckId, m: Measured, limit: number | null): CheckRow {
   if (m.pct === null) return unknown(m.why ?? '자료가 없습니다.');
   const pct = shown(m.pct);
   const fact = `${m.subject} ${pctText(pct)}입니다.`;
+  if (limit !== null && !(typeof limit === 'number' && Number.isFinite(limit))) return { ...base, limit: null, pct, atLeast: !!m.why, state: 'unknown', text: `${fact} 저장된 기준이 숫자가 아닙니다. 기준을 다시 저장하세요.` };
   const rule = limit === null ? '기준을 정하지 않았습니다.' : `정한 기준은 ${limit}%${isMinimum(id) ? ' 이상' : ''}입니다.`;
   const text = [fact, rule, m.why, m.note].filter(Boolean).join(' ');
   const row = { ...base, pct, atLeast: !!m.why, text };
   if (limit === null) return { ...row, state: 'none' };
   if (isMinimum(id)) return { ...row, state: pct < limit ? 'check' : 'pass' };
-  if (pct > limit) return { ...row, state: 'check' };
+  const { low, high } = m.range ?? { low: m.pct, high: m.why ? m.pct + (m.unknownPct ?? 100) : m.pct };
+  if (shown(low) > limit) return { ...row, state: 'check' };
   // 아는 몫만으로는 기준 안이지만 모르는 몫을 더하면 넘을 수 있다
-  if (m.why && shown(m.pct + (m.unknownPct ?? 100)) > limit) return { ...row, state: 'unknown' };
+  if (shown(Math.min(100, high)) > limit) return { ...row, state: 'unknown' };
   return { ...row, state: 'pass' };
 }
 
@@ -95,15 +120,16 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
   const held = i.holdings.filter((h) => h.quantity > 0);
   const { failedBrokers, failedAccounts, partialAccounts } = i.holdingGaps;
   const noRate = new Set(held.filter((h) => i.toKrw(1, h.currency) === null).map((h) => h.symbol)).size;
-  const noPrice = new Set(held.filter((h) => !(holdingValue(h) > 0)).map((h) => h.symbol)).size;
+  // 평가금액 0은 "값이 없는 주식"인지 "시세를 못 받음"인지 자료로 가릴 수 없다 — 0으로 세면 나머지 비중이 틀릴 수 있어 멈춘다
+  const noPrice = [...new Map(held.filter((h) => !(holdingValue(h) > 0)).map((h) => [h.symbol, h.name || h.symbol])).values()];
   // 전체 평가금액을 모르면 어떤 비중도 알 수 없다
   const blocked =
     failedBrokers.length || failedAccounts.length || partialAccounts.length
       ? '보유를 받지 못한 증권사나 계좌가 있어 비중을 알 수 없습니다.'
       : noRate
         ? `환율이 없는 종목이 ${noRate}개 있어 비중을 알 수 없습니다.`
-        : noPrice
-          ? `현재가를 모르는 종목이 ${noPrice}개 있어 비중을 알 수 없습니다.`
+        : noPrice.length
+          ? `현재가를 모르는 종목이 ${noPrice.length}개(${nameList(noPrice)}) 있어 비중을 알 수 없습니다.`
           : null;
   const rows = (measure: (id: CheckId) => Measured) => CHECK_IDS.map((id) => judge(id, measure(id), i.limits[id]));
   if (blocked) return rows(() => ({ pct: null, why: blocked }));
@@ -124,22 +150,40 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
   const currencies = sumBy((h) => (h.currency === 'USD' ? '달러' : '원화'));
   const brokers = sumBy((h) => BROKER_LABELS[h.broker] ?? h.broker);
 
-  // 섹터 — 분류 못 한 몫은 따로 센다
-  const sectorValues = new Map<string, number>();
+  // 섹터 — 분류 못 한 몫은 따로 센다. 여러 섹터에 속한 종목은 똑같이 나누되 그 섹터로 안 셀 때·다 셀 때의 범위를 같이 둔다
+  const sectorValues = new Map<string, { value: number; min: number; max: number }>();
   let unclassified = 0;
-  if (i.sectors)
-    for (const h of values) {
-      let known = 0;
-      for (const p of i.sectors.weights[h.symbol] ?? []) {
-        if (p.sector === null) continue;
-        known += p.weight;
-        sectorValues.set(p.sector, (sectorValues.get(p.sector) ?? 0) + h.valueKrw * p.weight);
-      }
-      unclassified += h.valueKrw * Math.max(0, 1 - known);
+  for (const h of values) {
+    let known = 0;
+    for (const p of i.sectors.weights?.[h.symbol] ?? []) {
+      if (p.sector === null) continue;
+      known += p.weight;
+      const s = sectorValues.get(p.sector) ?? { value: 0, min: 0, max: 0 };
+      sectorValues.set(p.sector, { value: s.value + h.valueKrw * p.weight, min: s.min + h.valueKrw * (p.min ?? p.weight), max: s.max + h.valueKrw * (p.max ?? p.weight) });
     }
+    unclassified += h.valueKrw * Math.max(0, 1 - known);
+  }
   const unclassifiedPct = pctOf(unclassified) < 1e-6 ? 0 : pctOf(unclassified);
-  const [bigSector] = [...sectorValues.entries()].sort((a, b) => b[1] - a[1]);
-  const sectorMissing = !i.sectors ? '섹터 분류를 받는 중입니다.' : !i.sectors.available ? '섹터 분류를 받지 못했습니다. 토스증권 키가 필요합니다.' : null;
+  const bySector = [...sectorValues.entries()].sort((a, b) => b[1].value - a[1].value);
+  const sectorMissing = {
+    loading: '섹터 분류를 받는 중입니다.',
+    'no-key': '섹터 분류를 받으려면 토스증권 키가 필요합니다.',
+    failed: '섹터 분류를 받지 못했습니다. 잠시 뒤 다시 받습니다.',
+  };
+  const sectorProblem = i.sectors.problem ?? (i.sectors.weights ? null : 'loading');
+  const oldTable = i.sectors.oldDate ? `섹터 분류는 ${i.sectors.oldDate}에 만든 표입니다.` : null;
+  const measureSector = (): Measured => {
+    if (sectorProblem) return { pct: null, why: sectorMissing[sectorProblem] };
+    if (!bySector.length) return { pct: null, why: '섹터를 아는 종목이 없습니다.' };
+    const [name, big] = bySector[0];
+    const without = unclassifiedPct > 0 ? `섹터를 모르는 보유 ${pctText(shown(unclassifiedPct))}는 넣지 않았습니다.` : undefined;
+    const known = { pct: pctOf(big.value), subject: `한 섹터(${name})가` };
+    if (!bySector.some(([, s]) => s.max - s.min > total * 1e-9)) return { ...known, unknownPct: unclassifiedPct, why: without, note: oldTable ?? undefined };
+    const low = pctOf(Math.max(...bySector.map(([, s]) => s.min)));
+    const high = Math.min(100, pctOf(Math.max(...bySector.map(([, s]) => s.max))) + unclassifiedPct);
+    const how = `여러 섹터에 속한 종목은 똑같이 나눴습니다. 나누는 방법${unclassifiedPct > 0 ? '과 섹터를 모르는 보유' : ''}에 따라 ${pctText(shown(low))}~${pctText(shown(high))}일 수 있습니다.`;
+    return { ...known, range: { low, high }, note: [without, how, oldTable].filter(Boolean).join(' ') };
+  };
 
   const measureCash = (): Measured => {
     const c = i.cash;
@@ -156,18 +200,51 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
     };
   };
   const measureLookThrough = (): Measured => {
-    if (!i.etfs) return { pct: null, why: '대시보드의 "ETF 포함 실질 보유 비중" 카드를 펼치면 받은 구성 종목으로 계산합니다.' };
-    const count = Object.keys(i.etfs).filter((s) => stocks.some(([symbol]) => symbol === s)).length;
-    if (!count) return { pct: null, why: '구성 종목을 받은 국내 ETF가 없습니다.' };
-    const [first] = lookThrough(values.map((h) => ({ symbol: h.symbol, name: h.name, valueKrw: h.valueKrw })), i.etfs).rows;
-    return { pct: first.pct, subject: `ETF ${count}개를 펼치면 한 종목(${first.name})이`, note: '미국 ETF와 비중 상위 30개 밖은 펼치지 못합니다.' };
+    const { sources, kisKey } = i.sectors;
+    if (sectorProblem === 'loading') return { pct: null, why: '어느 보유가 ETF인지 확인하는 중입니다.' };
+    const etfs = i.etfs.kind === 'loaded' ? i.etfs.etfs : {};
+    const opened = new Set(stocks.map(([s]) => s).filter((s) => etfs[s]?.length));
+    // 주식으로 분류된 것만 한 종목으로 센다. 나머지는 펼치지 못한 ETF일 수 있어 모르는 몫이다(미국 ETF, 받지 못한 국내 ETF 등)
+    const isStock = (s: string) => sources[s] === 'stock' || sources[s] === 'preferred';
+    const closed = values.filter((h) => !opened.has(h.symbol) && !isStock(h.symbol));
+    const known = values.filter((h) => !closed.includes(h));
+    const { rows: found, etfOtherKrw } = lookThrough(known.map((h) => ({ symbol: h.symbol, name: h.name, valueKrw: h.valueKrw })), etfs);
+    const closedKrw = closed.reduce((s, h) => s + h.valueKrw, 0);
+    const unknownPct = pctOf(closedKrw + etfOtherKrw);
+
+    // 펼치지 못한 까닭 — 국내 종목코드가 있을 때만 구성 종목을 받을 수 있다
+    const domestic = closed.some((h) => isDomesticCode(h.symbol, h.currency));
+    const failed = i.etfs.kind === 'loaded' ? i.etfs.failed.filter((s) => closed.some((h) => h.symbol === s)) : [];
+    const reason =
+      i.etfs.kind === 'loaded'
+        ? failed.length
+          ? `구성 종목을 받지 못한 종목이 있습니다: ${nameList(failed.map(nameOf))}.`
+          : null
+        : !domestic
+          ? null
+          : kisKey === false
+            ? '국내 ETF의 구성 종목을 받으려면 한국투자증권 키가 필요합니다.'
+            : i.etfs.kind === 'failed'
+              ? '국내 ETF의 구성 종목을 받지 못했습니다.'
+              : '대시보드의 "ETF 포함 실질 보유 비중" 카드를 펼치면 국내 ETF의 구성 종목을 받습니다.';
+    const parts = [
+      closed.length > 0 && `${sectorProblem ? 'ETF인지 알 수 없는 종목' : '펼치지 못한 ETF 등'}(${nameList([...new Set(closed.map((h) => h.name || h.symbol))])})`,
+      etfOtherKrw > 0 && 'ETF의 비중 상위 30개 밖',
+    ].filter(Boolean);
+    const left = unknownPct > 0 && parts.length ? `구성을 모르는 몫 ${pctText(shown(unknownPct))}는 넣지 않았습니다: ${parts.join(', ')}.` : null;
+    const why = [left, sectorProblem && closed.length > 0 && sectorMissing[sectorProblem], reason].filter(Boolean).join(' ') || undefined;
+    if (!found.length) return { pct: null, why };
+    return { pct: pctOf(found[0].totalKrw), subject: `${opened.size ? `ETF ${opened.size}개를 펼치면 ` : ''}한 종목(${found[0].name})이`, unknownPct, why };
   };
   const measureWarnings = (): Measured => {
     if (!i.warnings) return { pct: null, why: '매수 유의사항을 받는 중입니다.' };
-    const { bySymbol, checked } = i.warnings;
+    const { bySymbol, problem } = i.warnings;
+    if (problem === 'no-key') return { pct: null, why: '매수 유의사항을 확인하려면 토스증권 키가 필요합니다.' };
+    if (problem === 'failed') return { pct: null, why: '매수 유의사항을 받지 못했습니다. 잠시 뒤 다시 받습니다.' };
+    const checked = Number.isFinite(i.warnings.checked) ? i.warnings.checked : 0;
     const flagged = stocks.filter(([s]) => bySymbol[s]?.length);
     const missing = stocks.length - checked;
-    if (missing > 0 && !flagged.length) return { pct: null, why: checked ? `${missing}종목의 매수 유의사항을 확인하지 못했습니다.` : '매수 유의사항을 확인하지 못했습니다. 토스증권 키가 필요합니다.' };
+    if (missing > 0 && !flagged.length) return { pct: null, why: `${missing}종목의 매수 유의사항을 확인하지 못했습니다.` };
     return {
       pct: pctOf(flagged.reduce((s, [, v]) => s + v, 0)),
       subject: flagged.length ? `매수 유의사항이 있는 종목(${nameList(flagged.map(([s]) => nameOf(s)))})이` : '매수 유의사항이 있는 종목이',
@@ -184,14 +261,7 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
       case 'top5':
         return { pct: top(5), subject: '상위 5종목이 합쳐서' };
       case 'sector':
-        if (sectorMissing) return { pct: null, why: sectorMissing };
-        if (!bigSector) return { pct: null, why: '섹터를 아는 종목이 없습니다.' };
-        return {
-          pct: pctOf(bigSector[1]),
-          subject: `한 섹터(${bigSector[0]})가`,
-          unknownPct: unclassifiedPct,
-          why: unclassifiedPct > 0 ? `섹터를 모르는 보유 ${pctText(shown(unclassifiedPct))}는 넣지 않았습니다.` : undefined,
-        };
+        return measureSector();
       case 'currency':
         return { pct: pctOf(currencies[0][1]), subject: `한 통화(${currencies[0][0]})가` };
       case 'broker':
@@ -203,8 +273,14 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
       case 'warning':
         return measureWarnings();
       case 'unclassified':
-        if (sectorMissing) return { pct: null, why: sectorMissing };
-        return { pct: unclassifiedPct, subject: '섹터를 모르는 보유(미국 지수 ETF·채권 등)가' };
+        if (sectorProblem) return { pct: null, why: sectorMissing[sectorProblem] };
+        return {
+          pct: unclassifiedPct,
+          subject: '섹터를 모르는 보유(미국 지수 ETF·채권 등)가',
+          note: oldTable ?? undefined,
+          // ETF 분류표를 만드는 중이면 이 몫은 줄어들 수 있다
+          ...(i.sectors.etfPending && unclassifiedPct > 0 ? { range: { low: 0, high: unclassifiedPct }, note: '토스증권의 ETF 분류를 아직 받는 중이라 줄어들 수 있습니다.' } : {}),
+        };
     }
   });
 }

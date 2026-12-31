@@ -1,49 +1,45 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
+import { createFreshStore, expireOnCredentialChange, symbolsKey, useFresh, type FreshEntry } from './freshStore';
 import { usePageActive, useResumeRefresh } from './pageActivity';
+import type { WarningCheck } from './calc/portfolioCheck';
 import type { ActiveWarning, MarketSession, MarketStatus } from './types';
 
 // 토스 시장 정보 보조 기능의 화면 쪽 공용 훅(백엔드 src/marketInsights.ts와 짝). 토스 미연동·실패면 빈 값이라
 // 쓰는 화면은 이 정보가 없을 때도 예전처럼 동작해야 한다.
 
-export interface WarningCheck {
-  bySymbol: Record<string, ActiveWarning[]>;
-  /** 확인한 종목 수 — 물은 수보다 적으면 나머지는 "없음"이 아니라 모르는 것이다(토스 미연동이면 0). */
-  checked: number;
-}
-const NOTHING_CHECKED: WarningCheck = { bySymbol: {}, checked: 0 };
+type WarningReply = Awaited<ReturnType<typeof api.getStockWarnings>>;
 
-/** 종목 목록이 바뀔 때만 다시 묻는다(백엔드가 30분 캐시). `value`는 `forKey` 목록으로 받은 것 — 새 목록을 받는 동안은 앞 목록의 것이다. */
-function useWarnings(symbols: string[]): { key: string; forKey: string | null; value: WarningCheck } {
-  const [check, setCheck] = useState<{ key: string; value: WarningCheck } | null>(null);
-  const key = [...new Set(symbols)].sort().join(',');
-  useEffect(() => {
-    if (!key) {
-      setCheck(null);
-      return;
-    }
-    let cancelled = false;
-    api
-      .getStockWarnings(key.split(','))
-      .then((r) => !cancelled && setCheck({ key, value: r }))
-      // 실패하면 앞서 받은 배지는 두고 '확인 못 함'으로
-      .catch(() => !cancelled && setCheck((prev) => ({ key, value: { bySymbol: prev?.value.bySymbol ?? {}, checked: 0 } })));
-    return () => {
-      cancelled = true;
-    };
-  }, [key]);
-  return { key, forKey: check?.key ?? null, value: check?.value ?? NOTHING_CHECKED };
-}
+export const warningStore = createFreshStore<WarningReply>({
+  fetch: (key) => api.getStockWarnings(key.split(',')),
+  incomplete: (r, key) => r.tossKey && r.checked < key.split(',').length,
+});
+expireOnCredentialChange(warningStore);
 
-/** 종목들의 활성 매수 유의사항(정리매매·투자경고·VI 등). */
+const NO_WARNINGS: Record<string, ActiveWarning[]> = {};
+
+/** 종목들의 활성 매수 유의사항(정리매매·투자경고·VI 등) 배지 — 실패하거나 새 목록을 받는 동안은 앞서 받은 것을 그대로 보인다. */
 export function useStockWarnings(symbols: string[]): Record<string, ActiveWarning[]> {
-  return useWarnings(symbols).value.bySymbol;
+  const key = symbolsKey(symbols);
+  const value = useFresh(warningStore, key)?.value?.bySymbol;
+  const last = useRef(NO_WARNINGS);
+  if (value) last.current = value;
+  return key ? (value ?? last.current) : NO_WARNINGS;
 }
 
-/** 위와 같되 확인한 종목 수까지 — 이 목록을 다 받기 전에는 null. */
+/** 점검용 — 오늘 받은 것만 믿는다. 받는 중이면 null. */
+export function warningCheckOf(entry: FreshEntry<WarningReply> | undefined, isToday: boolean): WarningCheck | null {
+  if (!entry) return null;
+  if (entry.error) return { bySymbol: {}, checked: 0, problem: 'failed' };
+  if (!entry.value || !isToday) return null;
+  const { bySymbol, checked, tossKey } = entry.value;
+  return { bySymbol, checked, problem: tossKey ? null : 'no-key' };
+}
+
 export function useWarningCheck(symbols: string[]): WarningCheck | null {
-  const { key, forKey, value } = useWarnings(symbols);
-  return forKey === key ? value : null;
+  const entry = useFresh(warningStore, symbolsKey(symbols));
+  const isToday = !!entry && warningStore.isToday(entry);
+  return useMemo(() => warningCheckOf(entry, isToday), [entry, isToday]);
 }
 
 /** 국내·미국 장 상태 — 10분마다 다시 묻는다(세션 경계를 놓치지 않게). */

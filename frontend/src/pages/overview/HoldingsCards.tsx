@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import DonutChart from '../../components/DonutChart';
 import DonutDetailModal from '../../components/DonutDetailModal';
 import { formatKrwValue, qtyFmt } from '../../format';
-import type { useWhenActive } from '../../pageActivity';
 import type { AccountLabel } from '../../types';
 import {
   holdingAccountRows,
@@ -23,13 +22,11 @@ export function HoldingsCards({
   accountLabels,
   totalMarketKrw,
   toKrw,
-  whenActive,
 }: {
   holdings: FlatHolding[];
   accountLabels: AccountLabel[];
   totalMarketKrw: number;
   toKrw: ToKrw;
-  whenActive: ReturnType<typeof useWhenActive>;
 }) {
   const slices = useMemo(() => holdingSlices(holdings, toKrw), [holdings, toKrw]);
   // 도넛은 상위 5종목 + "기타"로 접지만, 가운데 숫자를 누르면 보유 중인 전 종목을 수량까지 보여준다.
@@ -38,7 +35,7 @@ export function HoldingsCards({
   const accountRows = useAmountMemo(() => holdingAccountRows(holdings, accountLabels, toKrw), [holdings, accountLabels, toKrw]);
 
   // ---- 1-2) 섹터 비중(토스 섹터 분류) ----
-  const { weights: sectorWeights, sources: sectorSources, etfPending: sectorEtfPending } = useSectorWeights(holdings, whenActive);
+  const { weights: sectorWeights, sources: sectorSources, etfPending: sectorEtfPending } = useSectorWeights(holdings);
 
   const sectors = useMemo(() => (sectorWeights ? sectorSlices(holdings, sectorWeights, toKrw) : []), [holdings, sectorWeights, toKrw]);
   const etfCounts = useMemo(() => sectorEtfCounts(holdings, sectorSources), [holdings, sectorSources]);

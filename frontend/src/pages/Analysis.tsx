@@ -151,7 +151,6 @@ export default function Analysis() {
             toKrw={toKrw}
             cash={data.cash}
             fxRate={data.effectiveFxRate}
-            whenActive={data.whenActive}
             limits={planner?.checkLimits ?? null}
             plannerError={plannerError}
             onSave={saveCheckLimits}

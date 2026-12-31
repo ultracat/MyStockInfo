@@ -155,3 +155,10 @@ test('토큰 발급이 실패하면 나누지 않는다 — 발급 요청은 한
   assert.equal(count('toss:/oauth2/token'), 1);
   assert.equal(body.incomplete.length, 300);
 });
+
+test('물어본 종목이 하나씩 모두 거절되면 토스 오류가 아니라 시세가 없는 종목이다', async () => {
+  await useKeys({ toss: true });
+  toss = 'reject';
+  const { body } = await get('BADK1,BADK2,BADK3');
+  assert.deepEqual([body.quotes, body.incomplete, body.tossError], [[], [], null]);
+});

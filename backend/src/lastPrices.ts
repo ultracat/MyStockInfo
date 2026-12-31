@@ -36,7 +36,7 @@ const MAX_TOSS_CALLS_WITHOUT_ANSWER = 20;
 
 /**
  * 토스 현재가 — 이미 판 종목에는 상장폐지된 코드가 흔한데, 모르는 종목 하나가 묶음 전체를 거절시킬 수 있다. 거절된 묶음을 반으로 나눠 가며
- * 그 종목만 골라낸다(호출 수 상한). 상한에 걸려 묻지 못한 종목은 `unasked`. 인증·한도 오류, 토큰이 없는 상태, 모두 거절은 오류로 돌려준다.
+ * 그 종목만 골라낸다(호출 수 상한). 상한에 걸려 묻지 못한 종목은 `unasked`. 인증·한도 오류, 토큰이 없는 상태, 상한까지 모두 거절된 것은 오류로 돌려준다.
  */
 async function tossLastPrices(symbols: string[]): Promise<{ items: TossPriceItem[]; unasked: string[]; error?: unknown }> {
   const items: TossPriceItem[] = [];
@@ -60,7 +60,10 @@ async function tossLastPrices(symbols: string[]): Promise<{ items: TossPriceItem
       if (batch.length > 1) queue.push(batch.slice(0, half), batch.slice(half));
     }
   }
-  return accepted || symbols.length === 0 ? { items, unasked: queue.flat() } : { items, unasked: symbols, error: rejection };
+  // 한 종목씩까지 나눠 모두 400·404로 거절됐으면 토스 탓이 아니라 시세가 없는 종목들이다(판 종목이 전부 상장폐지된 해)
+  const status = isBrokerApiError(rejection) ? rejection.status : 0;
+  const allUnknown = queue.length === 0 && (status === 400 || status === 404);
+  return accepted || symbols.length === 0 || allUnknown ? { items, unasked: queue.flat() } : { items, unasked: symbols, error: rejection };
 }
 
 /** 화면에 보일 문장 — 증권사 오류 원문에는 요청 경로와 종목코드가 들어 있어 쓰지 않는다. 밀려남은 다른 라우트와 같은 본문. */

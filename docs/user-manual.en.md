@@ -289,7 +289,6 @@ To add an asset, enter its name, type and amount at the bottom of the card and c
 - **Don't count twice** — cash at brokerages connected by API is already included. Don't enter it again.
 - **Dollar cash** — converted at the current exchange rate.
 - **Before settlement** — cash is shown exactly as the brokerage reports it. Right after a trade it may be higher or lower than it really is. For Toss Securities it is the "buyable amount".
-- **When quotes were fetched** — shown under the table. If the card is open when you come back to this screen, quotes older than 5 minutes are fetched again.
 - **Paper-trading accounts** — not included.
 
 Unknown cash is never counted as ₩0. It is left out of the total and the card names the brokerage.

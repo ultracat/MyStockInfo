@@ -460,6 +460,25 @@ export interface DayQuote {
   source: 'toss' | 'kis';
 }
 
+/** 마지막 가격 하나(`GET /quotes/last`) — `tradedAt`은 마지막 체결 시각(한국투자증권은 주지 않아 null). */
+export interface LastPrice {
+  symbol: string;
+  price: number;
+  currency: 'KRW' | 'USD';
+  tradedAt: string | null;
+  source: 'toss' | 'kis';
+}
+
+/** `hasToss`·`hasKis`는 키 등록 여부, `incomplete`는 이번에 끝까지 묻지 못한 종목(시세가 없는 종목과 다르다), `tossError`는 관심종목 시세와 같은 모양. */
+export interface LastPrices {
+  quotes: LastPrice[];
+  hasToss: boolean;
+  hasKis: boolean;
+  incomplete: string[];
+  tossError: WatchlistQuotes['tossError'];
+  kisError: { error: string } | null;
+}
+
 /** 일봉 한 줄(관심종목 상세, `GET /watchlist/candles/:symbol`). */
 export interface DailyCandle {
   date: string;

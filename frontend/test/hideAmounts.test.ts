@@ -12,6 +12,8 @@ import { HIDE_AMOUNTS_KEY, isHideAmountsShortcut, parseHideAmounts, restoreHideA
 import HoldingsTable from '../src/components/HoldingsTable';
 import { AmountTile } from '../src/pages/holdings/StatTiles';
 import { IsaContributionTable } from '../src/pages/realized/IsaContributionTable';
+import { AfterSaleView } from '../src/pages/realized/AfterSaleView';
+import { afterSale, saleGroups } from '../src/calc/afterSale';
 import { isaStatuses } from '../src/calc/taxAccounts';
 import type { TaxAccountPlan } from '../src/types';
 import DailyPriceChart from '../src/pages/watchlist/DailyPriceChart';
@@ -279,6 +281,19 @@ test('ISA 납입 한도 표: 가리면 납입액 칸(지난 해 포함)·한도�
   assert.doesNotMatch(hidden, /\d,\d{3},\d{3}/);
 });
 
+test('판 뒤 주가: 가리면 판 가격·수량·차이가 가려지고 지금 주가와 변화율은 보인다 — 가정한 차이라 손익 색을 쓰지 않는다', () => {
+  const sell = (symbol: string, currency: string, price: number) => ({ broker: 'kis', accountId: '1', id: symbol, symbol, name: `가짜${symbol}`, side: 'SELL', quantity: 987.654, price, amount: 987.654 * price, currency, commission: null, tax: null, executedAt: '2026-03-02' });
+  const groups = saleGroups([sell('000001', 'KRW', 987_654), sell('FAKE', 'USD', 98.7654), sell('000002', 'KRW', 987_654)] as never, 2026, 'ALL');
+  const quote = (symbol: string, price: number, currency: 'KRW' | 'USD') => [symbol, { symbol, price, currency, tradedAt: null, source: 'kis' as const }] as const;
+  const result = afterSale(groups, new Map([quote('000001', 1_100_000, 'KRW'), quote('FAKE', 90, 'USD'), quote('000002', 200_000, 'KRW')]), new Map(), 1_350, 0);
+  const html = () => renderToStaticMarkup(createElement(AfterSaleView, { result, usdRate: 1_350, fxSettled: true, at: 0, fetchedAt: 0 }));
+  assert.match(html(), /987,654원/);
+  assert.doesNotMatch(html(), /text-good|text-critical/);
+  setHideAmounts(true);
+  assertMasked(html(), 'AfterSaleView');
+  for (const v of [/1,100,000원/, /\+11\.38%/, /200,000원/, /1,350/, /가짜000002/]) assert.match(html(), v);
+});
+
 test('계산 모듈이 만든 글자(매매내역 금액)도 가려진다', () => {
   setHideAmounts(true);
   assertMasked(`${formatTradeAmount(987_654, 'KRW')} ${formatTradeAmount(987.65, 'USD')}`, 'formatTradeAmount');
@@ -332,6 +347,7 @@ const PLAIN_ALLOWED = new Set([
   'frontend/src/pages/analysis/SimulationCard.tsx', // 입력칸 글자(가리면 저장 값이 깨진다)
   'frontend/src/pages/dividends/DividendGrowthCard.tsx', // 주당 배당
   'frontend/src/pages/overview/InsightCards.tsx', // 환율
+  'frontend/src/pages/realized/AfterSaleView.tsx', // 현재가·적용 환율
   'frontend/src/pages/realized/TaxFilingCard.tsx', // 결제일 환율
   'frontend/src/pages/watchlist/DailyPriceChart.tsx', // 일봉 시세·거래량
   'frontend/src/pages/watchlist/WatchSections.tsx', // 해외 종목 EPS·BPS·52주

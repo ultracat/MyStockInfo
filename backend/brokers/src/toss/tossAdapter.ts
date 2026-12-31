@@ -34,6 +34,7 @@ function mapOrder(o: TossOrder): TradeRecord {
     // filledAt is null if execution never happened (0 fills, already filtered
     // out below) — orderedAt is always present, used as a same-day fallback.
     executedAt: (o.execution.filledAt ?? o.orderedAt).slice(0, 10),
+    settlementDate: o.execution.settlementDate,
   };
 }
 

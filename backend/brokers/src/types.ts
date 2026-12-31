@@ -179,6 +179,12 @@ export interface TradeRecord {
   tax: number | null;
   /** Execution date, YYYY-MM-DD (day granularity — good enough for monthly aggregation). */
   executedAt: string;
+  /**
+   * Settlement date (YYYY-MM-DD) exactly as the broker's trade response states it. Never estimated: null or absent when the broker doesn't report one.
+   * Currently filled by Toss only (`execution.settlementDate`, Korean time; may still be an expected date).
+   * / 결제일 — 증권사 매매내역 응답에 있는 값 그대로이며 추정하지 않는다. 없으면 null이거나 항목이 없다. 지금은 토스만 채운다(한국 날짜, 결제 전이면 예정일).
+   */
+  settlementDate?: string | null;
 }
 
 /**

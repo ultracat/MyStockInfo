@@ -128,7 +128,7 @@ The `ApiBrokerId` type also includes `'kb'`, but KB Securities has no adapter, s
 | `isConfigured()` | Whether credentials exist (sync) |
 | `listAccounts({ includePaper? })` | `BrokerAccount[]` — `id` (pass to other methods), `accountNumber`, `accountType` (the broker's display text, in Korean), `paper` |
 | `getPortfolio(accountId)` | `PortfolioOverview` — totals (KRW and USD), cash balance, `positions: HoldingPosition[]`, and `failedMarkets` if some markets failed |
-| `getTradeHistory?(accountId, { from, to })` | `TradeRecord[]` — dates are `YYYY-MM-DD` (inclusive range). The method is absent for brokers that don't support it |
+| `getTradeHistory?(accountId, { from, to })` | `TradeRecord[]` — dates are `YYYY-MM-DD` (inclusive range). `settlementDate` is set only when the response states it (Toss for now). The method is absent for brokers that don't support it |
 | `getExchangeRate?(base, quote)` | `ExchangeRate` — only brokers that provide it |
 | `isPaperAccount?(accountId)` | Whether it is a paper-trading account (NH) |
 

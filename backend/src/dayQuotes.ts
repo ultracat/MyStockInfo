@@ -50,12 +50,12 @@ function isUntradedMove(market: Market, volume: string | undefined, price: numbe
 }
 
 /** 인증·허용 IP·호출 한도가 아닌 4xx — 모르는 종목 하나 때문에 묶음 전체가 거절됐을 수 있다. */
-function isBatchRejection(err: unknown): boolean {
+export function isBatchRejection(err: unknown): boolean {
   return isBrokerApiError(err) && err.status >= 400 && err.status < 500 && ![401, 403, 429].includes(err.status);
 }
 
 /** 토스 현재가 한 묶음 — 거절되면 더 작은 묶음으로 **한 번만** 나눠 묻고, 그래도 거절된 묶음은 뺀다. 전부 거절이면 처음 오류를 던진다. */
-export async function tossPrices(symbols: string[]): Promise<TossPriceItem[]> {
+async function tossPrices(symbols: string[]): Promise<TossPriceItem[]> {
   try {
     return await fetchTossPrices(symbols);
   } catch (err) {

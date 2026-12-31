@@ -289,6 +289,7 @@ To add an asset, enter its name, type and amount at the bottom of the card and c
 - **Don't count twice** — cash at brokerages connected by API is already included. Don't enter it again.
 - **Dollar cash** — converted at the current exchange rate.
 - **Before settlement** — cash is shown exactly as the brokerage reports it. Right after a trade it may be higher or lower than it really is. For Toss Securities it is the "buyable amount".
+- **When quotes were fetched** — shown under the table. If the card is open when you come back to this screen, quotes older than 5 minutes are fetched again.
 - **Paper-trading accounts** — not included.
 
 Unknown cash is never counted as ₩0. It is left out of the total and the card names the brokerage.
@@ -764,7 +765,7 @@ Compares the price you sold at with the current price for each stock sold that y
 
 - **판 평균가** (average sale price) — weighted by quantity if you sold in several trades that year. All accounts are combined.
 - **금액 차이** (difference) — (current price − average sale price) × quantity sold. It isn't a real gain or loss, so gain/loss colors aren't used.
-- **Difference in won** — the dollar difference times **today's exchange rate**. Currency moves since the sale aren't included.
+- **Difference in won** — the dollar difference times the **applied exchange rate** (적용 환율): your manual rate in Settings, or the live rate if there is none. Currency moves since the sale aren't included.
 - **Not included** — dividends missed since the sale, fees and taxes, and what you did with the money.
 - **판 뒤 다시 샀음** (bought again) — there is a buy of the same stock from the day after the first sale. The difference still uses the quantity sold.
 - **액면분할이 있었는지 확인** (check for a stock split) — the price doesn't run continuously from the sale to now. No difference is shown and the stock is left out of the total. Check your brokerage's app or company filings.
@@ -772,7 +773,9 @@ Compares the price you sold at with the current price for each stock sold that y
   - ⚠ Splits with a small ratio and bonus issues can be missed. For example, a 3-for-2 split of a US stock isn't caught.
 - **분할 확인 못 함** (split not checked) — there were no daily prices to check. This happens with only a KIS key, or about two and a half years after the sale. The stock isn't compared if the current price is below 0.55 times or above 1.8 times the sale price.
 - **현재가를 받지 못함** (no current price) — the stock may have been delisted or its ticker changed.
+- **이번에 조회하지 못함** (not looked up this time) — the brokerage lookup stopped partway, so it isn't known whether there is a price. Click **시세 다시 받기** (fetch quotes again).
 - **최근 2주 동안 거래 없음** (no trades in the last two weeks) — trading may be halted. KIS quotes have no trade time, so halted stocks can't be detected there.
+- **When quotes were fetched** — shown under the table. If the card is open when you come back to this screen, quotes older than 5 minutes are fetched again.
 - **Paper-trading accounts** — not included.
 
 ### Comparing with official brokerage figures

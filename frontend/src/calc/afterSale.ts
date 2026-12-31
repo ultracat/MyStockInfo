@@ -74,11 +74,18 @@ function distance(price: number, c: DailyCandle): number {
   return Math.max(1, low / price, price / high);
 }
 
+/** `from`번째 봉부터 마지막 봉, 지금 주가까지 하루에 크게 뛴 곳이 있는가. */
+function breaksAfter(from: number, candles: DailyCandle[], price: number, jump: readonly [number, number]): boolean {
+  if (candles.length === 0) return false;
+  for (let i = from + 1; i < candles.length; i++) if (outside(candles[i].close / candles[i - 1].close, jump)) return true;
+  return outside(price / candles[candles.length - 1].close, jump);
+}
+
 /**
  * 판 날부터 지금까지 가격이 이어지는가. `candles`는 날짜 오름차순의 실제 가격 일봉(없으면 null).
  * - `ok` — 판 가격이 그날 가격대 안이고, 그 뒤로 하루에 크게 뛴 날이 없다.
  * - `suspect` — 이어지지 않는다. 숫자를 내지 않는다.
- * - `unchecked` — 일봉이 판 날까지 닿지 않아 확인하지 못했지만 비율은 있을 법하다.
+ * - `unchecked` — 일봉이 판 날까지 닿지 않아 다 확인하지 못했지만, 있는 일봉에 뛴 날이 없고 비율은 있을 법하다.
  *
  * 매매 날짜가 한국 날짜인 미국 매도는 그 전날 거래일의 것일 수 있어, 그날 봉과 바로 앞 봉 중 판 가격에 가까운 쪽부터 본다.
  */
@@ -90,23 +97,25 @@ export function splitCheck(sells: { date: string; price: number }[], price: numb
     const same = candles && next >= 0 && candles[next].date === s.date ? next : -1;
     const before = candles ? (next < 0 ? candles.length : next) - 1 : -1;
     if (!candles || (same < 0 && before < 0)) {
+      // 일봉이 판 날까지 닿지 않아도 있는 만큼은 본다 — 그 안의 분할은 확실히 판 뒤의 일이다
+      if (candles && breaksAfter(0, candles, price, jump)) return 'suspect';
       if (outside(price / s.price, UNCHECKED_RATIO)) return 'suspect';
       unchecked = true;
       continue;
     }
     const from = same >= 0 && (before < 0 || distance(s.price, candles[same]) <= distance(s.price, candles[before])) ? same : before;
     if (distance(s.price, candles[from]) > RANGE_SLACK) return 'suspect';
-    for (let i = from + 1; i < candles.length; i++) if (outside(candles[i].close / candles[i - 1].close, jump)) return 'suspect';
-    if (outside(price / candles[candles.length - 1].close, jump)) return 'suspect';
+    if (breaksAfter(from, candles, price, jump)) return 'suspect';
   }
   return unchecked ? 'unchecked' : 'ok';
 }
 
-export type AfterSaleExcludeReason = 'currency' | 'no-quote' | 'stale' | 'split';
+export type AfterSaleExcludeReason = 'currency' | 'no-quote' | 'failed' | 'stale' | 'split';
 
 export const AFTER_SALE_EXCLUDE_TEXT: Record<AfterSaleExcludeReason, string> = {
   split: '액면분할이 있었는지 확인',
   'no-quote': '현재가를 받지 못함',
+  failed: '이번에 조회하지 못함',
   stale: '최근 2주 동안 거래 없음',
   currency: '원화·달러가 아닌 통화',
 };
@@ -118,7 +127,7 @@ export interface AfterSaleRow {
   changeRate: number;
   /** (지금 주가 − 판 평균가) × 판 수량, 종목 통화. */
   diff: number;
-  /** `diff`를 지금 환율로 — 환율이 없으면 null. */
+  /** `diff`를 적용 환율로 — 환율이 없으면 null. */
   diffKrw: number | null;
   splitChecked: boolean;
 }
@@ -135,19 +144,23 @@ export interface AfterSale {
   excluded: AfterSaleExcluded[];
   /** 견준 종목의 원화 차이 합 — 하나라도 환율이 없으면 null. */
   totalDiffKrw: number | null;
-  /** 합계 차이 ÷ 판 금액 합(같은 지금 환율로 환산). */
+  /** 합계 차이 ÷ 판 금액 합(같은 적용 환율로 환산). */
   totalRate: number | null;
 }
 
 const STALE_MS = 14 * 86400_000;
 
-/** `usdRate`는 지금 환율 — 판 금액과 지금 금액을 같은 환율로 바꾸므로 원화 차이에는 판 뒤 환율 변동이 들어가지 않는다. */
+/**
+ * `usdRate`는 적용 환율(설정의 수동 환율, 없으면 실시간) — 판 금액과 지금 금액을 같은 환율로 바꾸므로 원화 차이에는 판 뒤 환율 변동이 들어가지 않는다.
+ * `incomplete`는 조회가 중간에 멈춰 시세가 있는지 모르는 종목 — 상장폐지 등으로 시세가 없는 종목과 가른다.
+ */
 export function afterSale(
   groups: SaleGroup[],
   quotes: ReadonlyMap<string, LastPrice>,
   candles: ReadonlyMap<string, DailyCandle[]>,
   usdRate: number | null,
-  now: number
+  now: number,
+  incomplete: ReadonlySet<string> = new Set()
 ): AfterSale {
   const rows: AfterSaleRow[] = [];
   const excluded: AfterSaleExcluded[] = [];
@@ -158,6 +171,7 @@ export function afterSale(
     const quote = quotes.get(group.symbol);
     if (!isQuotable(group)) drop('currency');
     // 같은 코드가 다른 시장의 종목일 수 있다
+    else if (!quote && incomplete.has(group.symbol)) drop('failed');
     else if (!quote || quote.currency !== group.currency) drop('no-quote');
     else if (quote.tradedAt && now - Date.parse(quote.tradedAt) > STALE_MS) drop('stale');
     else {

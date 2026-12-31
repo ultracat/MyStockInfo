@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api';
 import { BROKER_LABELS } from '../../brokers';
 import { afterSale, saleGroups } from '../../calc/afterSale';
 import CollapseToggle from '../../components/CollapseToggle';
 import Hint from '../../components/Hint';
+import { RESUME_REFRESH_MS, useResumeRefresh } from '../../pageActivity';
 import type { BrokerId, StoredTrade } from '../../types';
-import { loadAfterSaleData, type AfterSaleData } from './afterSaleData';
+import { keepsPrevious, loadAfterSaleData, type AfterSaleData } from './afterSaleData';
 import { AfterSaleView } from './AfterSaleView';
 
 type Loaded = { key: string; at: number } & ({ data: AfterSaleData; error: null } | { data: null; error: string });
@@ -40,26 +41,42 @@ export function AfterSaleCard({
     latestGroups.current = groups;
   });
 
+  // 받는 중인 것 가운데 마지막만 — 접거나 연도를 바꾸면 앞의 것은 더 묻지 않고 버린다
+  const runId = useRef(0);
+  const cancel = useCallback(() => void runId.current++, []);
+  const run = useCallback((runKey: string, opts: { force?: boolean; quiet?: boolean }) => {
+    const id = ++runId.current;
+    const isCurrent = () => id === runId.current;
+    return loadAfterSaleData(latestGroups.current, api, { isCurrent, onProgress: (done, total) => !opts.quiet && setProgress({ done, total }), force: opts.force }).then(
+      (data) => {
+        if (!data || !isCurrent()) return;
+        setLoaded((prev) => (opts.quiet && prev?.key === runKey && prev.data && keepsPrevious(prev.data, data) ? prev : { key: runKey, at: Date.now(), data, error: null }));
+      },
+      (e: unknown) => {
+        if (isCurrent() && !opts.quiet) setLoaded({ key: runKey, at: Date.now(), data: null, error: (e as Error).message });
+      }
+    );
+  }, []);
+
   useEffect(() => {
     if (!open || latestGroups.current.length === 0) return;
-    let alive = true;
     const force = forced.current !== attempt;
     forced.current = attempt;
     setProgress(null);
-    loadAfterSaleData(latestGroups.current, api, { isCurrent: () => alive, onProgress: (done, total) => setProgress({ done, total }), force }).then(
-      (data) => data && alive && setLoaded({ key, at: Date.now(), data, error: null }),
-      (e: unknown) => alive && setLoaded({ key, at: Date.now(), data: null, error: (e as Error).message })
-    );
-    return () => {
-      alive = false;
-    };
-  }, [open, key, attempt]);
+    void run(key, { force });
+    return cancel;
+  }, [open, key, attempt, run, cancel]);
 
   const current = loaded?.key === key ? loaded : null;
+  // 펼쳐 둔 채 다른 화면에 다녀오면 — 저장해 둔 시간(5분)이 지난 시세만 다시 받는다. 처음 받는 중이면 그대로 둔다.
+  useResumeRefresh(() => {
+    if (open && current && latestGroups.current.length > 0) return run(key, { quiet: true });
+  }, RESUME_REFRESH_MS);
+
   const data = current?.data ?? null;
   const at = current?.at ?? 0;
-  const result = useMemo(() => (data ? afterSale(groups, data.quotes, data.candles, usdRate, at) : null), [data, groups, usdRate, at]);
-  const noKey = data !== null && !data.hasToss && !data.hasKis;
+  const result = useMemo(() => (data ? afterSale(groups, data.quotes, data.candles, usdRate, at, data.incomplete) : null), [data, groups, usdRate, at]);
+  const noKey = data !== null && data.hasToss === false && data.hasKis === false;
 
   return (
     <div className="card">
@@ -92,10 +109,15 @@ export function AfterSaleCard({
               {data?.tossError && (
                 <div className="notice">
                   <strong>토스증권에서 시세를 받지 못했습니다.</strong> {data.tossError.error}
-                  {data.hasKis && ' 한국투자증권에서 받은 종목만 비교합니다.'} 액면분할이 있었는지도 확인하지 못했습니다.
+                  {data.hasKis && ' 한국투자증권에서 받은 종목은 비교합니다.'} 액면분할을 새로 확인하지 못한 종목은 따로 표시합니다.
                 </div>
               )}
-              {result && !noKey && <AfterSaleView result={result} usdRate={usdRate} fxSettled={fxSettled} at={at} />}
+              {data?.kisError && (
+                <div className="notice">
+                  <strong>한국투자증권 시세 조회가 중간에 멈췄습니다.</strong> {data.kisError.error}
+                </div>
+              )}
+              {result && !noKey && <AfterSaleView result={result} usdRate={usdRate} fxSettled={fxSettled} at={at} fetchedAt={data?.fetchedAt ?? null} />}
               <button type="button" className="ghost-button" onClick={() => setAttempt((n) => n + 1)}>
                 시세 다시 받기
               </button>

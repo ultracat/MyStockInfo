@@ -286,7 +286,7 @@ test('판 뒤 주가: 가리면 판 가격·수량·차이가 가려지고 지�
   const groups = saleGroups([sell('000001', 'KRW', 987_654), sell('FAKE', 'USD', 98.7654), sell('000002', 'KRW', 987_654)] as never, 2026, 'ALL');
   const quote = (symbol: string, price: number, currency: 'KRW' | 'USD') => [symbol, { symbol, price, currency, tradedAt: null, source: 'kis' as const }] as const;
   const result = afterSale(groups, new Map([quote('000001', 1_100_000, 'KRW'), quote('FAKE', 90, 'USD'), quote('000002', 200_000, 'KRW')]), new Map(), 1_350, 0);
-  const html = () => renderToStaticMarkup(createElement(AfterSaleView, { result, usdRate: 1_350, fxSettled: true, at: 0 }));
+  const html = () => renderToStaticMarkup(createElement(AfterSaleView, { result, usdRate: 1_350, fxSettled: true, at: 0, fetchedAt: 0 }));
   assert.match(html(), /987,654원/);
   assert.doesNotMatch(html(), /text-good|text-critical/);
   setHideAmounts(true);

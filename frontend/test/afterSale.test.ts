@@ -131,3 +131,10 @@ test('분할 확인: 일봉이 없거나 판 날까지 닿지 않으면 비율�
   assert.equal(splitCheck(sellAt('2026-03-02', 100), 200, 'KRW', []), 'suspect');
   assert.equal(splitCheck(sellAt('2022-03-02', 100), 120, 'KRW', [candle('2024-07-01', 110)]), 'unchecked');
 });
+
+test('분할 확인: 일봉이 판 날까지 닿지 않아도 있는 일봉 안의 분할과 마지막 봉 뒤의 분할은 잡는다', () => {
+  const c = [candle('2024-08-01', 150), candle('2025-05-01', 160), candle('2025-05-02', 80), candle('2026-12-30', 95)];
+  assert.equal(splitCheck(sellAt('2024-03-04', 100), 95, 'USD', c), 'suspect');
+  assert.equal(splitCheck(sellAt('2024-03-04', 100), 80, 'USD', c.slice(0, 2)), 'suspect');
+  assert.equal(splitCheck(sellAt('2024-03-04', 100), 155, 'USD', c.slice(0, 2)), 'unchecked');
+});

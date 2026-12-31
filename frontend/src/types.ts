@@ -441,12 +441,14 @@ export interface LastPrice {
   source: 'toss' | 'kis';
 }
 
-/** `hasToss`·`hasKis`는 키 등록 여부, `tossError`는 관심종목 시세와 같은 모양. */
+/** `hasToss`·`hasKis`는 키 등록 여부, `incomplete`는 이번에 끝까지 묻지 못한 종목(시세가 없는 종목과 다르다), `tossError`는 관심종목 시세와 같은 모양. */
 export interface LastPrices {
   quotes: LastPrice[];
   hasToss: boolean;
   hasKis: boolean;
+  incomplete: string[];
   tossError: WatchlistQuotes['tossError'];
+  kisError: { error: string } | null;
 }
 
 /** 일봉 한 줄(관심종목 상세, `GET /watchlist/candles/:symbol`). */

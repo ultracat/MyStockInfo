@@ -53,22 +53,23 @@ function PriceCell({ g, quote, at }: { g: SaleGroup; quote: LastPrice; at: numbe
  * "판 뒤 주가"의 결과 — 요약 한 줄, 비교표, 분할을 확인할 종목, 비교하지 못한 종목.
  * 차이는 실제 손익이 아니라 "안 팔았다면"의 가정이라 손익 색(--good/--critical)을 쓰지 않는다.
  */
-export function AfterSaleView({ result, usdRate, fxSettled, at }: { result: AfterSale; usdRate: number | null; fxSettled: boolean; /** 시세를 받은 때. */ at: number }) {
+export function AfterSaleView({ result, usdRate, fxSettled, at, fetchedAt }: { result: AfterSale; usdRate: number | null; fxSettled: boolean; at: number; /** 시세를 받은 때. */ fetchedAt: number | null }) {
   const { rows, excluded, totalDiffKrw, totalRate } = result;
   const suspects = excluded.filter((e) => e.reason === 'split');
   const others = excluded.filter((e) => e.reason !== 'split');
+  const quotes = [...rows, ...suspects].flatMap((x) => x.quote ?? []);
   const hasUsd = rows.some((r) => r.group.currency !== 'KRW');
   const noRateText = fxSettled ? '환율 미적용' : '환율 받는 중…';
   return (
     <>
       <p>{afterSaleSummary(result)}</p>
       {rows.length > 0 && <RowsTable rows={rows} at={at} totalDiffKrw={totalDiffKrw} totalRate={totalRate} noRateText={noRateText} />}
-      {rows.length > 0 && (
+      {quotes.length > 0 && (
         <p className="hint" style={{ marginTop: 8 }}>
-          {sourceText(rows.map((r) => r.quote))}{' '}
+          {sourceText(quotes)} {fetchedAt !== null && `시세를 받은 때는 ${formatMonthDayTime(new Date(fetchedAt).toISOString())}입니다. `}
           {hasUsd && (usdRate === null
             ? '달러 환율이 없어 원화 차이와 합계를 내지 않았습니다.'
-            : `원화 차이는 달러 차이에 지금 환율(1달러 ${plain.krw2dp.format(usdRate)}원)을 곱한 값입니다. 판 뒤 환율이 달라진 몫은 넣지 않았습니다.`)}
+            : `원화 차이는 달러 차이에 적용 환율(1달러 ${plain.krw2dp.format(usdRate)}원)을 곱한 값입니다. 판 뒤 환율이 달라진 몫은 넣지 않았습니다.`)}
         </p>
       )}
       {suspects.length > 0 && (
@@ -107,7 +108,9 @@ export function AfterSaleView({ result, usdRate, fxSettled, at }: { result: Afte
       )}
       {others.length > 0 && (
         <p className="hint" style={{ marginTop: 8 }}>
-          비교하지 못한 종목: {others.map((e) => `${e.group.name || e.group.symbol} (${AFTER_SALE_EXCLUDE_TEXT[e.reason]})`).join(', ')}. 상장폐지나 거래 정지, 종목코드 변경 때문일 수 있습니다.
+          비교하지 못한 종목: {others.map((e) => `${e.group.name || e.group.symbol} (${AFTER_SALE_EXCLUDE_TEXT[e.reason]})`).join(', ')}.
+          {others.some((e) => e.reason === 'no-quote' || e.reason === 'stale') && ' 현재가나 최근 거래가 없는 것은 상장폐지, 거래 정지, 종목코드 변경 때문일 수 있습니다.'}
+          {others.some((e) => e.reason === 'failed') && ' 조회하지 못한 종목은 시세를 다시 받으면 나올 수 있습니다.'}
         </p>
       )}
     </>

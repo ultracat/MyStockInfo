@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JsonStore } from '../src/jsonStore';
 import { getDataDir } from '../src/paths';
-import { listTrades, replaceAllTrades, upsertFromImport, upsertTrades } from '../src/db/tradesStore';
+import { listTrades, replaceAllTrades, updateTrade, upsertFromImport, upsertTrades } from '../src/db/tradesStore';
 import type { StoredTrade } from '../src/db/tradesStore';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
@@ -93,4 +93,69 @@ test('upsertTrades: 종목코드가 6자리(CSV)와 표준코드 KR7…(증권�
   assert.equal(listTrades({ broker: 'kb' }).find((t) => t.id === '20261019-1')?.symbol, 'KR7005930003');
   upsertTrades('kb', 'T1', [trade('20261019-2', { broker: 'kb', symbol: 'KR7000660001', quantity: 9 })]);
   assert.equal(listTrades({ broker: 'kb' }).length, 3);
+});
+
+// 증권사가 알려 준 결제일 — 신고 자료의 연도와 환율이 달라지므로 조회·가져오기·수정에서 잃지 않는다.
+test('결제일: 다시 조회하면 옛 행에 채워지고 중복이 없으며, 값을 주지 않은 조회가 지우지 않는다', () => {
+  writeTrades([trade('ORDER-1', { name: '고친 이름' }), trade(UUID_A)]);
+  const { broker: _b, accountId: _a, ...live } = trade('ORDER-1');
+  const stored = () => listTrades().map((t) => [t.id, t.settlementDate ?? null]);
+
+  upsertTrades('toss', 'T1', [{ ...live, settlementDate: '2026-10-21' }]);
+  assert.deepEqual(stored(), [['ORDER-1', '2026-10-21']]);
+  upsertTrades('toss', 'T1', [{ ...live, settlementDate: null }]);
+  assert.deepEqual(stored(), [['ORDER-1', '2026-10-21']]);
+  upsertTrades('toss', 'T1', [{ ...live, settlementDate: '2026-10-22' }]); // 예정일이 바뀌면 새 값
+  assert.deepEqual(stored(), [['ORDER-1', '2026-10-22']]);
+  upsertTrades('toss', 'T1', [live, { ...live, id: 'ORDER-2' }]); // 값이 없으면 항목도 없다
+  assert.equal('settlementDate' in listTrades()[1], false);
+});
+
+test('결제일: 칸이 없는 CSV·시트를 다시 가져와도 같은 거래면 남고, 내용이 바뀌면 지운다', () => {
+  const start = () => writeTrades([trade('ORDER-1', { settlementDate: '2026-10-21' })]);
+  const { settlementDate: _s, ...row } = listTradesAfter(start);
+  const dates = () => listTrades().map((t) => t.settlementDate ?? null);
+
+  upsertFromImport([row]);
+  assert.deepEqual(dates(), ['2026-10-21']);
+  upsertFromImport([{ ...row, id: undefined }]); // id 칸이 없던 옛 파일
+  assert.deepEqual(dates(), ['2026-10-21']);
+  replaceAllTrades([row], () => false);
+  assert.deepEqual(dates(), ['2026-10-21']);
+  updateTrade({ ...row, commission: 5 });
+  assert.deepEqual(dates(), ['2026-10-21']);
+  updateTrade({ ...row, executedAt: '2026-10-20' });
+  assert.deepEqual(dates(), [null]);
+  start();
+  upsertFromImport([{ ...row, quantity: 11 }]);
+  assert.deepEqual(dates(), [null]);
+});
+
+function listTradesAfter(prepare: () => void): StoredTrade {
+  prepare();
+  return listTrades()[0];
+}
+
+test('체결 시각: 응답 그대로 저장하고, 결제일처럼 다시 가져오기·수정에서 남는다. null은 "물었는데 없음"으로 남긴다', () => {
+  writeTrades([trade('ORDER-1', { executedAt: '2026-10-19' })]);
+  const { broker: _b, accountId: _a, ...live } = trade('ORDER-1', { executedAt: '2026-10-19' });
+  const at = '2026-10-19T23:31:00.000+09:00';
+  const stored = () => listTrades().map((t) => [t.executedAt, t.filledAt]);
+
+  upsertTrades('toss', 'T1', [live]);
+  assert.equal('filledAt' in listTrades()[0], false);
+  upsertTrades('toss', 'T1', [{ ...live, filledAt: null }]);
+  assert.deepEqual(stored(), [['2026-10-19', null]]);
+  upsertTrades('toss', 'T1', [{ ...live, filledAt: at }]);
+  upsertTrades('toss', 'T1', [{ ...live, filledAt: null }]);
+  assert.deepEqual(stored(), [['2026-10-19', at]]);
+
+  const { filledAt: _f, ...row } = listTrades()[0];
+  upsertFromImport([row]);
+  upsertFromImport([{ ...row, id: undefined }]);
+  replaceAllTrades([row], () => false);
+  updateTrade({ ...row, commission: 5 });
+  assert.deepEqual(stored(), [['2026-10-19', at]]);
+  updateTrade({ ...row, price: 1 });
+  assert.equal(listTrades()[0].filledAt, undefined);
 });

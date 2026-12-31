@@ -22,6 +22,12 @@ export interface StoredTrade {
   commission: number | null;
   tax: number | null;
   executedAt: string;
+  /** 증권사가 알려 준 결제일(YYYY-MM-DD, 지금은 토스만) — 없으면 항목이 없다. 양도세 신고 자료가 추정 대신 쓴다.
+   *  CSV·시트에는 칸이 없다: 다시 가져올 때 같은 id의 저장된 값을 이어받는다(`keepBrokerTimes`). */
+  settlementDate?: string | null;
+  /** 증권사가 준 체결 시각 그대로(시차가 붙은 ISO, 지금은 토스만) — `executedAt`(날짜)의 뜻은 바뀌지 않는다. null은 물었는데 없었다는 뜻이고,
+   *  항목이 없으면 이 칸이 생기기 전에 받은 행이다(신고 자료가 "다시 여세요"를 띄울지 이것으로 정한다). */
+  filledAt?: string | null;
 }
 
 export interface ImportTradeInput {
@@ -127,7 +133,7 @@ function upsertInto(next: StoredTrade[], index: Map<string, number>, entry: Stor
     index.set(key, next.length);
     next.push(entry);
   } else {
-    next[idx] = entry;
+    next[idx] = keepBrokerTimes(entry, next[idx]);
   }
 }
 
@@ -262,6 +268,15 @@ function toStored(row: ImportTradeInput, id: string): StoredTrade {
   };
 }
 
+/** 새로 쓰는 행에 결제일·체결 시각이 없으면 저장된 같은 id의 값을 이어받는다 — 가져오기(CSV·시트에 칸이 없다)와, 증권사가 이번에는 값을 주지 않은 조회.
+ *  종목·매매·수량·단가·날짜가 바뀐 행은 다른 거래로 보고 이어받지 않는다. */
+function keepBrokerTimes(entry: StoredTrade, before: StoredTrade | undefined): StoredTrade {
+  if (!before || (before.settlementDate === undefined && before.filledAt === undefined) || fingerprint(entry) !== fingerprint(before)) return entry;
+  const settlementDate = entry.settlementDate ?? before.settlementDate;
+  const filledAt = entry.filledAt ?? before.filledAt;
+  return { ...entry, ...(settlementDate !== undefined && { settlementDate }), ...(filledAt !== undefined && { filledAt }) };
+}
+
 export interface TradeImportSummary {
   saved: StoredTrade[];
   /** 파일에 적힌 id가 겹쳐 다른 id로 저장한 행 수. */
@@ -318,6 +333,8 @@ export function upsertTrades(broker: BrokerId, accountId: string, records: Trade
         commission: r.commission,
         tax: r.tax,
         executedAt: r.executedAt,
+        ...(r.settlementDate ? { settlementDate: r.settlementDate } : {}),
+        ...(r.filledAt !== undefined ? { filledAt: r.filledAt } : {}),
       };
       upsertInto(next, index, entry);
     }
@@ -354,7 +371,7 @@ export function updateTrade(input: ImportTradeInput): boolean {
     if (i < 0) return current;
     found = true;
     const next = [...current];
-    next[i] = toStored(input, current[i].id);
+    next[i] = keepBrokerTimes(toStored(input, current[i].id), current[i]);
     return next;
   });
   return found;
@@ -374,7 +391,10 @@ export function replaceAllTrades(input: ImportTradeInput[], preserve: (t: Stored
   const current = splitSharedTradeIds(stored) ?? stored;
   const { rows, newIds } = resolveCopiedIds(input, current, false);
   const reuseId = createIdReuser(current, rows);
-  const saved = rows.map((row) => toStored(row, row.id || reuseId(row) || globalThis.crypto.randomUUID()));
+  const before = new Map(current.map((t) => [tradeKey(t.broker, t.accountId, t.id), t]));
+  const saved = rows
+    .map((row) => toStored(row, row.id || reuseId(row) || globalThis.crypto.randomUUID()))
+    .map((t) => keepBrokerTimes(t, before.get(tradeKey(t.broker, t.accountId, t.id))));
   store().write([...current.filter(preserve), ...saved]);
   return { saved, newIds };
 }

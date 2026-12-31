@@ -1,4 +1,5 @@
 // 미국 증시(NYSE) 정기 휴장일 — 다가오는 배당의 미국 종목 추정 날짜(기준일·지급일)에 쓴다(upcomingDividends.ts).
+// 화면의 양도세 신고 자료(frontend/src/calc/settlementCalendar.ts)도 이 파일을 상대 경로로 가져간다 — 아무것도 import하지 않는다.
 //
 // API가 아니라 규칙으로 계산한다:
 // - 토스 `market-calendar/US`는 기준일 앞뒤 3영업일만 주고(한 달치를 보려면 여러 번 불러야 함) 토스 키가 있어야 한다 —

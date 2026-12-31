@@ -24,7 +24,7 @@ marketInfoRouter.get('/index-monthly', asyncRoute(async (req, res) => {
   res.json(await getIndexMonthlyCloses(months));
 }));
 
-// 날짜별 원/달러 매매기준율(그날 고시가 없으면 직전 영업일) — 분석 화면의 시간가중 수익률. 한 번에 100일까지(나머지는 화면이 나눠 부른다).
+// 날짜별 원/달러 매매기준율(그날 고시가 없으면 직전 영업일) — 분석 화면의 시간가중 수익률, 양도세 신고 자료. 한 번에 100일까지(나머지는 화면이 나눠 부른다).
 marketInfoRouter.get('/exchange-rate/usd-krw-on', asyncRoute(async (req, res) => {
   const dates = [...new Set(symbolsQuery(req.query.dates))].filter((d) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d)).slice(0, 100);
   res.json(await fetchEximbankUsdKrwRatesOnDates(dates));

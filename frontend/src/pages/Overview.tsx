@@ -11,9 +11,10 @@ import {
   monthlyAmountRows as monthlyAmountRowsOf,
   yearDividendTotal,
 } from '../calc/overview';
-import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote } from '../calc/todayPnl';
+import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote, todayPnlQuoteNote } from '../calc/todayPnl';
 import { DividendCards } from './overview/DividendCards';
 import { TodayPnlCard } from './overview/TodayPnlCard';
+import { useDayQuotes } from './overview/dayQuotesStore';
 import { DisclosuresCard, useDisclosures } from './overview/DisclosuresCard';
 import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
@@ -50,8 +51,9 @@ export default function Overview() {
     () => new Map(holdingDetailRows(holdings, toKrw).map((r) => [r.symbol, r.quantity])),
     [holdings, toKrw]
   );
-  // 오늘 손익(전일 대비) — 전일 종가를 주는 증권사의 보유만(calc/todayPnl.ts). 타일과 종목별 카드가 같은 값을 쓴다.
-  const todayPnl = useMemo(() => todayPnlOf(holdings, toKrw), [holdings, toKrw]);
+  // 오늘 손익(전일 대비) — 증권사 값이 없는 보유는 보유가 보인 뒤 시세로 채운다(calc/todayPnl.ts). 타일과 종목별 카드가 같은 값을 쓴다.
+  const dayQuotes = useDayQuotes(holdings, data.lastLoadedAt);
+  const todayPnl = useMemo(() => todayPnlOf(holdings, toKrw, dayQuotes.quotes), [holdings, toKrw, dayQuotes.quotes]);
   const dividendMonthlyRows = useMemo(() => dividendMonthlyRowsOf(dividends, year), [dividends, year]);
   const yearDividends = useMemo(() => yearDividendTotal(dividendMonthlyRows, dividendFxRateFor), [dividendMonthlyRows, dividendFxRateFor]);
   const heldDividends = useMemo(
@@ -193,8 +195,10 @@ export default function Overview() {
               <div style={tileNote}>전일 평가금액 대비 {formatRatePct(todayPnl.rate)}</div>
               {/* 합계에서 빠진 보유가 있으면 반드시 보인다 — 줄어든 합계를 전체처럼 읽지 않게 */}
               {todayPnlExcludedNote(todayPnl) && <div style={tileNote}>{todayPnlExcludedNote(todayPnl)}</div>}
+              {todayPnlQuoteNote(todayPnl) && <div style={tileNote}>{todayPnlQuoteNote(todayPnl)}</div>}
             </>
           )}
+          {!storedView && dayQuotes.loading && <div style={tileNote}>빠진 종목의 시세를 받는 중…</div>}
         </div>
         <div className="stat-tile">
           <TileLabel badge="누적">총 손익금액 (배당 포함)</TileLabel>

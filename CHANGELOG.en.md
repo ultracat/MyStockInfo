@@ -4,7 +4,7 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
-## Unreleased
+## 0.6.0 — 2026-12-31
 
 - Added: `hasUsableTossToken({ minRemainingMs })` — tells whether an unexpired Toss token for the current credentials is held in memory, without issuing one or using the network
 - Added: `getTradeHistory` option `onFailedMarkets` (type `TradeHistoryOpts`) — called once with `['US']` when only the overseas trades failed and domestic trades alone are returned (KIS, NH, DB). The return value, and the behaviour without the option, are unchanged

@@ -7,10 +7,17 @@ import { nyseHolidays } from './usMarketCalendar';
 
 export type Market = 'KR' | 'US';
 
-const MARKETS: Record<Market, { zone: string; openMinute: number; closed: (date: string) => boolean }> = {
-  KR: { zone: 'Asia/Seoul', openMinute: 9 * 60, closed: isKrMarketClosed },
-  US: { zone: 'America/New_York', openMinute: 9 * 60 + 30, closed: isUsMarketClosed },
+const MARKETS: Record<Market, { zone: string; openMinute: (date: string) => number; closed: (date: string) => boolean }> = {
+  KR: { zone: 'Asia/Seoul', openMinute: krOpenMinute, closed: isKrMarketClosed },
+  US: { zone: 'America/New_York', openMinute: () => 9 * 60 + 30, closed: isUsMarketClosed },
 };
+
+/** 국내 정규장 개장 — 9시, 그해 첫 거래일(증시 개장식)만 10시. 수능일의 10시 개장은 표에 없어 9시로 본다. */
+function krOpenMinute(date: string): number {
+  let first = `${date.slice(0, 4)}-01-01`;
+  while (isKrMarketClosed(first)) first = addDays(first, 1);
+  return date === first ? 10 * 60 : 9 * 60;
+}
 
 function isUsMarketClosed(date: string): boolean {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -33,7 +40,7 @@ function localTime(market: Market, at: Date): { date: string; minute: number } {
 export function latestOpenedSession(market: Market, now: Date): string {
   const { date, minute } = localTime(market, now);
   const { openMinute, closed } = MARKETS[market];
-  let day = minute < openMinute ? addDays(date, -1) : date;
+  let day = minute < openMinute(date) ? addDays(date, -1) : date;
   while (closed(day)) day = addDays(day, -1);
   return day;
 }

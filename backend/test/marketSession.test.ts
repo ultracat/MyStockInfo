@@ -44,3 +44,10 @@ test('미국 체결: 현지 20시부터의 주간거래는 다음 거래일', ()
   assert.equal(isLatestSessionTrade('US', est('2026-12-21T19:30'), now), false);
   assert.equal(isLatestSessionTrade('US', est('2026-12-21T15:59'), kst('2026-12-22T15:00')), true); // 한국 낮
 });
+
+test('국내: 그해 첫 거래일은 10시에 연다 — 다음 날부터 9시', () => {
+  assert.equal(latestOpenedSession('KR', kst('2027-01-04T09:59')), '2026-12-30');
+  assert.equal(latestOpenedSession('KR', kst('2027-01-04T10:00')), '2027-01-04');
+  assert.equal(latestOpenedSession('KR', kst('2027-01-05T09:00')), '2027-01-05');
+  assert.equal(isLatestSessionTrade('KR', kst('2026-12-30T15:30'), kst('2027-01-04T09:30')), true);
+});

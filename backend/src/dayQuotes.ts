@@ -59,7 +59,8 @@ async function tossPrices(symbols: string[]): Promise<TossPriceItem[]> {
   try {
     return await fetchTossPrices(symbols);
   } catch (err) {
-    if (symbols.length === 1 || !isBatchRejection(err)) throw err;
+    // 토큰 발급 실패도 4xx로 올 수 있다 — 쓸 토큰이 있을 때만 나눈다(묶음마다 발급을 되풀이하지 않게)
+    if (symbols.length === 1 || !isBatchRejection(err) || !(await hasUsableTossToken())) throw err;
     const size = Math.ceil(symbols.length / MAX_RETRY_GROUPS);
     const got: TossPriceItem[] = [];
     let accepted = false;

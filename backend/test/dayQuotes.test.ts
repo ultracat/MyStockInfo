@@ -14,8 +14,8 @@ const TOKEN = 'test-token';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400_000).toISOString();
 
-/** `badSymbol` — 묶음에 모르는 종목(NOPE)이 있으면 통째로 400. `candleEvicted` — 현재가는 되고 일봉에서 밀려난다. */
-let toss: 'ok' | 'evicted' | 'down' | 'badSymbol' | 'candleEvicted' = 'ok';
+/** `badSymbol` — 묶음에 모르는 종목(NOPE)이 있으면 통째로 400. `candleEvicted` — 현재가는 되고 일봉에서 밀려난다. `tokenDown` — 토큰 발급이 400. */
+let toss: 'ok' | 'evicted' | 'down' | 'badSymbol' | 'candleEvicted' | 'tokenDown' = 'ok';
 let kis: 'ok' | 'offline' | 'badSymbol' = 'ok';
 let tradedAt: string | null = daysAgo(0);
 let kisExtra: Record<string, string> = {};
@@ -33,6 +33,7 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     return json({ rt_cd: '0', output: { stck_prpr: '1100', stck_sdpr: '1000', ...kisExtra } });
   }
   calls.push(`toss:${u.pathname}`);
+  if (u.pathname === '/oauth2/token' && toss === 'tokenDown') return json({ error: 'invalid_client' }, 400);
   if (u.pathname === '/oauth2/token') return json({ access_token: 'tok', token_type: 'Bearer', expires_in: 86400 });
   if (toss === 'evicted') return json({ error: { code: 'invalid-token', message: 'invalid token' } }, 401);
   if (toss === 'down') return json({ error: { code: 'internal', message: 'down' } }, 400);
@@ -206,4 +207,14 @@ test('모르는 종목 하나로 묶음이 거절되면 한 번만 나눠 묻는
   toss = 'evicted';
   await get('FAKEP,FAKEQ');
   assert.equal(count('toss:/api/v1/prices'), 1);
+});
+
+test('토큰 발급이 400으로 실패하면 묶음을 나누지 않는다 — 발급 요청은 한 번뿐', async () => {
+  await useKeys({ toss: true });
+  toss = 'tokenDown';
+  const { body } = await get(Array.from({ length: 12 }, (_, i) => `FAKR${i}`).join(','));
+  assert.deepEqual(body.quotes, []);
+  assert.ok(body.tossError);
+  assert.equal(count('toss:/oauth2/token'), 1);
+  assert.equal(count('toss:/api/v1/prices'), 0);
 });

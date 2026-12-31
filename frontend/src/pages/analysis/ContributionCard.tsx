@@ -57,7 +57,7 @@ export function ContributionView({
   const { shown, rest, restCount } = topContributions(rows, showAll ? rows.length : TOP);
   const notes = [
     result.excluded.length > 0 && `뺀 종목 ${result.excluded.length}개의 수익은 합계에 없습니다. 아래에서 이유를 확인하세요.`,
-    result.unevenBase && '짧은 동안 큰돈을 넣은 날이 있어, 하루 평균으로 나눈 기여도(%p)가 크게 보일 수 있습니다.',
+    result.unevenBase && '짧은 동안 큰돈을 넣었거나 손익이 하루 평균 투자금액보다 커서, 평균으로 나눈 기여도(%p)가 크게 보일 수 있습니다.',
     result.freeShares.length > 0 && `단가 0으로 들어온 주식은 그날 시세만큼 산 것으로 셌습니다: ${names(result.freeShares)}.`,
     result.bigMoves.length > 0 && `체결가와 월말 종가가 크게 다른 종목을 실제 등락으로 보고 넣었습니다: ${names(result.bigMoves)}. 액면분할이 있었는지 확인하세요.`,
     result.unknownFeeTrades > 0 && `수수료·세금 기록이 없는 거래 ${result.unknownFeeTrades}건은 비용 없이 계산했습니다.`,

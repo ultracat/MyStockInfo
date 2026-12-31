@@ -320,6 +320,8 @@ export interface UnitMonth {
   known: boolean[];
   /** 단가 0 매수를 분할이 아니라 들어온 돈으로 센 금액(`buy`에 들어 있다). */
   gift: number[];
+  /** 그런 매수가 있었는가 — 환율을 몰라 금액이 0이어도 참이다. */
+  gifted: boolean;
 }
 
 /** `p0`·`p1`은 월초·월말 원화 가격(안 들고 있으면 null), `rateOf`는 매매일 환율. 같은 날의 매매 순서는 결과에 영향을 주지 않는다. */
@@ -389,6 +391,7 @@ function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: num
   let k = 0;
   const price = zeros();
   const gift = zeros();
+  let gifted = false;
   for (let d = 0; d <= days && marks.length; d++) {
     while (k < marks.length - 1 && marks[k + 1][0] <= d) k++;
     const [a, pa] = marks[k];
@@ -404,10 +407,11 @@ function buildUnitMonth(trades: StoredTrade[], days: number, q0: number, p0: num
     if (free[d] > 0 && ratio[d] === 1) {
       gift[d] = free[d] * trade * after[d]; // 분할이 아닌 공짜 주식은 수익이 아니라 그 값만큼 들어온 돈
       buy[d] += gift[d];
+      gifted = true;
     }
     if (sold[d] > 0) sellPrior[d] = Math.max(0, sell[d]) * Math.min(1, (qty[d - 1] * ratio[d]) / sold[d]);
   }
-  return { qty, end, mid, traded, buy, sell, sellPrior, known, gift };
+  return { qty, end, mid, traded, buy, sell, sellPrior, known, gift, gifted };
 }
 
 /** 받은 날 들고 있던 값의 이 비율을 넘는 배당은 그 전에 판 주식에서 나온 것일 수 있다 — 이 날수만큼 거슬러 올라가 본다. */
@@ -663,7 +667,7 @@ export function computeTwr(
     emptyMonths: rows.filter((r) => r.status === 'empty').map((r) => r.month),
     largeFlowMonths: rows.filter((r) => r.largeFlow).map((r) => r.month),
     bigMoves,
-    freeShares: included.filter((_, i) => byUnit[i].some((m) => m?.gift.some((g) => g > 0))),
+    freeShares: included.filter((_, i) => byUnit[i].some((m) => m?.gifted)),
     includedCount: included.length,
     closedCount: included.filter((u) => u.computedQty === 0).length,
     excluded: excluded.sort((a, b) => (b.unit.heldValueKrw ?? 0) - (a.unit.heldValueKrw ?? 0)),

@@ -158,6 +158,18 @@ test('기여도의 분모는 들고 있던 날들의 평균 — 산 돈을 판 �
   assert.equal(result.unevenBase, false);
 });
 
+test('합계 기여도가 ±100%를 넘으면 비율이 크게 보일 수 있다고 알린다', () => {
+  // 하루 평균은 1000~1500원 — 큰돈이 들어온 날은 없지만 번 돈이 평균보다 많다
+  const at = (last: number) =>
+    run({ trades: [trade('BUY', '2026-05-01', 10, 100)], holdings: [hold(10, last)], closes: { A: series('2026-05', [100, last]) }, period: 'all' }).result;
+  const big = at(400);
+  assert.ok(big.total.points! > 1);
+  assert.equal(big.unevenBase, true);
+  const small = at(110);
+  assert.ok(small.total.points! < 1);
+  assert.equal(small.unevenBase, false);
+});
+
 test('반올림한 기여도의 합은 합계와 같다', () => {
   assert.deepEqual(roundedPoints([0.00333, 0.00333, 0.00334], 0.01).reduce((a, b) => a + Math.round(b * 1e4), 0), 100);
   assert.deepEqual(roundedPoints([], 0), []);

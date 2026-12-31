@@ -53,7 +53,7 @@ export interface Contribution {
   total: ContributionAmounts;
   /** 기여도의 분모 — 주식을 들고 있던 날들의 하루 평균 투자금액. */
   averageKrw: number | null;
-  /** 가장 많이 넣은 날이 평균의 5배를 넘는다 — 짧게 큰돈을 넣어 비율이 크게 보일 수 있다. */
+  /** 가장 많이 넣은 날이 평균의 5배를 넘거나 합계 기여도가 ±100%를 넘는다 — 짧게 큰돈을 넣어 비율이 크게 보일 수 있다. */
   unevenBase: boolean;
   excluded: TwrExcluded[];
   unknownFeeTrades: number;
@@ -197,15 +197,16 @@ export function computeContribution(built: TwrUnits, months: string[], today: st
   }
 
   const used = use.map((i) => p.included[i]);
+  const total = addAmounts(rows);
   return {
     rows,
-    total: addAmounts(rows),
+    total,
     averageKrw: average,
-    unevenBase: average !== null && peak > average * 5,
+    unevenBase: average !== null && (peak > average * 5 || Math.abs(total.profitKrw) > average),
     excluded,
     unknownFeeTrades: sumOf(used, (u) => u.trades.filter((t) => inMonths(dayOf(t), months) && t.commission === null && t.tax === null).length),
     skippedDividends: p.skippedDividends,
-    freeShares: use.filter((i) => p.byUnit[i].some((m) => m?.gift.some((g) => g > 0))).map((i) => p.included[i]),
+    freeShares: use.filter((i) => p.byUnit[i].some((m) => m?.gifted)).map((i) => p.included[i]),
     bigMoves: p.bigMoves.filter((u) => used.includes(u)),
   };
 }

@@ -138,8 +138,6 @@ export default function Overview() {
       {/* 카드가 많아 화면이 길다 — 분석·실현손익처럼 맨 위에 바로가기(2026-12-01 사용자 요청). 섹터·순자산 앵커는 카드 컴포넌트 안에 있다 */}
       <SectionNav
         items={[
-          ...(holdings.length > 0 && !storedView ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
-          { id: 'ov-assets', label: '총자산' },
           ...(disclosures ? [{ id: 'ov-disclosures', label: '내 종목 공시' }] : []),
           { id: 'ov-holdings', label: '보유종목 비중' },
           { id: 'ov-sector', label: '섹터 비중' },
@@ -149,6 +147,8 @@ export default function Overview() {
           { id: 'ov-etf', label: 'ETF 실질 비중' },
           { id: 'ov-returns', label: '수익률' },
           { id: 'ov-networth', label: '순자산 추이' },
+          ...(holdings.length > 0 && !storedView ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
+          { id: 'ov-assets', label: '총자산' },
         ]}
       />
 
@@ -229,23 +229,11 @@ export default function Overview() {
           <div style={tileNote}>예수금 {total.cashKrw === null ? '알 수 없음' : formatKrwValue(total.cashKrw)}</div>
           {!!total.manualKrw && <div style={tileNote}>직접 입력 {formatKrwValue(total.manualKrw)}</div>}
           {!!total.loanKrw && <div style={tileNote}>대출 -{formatKrwValue(total.loanKrw)}</div>}
-          {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 총자산 카드 참고</div>}
+          {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 맨 아래 총자산 카드 참고</div>}
         </div>
       </div>
       </div>
 
-      <div id="ov-today" className="section-anchor" />
-      {!storedView && <TodayPnlCard pnl={todayPnl} loading={dayQuotes.loading} />}
-      <div id="ov-assets" className="section-anchor" />
-      <TotalAssetsCard
-        total={total}
-        assets={planner?.manualAssets ?? null}
-        loadError={planner ? null : plannerError}
-        onSave={async (manualAssets) => {
-          const saved = await updatePlanner({ manualAssets });
-          void recaptureTotalAssets(saved.manualAssets);
-        }}
-      />
       {disclosures && (
         <>
           <div id="ov-disclosures" className="section-anchor" />
@@ -283,6 +271,18 @@ export default function Overview() {
         hasIndexData={hasIndexData}
         loadingClosePrices={data.loadingClosePrices}
         netWorthSnapshots={data.netWorthSnapshots}
+      />
+      <div id="ov-today" className="section-anchor" />
+      {!storedView && <TodayPnlCard pnl={todayPnl} loading={dayQuotes.loading} />}
+      <div id="ov-assets" className="section-anchor" />
+      <TotalAssetsCard
+        total={total}
+        assets={planner?.manualAssets ?? null}
+        loadError={planner ? null : plannerError}
+        onSave={async (manualAssets) => {
+          const saved = await updatePlanner({ manualAssets });
+          void recaptureTotalAssets(saved.manualAssets);
+        }}
       />
     </div>
   );

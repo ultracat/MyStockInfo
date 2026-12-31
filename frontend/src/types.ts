@@ -416,6 +416,15 @@ export interface WatchlistQuotes {
   tossError: { error?: string; detail?: string; code?: string } | null;
 }
 
+/** 현재가와 전일 종가를 한 출처에서 함께 받은 시세(`GET /quotes/day`) — "오늘 손익"의 빈칸용. */
+export interface DayQuote {
+  symbol: string;
+  price: number;
+  previousClose: number;
+  currency: 'KRW' | 'USD';
+  source: 'toss' | 'kis';
+}
+
 /** 일봉 한 줄(관심종목 상세, `GET /watchlist/candles/:symbol`). */
 export interface DailyCandle {
   date: string;

@@ -63,7 +63,7 @@ Toss Securities can be queried only on Wi-Fi whose IP you registered. [Privacy p
 
 ## Features
 
-- **Dashboard** ("대시보드") — purchase and market value across all brokerages and accounts, P&L (excluding and including dividends), today's P&L (vs. previous close — only for brokerages that provide one), holding and sector weights, monthly dividends, monthly returns (compared with KOSPI and KOSDAQ), net-worth trend, total assets including broker cash, manual assets and loans,
+- **Dashboard** ("대시보드") — purchase and market value across all brokerages and accounts, P&L (excluding and including dividends), today's P&L (vs. previous close — from Toss or KIS quotes where the brokerage doesn't provide one), holding and sector weights, monthly dividends, monthly returns (compared with KOSPI and KOSDAQ), net-worth trend, total assets including broker cash, manual assets and loans,
   the stock-price and exchange-rate effects in the P&L of US-dollar assets, and effective holding weights with ETF constituents expanded.
 - **Holdings** ("보유 종목") — P&L and weights per brokerage and account, P&L including dividends, deposit-based invested principal and annualized return (XIRR; Toss, NH, Kiwoom), trading caution notices and market status.
 - **Per-stock returns** ("종목별 수익") — the same stock across several accounts combined into one row of invested amount, market value, cumulative dividends and total return.

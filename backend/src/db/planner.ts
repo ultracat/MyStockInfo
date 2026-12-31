@@ -10,6 +10,7 @@ import type { BrokerId } from '../brokerIds';
  * - 목표 비중(리밸런싱 화면)
  * - 알림 켜기/끄기와 관심종목 목표가(alerts.ts)
  * - 은퇴·목표 시뮬레이션 입력(분석 화면), 적립식 계획(매매내역 화면)
+ * - 포트폴리오 점검 기준(분석 화면)
  * - 직접 입력 자산·대출(대시보드 총자산 — 증권사 예수금은 API가 따로 더한다)
  * 계산은 전부 화면(`frontend/src/calc/*`)이 한다 — 여기는 저장·검증만.
  */
@@ -126,6 +127,27 @@ export interface WatchTarget {
   below: number | null;
 }
 
+/**
+ * 포트폴리오 점검 기준(%, 분석 화면) — 사용자가 스스로 정하는 참고 값이고 권하는 값이 아니다. null = 기준 없음(값만 보인다).
+ * `cash`만 "이상", 나머지는 "이하". 값의 뜻은 화면 calc/portfolioCheck.ts.
+ */
+export interface CheckLimits {
+  top1: number | null;
+  top3: number | null;
+  top5: number | null;
+  sector: number | null;
+  currency: number | null;
+  broker: number | null;
+  cash: number | null;
+  lookThrough: number | null;
+  warning: number | null;
+  unclassified: number | null;
+}
+
+export const DEFAULT_CHECK_LIMITS: CheckLimits = {
+  top1: 20, top3: 50, top5: 70, sector: 40, currency: 80, broker: 80, cash: 5, lookThrough: 25, warning: 0, unclassified: 20,
+};
+
 export const MANUAL_ASSET_KINDS = ['DEPOSIT', 'CASH', 'REAL_ESTATE', 'OTHER', 'LOAN'] as const;
 export type ManualAssetKind = (typeof MANUAL_ASSET_KINDS)[number];
 
@@ -152,6 +174,7 @@ export interface PlannerState {
   simulation: SimulationPlan | null;
   savingsPlans: SavingsPlan[];
   manualAssets: ManualAsset[];
+  checkLimits: CheckLimits;
 }
 
 const DEFAULT_STATE: PlannerState = {
@@ -166,10 +189,22 @@ const DEFAULT_STATE: PlannerState = {
   simulation: null,
   savingsPlans: [],
   manualAssets: [],
+  checkLimits: DEFAULT_CHECK_LIMITS,
 };
 
 function store() {
   return appStore<Partial<PlannerState>>('planner.json', {});
+}
+
+/** 저장된 점검 기준 — 칸마다 0~100의 숫자나 null만 믿고 나머지는 기본값. 손댄 파일의 글자가 기준이면 어떤 비중도 "넘지 않음"(통과)이 된다. */
+function storedCheckLimits(raw: unknown): CheckLimits {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const limits = { ...DEFAULT_CHECK_LIMITS };
+  for (const k of Object.keys(limits) as Array<keyof CheckLimits>) {
+    const v = s[k];
+    if (Object.hasOwn(s, k) && (v === null || (typeof v === 'number' && v >= 0 && v <= 100))) limits[k] = v;
+  }
+  return limits;
 }
 
 /** 저장본 + 기본값(필드가 나중에 늘어도 예전 파일이 그대로 읽히게). */
@@ -179,6 +214,7 @@ export function getPlanner(): PlannerState {
     ...DEFAULT_STATE,
     ...s,
     taxLimits: { ...DEFAULT_TAX_LIMITS, ...(s.taxLimits ?? {}) },
+    checkLimits: storedCheckLimits(s.checkLimits),
     // 배당 변화는 백그라운드 배당 동기화를 켠다 — 배당 입금을 꺼 둔 사람에게 기본값으로 동기화가 되살아나지 않게 그때는 끈 채로 시작한다
     alerts: { ...DEFAULT_STATE.alerts, dividendChange: s.alerts?.dividendReceived !== false, ...(s.alerts ?? {}) },
   };
@@ -341,6 +377,18 @@ export function updatePlanner(patch: Record<string, unknown>): PlannerState {
       if (!isRealDate(a.updatedOn)) throw new PlannerValidationError('기준일은 YYYY-MM-DD 형식이어야 합니다.');
       return { id: a.id, name: textOf(a.name, 50, '자산 이름'), kind: a.kind as ManualAssetKind, amountKrw: money(a.amountKrw, '자산 금액'), updatedOn: a.updatedOn };
     });
+  }
+  if ('checkLimits' in patch) {
+    // null을 통째로 보내면 기본값으로 되돌린다. 칸 하나가 null이면 그 항목은 기준 없음
+    const c = plainObject(patch.checkLimits, '점검 기준');
+    const limits = { ...(patch.checkLimits === null ? DEFAULT_CHECK_LIMITS : getPlanner().checkLimits) };
+    for (const k of Object.keys(DEFAULT_CHECK_LIMITS) as Array<keyof CheckLimits>) {
+      if (!(k in c)) continue;
+      const v = c[k];
+      if (v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100)) throw new PlannerValidationError('점검 기준은 0~100(%) 사이의 숫자여야 합니다.');
+      limits[k] = v === null ? null : Math.round(v * 10) / 10;
+    }
+    next.checkLimits = limits;
   }
   store().update((cur) => ({ ...cur, ...next }));
   return getPlanner();

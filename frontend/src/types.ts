@@ -652,6 +652,21 @@ export interface CashBalanceRecord {
   usd: { amount: number; fetchedAt: string } | null;
 }
 
+/** 포트폴리오 점검 기준(%) — null은 기준 없음. 뜻은 calc/portfolioCheck.ts. */
+export interface CheckLimits {
+  top1: number | null;
+  top3: number | null;
+  top5: number | null;
+  sector: number | null;
+  currency: number | null;
+  broker: number | null;
+  /** 이것만 "이상", 나머지는 "이하". */
+  cash: number | null;
+  lookThrough: number | null;
+  warning: number | null;
+  unclassified: number | null;
+}
+
 export interface PlannerState {
   dividendGoalMonthlyKrw: number | null;
   taxLimits: TaxLimits;
@@ -665,7 +680,11 @@ export interface PlannerState {
   simulation: SimulationPlan | null;
   savingsPlans: SavingsPlan[];
   manualAssets: ManualAsset[];
+  checkLimits: CheckLimits;
 }
+
+/** 계획 저장 요청 — 보낸 필드만 바뀐다. `checkLimits: null`은 기본값으로 되돌리기. */
+export type PlannerFields = Partial<Omit<PlannerState, 'checkLimits'>> & { checkLimits?: CheckLimits | null };
 
 /** Google Sheets 자동 내보내기 결과(backend google/autoExport.ts). `lastAt`은 마지막 성공 시각(ISO). */
 export interface GoogleAutoExportStatus {

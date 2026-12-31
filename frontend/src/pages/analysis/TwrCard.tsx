@@ -52,15 +52,18 @@ export function excludeReasonText({ unit, reason, months }: TwrExcluded, tossCon
       return '체결가와 월말 종가가 모두 같은 분할 비율만큼 다름 — 판 뒤의 액면분할로 봄';
     case 'fx':
       return '달러 환율이 없음 — 설정의 한국수출입은행 인증키 필요';
+    case 'fx-gap':
+      return '월말·매매일·배당일 중 달러 환율을 받지 못한 날이 있음';
   }
 }
 
 /** 계산할 종목이 하나도 없을 때 — 빠진 이유에 맞는 다음 할 일. */
-export function emptyText(result: TwrResult, tossConfigured: boolean | null): string {
+export function emptyText(result: Pick<TwrResult, 'excluded'>, tossConfigured: boolean | null): string {
   const has = (...reasons: string[]) => result.excluded.some((e) => reasons.includes(e.reason));
   const todo = [
     has('price') && (tossConfigured === false ? '설정에서 토스증권 키를 넣으면 월말 종가를 받습니다.' : '월말 종가를 받지 못했습니다. 잠시 뒤 다시 받아 보세요.'),
     has('fx') && '달러 종목은 설정에서 한국수출입은행 환율 인증키를 넣어야 계산합니다.',
+    has('fx-gap') && '달러 환율을 받지 못한 날이 있습니다. 잠시 뒤 다시 받아 보세요.',
     has('holdings-unknown') && '보유 종목을 불러오지 못한 계좌가 있습니다. 새로고침해 보세요.',
     (has('quantity', 'oversold', 'no-trades') || !result.excluded.length) && '매매내역 화면에서 예전 연도까지 조회하면 채워질 수 있습니다.',
   ].filter(Boolean);
@@ -75,6 +78,48 @@ export interface TwrBench {
   missing?: string;
 }
 
+/** 계산에서 뺀 종목과 이유 — 접힌 채 시작한다. 수익 기여도 카드도 쓴다. */
+export function ExcludedStocks({ excluded, accountLabels, tossConfigured }: { excluded: TwrExcluded[]; accountLabels: AccountLabel[]; tossConfigured: boolean | null }) {
+  const [showExcluded, setShowExcluded] = useState(false);
+  if (!excluded.length) return null;
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+        <h4 style={{ margin: 0 }}>계산에서 뺀 종목 {excluded.length}개</h4>
+        <CollapseToggle collapsed={!showExcluded} onClick={() => setShowExcluded((v) => !v)} />
+      </div>
+      {showExcluded && (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left' }}>종목</th>
+                <th style={{ textAlign: 'left' }}>계좌</th>
+                <th style={{ textAlign: 'left' }}>이유</th>
+                <th>지금 평가금액</th>
+              </tr>
+            </thead>
+            <tbody>
+              {excluded.map((e) => (
+                <tr key={e.unit.key}>
+                  <td style={{ textAlign: 'left' }}>
+                    <StockCell symbol={e.unit.symbol} name={e.unit.name} url={null} />
+                  </td>
+                  <td style={{ textAlign: 'left' }}>
+                    <AccountCell accountId={e.unit.accountId} entry={findAccountLabel(accountLabels, e.unit.broker, e.unit.accountId)} sub={BROKER_LABELS[e.unit.broker]} />
+                  </td>
+                  <td style={{ textAlign: 'left', whiteSpace: 'normal' }}>{excludeReasonText(e, tossConfigured)}</td>
+                  <td>{e.unit.heldQty === null || e.unit.heldValueKrw === null ? '-' : formatKrwValue(e.unit.heldValueKrw)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** 계산 결과 표시(자료 받기와 나눠 둔 순수 화면). */
 export function TwrResultView({
   result,
@@ -87,7 +132,6 @@ export function TwrResultView({
   accountLabels: AccountLabel[];
   tossConfigured?: boolean | null;
 }) {
-  const [showExcluded, setShowExcluded] = useState(false);
   const [showMonths, setShowMonths] = useState(false);
   const r = result;
   const notes = [
@@ -139,42 +183,7 @@ export function TwrResultView({
           ))}
         </ul>
       )}
-      {r.excluded.length > 0 && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-            <h4 style={{ margin: 0 }}>계산에서 뺀 종목 {r.excluded.length}개</h4>
-            <CollapseToggle collapsed={!showExcluded} onClick={() => setShowExcluded((v) => !v)} />
-          </div>
-          {showExcluded && (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left' }}>종목</th>
-                    <th style={{ textAlign: 'left' }}>계좌</th>
-                    <th style={{ textAlign: 'left' }}>이유</th>
-                    <th>지금 평가금액</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.excluded.map((e) => (
-                    <tr key={e.unit.key}>
-                      <td style={{ textAlign: 'left' }}>
-                        <StockCell symbol={e.unit.symbol} name={e.unit.name} url={null} />
-                      </td>
-                      <td style={{ textAlign: 'left' }}>
-                        <AccountCell accountId={e.unit.accountId} entry={findAccountLabel(accountLabels, e.unit.broker, e.unit.accountId)} sub={BROKER_LABELS[e.unit.broker]} />
-                      </td>
-                      <td style={{ textAlign: 'left', whiteSpace: 'normal' }}>{excludeReasonText(e, tossConfigured)}</td>
-                      <td>{e.unit.heldQty === null || e.unit.heldValueKrw === null ? '-' : formatKrwValue(e.unit.heldValueKrw)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
+      <ExcludedStocks excluded={r.excluded} accountLabels={accountLabels} tossConfigured={tossConfigured} />
       {r.months.length > 0 && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
@@ -223,8 +232,8 @@ export function TwrResultView({
   );
 }
 
-/** 시간가중 수익률 — 다 판 종목까지. 종가·환율은 고른 기간만큼만 받는다(useTwrData). 계산은 calc/timeWeighted.ts. */
-export function TwrCard({
+/** 시간가중 수익률·수익 기여도가 같이 쓰는 기간과 자료 — 한 번만 받고, 두 카드의 기간이 늘 같아 합계를 맞춰 볼 수 있다. */
+export function useTwrInputs({
   holdings,
   holdingGaps,
   trades,
@@ -240,7 +249,6 @@ export function TwrCard({
   toKrw: ToKrw;
 }) {
   const [period, setPeriod] = useState<TwrPeriod>('12m');
-  const [includeDividends, setIncludeDividends] = useState(true);
   const today = localToday();
   const built = useMemo(
     () => buildTwrUnits(holdings, trades, dividends, accountLabels, holdingGaps, toKrw),
@@ -249,9 +257,55 @@ export function TwrCard({
   const months = useMemo(() => twrMonths(built.units, period, today), [built, period, today]);
   const needs = useMemo(() => twrNeeds(built.units, months, today), [built, months, today]);
   const { data, error, loading, progress, retry } = useTwrData(needs, months.length);
+  /** 계산할 수 있는가 — 받을 것이 없거나 다 받았다. */
+  const ready = !needs || !!data;
+  return { period, setPeriod, today, built, months, data, ready, error, loading, progress, retry, accountLabels, toKrw };
+}
+export type TwrInputs = ReturnType<typeof useTwrInputs>;
+
+/** 기간 단추와 "다시 받기" — 두 카드가 같은 기간을 바꾼다. */
+export function TwrToolbar({ twr, incomplete, children }: { twr: TwrInputs; incomplete: boolean; children?: React.ReactNode }) {
+  return (
+    <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '12px 0' }}>
+      <div role="group" aria-label="기간" style={{ display: 'flex', gap: 6 }}>
+        {PERIODS.map(([id, label]) => (
+          <button key={id} type="button" className={twr.period === id ? 'primary' : 'ghost'} aria-pressed={twr.period === id} style={{ padding: '6px 12px', fontSize: 13 }} onClick={() => twr.setPeriod(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {children}
+      {(incomplete || twr.error) && !twr.loading && (
+        <button type="button" className="ghost" style={{ fontSize: 13 }} onClick={twr.retry}>
+          못 받은 자료 다시 받기
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** 받는 중·실패 문구. */
+export function TwrStatus({ twr }: { twr: TwrInputs }) {
+  const { loading, progress, error } = twr;
+  return (
+    <>
+      {loading && (
+        <p style={{ color: 'var(--text-muted)' }}>
+          월말 종가와 환율을 받는 중입니다{progress.total > 0 ? ` — ${progress.done}/${progress.total}` : ''}. 처음 보는 기간은 시간이 걸리고, 한 번 받은 지난 값은 저장해 둡니다.
+        </p>
+      )}
+      {error && <p className="text-critical">종가·환율을 받지 못했습니다: {error}</p>}
+    </>
+  );
+}
+
+/** 시간가중 수익률 — 다 판 종목까지. 종가·환율은 고른 기간만큼만 받는다(useTwrData). 계산은 calc/timeWeighted.ts. */
+export function TwrCard({ twr }: { twr: TwrInputs }) {
+  const { today, built, months, data, ready, accountLabels, toKrw } = twr;
+  const [includeDividends, setIncludeDividends] = useState(true);
   const result = useMemo(
-    () => (needs && !data ? null : computeTwr(built, months, today, data?.closes ?? {}, data?.rates ?? {}, toKrw, includeDividends)),
-    [built, months, today, needs, data, toKrw, includeDividends]
+    () => (ready ? computeTwr(built, months, today, data?.closes ?? {}, data?.rates ?? {}, toKrw, includeDividends) : null),
+    [built, months, today, ready, data, toKrw, includeDividends]
   );
   const benches = useMemo((): TwrBench[] => {
     if (!data || !result) return [];
@@ -273,29 +327,12 @@ export function TwrCard({
         수익률이라 서로 다릅니다. 저장된 매매내역으로 수량을 되살려 월말 실제 종가(수정주가 아님)·체결가와 그날 환율로 평가하고, 그 사이 날의 가격은 일정하게 변했다고 보고 날마다의 수익률을 곱해 이은 <b>추정값</b>입니다.
         주식만 계산하고 계좌의 현금은 넣지 않습니다. 배당은 세금을 뗀 금액이고, 지수에는 배당이 들어 있지 않습니다. 매매내역의 수량이 지금 보유와 맞지 않는 종목은 짐작하지 않고 뺍니다.
       </Hint>
-      <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '12px 0' }}>
-        <div role="group" aria-label="기간" style={{ display: 'flex', gap: 6 }}>
-          {PERIODS.map(([id, label]) => (
-            <button key={id} type="button" className={period === id ? 'primary' : 'ghost'} aria-pressed={period === id} style={{ padding: '6px 12px', fontSize: 13 }} onClick={() => setPeriod(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
+      <TwrToolbar twr={twr} incomplete={incomplete}>
         <label style={{ fontSize: 13, marginLeft: 8 }}>
           <input type="checkbox" checked={includeDividends} onChange={(e) => setIncludeDividends(e.target.checked)} /> 배당 포함
         </label>
-        {(incomplete || error) && !loading && (
-          <button type="button" className="ghost" style={{ fontSize: 13 }} onClick={retry}>
-            못 받은 자료 다시 받기
-          </button>
-        )}
-      </div>
-      {loading && (
-        <p style={{ color: 'var(--text-muted)' }}>
-          월말 종가와 환율을 받는 중입니다{progress.total > 0 ? ` — ${progress.done}/${progress.total}` : ''}. 처음 보는 기간은 시간이 걸리고, 한 번 받은 지난 값은 저장해 둡니다.
-        </p>
-      )}
-      {error && <p className="text-critical">종가·환율을 받지 못했습니다: {error}</p>}
+      </TwrToolbar>
+      <TwrStatus twr={twr} />
       {result && <TwrResultView result={result} benches={benches} accountLabels={accountLabels} tossConfigured={data?.tossConfigured ?? null} />}
     </div>
   );

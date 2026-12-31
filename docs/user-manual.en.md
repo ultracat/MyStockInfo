@@ -870,6 +870,22 @@ Shows **how much the stocks you picked rose**, without the effect of adding or t
 | Trade prices and closes differ by a split ratio | Treated as a split after you sold. Large moves that don't look like a split stay in, and the card names the stocks. |
 | No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
+### Profit contribution
+
+Shows **which stocks made or lost money, and how much**, in won over the chosen period ("수익 기여도"). Stocks you've sold completely count too.
+
+1. Choose a period: **12 months, this year, 3 years or all** ("12개월·올해·3년·전체"). The [time-weighted return](#time-weighted-return-including-stocks-youve-sold) card just above switches with it.
+2. Read each stock's profit and contribution in the table. The 10 largest amounts come first, and the rest are grouped in one row. Click **Show all N stocks** ("전체 N종목 보기") to expand them.
+3. Expand **Stocks left out** ("계산에서 뺀 종목") to see what is missing and why. Their profit isn't in the total.
+
+- **Profit** ("수익") — end value − start value − purchases + sales + dividends. The rows add up exactly to the total.
+- **Start value** ("처음 평가") — market value on the day before the period begins. For this year, that is the last day of last year.
+- **Fees and taxes** — added to purchases and taken off sales. Dividends are after tax.
+- **Contribution (%p)** ("기여도") — profit divided by the average amount invested per day. Only days when you held stocks count. It includes the effect of adding or taking out money, so the total differs from the time-weighted return.
+- **Price and currency** ("가격·환율") — your dollar profit converted at the period-end rate is the price part, and the rest is the currency part. For a stock you've sold completely, the rate on the last sale date is used. Won stocks have a currency part of ₩0.
+- **Same stock** — combined into one row across accounts. If only some accounts could be calculated, the row says "일부 계좌 빠짐" (some accounts left out).
+- **Stocks left out** — the same rules as the time-weighted return. A stock is also left out here if any dollar rate it needs is missing. Click **Download missing data again** ("못 받은 자료 다시 받기").
+
 ### Risk metrics
 
 Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlation** against KOSPI, and the best/worst months. With only 12 months of monthly data, these are for reference.
@@ -878,6 +894,40 @@ Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlat
 - **Correlation between stocks** — how much two stocks moved together each month (−1 to 1). 1 means identically, near 0 unrelated, and negative opposite. The diagonal is each stock with itself.
 - **"High"** ("높음", 0.7 or higher, in bold) — the two move almost together, so holding both doesn't spread your risk much.
 - **Truncated stock names** — hover to see the full name and code.
+
+### Portfolio check
+
+Compares your current weights with **limits you set yourself** ("포트폴리오 점검"). The limits are your own reference. The starting values aren't recommended weights either.
+
+1. For each item, read the current weight ("지금"), the limit ("기준") and the result ("결과").
+2. Click **Change limits** ("기준 바꾸기"), edit the numbers and click **Save limits** ("기준 저장"). Leave a box empty to see the value without a limit.
+3. Click **Reset to defaults** ("기본값으로") to go back to the starting limits.
+
+| Result | Meaning |
+|---|---|
+| Pass ("통과") | Within the limit. |
+| **Check** ("확인") | Outside the limit. It doesn't mean you should buy or sell. |
+| Can't be checked ("확인할 수 없음") | Data is missing, so there is no verdict. It isn't counted as a pass. The reason is shown under the item. |
+| No limit ("기준 없음") | You left the limit empty. |
+
+| Item | Starting limit | How it's calculated |
+|---|---|---|
+| Largest stock | 20% or less | The same stock is combined across accounts. An ETF counts as one stock. |
+| Top 3 · top 5 stocks | 50% · 70% or less | Added from the largest down. |
+| Largest sector | 40% or less | Needs a Toss Securities key. A stock in several sectors is split evenly between them. If the split or the holdings with no known sector could change the result, it can't be checked. |
+| Largest currency · largest brokerage | 80% or less | Added up by won and dollar, and by brokerage. |
+| Cash | 5% or more | Divided by stocks plus cash. If any brokerage's cash is unknown, it can't be checked. |
+| Largest stock looking through ETFs | 25% or less | A Toss Securities key tells ETFs and stocks apart. A KIS key fetches what Korean ETFs hold. If adding the part with unknown contents could push it over the limit, it can't be checked. |
+| Stocks with buy warnings | 0% or less | Stocks under liquidation trading, investment warnings and so on. Needs a Toss Securities key. |
+| Holdings with no known sector | 20% or less | Parts with no sector data, such as US index ETFs and bonds. |
+
+- **If you hold Korean ETFs** — expand the dashboard's **real weights including ETFs** card ("ETF 포함 실질 보유 비중"). That fetches what they hold. Expand it again after restarting the app or when the date changes.
+- **Part with unknown contents** — US ETFs, Korean ETFs whose contents couldn't be fetched, and anything outside an ETF's top 30. It also includes contents not confirmed as stocks, such as an ETF inside an ETF or a foreign stock listed under another code.
+- **Fetching again** — buy warnings and sectors are fetched again every 30 minutes while the screen is visible. After a failure, the app retries in 1 minute, then at growing intervals.
+- **If every item can't be checked** — a brokerage or account couldn't be fetched, or a stock has no exchange rate or current price. Weights need the full total.
+- **Paper-trading accounts** — not included.
+- **See diversification** ("분산 현황 보기") — jumps down to the full weights by currency, asset class and brokerage.
+- Limits are saved on this PC and included in [backups](#14-data-backup-restore-and-google-sheets).
 
 ### Diversification and cost analysis
 

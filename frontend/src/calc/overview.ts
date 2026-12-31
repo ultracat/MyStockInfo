@@ -84,7 +84,8 @@ export function holdingSlices(holdings: FlatHolding[], toKrw: ToKrw): DonutSlice
   return topNSlices(bySymbol);
 }
 
-export type SectorWeights = Record<string, Array<{ sector: string | null; weight: number }>>;
+/** `min`·`max`는 여러 섹터에 속한 종목을 똑같이 나눈 몫이 들어 있을 때만 — 전혀 안 셀 때와 다 셀 때. */
+export type SectorWeights = Record<string, Array<{ sector: string | null; weight: number; min?: number; max?: number }>>;
 
 /** 섹터 비중(도넛) — 종목 평가금액을 백엔드가 준 섹터 배분(weights)대로 나눈다. 상위 5 섹터 + "기타 섹터 N개" + "분류 안 됨". */
 export function sectorSlices(holdings: FlatHolding[], weights: SectorWeights, toKrw: ToKrw): DonutSlice[] {

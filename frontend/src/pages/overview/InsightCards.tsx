@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
+import { domesticSymbols } from '../../domesticEtf';
+import { etfStore } from '../../etfComponents';
+import { useFresh } from '../../freshStore';
 import CollapseToggle from '../../components/CollapseToggle';
 import { fxEffect, lookThrough } from '../../calc/insights';
 import { holdingValue, type FlatHolding } from '../../calc/overview';
@@ -117,24 +120,12 @@ export function FxEffectCard({ holdings, trades, currentFx }: { holdings: FlatHo
  */
 export function LookThroughCard({ holdings, toKrw }: { holdings: FlatHolding[]; toKrw: (amount: number, currency: string | null) => number | null }) {
   const [collapsed, setCollapsed] = useState(true);
-  const [etfs, setEtfs] = useState<Record<string, Array<{ symbol: string; name: string; weight: number }>> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const domestic = useMemo(() => [...new Set(holdings.filter((h) => h.currency === 'KRW' && /^[0-9A-Z]{6}$/.test(h.symbol)).map((h) => h.symbol))].sort(), [holdings]);
-  const domesticKey = domestic.join(',');
-  useEffect(() => {
-    if (collapsed || domestic.length === 0) return;
-    let alive = true;
-    // 백엔드가 한 번에 60종목까지만 받으므로 나눠 부른다(넘으면 뒤쪽 ETF가 말없이 빠졌다)
-    const chunks: string[][] = [];
-    for (let i = 0; i < domestic.length; i += 60) chunks.push(domestic.slice(i, i + 60));
-    Promise.all(chunks.map((c) => api.getEtfLookThrough(c)))
-      .then((rs) => alive && (setEtfs(Object.assign({}, ...rs.map((r) => r.etfs))), setError(null)))
-      .catch((e) => alive && setError((e as Error).message));
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsed, domesticKey]);
+  // 판 종목은 묻지 않는다 — 분석 화면의 점검이 같은 목록을 찾는다
+  const domesticKey = useMemo(() => domesticSymbols(holdings.filter((h) => h.quantity > 0)).join(','), [holdings]);
+  const entry = useFresh(etfStore, domesticKey, !collapsed);
+  const etfs = entry?.value?.etfs ?? null;
+  const failed = entry?.value?.failed ?? [];
+  const error = entry?.error ?? null;
   const result = useMemo(() => {
     if (!etfs) return null;
     const rows: Array<{ symbol: string; name: string; valueKrw: number }> = [];
@@ -157,16 +148,17 @@ export function LookThroughCard({ holdings, toKrw }: { holdings: FlatHolding[]; 
             보유한 국내 ETF를 구성 종목(한국투자증권, 비중 상위 30개)으로 펼쳐 직접 보유한 같은 종목과 합칩니다. 여러 ETF에 겹쳐 담긴 종목이 실제로 얼마인지
             보여 줍니다. 상위 30개 밖·현금 등은 "ETF 기타"로 따로 셉니다. 미국 ETF는 구성 정보를 받지 못해 그대로 한 종목으로 봅니다.
           </Hint>
-          {error ? (
+          {error && !etfs ? (
             <p className="text-critical">{error.includes('설정되지') ? '한국투자증권 API 키가 있어야 ETF 구성을 받을 수 있습니다.' : error}</p>
           ) : !result ? (
-            <p style={{ color: 'var(--text-muted)' }}>{domestic.length ? '불러오는 중...' : '국내 종목이 없습니다.'}</p>
+            <p style={{ color: 'var(--text-muted)' }}>{domesticKey ? '불러오는 중...' : '국내 종목이 없습니다.'}</p>
           ) : etfCount === 0 ? (
-            <p style={{ color: 'var(--text-muted)' }}>구성 종목을 받은 국내 ETF가 없습니다.</p>
+            <p style={{ color: 'var(--text-muted)' }}>{failed.length ? `${failed.length}개 종목의 구성을 받지 못했습니다. 잠시 뒤 다시 받습니다.` : '구성 종목을 받은 국내 ETF가 없습니다.'}</p>
           ) : (
             <>
               <p style={{ fontSize: 13 }}>
                 펼친 ETF {etfCount}개 · ETF 기타 {won(result.etfOtherKrw)} ({result.totalKrw > 0 ? ((result.etfOtherKrw / result.totalKrw) * 100).toFixed(1) : '0'}%)
+                {failed.length > 0 && ` · ${failed.length}개 종목은 구성을 받지 못해 그대로 셌습니다`}
               </p>
               <div className="table-scroll">
                 <table className="num2">

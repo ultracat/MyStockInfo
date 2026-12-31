@@ -304,9 +304,17 @@ Unknown cash is never counted as ₩0. It is left out of the total and the card 
 
 The **Today's P&L — by stock** ("오늘 손익 — 종목별") card lists the amount and % per stock, largest moves first. With more than 10, click "Show all" ("전체 보기").
 
-- **Previous close** — Comes **only from values the brokerage provides**. For Toss Securities, Toss's own "daily P&L" is used as is. For KIS domestic stocks, it is calculated from the previous close in the holdings response.
-- **Holdings left out** — There is no previous close for CSV-managed brokerages (Samsung, Mirae Asset, etc.), KIS overseas, NH, Kiwoom, LS, DB and KB Securities. They show "—" and are left out of the total.
-- **"일부 제외 — N종목은 전일 종가 없음"** (partly excluded — N stocks have no previous close) — The amount is the sum of the calculated stocks only, not of everything. If nothing can be calculated, "—" is shown instead of an amount.
+- **Values from the brokerage** — Always used first when available. For Toss Securities, Toss's own "daily P&L" is used as is. For KIS domestic stocks, it is calculated from the previous close in the holdings response.
+- **Holdings filled from quotes** — CSV-managed brokerages (Samsung, Mirae Asset, etc.), KIS overseas, NH, Kiwoom, LS, DB and KB Securities don't provide a previous close. If you have a Toss Securities or KIS key, the current price and previous close from that quote are used. The screen appears first and these are filled in shortly after.
+- **Quote source** — Korean stocks use KIS first and US stocks use Toss first; if one fails, the other is used. "N종목은 토스증권 시세로 계산" (N stocks calculated from Toss quotes) and small text under each stock show the source. KIS quotes for US stocks can be about 10 minutes old.
+- **CSV-managed holdings** — The quantity is **what you last entered** (for KB Securities, the last import or sync). If you have traded since, import again.
+- **"일부 제외 — N종목은 전일 종가 없음"** (partly excluded — N stocks have no previous close) — You have no key, or no quote was received. They show "—" and are left out of the total. The amount is the sum of the calculated stocks only, not of everything. If nothing can be calculated, "—" is shown instead of an amount.
+- **"N종목은 시세가 보유 가격과 크게 다름"** (the quote is far from the holding's price) — Left out because of a possible stock split or a different stock. This happens when the quote differs from the holding's current price by more than 15%. Stored prices of CSV and KB Securities holdings may be old, so they are left out only at 0.6 times or less, or 1.6 times or more.
+- **"N종목은 하루 등락이 30%를 넘어 확인 필요"** (day's move over 30%, needs checking) — Left out because it may be the day of a split, reverse split or bonus issue. Leveraged ETFs and US stocks are left out even if the move is real.
+- **"N종목은 최근 거래일에 거래 없음"** (no trades on the latest trading day) — The last trade is older than the latest trading day, for example because trading is halted. A move from days ago isn't counted as today's.
+- **What can't be detected** — For CSV and KB Securities holdings, a 3:2 split, or a 2:1 split after the price rose a lot since you entered it, can be missed. Enter the quantity again after a split.
+- **Ex-date of a bonus issue or stock dividend** — A stock filled from Toss quotes may show a larger loss than the real one (for issues of up to about 40% new shares). It disappears on the next trading day.
+- **When Toss Securities is in use on another device** — The app doesn't reconnect by itself. It uses KIS quotes or leaves "—".
 - **Stocks traded today** — Shares bought today are counted from the previous close, not your purchase price (for Toss, as Toss calculates it). Stocks sold completely today aren't included.
 - **Dollar stocks** — The change is converted at the current exchange rate. The part caused by the rate moving during the day isn't included.
 - **Prices** — Actual traded prices, not adjusted prices.
@@ -1487,7 +1495,7 @@ Pull down from the top of the screen and release to reload, the same as the **Re
 - **Monthly dividends** — this year's after-tax KRW bars for January–December and the monthly average. Tap a bar for that month's amount. The total equals dividends this year.
 - **Net worth over time** — 1M, 3M, 1Y, All. If the PC app has recorded total assets, switch with the **Stocks / Total assets** ("주식 / 총자산") buttons. The date the PC app recorded the value is shown below it.
 
-**Today's P&L** is the same calculation as on the PC [Dashboard](#3-dashboard).
+**Today's P&L** uses the same formula as the PC [Dashboard](#how-todays-pl-is-calculated). The phone doesn't fill in missing holdings from quotes, so the amount can differ from the PC.
 
 - It includes only holdings **queried live on the phone** from brokerages that provide a previous close (Toss Securities, Korea Investment & Securities domestic).
 - Holdings shown as PC basis or last fetched, and other brokerages, show "—" and are left out of the total. You then see "일부 제외 — N종목은 전일 종가 없음" (partly excluded — N stocks have no previous close).

@@ -119,7 +119,7 @@ test('점검이 믿는 값: 어제 받은 것과 실패는 확인하지 못한 �
   assert.equal(warningCheckOf(entry({ value: reply, error: '끊김' }), true)!.problem, 'failed');
   assert.equal(warningCheckOf(entry({ value: { ...reply, checked: 0, tossKey: false } }), true)!.problem, 'no-key');
 
-  const sectors = { bySymbol: {}, weights: { A: [{ sector: 'IT', weight: 1 }] }, sources: { A: 'stock' as const }, date: '2026-06-01', etfPending: false, tossKey: true, kisKey: false };
+  const sectors = { bySymbol: {}, weights: { A: [{ sector: 'IT', weight: 1 }] }, sources: { A: 'stock' as const }, stockComponents: [], date: '2026-06-01', etfPending: false, tossKey: true, kisKey: false };
   const at = (p: Parameters<typeof entry>[0], today = '2026-06-01') => sectorStateOf(entry(p) as never, today);
   assert.deepEqual([at({ value: sectors }).problem, at({ value: sectors }).oldDate, at({ value: sectors }).kisKey], [null, null, false]);
   assert.equal(at({ value: sectors, error: '끊김' }).problem, null); // 오늘 받은 표는 다시 받기가 실패해도 쓴다

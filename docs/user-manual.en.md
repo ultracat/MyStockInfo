@@ -859,7 +859,7 @@ Compares your current weights with **limits you set yourself** ("포트폴리오
 | Holdings with no known sector | 20% or less | Parts with no sector data, such as US index ETFs and bonds. |
 
 - **If you hold Korean ETFs** — expand the dashboard's **real weights including ETFs** card ("ETF 포함 실질 보유 비중"). That fetches what they hold. Expand it again after restarting the app or when the date changes.
-- **Part with unknown contents** — US ETFs, Korean ETFs whose contents couldn't be fetched, and anything outside an ETF's top 30.
+- **Part with unknown contents** — US ETFs, Korean ETFs whose contents couldn't be fetched, and anything outside an ETF's top 30. It also includes contents not confirmed as stocks, such as an ETF inside an ETF or a foreign stock listed under another code.
 - **Fetching again** — buy warnings and sectors are fetched again every 30 minutes while the screen is visible. After a failure, the app retries in 1 minute, then at growing intervals.
 - **If every item can't be checked** — a brokerage or account couldn't be fetched, or a stock has no exchange rate or current price. Weights need the full total.
 - **Paper-trading accounts** — not included.

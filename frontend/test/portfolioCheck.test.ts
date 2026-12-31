@@ -15,7 +15,7 @@ const hold = (symbol: string, value: number, p: Partial<FlatHolding> = {}): Flat
   broker: 'toss', accountId: '1', symbol, name: `가짜${symbol}`, currency: 'KRW', quantity: 10, lastPrice: value / 10, purchaseAmount: 0, marketValue: value, ...p,
 });
 const cash = (p: Partial<CashSummary> = {}): CashSummary => ({ krw: 100, usd: null, krwUnknown: [], usdUnknown: [], unsupported: [], staleKrw: {}, staleUsd: {}, ...p });
-const sectorsOf = (weights: CheckSectors['weights'], p: Partial<CheckSectors> = {}): CheckSectors => ({ weights, sources: {}, etfPending: false, problem: null, oldDate: null, kisKey: true, ...p });
+const sectorsOf = (weights: CheckSectors['weights'], p: Partial<CheckSectors> = {}): CheckSectors => ({ weights, sources: {}, stockComponents: ['X', 'Y', 'Z', 'W', 'P', 'Q', 'R'], etfPending: false, problem: null, oldDate: null, kisKey: true, ...p });
 const NOT_LOADED = { kind: 'not-loaded' } as const;
 const loaded = (etfs: Record<string, Array<[string, number]>>, failed: string[] = []) =>
   ({ kind: 'loaded', etfs: Object.fromEntries(Object.entries(etfs).map(([k, v]) => [k, v.map(([symbol, weight]) => ({ symbol, name: `가짜${symbol}`, weight }))])), failed }) as const;
@@ -147,6 +147,23 @@ test('ETF 속까지: 미국 ETF·받지 못한 국내 ETF·상위 30개 밖이 �
   assert.match(tail.text, /상위 30개 밖/);
   // 모르는 몫을 다 더해도 기준 안이면 통과
   assert.equal(run({ holdings: [hold('000001', 20), hold('000002', 20), hold('111111', 60)], limits: { ...LIMITS, lookThrough: 30 }, etfs: loaded({ '111111': [['P', 33], ['Q', 33], ['R', 32]] }), sectors: sectorsOf({}, { sources: stock('000001', '000002') }) })('lookThrough').state, 'pass');
+});
+
+test('ETF 속까지: 주식으로 확인되지 않은 구성 종목이 있으면 통과가 아니다', () => {
+  // ETF 속 ETF 넷에 같은 종목이 들어 있을 수 있다
+  const inner = run({ holdings: [hold('000001', 20), hold('111111', 80)], etfs: loaded({ '111111': [['222220', 25], ['222221', 25], ['222222', 25], ['222223', 25]] }), sectors: sectorsOf({}, { sources: stock('000001') }) })('lookThrough');
+  assert.deepEqual([inner.pct, inner.state, inner.atLeast], [20, 'unknown', true]);
+  assert.match(inner.text, /모르는 몫 80\.0%.*주식인지 확인하지 못한 ETF 구성 종목\(가짜222220/);
+  // 직접 가진 해외 주식이 ETF에는 다른 코드로 적혀 있다
+  const codes = Array.from({ length: 9 }, (_, k) => `K${k}`);
+  const foreign = run({
+    holdings: [hold('CHIP', 20, { currency: 'USD' }), hold('111111', 80)],
+    toKrw: (a) => a,
+    etfs: loaded({ '111111': [['US0000CHIP', 10], ...codes.map((c): [string, number] => [c, 10])] }),
+    sectors: sectorsOf({}, { sources: stock('CHIP'), stockComponents: codes }),
+  })('lookThrough');
+  assert.deepEqual([foreign.pct, foreign.state], [20, 'unknown']);
+  assert.match(foreign.text, /모르는 몫 8\.0%/);
 });
 
 test('ETF 속까지: 아는 몫만으로 넘으면 확인, 펼치지 못한 ETF 자체를 한 종목으로 세지 않는다', () => {

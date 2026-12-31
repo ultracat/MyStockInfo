@@ -358,6 +358,8 @@ export const api = {
       /** 종목별 섹터 배분(합 1, sector null = 분류 못 한 몫) — ETF는 구성종목·토스 ETF 분류로 채운다. */
       weights: SectorWeights;
       sources: Record<string, 'stock' | 'preferred' | 'etf-components' | 'etf-sector'>;
+      /** 물은 국내 ETF의 구성 종목 중 주식으로 확인된 코드. */
+      stockComponents: string[];
       date: string | null;
       /** 토스 ETF 분류표를 백그라운드로 만드는 중(약 2분) — 잠시 뒤 다시 부르면 채워진다. */
       etfPending: boolean;

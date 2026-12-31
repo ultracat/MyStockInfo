@@ -57,6 +57,8 @@ export interface CheckSectors {
   weights: SectorWeights | null;
   /** 종목마다 무엇으로 나눴는가 — stock·preferred면 ETF가 아닌 주식이다. */
   sources: Record<string, string>;
+  /** 국내 ETF의 구성 종목 중 주식으로 확인된 코드 — 나머지는 ETF 속 ETF나 다른 코드로 적힌 해외 주식일 수 있어 모르는 몫이다. */
+  stockComponents: string[];
   etfPending: boolean;
   problem: 'loading' | 'no-key' | 'failed' | null;
   /** 오늘 표를 만들지 못해 예전 표를 쓰는 중이면 그 날짜. */
@@ -208,9 +210,13 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
     const isStock = (s: string) => sources[s] === 'stock' || sources[s] === 'preferred';
     const closed = values.filter((h) => !opened.has(h.symbol) && !isStock(h.symbol));
     const known = values.filter((h) => !closed.includes(h));
-    const { rows: found, etfOtherKrw } = lookThrough(known.map((h) => ({ symbol: h.symbol, name: h.name, valueKrw: h.valueKrw })), etfs);
+    const { rows, etfOtherKrw } = lookThrough(known.map((h) => ({ symbol: h.symbol, name: h.name, valueKrw: h.valueKrw })), etfs);
     const closedKrw = closed.reduce((s, h) => s + h.valueKrw, 0);
-    const unknownPct = pctOf(closedKrw + etfOtherKrw);
+    // 구성 종목도 주식으로 확인된 것만 한 종목이다 — ETF 속 ETF, 직접 가진 종목과 코드가 다른 해외 주식은 다른 줄과 겹칠 수 있다
+    const stockCodes = new Set(i.sectors.stockComponents);
+    const unsure = rows.filter((r) => !isStock(r.symbol) && !stockCodes.has(r.symbol));
+    const found = rows.filter((r) => !unsure.includes(r));
+    const unknownPct = pctOf(closedKrw + etfOtherKrw + unsure.reduce((s, r) => s + r.totalKrw, 0));
 
     // 펼치지 못한 까닭 — 국내 종목코드가 있을 때만 구성 종목을 받을 수 있다
     const domestic = closed.some((h) => isDomesticCode(h.symbol, h.currency));
@@ -229,10 +235,11 @@ export function portfolioCheck(i: CheckInput): CheckRow[] {
               : '대시보드의 "ETF 포함 실질 보유 비중" 카드를 펼치면 국내 ETF의 구성 종목을 받습니다.';
     const parts = [
       closed.length > 0 && `${sectorProblem ? 'ETF인지 알 수 없는 종목' : '펼치지 못한 ETF 등'}(${nameList([...new Set(closed.map((h) => h.name || h.symbol))])})`,
+      unsure.length > 0 && `주식인지 확인하지 못한 ETF 구성 종목(${nameList(unsure.map((r) => r.name || r.symbol))})`,
       etfOtherKrw > 0 && 'ETF의 비중 상위 30개 밖',
     ].filter(Boolean);
     const left = unknownPct > 0 && parts.length ? `구성을 모르는 몫 ${pctText(shown(unknownPct))}는 넣지 않았습니다: ${parts.join(', ')}.` : null;
-    const why = [left, sectorProblem && closed.length > 0 && sectorMissing[sectorProblem], reason].filter(Boolean).join(' ') || undefined;
+    const why = [left, sectorProblem && parts.length > 0 && sectorMissing[sectorProblem], reason].filter(Boolean).join(' ') || undefined;
     if (!found.length) return { pct: null, why };
     return { pct: pctOf(found[0].totalKrw), subject: `${opened.size ? `ETF ${opened.size}개를 펼치면 ` : ''}한 종목(${found[0].name})이`, unknownPct, why };
   };

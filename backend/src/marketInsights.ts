@@ -291,6 +291,8 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   bySymbol: Record<string, string[]>;
   weights: Record<string, SectorWeight[]>;
   sources: Record<string, SectorSource>;
+  /** 물은 국내 ETF의 구성 종목 중 종목 표에 있는(주식으로 확인된) 코드 — 나머지는 ETF 속 ETF, 다른 코드로 적힌 해외 주식, 현금 등일 수 있다. */
+  stockComponents: string[];
   date: string | null;
   /** 토스 ETF 분류표를 아직(오늘 것으로) 만드는 중 — 화면이 잠시 뒤 다시 부른다. */
   etfPending: boolean;
@@ -299,7 +301,7 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   kisKey: boolean;
 }> {
   const kis = isKisConfigured();
-  const none = { bySymbol: {}, weights: {}, sources: {}, date: null, etfPending: false, kisKey: kis };
+  const none = { bySymbol: {}, weights: {}, sources: {}, stockComponents: [], date: null, etfPending: false, kisKey: kis };
   if (!isTossConfigured()) return { ...none, tossKey: false };
 
   let cache = sectorStore().read();
@@ -332,6 +334,8 @@ export async function getSectorsFor(symbols: string[]): Promise<{
 
   const stockMap = cache.bySymbol;
   const etfMap = etfCache?.etfBySymbol ?? {};
+  const sectorsOf = (sym: string): string[] | undefined => stockMap[sym] ?? stockMap[commonShareOf(sym) ?? ''];
+  const stockComponents = new Set<string>();
   const bySymbol: Record<string, string[]> = {};
   const weights: Record<string, SectorWeight[]> = {};
   const sources: Record<string, SectorSource> = {};
@@ -352,10 +356,14 @@ export async function getSectorsFor(symbols: string[]): Promise<{
     // 국내 ETF → 구성종목으로 쪼개기(한국투자증권 키가 있을 때). 주식 코드면 구성종목이 0개로 와서 건너뛴다.
     if (kis && /^[0-9A-Z]{6}$/.test(s)) {
       const comp = await fetchKisEtfComponents(s).catch(() => null);
+      for (const c of comp?.components ?? []) {
+        const code = (c.stck_shrn_iscd ?? '').trim();
+        if (sectorsOf(code)) stockComponents.add(code);
+      }
       const look = comp
         ? lookThroughEtf(
             comp.components.map((c) => ({ symbol: c.stck_shrn_iscd, weightPct: Number(c.etf_cnfg_issu_rlim) })),
-            (sym) => stockMap[sym] ?? (commonShareOf(sym) ? stockMap[commonShareOf(sym)!] : undefined)
+            sectorsOf
           )
         : null;
       if (look) {
@@ -369,5 +377,5 @@ export async function getSectorsFor(symbols: string[]): Promise<{
       sources[s] = 'etf-sector';
     }
   }
-  return { bySymbol, weights, sources, date: cache.date, etfPending: !etfFresh, tossKey: true, kisKey: kis };
+  return { bySymbol, weights, sources, stockComponents: [...stockComponents].sort(), date: cache.date, etfPending: !etfFresh, tossKey: true, kisKey: kis };
 }

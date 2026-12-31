@@ -196,7 +196,6 @@ function store() {
   return appStore<Partial<PlannerState>>('planner.json', {});
 }
 
-/** 저장본 + 기본값(필드가 나중에 늘어도 예전 파일이 그대로 읽히게). */
 /** 저장된 점검 기준 — 칸마다 0~100의 숫자나 null만 믿고 나머지는 기본값. 손댄 파일의 글자가 기준이면 어떤 비중도 "넘지 않음"(통과)이 된다. */
 function storedCheckLimits(raw: unknown): CheckLimits {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -208,6 +207,7 @@ function storedCheckLimits(raw: unknown): CheckLimits {
   return limits;
 }
 
+/** 저장본 + 기본값(필드가 나중에 늘어도 예전 파일이 그대로 읽히게). */
 export function getPlanner(): PlannerState {
   const s = store().read();
   return {

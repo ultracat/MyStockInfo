@@ -21,6 +21,8 @@ export interface SectorState {
   /** null = 받는 중. 분류표를 받지 못했으면 빈 객체다. */
   weights: SectorWeights | null;
   sources: Record<string, string>;
+  /** 국내 ETF의 구성 종목 중 주식으로 확인된 코드. */
+  stockComponents: string[];
   etfPending: boolean;
   /** 오늘 받은 분류표가 없는 까닭 — 있으면 null. 도넛은 앞서 받은 표를 그대로 그리지만 점검은 "확인할 수 없음"으로 둔다. */
   problem: SectorProblem | null;
@@ -33,10 +35,11 @@ export interface SectorState {
 export function sectorStateOf(entry: FreshEntry<SectorReply> | undefined, today: string): SectorState {
   const r = entry?.value;
   const isToday = entry?.day === today;
-  if (!r) return { weights: entry?.error ? {} : null, sources: {}, etfPending: false, problem: entry?.error ? 'failed' : 'loading', oldDate: null, kisKey: null };
+  if (!r) return { weights: entry?.error ? {} : null, sources: {}, stockComponents: [], etfPending: false, problem: entry?.error ? 'failed' : 'loading', oldDate: null, kisKey: null };
   return {
     weights: r.date ? (r.weights ?? {}) : {},
     sources: r.sources ?? {},
+    stockComponents: r.stockComponents ?? [],
     etfPending: !!r.etfPending && !entry!.error && entry!.polls > 0,
     problem: !isToday ? (entry!.error ? 'failed' : 'loading') : !r.tossKey ? 'no-key' : !r.date ? 'failed' : null,
     oldDate: r.date && r.date !== today ? r.date : null,

@@ -148,6 +148,29 @@ function isWeeklyPayer(rows: ScheduleRow[]): boolean {
   return gap !== null && cadenceOf(gap) === 'weekly';
 }
 
+/** 짐작한 기준일이 이미 아는 배당과 이만큼(일) 안이면 같은 배당이다 — 휴일로 달을 넘어 옮겨진 것(1월 1일 → 12월 31일). */
+const SAME_PAYOUT_DAYS = 4;
+
+/** "매달 며칠" — 지난 기준일 일자의 중간값. 1일 무렵과 말일 무렵뿐이면(휴일로 달을 넘나듦) 많은 쪽 달로 이어 붙여 센다 — 1일과 31일의 가운데가 16일이 되지 않게. */
+function usualDayOfMonth(dates: string[]): number {
+  const days = dates.map((d) => Number(d.slice(8, 10)));
+  const low = days.filter((d) => d <= 4).length;
+  const wraps = low > 0 && days.every((d) => d <= 4 || d >= 27);
+  const joined = !wraps ? days : low * 2 >= days.length ? days.map((d) => (d >= 27 ? d - 31 : d)) : days.map((d) => (d <= 4 ? d + 31 : d));
+  return Math.max(1, Math.round(median(joined)!));
+}
+
+/** 매주 분배의 원래 날짜 — 마지막 기준일이 휴일로 옮겨졌으면 최근 5번 중 3번 이상인 요일의 가장 가까운 날(앞뒤 3일). 그런 요일이 없으면 마지막 기준일 그대로. */
+function weeklyBase(recordDates: string[]): string {
+  const last = recordDates[recordDates.length - 1];
+  const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+  const recent = recordDates.slice(-5).map(weekday);
+  const usual = recent.find((w) => recent.filter((x) => x === w).length >= 3);
+  if (usual === undefined) return last;
+  const ahead = (usual - weekday(last) + 7) % 7;
+  return addDays(last, ahead > 3 ? ahead - 7 : ahead);
+}
+
 export interface PlannedDividend {
   status: 'estimated' | 'projected';
   source: 'ksd-schedule' | 'history';
@@ -204,11 +227,13 @@ export function planSymbolDividends(
     : null;
   if (step === 'weekly') {
     if (known.length >= 3 && events.length) {
-      // 매주 — 마지막 기준일(금액 미정 일정 포함)에서 7일씩. 휴일이면 직전 영업일(같은 주 안), 다음 주는 원래 요일에서 다시 센다.
+      // 매주 — 마지막 기준일(금액 미정 일정 포함)이 든 주의 보통 요일에서 7일씩(`weeklyBase`). 휴일이면 직전 영업일, 다음 주는 다시 보통 요일.
       const last = events[events.length - 1].recordDate;
+      const base = weeklyBase(events.map((e) => e.recordDate));
       if (last >= addDays(today, -21)) {
         for (let k = 1; k <= 60; k++) {
-          const recordDate = previousBusinessDay(addDays(last, 7 * k), cal);
+          const recordDate = previousBusinessDay(addDays(base, 7 * k), cal);
+          if (recordDate <= last) continue;
           if (recordDate > until) break;
           const payDate = payGap !== null ? addBusinessDays(recordDate, payGap, cal) : null;
           if (upcoming(recordDate, payDate)) out.push({ status: 'projected', source: 'history', recordDate, payDate, perShare: medianPer! });
@@ -220,13 +245,18 @@ export function planSymbolDividends(
     // "매달 며칠" — 휴일로 앞당겨진 날이 섞여도 중간값은 원래 일자. 최근 기준일이 전부 말일 3일 안이면 말일 기준.
     const recent = known.slice(-12).map((e) => e.recordDate);
     const monthEndAnchored = recent.every((d) => daysBetween(d, lastDayOfMonth(`${d.slice(0, 7)}-01`)) <= 3);
-    const anchorDay = Math.round(median(recent.map((d) => Number(d.slice(8, 10))))!);
+    const anchorDay = usualDayOfMonth(recent);
+    const nominalIn = (monthStart: string) => {
+      const monthLast = lastDayOfMonth(monthStart);
+      return monthEndAnchored ? monthLast : `${monthStart.slice(0, 8)}${String(Math.min(anchorDay, Number(monthLast.slice(8)))).padStart(2, '0')}`;
+    };
+    // 마지막 기준일이 어느 달 몫인지 — 휴일로 달을 넘었으면(1월 1일 → 12월 31일, 1월 31일 → 2월 1일) 옆 달이다. 달력의 달로 세면 같은 배당을 한 번 더 만들거나 다음 배당을 빠뜨린다.
+    const lastMonth = `${last.slice(0, 7)}-01`;
+    const baseMonth = [addMonths(lastMonth, 1), addMonths(lastMonth, -1)].find((m) => Math.abs(daysBetween(last, nominalIn(m))) <= SAME_PAYOUT_DAYS) ?? lastMonth;
     if (last >= addMonths(today, -2 * step)) {
       for (let k = 1; k <= 24; k++) {
-        const monthStart = addMonths(`${last.slice(0, 7)}-01`, k * step);
-        const monthLast = lastDayOfMonth(monthStart);
-        const nominal = monthEndAnchored ? monthLast : `${monthStart.slice(0, 8)}${String(Math.min(anchorDay, Number(monthLast.slice(8)))).padStart(2, '0')}`;
-        const recordDate = previousBusinessDay(nominal, cal);
+        const recordDate = previousBusinessDay(nominalIn(addMonths(baseMonth, k * step)), cal);
+        if (daysBetween(last, recordDate) <= SAME_PAYOUT_DAYS) continue;
         if (recordDate > until) break;
         const payDate = payGap !== null ? addBusinessDays(recordDate, payGap, cal) : null;
         if (upcoming(recordDate, payDate)) out.push({ status: 'projected', source: 'history', recordDate, payDate, perShare: medianPer! });

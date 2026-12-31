@@ -6,6 +6,10 @@ MyStock 모바일 앱(Android·iOS, `mobile/`)의 버전별 변경 사항입니�
 설치 파일(Android APK, iOS용 서명 없는 IPA)은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v<버전>` 릴리스에 올라갑니다. 설치·첫 실행·삭제는
 [사용자 매뉴얼 16절](../docs/user-manual.md#16-모바일-앱-androidios-미리보기)을 보세요.
 
+## 출시 전
+
+- 매월 1일 무렵이 기준일인 종목의 배당이 휴일 때문에 전달 말로 발표되면 다가오는 배당에 두 번 세던 문제를 고쳤습니다.
+
 ## 모바일 0.3.0 — 2026-12-31
 
 - 대시보드의 순자산 흐름에서 **주식 / 총자산**을 바꿔 볼 수 있습니다. PC 앱이 총자산을 기록한 날이 있을 때 보입니다.

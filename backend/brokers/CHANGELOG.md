@@ -4,7 +4,7 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
-## 출시 전
+## 0.7.0 — 2026-12-31
 
 - 추가: `TradeRecord.settlementDate`(선택) — 증권사 매매내역 응답에 적힌 결제일. 추정하지 않으며, 지금은 토스(`execution.settlementDate`, 한국 날짜)만 채운다. 결제 전이면 예정일이고, 토스가 값을 주지 않으면 `null`이다. 다른 증권사는 항목이 없다
 - 추가: `TradeRecord.filledAt`(선택) — 증권사가 준 체결 시각 그대로(시차가 붙은 ISO 8601, 나눠 체결됐으면 마지막 체결). 지금은 토스(`execution.filledAt`)만 채운다. `executedAt`(날짜)은 그대로다

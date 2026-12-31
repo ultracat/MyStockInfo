@@ -493,10 +493,10 @@ export const api = {
   /** 현재가·전일 종가(오늘 손익의 빈칸용). 못 받은 종목은 빠진다. 토스가 밀려났으면 관심종목처럼 배너에만 표시하고 다시 연결하지 않는다. */
   getDayQuotes: async (symbols: string[]) => {
     const sentAt = revocationClock();
-    const res = await request<{ quotes: DayQuote[]; tossError: WatchlistQuotes['tossError'] }>(`/quotes/day?symbols=${encodeURIComponent(symbols.join(','))}`);
+    const res = await request<{ quotes: DayQuote[]; untraded: string[]; tossError: WatchlistQuotes['tossError'] }>(`/quotes/day?symbols=${encodeURIComponent(symbols.join(','))}`);
     const revokedBroker = parseRevoked(409, res.tossError);
     if (revokedBroker) markRevoked(revokedBroker, sentAt);
-    return res.quotes;
+    return { quotes: res.quotes, untraded: res.untraded };
   },
   addWatchlist: (symbol: string) =>
     request<WatchlistEntry>('/watchlist', { method: 'POST', body: JSON.stringify({ symbol }) }),

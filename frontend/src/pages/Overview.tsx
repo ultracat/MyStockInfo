@@ -11,7 +11,7 @@ import {
   monthlyAmountRows as monthlyAmountRowsOf,
   yearDividendTotal,
 } from '../calc/overview';
-import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote, todayPnlQuoteNote } from '../calc/todayPnl';
+import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote, todayPnlQuoteNote, TODAY_PNL_LOADING_TEXT } from '../calc/todayPnl';
 import { DividendCards } from './overview/DividendCards';
 import { TodayPnlCard } from './overview/TodayPnlCard';
 import { useDayQuotes } from './overview/dayQuotesStore';
@@ -185,7 +185,7 @@ export default function Overview() {
           {storedView || todayPnl.totalKrw === null ? (
             <>
               <div className="value" style={{ color: 'var(--text-muted)' }}>—</div>
-              <div style={tileNote}>{storedView ? '새 값을 받은 뒤 계산합니다' : todayPnlEmptyText(todayPnl)}</div>
+              <div style={tileNote}>{storedView ? '새 값을 받은 뒤 계산합니다' : dayQuotes.loading ? TODAY_PNL_LOADING_TEXT : todayPnlEmptyText(todayPnl)}</div>
             </>
           ) : (
             <>
@@ -194,11 +194,10 @@ export default function Overview() {
               </div>
               <div style={tileNote}>전일 평가금액 대비 {formatRatePct(todayPnl.rate)}</div>
               {/* 합계에서 빠진 보유가 있으면 반드시 보인다 — 줄어든 합계를 전체처럼 읽지 않게 */}
-              {todayPnlExcludedNote(todayPnl) && <div style={tileNote}>{todayPnlExcludedNote(todayPnl)}</div>}
+              {todayPnlExcludedNote(todayPnl) && <div style={tileNote}>{dayQuotes.loading ? `일부 제외 — ${TODAY_PNL_LOADING_TEXT}` : todayPnlExcludedNote(todayPnl)}</div>}
               {todayPnlQuoteNote(todayPnl) && <div style={tileNote}>{todayPnlQuoteNote(todayPnl)}</div>}
             </>
           )}
-          {!storedView && dayQuotes.loading && <div style={tileNote}>빠진 종목의 시세를 받는 중…</div>}
         </div>
         <div className="stat-tile">
           <TileLabel badge="누적">총 손익금액 (배당 포함)</TileLabel>
@@ -236,7 +235,7 @@ export default function Overview() {
       </div>
 
       <div id="ov-today" className="section-anchor" />
-      {!storedView && <TodayPnlCard pnl={todayPnl} />}
+      {!storedView && <TodayPnlCard pnl={todayPnl} loading={dayQuotes.loading} />}
       <div id="ov-assets" className="section-anchor" />
       <TotalAssetsCard
         total={total}

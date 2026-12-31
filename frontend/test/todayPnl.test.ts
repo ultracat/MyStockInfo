@@ -11,7 +11,6 @@ import {
   todayPnlExcludedNote,
   todayPnlQuoteNote,
   todayPnlRowNotes,
-  TODAY_PNL_MISMATCH_TEXT,
   type TodayPnlHolding,
 } from '../src/calc/todayPnl';
 import type { DayQuote } from '../src/types';
@@ -161,22 +160,23 @@ test('시세: 달러 종목은 현재 환율로, 환율이 없으면 "환율 없
   assert.deepEqual([none.totalKrw, none.noFxSymbols, none.quoteSymbols.toss], [null, 1, 0]);
 });
 
-test('quoteDayChange: 실시간 보유는 15% 넘게 다르면, CSV 보유는 두 배·절반부터 뺀다', () => {
+test('quoteDayChange: 실시간 보유는 15% 넘게 다르면, CSV 보유는 0.6배 이하·1.6배 이상이면 뺀다', () => {
   const at = (broker: TodayPnlHolding['broker'], lastPrice: number) => quoteDayChange(h({ broker, lastPrice }), q()) === 'mismatch';
   assert.deepEqual([at('nh', 60000), at('nh', 54000), at('nh', 50000), at('nh', 122000)], [false, false, true, true]);
-  assert.deepEqual([at('samsung', 40000), at('samsung', 100000), at('samsung', 30500), at('samsung', 122000)], [false, false, true, true]);
+  assert.deepEqual([at('samsung', 40000), at('samsung', 100000), at('samsung', 38000), at('samsung', 118000)], [false, false, true, true]);
   assert.equal(at('kb', 40000), false);
   // 현재가가 없으면 — CSV는 종목코드로만, 실시간 보유는 모르는 것으로
   assert.deepEqual(quoteDayChange(h({ broker: 'mirae', lastPrice: 0 }), q()), { change: 10000, prevValue: 600000 });
-  assert.equal(quoteDayChange(h({ broker: 'nh', lastPrice: 0 }), q()), null);
+  assert.equal(quoteDayChange(h({ broker: 'nh', lastPrice: 0 }), q()), 'noData');
 });
 
 test('quoteDayChange: 하루 30% 넘는 등락(분할 당일의 조정 전 종가)·통화 불일치는 뺀다, 상한가는 넣는다', () => {
   const live = h({ broker: 'nh', lastPrice: 13000 });
-  assert.equal(quoteDayChange(live, q({ price: 13000, previousClose: 65000 })), 'mismatch');
+  assert.equal(quoteDayChange(live, q({ price: 13000, previousClose: 65000 })), 'bigMove');
   assert.deepEqual(quoteDayChange(live, q({ price: 13000, previousClose: 10000 })), { change: 30000, prevValue: 100000 });
-  assert.equal(quoteDayChange(h({ broker: 'nh', currency: 'USD', lastPrice: 61000 }), q()), 'mismatch');
-  assert.equal(quoteDayChange(live, undefined), null);
+  assert.equal(quoteDayChange(h({ broker: 'nh', currency: 'USD', lastPrice: 61000 }), q()), 'noData');
+  assert.equal(quoteDayChange(live, undefined), 'noData');
+  assert.equal(quoteDayChange(live, 'untraded'), 'untraded');
 });
 
 test('시세가 크게 달라 뺀 종목은 이유를 따로 알린다 — 전부 빠졌으면 빈 안내 문구도 다르다', () => {
@@ -186,7 +186,7 @@ test('시세가 크게 달라 뺀 종목은 이유를 따로 알린다 — 전�
   assert.equal(p.totalKrw, 10000);
   assert.equal(todayPnlExcludedNote(p), '일부 제외 — 1종목은 시세가 보유 가격과 크게 다름');
   assert.deepEqual(todayPnlRowNotes(p.rows[1]), ['시세가 보유 가격과 크게 다름']);
-  assert.equal(todayPnlEmptyText(todayPnl([bad], fx(1400), quotes(badQuote))), TODAY_PNL_MISMATCH_TEXT);
+  assert.equal(todayPnlEmptyText(todayPnl([bad], fx(1400), quotes(badQuote))), '계산할 수 있는 보유가 없습니다 — 1종목은 시세가 보유 가격과 크게 다름');
 });
 
 test('CSV 보유는 마지막으로 입력한 수량이라고 알린다', () => {
@@ -208,4 +208,38 @@ test('symbolsNeedingQuotes: 증권사 값이 없는 줄만, 겹치는 종목은 
     ]),
     ['000660', 'AAPL']
   );
+});
+
+test('2:1 분할: 입력한 가격 100,000에 시세 51,500이면 옛 수량으로 세지 않는다', () => {
+  assert.equal(quoteDayChange(h({ broker: 'samsung', lastPrice: 100000 }), q({ price: 51500, previousClose: 50000 })), 'mismatch');
+});
+
+test('빠진 이유는 따로 — 30% 넘는 등락·거래 없음을 "가격이 다름"이라고 하지 않는다', () => {
+  const line = (symbol: string) => h({ broker: 'nh', symbol, name: symbol, lastPrice: 13000 });
+  const map = new Map<string, DayQuote | 'untraded'>([
+    ['000001', q({ symbol: '000001', price: 13000, previousClose: 26000 })],
+    ['000002', 'untraded'],
+  ]);
+  const p = todayPnl([h({ previousClose: 59000 }), line('000001'), line('000002'), line('000003')], fx(1400), map);
+  assert.equal(p.totalKrw, 10000);
+  assert.equal(todayPnlExcludedNote(p), '일부 제외 — 1종목은 전일 종가 없음, 1종목은 최근 거래일에 거래 없음, 1종목은 하루 등락이 30%를 넘어 확인 필요');
+  const notes = (s: string, loading = false) => todayPnlRowNotes(p.rows.find((r) => r.symbol === s)!, loading);
+  assert.deepEqual(notes('000001'), ['하루 등락이 30%를 넘어 확인 필요']);
+  assert.deepEqual(notes('000002'), ['최근 거래일에 거래 없음']);
+  assert.deepEqual(notes('000003', true), ['시세를 받는 중']);
+  // 이유가 섞이면 한 가지 이유로 뭉뚱그리지 않는다
+  assert.equal(todayPnlEmptyText(todayPnl([line('000002'), line('000003')], fx(1400), map)), '계산할 수 있는 보유가 없습니다 — 1종목은 전일 종가 없음, 1종목은 최근 거래일에 거래 없음');
+});
+
+test('줄 안내: 일부 계좌만 시세·저장된 수량이면 "일부", KB증권은 "입력한"이라고 하지 않는다', () => {
+  const notes = (...lines: TodayPnlHolding[]) => {
+    const p = todayPnl(lines, fx(1400), quotes(q()));
+    return [todayPnlRowNotes(p.rows[0]), todayPnlQuoteNote(p)];
+  };
+  const own = h({ broker: 'kis', previousClose: 59000 });
+  assert.deepEqual(notes(own, h({ broker: 'samsung' })), [['일부 한국투자증권 시세', '일부 수량은 마지막으로 입력한 값'], '1종목은 한국투자증권 시세로 계산(일부 계좌만 시세를 쓴 종목 포함)']);
+  assert.deepEqual(notes(h({ broker: 'nh' }), h({ broker: 'mirae' }))[0], ['한국투자증권 시세', '일부 수량은 마지막으로 입력한 값']);
+  assert.deepEqual(notes(h({ broker: 'kb' }))[0], ['한국투자증권 시세', '마지막으로 저장된 수량']);
+  assert.deepEqual(notes(h({ broker: 'kb' }), h({ broker: 'samsung' }))[0], ['한국투자증권 시세', '마지막으로 저장된 수량']);
+  assert.deepEqual(notes(own, h({ broker: 'nh', lastPrice: 100000 }))[0], ['일부 계좌 제외: 시세가 보유 가격과 크게 다름']);
 });

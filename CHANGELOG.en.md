@@ -8,7 +8,7 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 ## Unreleased
 
 - **Today's P&L**: holdings without a previous close from the brokerage (NH, Kiwoom, LS, DB and KB Securities, KIS overseas, CSV-managed brokerages) are now calculated from Toss Securities or KIS quotes if you have either key. The card shows which quotes were used and why any stock was left out.
-  If a quote is far from the holding's price (a stock split, for example), the stock is left out instead of showing a wrong amount. If Toss Securities is in use on another device, the app doesn't reconnect.
+  A stock is left out instead of showing a wrong amount if its quote is far from the holding's price, its day's move is over 30%, or it had no trades on the latest trading day. If Toss Securities is in use on another device, the app doesn't reconnect.
 
 ## v1.10.0 — 2026-12-31
 

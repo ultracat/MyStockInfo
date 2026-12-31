@@ -14,7 +14,7 @@ globalThis.fetch = ((input: string | URL) =>
       reply: (price, tossError = null) =>
         resolve(
           new Response(
-            JSON.stringify(price === null ? { error: '실패' } : { quotes: symbols.split(',').map((symbol) => ({ symbol, price, previousClose: 100, currency: 'KRW', source: 'kis' })), tossError }),
+            JSON.stringify(price === null ? { error: '실패' } : { quotes: symbols.split(',').map((symbol) => ({ symbol, price, previousClose: 100, currency: 'KRW', source: 'kis' })), untraded: [], tossError }),
             { status: price === null ? 500 : 200, headers: { 'Content-Type': 'application/json' } }
           )
         ),
@@ -32,7 +32,10 @@ beforeEach(() => {
   waiting = [];
 });
 const at = (n: number) => new Date(1_800_000_000_000 + n);
-const price = (s: string) => store.getDayQuotesState().quotes.get(s)?.price;
+const price = (s: string) => {
+  const q = store.getDayQuotesState().quotes.get(s);
+  return q === 'untraded' ? q : q?.price;
+};
 
 test('같은 보유로는 한 번만 받고, 보유를 새로 받으면 다시 받는다', async () => {
   const first = store.loadDayQuotes(['111110', '222220'], at(1));
@@ -78,4 +81,14 @@ test('토스가 다른 기기에 밀려났으면 배너에 표시만 한다 — 
   assert.equal(price('111110'), 110);
   assert.deepEqual(session.revokedBrokers(), ['toss']);
   assert.equal(waiting.length, 1);
+});
+
+test('아직 받지 않은 보유는 받기 전부터 "받는 중"으로 친다 — 받기 시작했거나 채울 종목이 없으면 아니다', async () => {
+  assert.equal(store.isDayQuotesPending(['111110'], at(1)), true);
+  assert.equal(store.isDayQuotesPending(['111110'], null), false);
+  assert.equal(store.isDayQuotesPending([], at(1)), false);
+  const p = store.loadDayQuotes(['111110'], at(1));
+  waiting[0].reply(110);
+  await p;
+  assert.equal(store.isDayQuotesPending(['111110'], at(1)), false);
 });

@@ -112,6 +112,7 @@ test('코어 입구에서 닿는 파일은 Node·Electron·Express 전용 모듈
     assert.ok(rels.includes(expected), `${expected}까지 따라가야 한다`);
   }
   assert.ok(!rels.some((r) => r.startsWith('brokers/src/stores/')), '증권사 패키지의 노드 파일 저장소(/stores)는 코어에서 닿으면 안 된다');
+  assert.ok(!rels.some((r) => /aiConnection|desktopSettings/.test(r)), 'AI 연결(로컬 MCP 서버)은 휴대폰 번들에 실리면 안 된다');
 });
 
 test('검사기 자체: 타입 전용 import는 빼고, 주석 속 import·process는 무시한다', () => {

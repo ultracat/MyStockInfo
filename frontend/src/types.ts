@@ -502,6 +502,20 @@ export interface DesktopSettings {
   hideAmounts: boolean;
 }
 
+/** AI 연결(읽기 전용 MCP 서버)의 상태 — backend/src/aiConnection/index.ts. 토큰은 들어 있지 않다. */
+export interface AiConnectionStatus {
+  enabled: boolean;
+  state: 'off' | 'starting' | 'on' | 'error';
+  error: string | null;
+  weightsOnly: boolean;
+  /** 금액 가리기가 켜져 있어 설정과 상관없이 비중만 나간다. */
+  hideAmounts: boolean;
+  port: number;
+  url: string;
+  readCount: number;
+  lastAccessAt: string | null;
+}
+
 export interface AppInfo {
   name: string;
   version: string;

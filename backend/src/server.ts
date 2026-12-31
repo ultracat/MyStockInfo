@@ -30,6 +30,7 @@ import { createDesktopSettingsRouter } from './routes/desktopSettings';
 import type { DesktopShell } from './desktopSettings';
 import { reportRouter } from './routes/report';
 import { dartRouter } from './routes/dart';
+import { aiConnectionRouter } from './routes/aiConnection';
 import { expressErrorHandler, mountCoreRoutes } from './expressAdapter';
 import { phase1Routes } from './core';
 
@@ -111,6 +112,7 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/phone-file', phoneFileRouter);
   app.use('/api/backup', createBackupRouter({ requestRestart: options.requestRestart }));
   app.use('/api/desktop-settings', createDesktopSettingsRouter({ shell: options.desktop }));
+  app.use('/api/ai-connection', aiConnectionRouter);
   app.use('/api/account-tax-types', accountTaxTypesRouter);
   app.use('/api/stock-links', stockLinksRouter);
 

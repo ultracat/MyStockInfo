@@ -4,11 +4,14 @@ import { startAutoBackupSchedule } from './autoBackup';
 import { setNotificationClickHandler, startAlertSchedule } from './alerts';
 import { startDailyNetWorthSchedule } from './dailyNetWorth';
 import { startAutoExport } from './google/autoExport';
+import { startAiConnection } from './aiConnection';
 import type { DesktopShell } from './desktopSettings';
 
 // Electron 메인이 같은 프로세스에서 직접 읽는 데스크톱 설정(트레이 상주 등, desktopSettings.ts).
 export { claimTrayHint, getCloseToTray } from './desktopSettings';
 export type { DesktopShell } from './desktopSettings';
+// 앱을 끝낼 때 Electron 메인이 부른다(aiConnection/index.ts).
+export { stopAiConnection } from './aiConnection';
 
 /** apiToken은 `/api/*` 요청마다 요구하는 `Authorization: Bearer` 값이다
  *  (server.ts 참고). Electron은 실행할 때마다 새로 만들어 넘긴다. 안 주면
@@ -40,6 +43,8 @@ export function startServer(
     startDailyNetWorthSchedule();
     // 데이터가 바뀌면 Google Sheets로 자동 내보내기(연결돼 있을 때만, google/autoExport.ts).
     startAutoExport();
+    // AI 연결(읽기 전용 MCP 서버) — 사용자가 켜 둔 경우에만 문을 연다.
+    startAiConnection();
   });
 
   // http.Server emits 'error' instead of throwing — without this listener,

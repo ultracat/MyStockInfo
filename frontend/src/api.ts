@@ -6,6 +6,7 @@ import type {
   AccountTaxType,
   AccountTaxTypeEntry,
   AppInfo,
+  AiConnectionStatus,
   DesktopSettings,
   BrokerAccount,
   BrokerId,
@@ -106,6 +107,7 @@ const BACKGROUND_WRITES = [
   /^\/dart\/key$/, // OpenDART 인증키 — 보유·배당 데이터와 무관
   // 앱 동작 설정(트레이 상주·자동 실행)·첫 실행 안내 닫기 — 화면 데이터와 무관하다.
   /^\/desktop-settings(\/welcome\/dismiss)?$/,
+  /^\/ai-connection(\/token\/(reveal|regenerate))?$/, // AI 연결 설정·토큰 — 화면 데이터와 무관
   // "다른 기기에서 사용 중" 다시 연결 — 창 포커스마다 다시 시도하므로 실패해도 데이터 변경으로 치지 않는다(성공하면 brokerReconnect.ts가 직접 알린다).
   /^\/accounts\/[^/]+\/reconnect$/,
 ];
@@ -537,6 +539,19 @@ export const api = {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `백업 다운로드 실패: ${res.status}`);
     }
+    return res.blob();
+  },
+  // AI 연결(설정 화면, 데스크톱만) — 토큰은 누를 때만 따로 받는다.
+  getAiConnection: () => request<AiConnectionStatus>('/ai-connection'),
+  updateAiConnection: (patch: { enabled?: boolean; weightsOnly?: boolean; port?: number }) =>
+    request<AiConnectionStatus>('/ai-connection', { method: 'PUT', body: JSON.stringify(patch) }),
+  revealAiToken: () => request<{ token: string }>('/ai-connection/token/reveal', { method: 'POST' }),
+  regenerateAiToken: () => request<AiConnectionStatus>('/ai-connection/token/regenerate', { method: 'POST' }),
+  downloadClaudeDesktopBundle: async (): Promise<Blob> => {
+    if (transport !== httpTransport) throw new Error('모바일에서는 지원하지 않는 기능입니다.');
+    const { baseUrl, token } = httpConnection();
+    const res = await fetch(`${baseUrl}/ai-connection/claude-desktop`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`확장 파일 만들기 실패: ${res.status}`);
     return res.blob();
   },
   // 휴대폰용 파일(Google 없이 폰으로 보내기) — 휴대폰용 시트와 같은 내용을 암호로 잠근 파일. 암호는 body로만 보낸다(backend routes/phoneFile.ts).

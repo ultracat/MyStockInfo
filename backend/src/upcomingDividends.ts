@@ -834,6 +834,23 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
 // 보유와 무관하게 종목코드 하나로 같은 원본(국내 예탁원 일정 / 미국 ICE + 기간별권리)을 받아, 지난 1년여의 배당과
 // 앞으로 12개월의 예상·추정(`planSymbolDividends`, 같은 규칙)을 준다. 6시간 캐시(일정은 하루에 몇 번 안 바뀐다).
 
+/**
+ * 저장본으로만 만든 다가오는 배당 — `getUpcomingDividends`와 달리 **다시 받기를 시작하지 않고 아무것도 쓰지 않는다**(AI 연결이 읽는다).
+ * 저장본이 없거나 지금 KIS 계좌의 것이 아니면 null.
+ */
+export async function storedUpcomingDividends(horizonMonths: number): Promise<{ items: UpcomingDividend[]; builtAt: string | null } | null> {
+  if (!isKisConfigured()) return null;
+  const kisAccountId = await getKisAccountId().catch(() => null);
+  const snap = snapshotStore().read();
+  if (!snap || kisAccountId === null || snap.kisAccountId !== kisAccountId) return null;
+  const today = kstToday();
+  const until = addDays(addMonths(today, horizonMonths), -1);
+  return {
+    items: itemsFromSnapshot(snap, currentHoldings(kisAccountId), today, kisAccountId, (b, a) => isTaxDeferredAccount(b as BrokerId, a), until),
+    builtAt: snap.builtAt || null,
+  };
+}
+
 export interface SymbolDividendEvent {
   recordDate: string;
   payDate: string | null;

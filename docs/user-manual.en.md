@@ -205,6 +205,7 @@ It converts dollar dividends at **the average exchange rate of the month they we
 - **USD/KRW exchange rate** — A rate you set yourself. Once entered, it always takes priority over the live rate, so enter one only when the live rate can't be fetched.
 - **Google Sheets integration** (experimental) — Enter your own Google OAuth client (Client ID/Secret), then click **Save client** ("클라이언트 저장") → **Connect Google account** ("Google 계정 연결") ([chapter 14](#google-sheets-integration), [appendix](#setting-up-a-google-api-key-oauth-client)).
 - **Phone file** ("휴대폰용 파일") — Moves data to the phone app without a Google account. Set a passphrase and click **Export phone file** ("휴대폰용 파일로 내보내기") ([chapter 14](#phone-file-send-to-your-phone-without-google)).
+- **AI connection** ("AI 연결") — Lets AI apps such as Claude read your saved portfolio. It is off at first ([chapter 15](#ai-connection-ask-claude-about-your-portfolio)).
 
 ### Setting account nicknames and tax types
 
@@ -1006,6 +1007,7 @@ MyStock's data is stored only on this computer. Make a backup before you change 
 | Holdings, trade history, dividend records, account nicknames and tax types, watchlist, stock links, asset snapshots, manual assets, last known broker cash, settings (manual exchange rate, etc.), stock name cache | ✅ Included | ✅ Included (not encrypted) |
 | Brokerage API keys, Korea Eximbank exchange rate API key, OpenDART API key, Google OAuth client and account connection | ❌ Not included | ✅ Included, encrypted with that password |
 | Brokerage access tokens (KIS, KB Securities, NH, Kiwoom Securities, LS Securities, DB Securities) | ❌ Never included | ❌ Never included |
+| AI connection setting and token | ❌ Never included | ❌ Never included |
 
 - **API keys** — normally locked with this PC's OS keychain. With a backup password they are re-encrypted with that password (scrypt + AES-256-GCM), so **you can restore them on another PC too, as long as you know the password**.
 - **Access tokens** — they expire within about a day, and the app fetches new ones when needed.
@@ -1254,6 +1256,61 @@ With **Keep running in the tray when the window is closed** ("창을 닫아도 �
 - **macOS** — you can also turn it off under **Login Items** in System Settings. If the OS doesn't accept the registration, the checkbox clears itself.
 - **Linux** — the app can't set this for you. Add MyStock to your desktop environment's startup applications yourself.
 
+### AI connection (ask Claude about your portfolio)
+
+Lets AI apps such as Claude Desktop and Claude Code read the portfolio saved in MyStock and answer questions about it. It is off at first.
+It is read-only. The AI cannot trade or change your records.
+
+> ⚠ **Whatever the AI reads is sent to the servers of the company that makes it.** MyStock cannot delete it after that. Check that company's privacy policy first.
+
+**Turning it on**
+
+1. In **Settings → AI connection** ("AI 연결"), select **Turn on AI connection** ("AI 연결 켜기").
+2. Read the notice and confirm.
+3. Connect the AI app you use, as described below.
+
+**Connecting Claude Desktop** (macOS and Windows)
+
+1. Click **Download extension file** ("확장 파일 내려받기") and save `mystock.mcpb`.
+2. Double-click the file, or drag it onto the Claude Desktop window, and install it.
+3. In MyStock, click **Copy token** ("토큰 복사").
+4. Paste it into **연결 토큰** (connection token) on Claude Desktop's install screen.
+
+**Connecting Claude Code**
+
+1. Click **Copy command** ("명령 복사").
+2. Paste it into a terminal and run it.
+
+> ⚠ This command contains the token. It stays as is in your terminal history and in Claude Code's settings file.
+
+**What is sent to the AI**
+
+| What you can ask about | Weights only (default) | With amounts |
+|---|---|---|
+| Portfolio summary | Number of stocks, return, share of stocks, cash, other assets and loans | Market value and cost, profit, broker cash, total assets, exchange rate used |
+| Holdings | Stock name, code and currency, weight, return, accounts holding it | Quantity, price, average cost, cost and market value, profit |
+| Dividends | Each month's and stock's share of the year's dividends, schedule for the next 3 months | Amounts by month and stock, per-share amount, quantity and pre-tax amount of upcoming dividends |
+| Realized gains | Return by year (domestic and overseas) | Proceeds, cost, gain and number of sales by year |
+| Allocation | Weights by currency, brokerage, account and tax type | Market value of each |
+
+The right column is sent in addition to the middle one.
+
+- **Send weights only, no amounts** ("금액 빼고 비중만 보내기") — on from the start. Turn it off to send amounts too.
+- **Hide amounts (⌘⇧H)** — while it is on, only weights are sent, whatever the setting above.
+- **Never sent** — account numbers, API keys, tokens, email addresses, memos, names of manual assets, file locations.
+- **Account names** — the alias is sent. If there is no alias, or it contains digits that look like an account number, a name like "토스증권 계좌 1" (Toss Securities account 1) is sent instead. A person's name in an alias can't be detected, so leave it out.
+- **If you mention an amount yourself** — once the AI knows one amount, it can work out the others from the weights.
+- **How recent the values are** — they are the last values saved in the app. The AI's questions never query a brokerage. Open the dashboard first if you need the latest values.
+
+**Checking and disconnecting**
+
+- **See whether it is used** — the card shows the time of the last connection and how many times data was read.
+- **Disconnect** — clear **Turn on AI connection** and it stops at once. Quitting MyStock also stops it.
+- **If the token leaks** — click **Regenerate token** ("토큰 다시 만들기"). The old token stops working at once. Connect the AI app again with the new one.
+- **If it says another program is using the port** — quit that program and click **Try again** ("다시 시도"). If that doesn't work, pick another number with **Change port** ("포트 바꾸기") and connect the AI app again.
+- **If the AI app can't connect to MyStock** — check that MyStock is running and the AI connection is on.
+- **Backups** — this setting and the token are not included in backups. On a new PC, turn it on and connect again.
+
 ### Zooming in and out
 
 - **Zoom** — use a trackpad pinch, **⌘ (Ctrl) + scroll wheel**, or **⌘ (Ctrl) + `+` / `-` / `0`**. `0` returns to 100%.
@@ -1268,6 +1325,7 @@ With **Keep running in the tray when the window is closed** ("창을 닫아도 �
 - **Backup files** — ⚠ even with a password, holdings and the like aren't encrypted. Don't send them to anyone ([Data backup/restore](#backing-up-and-restoring-data-bottom-of-the-settings-screen)).
 - **Backup restore** — rejects files in the wrong format, files that would be excessively large when unpacked, and unencrypted API key files.
 - **External access** — the app's screens load only the app's own files and the MyStock backend on this PC. External links open in your browser.
+- **AI connection** — it opens only on this PC and only while you have it on. It uses a token separate from the app's, encrypted with the OS keychain ([AI connection](#ai-connection-ask-claude-about-your-portfolio)).
 - **Installed app** — other programs are kept from controlling the app to extract your keys.
   - Developer tools don't open. If started with remote debugging options (`--remote-debugging-port`, etc.), it quits immediately.
   - On macOS, other programs' code can't be injected into it.

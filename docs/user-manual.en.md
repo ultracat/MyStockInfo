@@ -503,7 +503,7 @@ Click **Expand** ("펼치기") on the **Dividend growth** ("배당 성장") card
 
 - **By year** ("연도별") — click it next to a stock to see each year's amount, number of payments and change.
 - **A year** — dividends with a record date from January to December. A dividend paid the following year still counts in the year of its record date.
-- **All holdings** ("보유 종목 전체") — last year's year-on-year change, with each stock counted by its expected dividends for the next 12 months (pre-tax). It equals how much your total dividends would have changed if you had held today's quantities in both years. Exchange-rate changes aren't included.
+- **All holdings** ("보유 종목 전체") — last year's year-on-year change, with each stock counted by its expected dividends for the next 12 months (pre-tax). It is roughly how much your total dividends would have changed if you had held today's quantities in both years. Exchange-rate changes aren't included.
   - It shows how many stocks were included and why others were left out.
   - ⚠ Stocks that couldn't be compared, such as those with a **sharp change per payment**, aren't in this figure. Large cuts or raises are left out, so the real change may differ.
 - **Weekly payers** — they pay 52 or 53 times a year depending on the calendar, so years are compared by **average payment × 52**. When the counts differ, the change is slightly different from what the totals in the table give.
@@ -525,7 +525,7 @@ In these cases the years aren't compared and the reason is shown.
 | **More than one amount** ("금액이 둘 이상") | Different amounts are listed for the same record date |
 | **Not enough years** ("비교할 해 부족") | Only one completed year, or none (such as a newly listed stock) |
 
-⚠ Per-share amounts aren't adjusted for splits. Small bonus issues and stock dividends can't be detected and may look like a decrease.
+⚠ Per-share amounts aren't adjusted for splits. Small bonus issues and stock dividends can't be detected and may look like a decrease. Special dividends that are less than about 1.7 times the usual payment can't be detected either, and may look like a raise that year and a decrease the next.
 
 ### Importing dividends by brokerage
 

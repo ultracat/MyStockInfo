@@ -161,6 +161,12 @@ test('가운데 한 번만 고르지 않은 지급은 급변이 아니다, 해�
   assert.equal(grow(quarterly({ 2024: 100, 2025: 60 })).yoy.issue, 'jump');
 });
 
+test('기말배당이 원래 많은 종목의 중간에 낀 특별배당 — 그해의 증가도, 이듬해의 감소도 숫자로 내지 않는다', () => {
+  const usual = [100, 100, 100, 200];
+  assert.equal(grow(quarterly({ 2024: usual, 2025: [100, 300, 100, 200] })).yoy.issue, 'special');
+  assert.equal(grow(quarterly({ 2024: [100, 300, 100, 200], 2025: usual })).yoy.issue, 'special');
+});
+
 test('매주 분배: 52번과 53번인 해는 한 번 평균 × 52로 비교한다, 51번 아래로 비면 비교하지 않는다', () => {
   const weeks = (y: number, n: number, per: number) => Array.from({ length: n }, (_, i) => at(new Date(Date.UTC(y, 0, 1 + i * 7)).toISOString().slice(0, 10), per));
   const g = grow([...weeks(2022, 52, 10), ...weeks(2023, 53, 10), ...weeks(2024, 52, 10), ...weeks(2025, 52, 11)]);

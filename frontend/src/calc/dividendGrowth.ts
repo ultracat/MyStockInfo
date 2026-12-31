@@ -70,6 +70,8 @@ export interface StockDividendGrowth {
 const EPS = 1e-6; // 소수 합의 오차를 증감으로 보지 않게
 /** 회당 금액이 이 배수 이상 바뀌면 분할과 구별할 수 없다(3:2 분할까지). */
 const JUMP = 1.5;
+/** 한 차례의 증감이 그해 다른 차례들의 중간값과 이만큼 다르면 특별배당으로 의심한다. */
+const ONE_OFF = 1.75;
 /** 1.5배 넘게 바뀐 차례에서 해의 시작이나 끝까지 이만큼은 같은 쪽으로 바뀌어 있어야 분할 모양이다. */
 const JUMP_TAIL = 1.25;
 /** 한 번의 지급이 그 해 둘째로 큰 지급의 이 배수 이상이면 튄 지급. */
@@ -137,6 +139,14 @@ function levelShifted(a: number[], b: number[]): boolean {
   );
 }
 
+/** 3~6번 주는 종목에서 한 차례만 나머지와 크게 다르게 바뀌었는가 — 기말배당이 원래 많으면 중간에 낀 특별배당이 `spikeChanged`에 걸리지 않는다(국내 이력에는 특별배당 표시가 없다). */
+function oneOffPayment(a: number[], b: number[]): boolean {
+  if (a.length < 3 || a.length > 6) return false;
+  const ratios = b.map((v, i) => v / a[i]);
+  const mid = median(ratios);
+  return ratios.some((r) => Math.max(r / mid, mid / r) >= ONE_OFF);
+}
+
 /** 비교에 쓰는 한 해의 값 — 매주 분배는 한 번 평균 × 52(횟수가 52·53번으로 갈려도 같은 자로 잰다). */
 const comparable = (y: DividendYear) => (y.count >= WEEKLY ? (y.total! / y.count) * 52 : y.total!);
 
@@ -159,6 +169,7 @@ function compareYears(a: DividendYear, b: DividendYear, ea: DividendHistoryEvent
   const pb = eb.map((e) => e.perShare!);
   if (spikeChanged(pa, pb)) return no('special');
   if (levelShifted(pa, pb)) return no('jump');
+  if (oneOffPayment(pa, pb)) return no('special');
   return { rate: comparable(b) / comparable(a) - 1, issue: null, ...(a.count !== b.count ? { perPayment: true as const } : {}) };
 }
 

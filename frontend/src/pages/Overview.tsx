@@ -258,7 +258,6 @@ export default function Overview() {
         accountLabels={accountLabels}
         totalMarketKrw={totalMarketKrw}
         toKrw={toKrw}
-        whenActive={data.whenActive}
       />
       <div id="ov-dividends" className="section-anchor" />
       <DividendCards

@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { api } from '../../api';
+import { useMemo, useState } from 'react';
 import DonutChart from '../../components/DonutChart';
 import DonutDetailModal from '../../components/DonutDetailModal';
 import { formatKrwValue, qtyFmt } from '../../format';
-import type { useWhenActive } from '../../pageActivity';
 import type { AccountLabel } from '../../types';
 import {
   holdingAccountRows,
@@ -12,11 +10,11 @@ import {
   sectorEtfCounts,
   sectorSlices,
   type FlatHolding,
-  type SectorWeights,
   type ToKrw,
 } from '../../calc/overview';
 import Hint from '../../components/Hint';
 import { useAmountMemo } from '../../hideAmounts';
+import { useSectorWeights } from './useSectorWeights';
 
 /** 대시보드 "전체 계좌 보유종목 비중"·"섹터 비중" 카드 + 보유종목 상세 팝업(종목별/계좌별). */
 export function HoldingsCards({
@@ -24,13 +22,11 @@ export function HoldingsCards({
   accountLabels,
   totalMarketKrw,
   toKrw,
-  whenActive,
 }: {
   holdings: FlatHolding[];
   accountLabels: AccountLabel[];
   totalMarketKrw: number;
   toKrw: ToKrw;
-  whenActive: ReturnType<typeof useWhenActive>;
 }) {
   const slices = useMemo(() => holdingSlices(holdings, toKrw), [holdings, toKrw]);
   // 도넛은 상위 5종목 + "기타"로 접지만, 가운데 숫자를 누르면 보유 중인 전 종목을 수량까지 보여준다.
@@ -39,42 +35,7 @@ export function HoldingsCards({
   const accountRows = useAmountMemo(() => holdingAccountRows(holdings, accountLabels, toKrw), [holdings, accountLabels, toKrw]);
 
   // ---- 1-2) 섹터 비중(토스 섹터 분류) ----
-  // 종목 → 토스 대분류 섹터는 백엔드가 하루 한 번 만들어 둔다(첫 호출은 수십 초 — 화면을 막지 않고 따로 받는다).
-  // 백엔드가 종목마다 섹터 배분(weights, 합 1)을 준다: 보통주는 토스 섹터(여러 섹터면 균등), 우선주는 보통주 섹터,
-  // 국내 ETF는 한투 구성종목(상위 30)으로 쪼개고, 그게 안 되면 토스 ETF 섹터 분류. 못 나눈 몫은 "분류 안 됨".
-  const [sectorWeights, setSectorWeights] = useState<SectorWeights | null>(null);
-  const [sectorSources, setSectorSources] = useState<Record<string, string>>({});
-  const [sectorEtfPending, setSectorEtfPending] = useState(false);
-  const holdingSymbolsKey = [...new Set(holdings.map((h) => h.symbol))].sort().join(',');
-  useEffect(() => {
-    if (!holdingSymbolsKey) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    setSectorWeights(null);
-    // 토스 ETF 분류표는 백엔드가 백그라운드로 만든다(첫 생성 약 2분) — 만드는 중이면 30초마다 최대 6번 다시 받는다.
-    const load = (attempt: number) =>
-      api
-        .getSectors(holdingSymbolsKey.split(','))
-        .then((r) => {
-          if (cancelled) return;
-          setSectorWeights(r.date ? (r.weights ?? {}) : {});
-          setSectorSources(r.sources ?? {});
-          setSectorEtfPending(!!r.etfPending && attempt < 6);
-          if (r.etfPending && attempt < 6)
-            timer = setTimeout(() => whenActive('sectors', () => !cancelled && void load(attempt + 1)), 30_000); // 숨겨진 동안은 미룸
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setSectorWeights((prev) => prev ?? {});
-          setSectorEtfPending(false);
-        });
-    void load(0);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holdingSymbolsKey]);
+  const { weights: sectorWeights, sources: sectorSources, etfPending: sectorEtfPending } = useSectorWeights(holdings);
 
   const sectors = useMemo(() => (sectorWeights ? sectorSlices(holdings, sectorWeights, toKrw) : []), [holdings, sectorWeights, toKrw]);
   const etfCounts = useMemo(() => sectorEtfCounts(holdings, sectorSources), [holdings, sectorSources]);

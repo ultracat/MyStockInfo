@@ -214,7 +214,7 @@ export const brokerRoutes: RouteDef[] = [
     },
   },
   // ETF 구성 종목(상위 30, `FHKST121600C0`) 여러 개 — 대시보드 "ETF 포함 실질 보유 비중" 카드가 보유 국내 ETF의 구성을 펼쳐 같은 종목을
-  // 합친다(화면 calc/lookThrough.ts). 주식이면 구성이 비어 와서 그 종목은 응답에서 빠진다. 종목마다 따로 실패해도 나머지는 준다.
+  // 합친다(화면 calc/lookThrough.ts). 주식이면 구성이 비어 와서 그 종목은 응답에서 빠진다. 종목마다 따로 실패해도 나머지는 주고, 실패한 종목은 `failed`로 알린다.
   // 구성은 6시간 캐시(kisStockDetail.ts). 국내 6자리만, 한 번에 60종목까지.
   // ⚠ `?symbols=a&symbols=b`(반복 키)는 CoreRequest에서 undefined → 빈 목록. 예전 Express는 String(배열) = 'a,b'로 읽었다(화면은 한 키로만 보낸다).
   {
@@ -226,16 +226,18 @@ export const brokerRoutes: RouteDef[] = [
         .filter((s) => DOMESTIC_RE.test(s))
         .slice(0, 60);
       const etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>> = {};
+      const failed: string[] = [];
       await Promise.all(
         symbols.map(async (symbol) => {
           const comp = await settle(fetchKisEtfComponents(symbol));
+          if (!comp) return void failed.push(symbol); // "구성 없음(주식)"과 다르다
           const rows = (comp?.components ?? [])
             .map((c) => ({ symbol: (c.stck_shrn_iscd ?? '').trim(), name: (c.hts_kor_isnm ?? '').trim(), weight: num(c.etf_cnfg_issu_rlim) ?? 0 }))
             .filter((c) => c.symbol && c.weight > 0);
           if (rows.length) etfs[symbol] = rows;
         })
       );
-      return ok({ etfs });
+      return ok({ etfs, failed: failed.sort() });
     },
   },
   {

@@ -483,11 +483,50 @@ So the totals here can be larger than on the Dashboard. This is what "different 
 - **Expected dividends for the next 12 months** — switch with the **Received / Next 12 months expected** ("받은 배당 / 앞으로 12개월 예상") buttons at the top of the card. It shows monthly estimates up to a year out, with the total and monthly average. Set a **monthly dividend goal** (after tax) to see what % of it the monthly average reaches and how much you're short.
 - **Dividend calendar** — shows dividends received (dark dots) and upcoming dividends for the next 12 months (faded dots) on each date, with count and amount. Click a date to see its details. Dates several months out may be off by a day or two. To see them in your phone's calendar, [save them as a file](#adding-dividends-to-your-calendar).
 - **Dividend yield by stock** (collapsed card) — dividends received in the last 12 months (pre-tax) divided by **purchase amount** is **YOC** (yield on your own cost). Divided by **market value**, it is the yield at market price. Only stocks you currently hold, across all accounts, are listed. The **growth rate** against the 12 months before also rises if you increased your quantity.
+- **Dividend growth** ("배당 성장", collapsed card) — how the **dividend per share** of your holdings changed from year to year. See [below](#dividend-growth).
 
 Expected amounts in the charts are **after-tax estimates** and need a KIS API key.
 
 - **Tax** — confirmed items have their actual tax subtracted. Expected and estimated items assume 15.4% for Korea and 15% for the US. Domestic dividends in accounts set to **ISA, pension savings or IRP** in Settings have no withholding, so they stay pre-tax.
 - **Next 12 months** — estimated from past schedules and the quantity you hold now. The figures change if dividend policies change.
+
+### Dividend growth
+
+Click **Expand** ("펼치기") on the **Dividend growth** ("배당 성장") card to compare the dividend per share of your holdings year by year. It needs a KIS API key. The first time takes up to tens of seconds, depending on how many stocks you hold.
+
+| Column | Meaning |
+|---|---|
+| **Dividend per share** ("주당 배당") | Total per share for last year and the year before (pre-tax, in the stock's own currency) |
+| **Year on year** ("전년 대비") | Change between those two years. **Lower than the year before** ("앞 해보다 적음") is added if last year was lower |
+| **Years without a cut** ("줄지 않은 해") | Years in a row the dividend per share didn't fall. **Or more** ("이상") means earlier years can't be compared, so it may be longer |
+| **Annual average** ("연평균") | Compound annual change over the last 5 and 3 years. With less than 5 years, the period that can be compared |
+| **This year** | Total and number of payments so far. The year isn't over, so it isn't compared |
+
+- **By year** ("연도별") — click it next to a stock to see each year's amount, number of payments and change.
+- **A year** — dividends with a record date from January to December. A dividend paid the following year still counts in the year of its record date.
+- **All holdings** ("보유 종목 전체") — last year's year-on-year change, with each stock counted by its expected dividends for the next 12 months (pre-tax). It is roughly how much your total dividends would have changed if you had held today's quantities in both years. Exchange-rate changes aren't included.
+  - It shows how many stocks were included and why others were left out.
+  - ⚠ Stocks that couldn't be compared, such as those with a **sharp change per payment**, aren't in this figure. Large cuts or raises are left out, so the real change may differ.
+- **Weekly payers** — they pay 52 or 53 times a year depending on the calendar, so years are compared by **average payment × 52**. When the counts differ, the change is slightly different from what the totals in the table give.
+- **History** — up to six completed years are fetched. Years KIS has no data for aren't shown. Each stock is fetched again every 7 days, or daily while a dividend amount is undecided or its history is empty. If past dividends are missing from newly fetched data, the earlier history stays.
+- **Hide amounts** — dividends per share are public, so they stay visible.
+
+In these cases the years aren't compared and the reason is shown.
+
+| Label | Meaning |
+|---|---|
+| **Different number of payments** ("지급 횟수 다름") | The payment schedule changed, a payment moved across the year end, or only part of the data is available |
+| **Split or bonus issue** ("분할·무상증자") | The number of shares changed, so per-share amounts can't be compared as they are |
+| **Record date moved** ("기준일 이동") | The number of payments is the same, but a record date moved by more than 45 days, such as when the final dividend moved into the next year and an interim dividend was added |
+| **Sharp change per payment** ("회당 금액 급변") | The amount per payment rose or fell by 1.5 times or more and stayed there, which can't be told apart from a split |
+| **Possible special dividend** ("특별배당 가능성") | There was a special dividend, or one unusually large payment in only one of the years |
+| **Amount undecided** ("금액 미정") | The amount isn't set yet. If that is last year, the year before is used as the base |
+| **Amount not confirmed** ("금액 확인 안 됨") | There is still no amount more than 200 days after the record date. No dividend may have been paid |
+| **Year without records** ("배당 기록 없는 해") | It isn't known whether no dividend was paid or the data is missing |
+| **More than one amount** ("금액이 둘 이상") | Different amounts are listed for the same record date |
+| **Not enough years** ("비교할 해 부족") | Only one completed year, or none (such as a newly listed stock) |
+
+⚠ Per-share amounts aren't adjusted for splits. Small bonus issues and stock dividends can't be detected and may look like a decrease. Special dividends that are less than about 1.7 times the usual payment can't be detected either, and may look like a raise that year and a decrease the next.
 
 ### Importing dividends by brokerage
 
@@ -832,6 +871,22 @@ Shows **how much the stocks you picked rose**, without the effect of adding or t
 | Trade prices and closes differ by a split ratio | Treated as a split after you sold. Large moves that don't look like a split stay in, and the card names the stocks. |
 | No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
+### Profit contribution
+
+Shows **which stocks made or lost money, and how much**, in won over the chosen period ("수익 기여도"). Stocks you've sold completely count too.
+
+1. Choose a period: **12 months, this year, 3 years or all** ("12개월·올해·3년·전체"). The [time-weighted return](#time-weighted-return-including-stocks-youve-sold) card just above switches with it.
+2. Read each stock's profit and contribution in the table. The 10 largest amounts come first, and the rest are grouped in one row. Click **Show all N stocks** ("전체 N종목 보기") to expand them.
+3. Expand **Stocks left out** ("계산에서 뺀 종목") to see what is missing and why. Their profit isn't in the total.
+
+- **Profit** ("수익") — end value − start value − purchases + sales + dividends. The rows add up exactly to the total.
+- **Start value** ("처음 평가") — market value on the day before the period begins. For this year, that is the last day of last year.
+- **Fees and taxes** — added to purchases and taken off sales. Dividends are after tax.
+- **Contribution (%p)** ("기여도") — profit divided by the average amount invested per day. Only days when you held stocks count. It includes the effect of adding or taking out money, so the total differs from the time-weighted return.
+- **Price and currency** ("가격·환율") — your dollar profit converted at the period-end rate is the price part, and the rest is the currency part. For a stock you've sold completely, the rate on the last sale date is used. Won stocks have a currency part of ₩0.
+- **Same stock** — combined into one row across accounts. If only some accounts could be calculated, the row says "일부 계좌 빠짐" (some accounts left out).
+- **Stocks left out** — the same rules as the time-weighted return. A stock is also left out here if any dollar rate it needs is missing. Click **Download missing data again** ("못 받은 자료 다시 받기").
+
 ### Risk metrics
 
 Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlation** against KOSPI, and the best/worst months. With only 12 months of monthly data, these are for reference.
@@ -840,6 +895,40 @@ Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlat
 - **Correlation between stocks** — how much two stocks moved together each month (−1 to 1). 1 means identically, near 0 unrelated, and negative opposite. The diagonal is each stock with itself.
 - **"High"** ("높음", 0.7 or higher, in bold) — the two move almost together, so holding both doesn't spread your risk much.
 - **Truncated stock names** — hover to see the full name and code.
+
+### Portfolio check
+
+Compares your current weights with **limits you set yourself** ("포트폴리오 점검"). The limits are your own reference. The starting values aren't recommended weights either.
+
+1. For each item, read the current weight ("지금"), the limit ("기준") and the result ("결과").
+2. Click **Change limits** ("기준 바꾸기"), edit the numbers and click **Save limits** ("기준 저장"). Leave a box empty to see the value without a limit.
+3. Click **Reset to defaults** ("기본값으로") to go back to the starting limits.
+
+| Result | Meaning |
+|---|---|
+| Pass ("통과") | Within the limit. |
+| **Check** ("확인") | Outside the limit. It doesn't mean you should buy or sell. |
+| Can't be checked ("확인할 수 없음") | Data is missing, so there is no verdict. It isn't counted as a pass. The reason is shown under the item. |
+| No limit ("기준 없음") | You left the limit empty. |
+
+| Item | Starting limit | How it's calculated |
+|---|---|---|
+| Largest stock | 20% or less | The same stock is combined across accounts. An ETF counts as one stock. |
+| Top 3 · top 5 stocks | 50% · 70% or less | Added from the largest down. |
+| Largest sector | 40% or less | Needs a Toss Securities key. A stock in several sectors is split evenly between them. If the split or the holdings with no known sector could change the result, it can't be checked. |
+| Largest currency · largest brokerage | 80% or less | Added up by won and dollar, and by brokerage. |
+| Cash | 5% or more | Divided by stocks plus cash. If any brokerage's cash is unknown, it can't be checked. |
+| Largest stock looking through ETFs | 25% or less | A Toss Securities key tells ETFs and stocks apart. A KIS key fetches what Korean ETFs hold. If adding the part with unknown contents could push it over the limit, it can't be checked. |
+| Stocks with buy warnings | 0% or less | Stocks under liquidation trading, investment warnings and so on. Needs a Toss Securities key. |
+| Holdings with no known sector | 20% or less | Parts with no sector data, such as US index ETFs and bonds. |
+
+- **If you hold Korean ETFs** — expand the dashboard's **real weights including ETFs** card ("ETF 포함 실질 보유 비중"). That fetches what they hold. Expand it again after restarting the app or when the date changes.
+- **Part with unknown contents** — US ETFs, Korean ETFs whose contents couldn't be fetched, and anything outside an ETF's top 30. It also includes contents not confirmed as stocks, such as an ETF inside an ETF or a foreign stock listed under another code.
+- **Fetching again** — buy warnings and sectors are fetched again every 30 minutes while the screen is visible. After a failure, the app retries in 1 minute, then at growing intervals.
+- **If every item can't be checked** — a brokerage or account couldn't be fetched, or a stock has no exchange rate or current price. Weights need the full total.
+- **Paper-trading accounts** — not included.
+- **See diversification** ("분산 현황 보기") — jumps down to the full weights by currency, asset class and brokerage.
+- Limits are saved on this PC and included in [backups](#14-data-backup-restore-and-google-sheets).
 
 ### Diversification and cost analysis
 

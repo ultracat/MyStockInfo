@@ -1,6 +1,7 @@
 import { credentialsChanged, markRevoked, parseRevoked, revocationClock } from './brokerSession';
 import { markDataChanged } from './pageActivity';
 import { clearPreviousYearLog } from './pages/trades/previousYear';
+import type { SectorWeights } from './calc/overview';
 import type {
   AccountLabel,
   AccountTaxType,
@@ -33,7 +34,9 @@ import type {
   BuyableDividend,
   UnpaidDividend,
   UpcomingDividend,
+  DividendHistoryResult,
   DartFilingsStatus,
+  PlannerFields,
   PlannerState,
   TradeRecord,
   DayQuote,
@@ -348,7 +351,7 @@ export const api = {
   // 토스 시장 정보 보조 기능 — 토스 미연동이면 빈 결과(화면은 이 정보 없이 동작).
   getMarketStatus: () => request<{ kr: MarketStatus | null; us: MarketStatus | null }>('/market-info/market-status'),
   getStockWarnings: (symbols: string[]) =>
-    request<{ bySymbol: Record<string, ActiveWarning[]> }>(
+    request<{ bySymbol: Record<string, ActiveWarning[]>; checked: number; tossKey: boolean }>(
       `/market-info/warnings?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
   getIndexMonthly: (months: number) =>
@@ -357,11 +360,15 @@ export const api = {
     request<{
       bySymbol: Record<string, string[]>;
       /** 종목별 섹터 배분(합 1, sector null = 분류 못 한 몫) — ETF는 구성종목·토스 ETF 분류로 채운다. */
-      weights: Record<string, Array<{ sector: string | null; weight: number }>>;
+      weights: SectorWeights;
       sources: Record<string, 'stock' | 'preferred' | 'etf-components' | 'etf-sector'>;
+      /** 물은 국내 ETF의 구성 종목 중 주식으로 확인된 코드. */
+      stockComponents: string[];
       date: string | null;
       /** 토스 ETF 분류표를 백그라운드로 만드는 중(약 2분) — 잠시 뒤 다시 부르면 채워진다. */
       etfPending: boolean;
+      tossKey: boolean;
+      kisKey: boolean;
     }>(
       `/market-info/sectors?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
@@ -372,17 +379,19 @@ export const api = {
     request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; failed?: { symbol: string; name: string }[]; missing?: { symbol: string; name: string }[]; unpaid?: UnpaidDividend[]; refreshing: boolean }>(
       `/dividends/upcoming?${new URLSearchParams({ ...(refresh ? { refresh: 'true' } : {}), ...(months ? { months: String(months) } : {}) })}`
     ),
+  // 보유 종목의 여러 해 주당 배당 — 백엔드가 저장해 두고 종목마다 7일에 한 번만 다시 받는다. `retry`는 실패한 종목을 바로 다시.
+  getDividendHistory: (retry = false) => request<DividendHistoryResult>(`/dividends/history${retry ? '?retry=true' : ''}`),
   // 계획·목표 값 — 보낸 필드만 바뀐다(db/planner.ts).
   getPlanner: () => request<PlannerState>('/planner'),
   // 지금 화면(보고서)을 PDF로 — 메인 프로세스가 저장 대화상자를 띄운다. 취소하면 saved: null.
   saveReportPdf: (fileName: string) => request<{ saved: string | null }>('/report/pdf', { method: 'POST', body: JSON.stringify({ fileName }) }),
-  updatePlanner: (patch: Partial<PlannerState>) =>
+  updatePlanner: (patch: PlannerFields) =>
     request<PlannerState>('/planner', { method: 'PUT', body: JSON.stringify(patch) }),
   getKisRealized: (from: string, to: string) =>
     request<{ accountId: string; rows: KisRealizedRow[]; overseasRows: KisRealizedRow[] | null }>(`/kis/realized?from=${from}&to=${to}`),
-  // 보유 국내 ETF의 구성 종목(상위 30) — 주식은 응답에서 빠진다. KIS 키 없으면 409.
+  // 보유 국내 ETF의 구성 종목(상위 30) — 주식은 응답에서 빠지고, 받지 못한 종목은 `failed`. KIS 키 없으면 409.
   getEtfLookThrough: (symbols: string[]) =>
-    request<{ etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>> }>(
+    request<{ etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>>; failed: string[] }>(
       `/kis/etf-lookthrough?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
   getKisStockDetail: (symbol: string) => request<KisStockDetail>(`/kis/stock-detail/${encodeURIComponent(symbol)}`),

@@ -14,6 +14,7 @@ import { tossDisplayName, fetchTossStockInfo, isTossConfigured, isKisConfigured 
 import { handleBrokerApiError } from './brokerApiError';
 import { resolveStockNames } from '../stockNameResolver';
 import { syncAllDividends } from '../dividendSyncAll';
+import { getDividendHistory } from '../dividendHistory';
 import type { ImportResult } from './importResult';
 import { BROKER_IDS, KNOWN_BROKERS } from '../knownBrokers';
 import { isDividendSyncOwned } from '../rowOwnership';
@@ -69,6 +70,15 @@ function parseDividendInput(body: unknown): { input: NewDividendInput } | { erro
 
 
 // GET /·/upcoming은 코어(core/routes/stores.ts)로 옮겼다 — server.ts가 이 라우터보다 먼저 꽂는다.
+
+// 보유 종목의 여러 해 주당 배당("배당 성장" 카드를 펼쳤을 때만) — `?retry=true`는 실패한 종목을 바로 다시 받는다.
+dividendsRouter.get('/history', async (req, res) => {
+  try {
+    res.json(await getDividendHistory({ retry: req.query.retry === 'true' }));
+  } catch (err) {
+    handleBrokerApiError(err, res);
+  }
+});
 
 // 기존 배당 기록의 종목명을 전부 API로 얻어온 이름으로 갱신한다(수동 입력 당시
 // 오타/제각각 표기였던 것들 정리 목적). 토스 종목 기본 정보 조회는 최대 200개

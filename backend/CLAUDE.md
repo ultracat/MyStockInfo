@@ -43,7 +43,7 @@ App code is in `backend/src/`. Brokerage code is `backend/brokers/` = public pac
 - `src/routes/` — routes. `asyncRoute.ts`, `brokerApiError.ts` (`handleBrokerApiError`), `importResult.ts`.
 - `src/db/` — local stores (holdings·trades·dividends·aliases·tax types·links·watchlist·stock-name SQLite·snapshots·planner·monthly-close cache).
 - `src/rowOwnership.ts` — decides which API·sync rows imports must not touch.
-- `src/dividendSync/`, `src/dividendSyncAll.ts`, `src/upcomingDividends.ts`, `src/krMarketCalendar.ts`·`src/usMarketCalendar.ts` — dividends.
+- `src/dividendSync/`, `src/dividendSyncAll.ts`, `src/upcomingDividends.ts`, `src/dividendHistory.ts` (multi-year per-share history), `src/krMarketCalendar.ts`·`src/usMarketCalendar.ts` — dividends.
 - `src/stockNameResolver.ts`, `src/exchangeRateResolver.ts`, `src/fx/` — stock name·current price·exchange-rate fallbacks.
 - `src/google/` — Sheets integration. `src/phoneFile.ts`·`routes/phoneFile.ts` — passphrase-encrypted phone file (same content as the phone sheet; **WebCrypto only, core-neutral** — the phone opens it; [Google Sheets](notes/Google-Sheets.md)). `src/backup.ts`·`backupCrypto.ts`·`autoBackup.ts` — backup. `src/alerts.ts` — OS notifications (pure parts: `lastBuyDay.ts`, `dividendChange.ts`). `src/dart/`·`routes/dart.ts` — OpenDART disclosures (desktop only; the key is in the request URL — never log URLs or raw fetch errors). `src/updateCheck.ts` — new-version check.
 - `src/aiConnection/` — AI connection: a second listener (own port 24317·own token, off by default) for AI apps. **Tools read stored values only and must never call a broker, issue a token or write**; every new field needs a weights-only decision ([AI connection](notes/AI-연결.md)).

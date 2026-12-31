@@ -972,7 +972,7 @@ export async function getAnnouncedDividends(): Promise<{ items: AnnouncedDividen
   return { items, krCalendar };
 }
 
-const KR_SYMBOL = /^[0-9][0-9A-Z]{5}$/;
+export const KR_SYMBOL = /^[0-9][0-9A-Z]{5}$/;
 
 /** 미국 관심종목 — 날짜만 필요하므로 ICE 일정 한 번만 부른다(주당 금액 조회는 뺀다). */
 async function fetchUsScheduleOnly(symbol: string): Promise<ScheduleRow[]> {

@@ -445,3 +445,33 @@ test('같은 날 순서 — 가능한 모든 순서와 맞춰 본다(가격이 �
   }
   assert.ok(marked > 100);
 });
+
+test('매수 기록 없는 옛 매도가 있어도 뒤 매도의 같은 날 순서 표시가 빠지지 않는다', () => {
+  const lots = [[4, 75], [2, 84], [2, 20]];
+  for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]]) {
+    const f = run(
+      [
+        trade('SELL', '2025-03-03', 5, 100),
+        ...order.map((i) => trade('BUY', '2026-01-05', lots[i][0], lots[i][1])),
+        trade('SELL', '2026-03-10', 3, 100),
+        trade('SELL', '2026-04-07', 1, 100),
+      ],
+      { holdings: [held(4), other] },
+    );
+    // 매도 하나가 여러 취득분에 걸치면 줄이 나뉜다 — 두 매도의 모든 줄에 표시가 있어야 한다
+    assert.deepEqual([...new Set(f.rows.map((r) => r.tradeDate))], ['2026-03-10', '2026-04-07']);
+    assert.ok(f.rows.every((r) => r.remarks.includes('order')));
+  }
+});
+
+test('토스 다시 열기 안내 — 1/1 매매는 앞 해를 다시 열었다는 근거가 아니다', () => {
+  const f = run(
+    [
+      tossTrade('BUY', '2025-06-10T01:00', 10, 10, { filledAt: undefined }),
+      tossTrade('BUY', '2026-01-01T01:00', 1, 10),
+      tossTrade('SELL', '2026-06-10T01:00', 5, 20),
+    ],
+    tossHeld(6),
+  );
+  assert.deepEqual(f.tossYears, ['2025']);
+});

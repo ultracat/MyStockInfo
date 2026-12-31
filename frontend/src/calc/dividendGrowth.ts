@@ -1,0 +1,243 @@
+// 배당 성장(배당금 화면) — 순수 함수, 테스트 frontend/test/dividendGrowth.test.ts.
+// 한 해 = 기준일이 그 해(1~12월)에 든 배당. 지급일은 원본에 빠진 것이 많아 쓰지 않는다. 금액은 세전, 그 종목의 통화 그대로.
+// 두 해를 그대로 비교할 수 있을 때만 증감률을 낸다 — 아니면 이유(`GrowthIssue`)를 돌려주고, "줄었다"고 하지 않는다.
+import type { DividendHistoryEvent, DividendHistoryResult, DividendRecord, StockDividendHistory, UpcomingDividend } from '../types';
+
+export type GrowthIssue =
+  | 'none' // 그 해 배당 기록이 없다(안 준 것인지 자료가 없는 것인지 모른다)
+  | 'pending' // 금액 미정
+  | 'conflict' // 같은 기준일에 다른 금액
+  | 'split' // 분할·병합·무상증자
+  | 'count' // 지급 횟수가 다르다(주기 변경, 연말연시로 밀린 지급, 자료 일부)
+  | 'special' // 특별배당 또는 한 해에만 한 번 크게 준 배당
+  | 'jump' // 회당 금액이 한 번에 1.5배 넘게 바뀜
+  | 'short'; // 끝난 해가 하나뿐이거나 없다
+
+export const GROWTH_ISSUE_TEXT: Record<GrowthIssue, string> = {
+  none: '배당 기록 없는 해',
+  pending: '금액 미정',
+  conflict: '금액이 둘 이상',
+  split: '분할·무상증자',
+  count: '지급 횟수 다름',
+  special: '특별배당 가능성',
+  jump: '회당 금액 급변',
+  short: '비교할 해 부족',
+};
+
+export interface DividendYear {
+  year: number;
+  /** 주당 배당 합 — 금액을 다 알 때만. */
+  total: number | null;
+  /** 금액을 아는 지급만 더한 값 — 끝나지 않은 올해를 보일 때만 쓴다(비교에는 `total`). */
+  knownSum: number;
+  /** 금액을 아는 지급 횟수. */
+  count: number;
+  pending: number;
+  issue: 'none' | 'pending' | 'conflict' | null;
+  /** 앞 해와의 비교(첫 해는 null). */
+  change: YearChange | null;
+}
+
+export type YearChange = { rate: number; issue: null } | { rate: null; issue: GrowthIssue };
+
+export interface StockDividendGrowth {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+  /** 끝난 해(오래된 순, 첫 배당이 있는 해부터 지난해까지). */
+  years: DividendYear[];
+  /** 증감률의 기준 해 — 지난해. 지난해 금액이 미정이면 그 앞 해. 끝난 해의 배당이 없으면 null. */
+  baseYear: number | null;
+  yoy: YearChange;
+  /** 기준 해의 주당 배당이 그 앞 해보다 적다. */
+  lower: boolean;
+  /** 연평균(복리) — 그 사이 모든 해를 비교할 수 있을 때만. */
+  avg3: number | null;
+  avg5: number | null;
+  /** 이어서 비교할 수 있는 가장 긴 기간(2년 이상). */
+  avgLongest: { years: number; rate: number } | null;
+  /** 줄지 않고 이어진 해 수. `atLeast`면 그 앞은 비교할 수 없어 더 길 수 있다. 비교할 수 없으면 null. */
+  noCut: { years: number; atLeast: boolean } | null;
+  /** 올해 지금까지 — 끝나지 않은 해라 비교하지 않는다. */
+  current: DividendYear;
+}
+
+const EPS = 1e-6; // 소수 합의 오차를 증감으로 보지 않게
+/** 회당 금액이 이 배수 이상 바뀌면 분할과 구별할 수 없다(3:2 분할까지). */
+const JUMP = 1.5;
+/** 한 번의 지급이 그 해 둘째로 큰 지급의 이 배수 이상이면 튄 지급. */
+const SPIKE = 2;
+
+const yearOf = (e: { recordDate: string }) => Number(e.recordDate.slice(0, 4));
+
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+function summarize(events: DividendHistoryEvent[], year: number): DividendYear {
+  const known = events.flatMap((e) => (e.perShare === null ? [] : [e.perShare]));
+  const pending = events.length - known.length;
+  const issue = !events.length ? 'none' : events.some((e) => e.conflict) ? 'conflict' : pending ? 'pending' : null;
+  const knownSum = known.reduce((s, v) => s + v, 0);
+  return { year, total: issue ? null : knownSum, knownSum, count: known.length, pending, issue, change: null };
+}
+
+function hasSpike(amounts: number[]): boolean {
+  if (amounts.length < 2) return false;
+  const [first, second] = [...amounts].sort((a, b) => b - a);
+  return first >= SPIKE * second * (1 - EPS);
+}
+
+/** 한 해의 지급을 차례대로 최대 4묶음으로 — 매달·매주 분배는 묶음의 중간값으로 견줘 한두 번의 출렁임을 거른다. */
+function levels(amounts: number[]): number[] {
+  const k = Math.min(4, amounts.length);
+  return Array.from({ length: k }, (_, i) => median(amounts.slice(Math.floor((i * amounts.length) / k), Math.floor(((i + 1) * amounts.length) / k))));
+}
+
+/** 이어진 두 해(`a` → `b`)의 비교. */
+function compareYears(a: DividendYear, b: DividendYear, ea: DividendHistoryEvent[], eb: DividendHistoryEvent[], splits: string[]): YearChange {
+  const no = (issue: GrowthIssue): YearChange => ({ rate: null, issue });
+  if (a.issue || b.issue || a.total === null || b.total === null) return no(b.issue ?? a.issue ?? 'none');
+  if (splits.some((d) => d > ea[0].recordDate && d <= eb[eb.length - 1].recordDate)) return no('split');
+  if ([...ea, ...eb].some((e) => e.special)) return no('special');
+  if (a.count !== b.count) return no('count');
+  const pa = ea.map((e) => e.perShare!);
+  const pb = eb.map((e) => e.perShare!);
+  if (hasSpike(pa) !== hasSpike(pb)) return no('special');
+  const lb = levels(pb);
+  if (levels(pa).some((v, i) => Math.max(lb[i] / v, v / lb[i]) >= JUMP * (1 - EPS))) return no('jump');
+  return { rate: b.total / a.total - 1, issue: null };
+}
+
+/** 한 종목. `today`(YYYY-MM-DD) 뒤의 기준일은 세지 않는다. */
+export function stockDividendGrowth(h: StockDividendHistory, today: string): StockDividendGrowth {
+  const thisYear = Number(today.slice(0, 4));
+  const events = h.events.filter((e) => e.recordDate <= today).sort((a, b) => (a.recordDate < b.recordDate ? -1 : 1));
+  const inYear = (y: number) => events.filter((e) => yearOf(e) === y);
+  const years: DividendYear[] = [];
+  for (let y = events.length ? yearOf(events[0]) : thisYear; y < thisYear; y++) years.push(summarize(inYear(y), y));
+  for (let i = 1; i < years.length; i++) {
+    years[i].change = compareYears(years[i - 1], years[i], inYear(years[i - 1].year), inYear(years[i].year), h.splits);
+  }
+
+  // 지난해 금액이 아직 미정이면(국내 결산배당은 이듬해 봄에 정해진다) 다 정해진 앞 해를 기준으로 — 화면이 연도를 같이 적는다
+  let base = years.length - 1;
+  if (base > 0 && years[base].issue === 'pending') base--;
+  const yoy: YearChange = years[base]?.change ?? { rate: null, issue: years[base]?.issue ?? 'short' };
+
+  let run = 0;
+  while (base - run > 0 && years[base - run].change?.issue === null) run++;
+  const avg = (n: number) => (n <= run ? Math.pow(years[base].total! / years[base - n].total!, 1 / n) - 1 : null);
+  let kept = 0;
+  while (kept < run && years[base - kept].change!.rate! >= -EPS) kept++;
+
+  return {
+    symbol: h.symbol,
+    name: h.name,
+    currency: h.currency,
+    years,
+    baseYear: base >= 0 ? years[base].year : null,
+    yoy,
+    lower: yoy.rate !== null && yoy.rate < -EPS,
+    avg3: avg(3),
+    avg5: avg(5),
+    avgLongest: run >= 2 ? { years: run, rate: avg(run)! } : null,
+    noCut: run > 0 ? { years: kept, atLeast: kept === run } : null,
+    current: summarize(inYear(thisYear), thisYear),
+  };
+}
+
+export const stockKey = (s: { currency: string; symbol: string }) => `${s.currency}:${s.symbol}`;
+
+/** 종목별 앞으로 받을 배당(세전, 원) — 다가오는 배당 12개월치. 환율이 없으면 null. */
+export function expectedByStock(items: UpcomingDividend[], rateFor: (month: string) => number | null, today: string): Map<string, number | null> {
+  const out = new Map<string, number | null>();
+  for (const i of items) {
+    const key = stockKey(i);
+    const rate = i.currency === 'USD' ? rateFor((i.payDate ?? i.recordDate ?? today).slice(0, 7)) : 1;
+    const prev = out.has(key) ? out.get(key)! : 0;
+    out.set(key, rate && prev !== null ? prev + i.grossAmount * rate : null);
+  }
+  return out;
+}
+
+export type ExcludeReason = GrowthIssue | 'lastYearPending' | 'noExpected' | 'noFx' | 'failed' | 'unsupported' | 'noSource';
+
+export const EXCLUDE_TEXT: Record<ExcludeReason, string> = {
+  ...GROWTH_ISSUE_TEXT,
+  none: '지난해나 그 앞 해 배당 기록 없음',
+  short: '끝난 해가 하나뿐이거나 없음',
+  lastYearPending: '지난해 금액 미정',
+  noExpected: '앞으로 12개월 예상 배당 없음',
+  noFx: '환율 미적용',
+  failed: '이력을 받지 못함',
+  unsupported: '이력을 조회할 수 없는 종목코드',
+  noSource: '배당은 받았지만 주당 이력이 없음',
+};
+
+/**
+ * 보유 종목을 나눈다 — 이력이 있는 종목은 `rows`, 배당은 받는데 이력이 없는 종목은 이유와 함께 `others`, 이력도 최근 12개월에 받은 기록도 없는
+ * 종목(배당을 주지 않는 종목)은 수만 `nonPayers`.
+ */
+export function dividendGrowthRows(
+  result: DividendHistoryResult,
+  records: DividendRecord[],
+  today: string
+): { rows: StockDividendGrowth[]; others: Array<{ name: string; reason: ExcludeReason }>; nonPayers: number } {
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const received = new Set(records.filter((r) => r.paidDate > yearAgo).map(stockKey));
+  const rows: StockDividendGrowth[] = [];
+  const others: Array<{ name: string; reason: ExcludeReason }> = [];
+  let nonPayers = 0;
+  for (const h of result.stocks) {
+    if (h.events.some((e) => e.recordDate <= today)) rows.push(stockDividendGrowth(h, today));
+    else if (received.has(stockKey(h))) others.push({ name: h.name, reason: 'noSource' });
+    else nonPayers++;
+  }
+  for (const s of result.failed) others.push({ name: s.name, reason: 'failed' });
+  for (const s of result.unsupported) {
+    if (received.has(stockKey(s))) others.push({ name: s.name, reason: 'unsupported' });
+    else nonPayers++;
+  }
+  return { rows, others, nonPayers };
+}
+
+export interface PortfolioDividendGrowth {
+  /** 비교한 해(지난해). */
+  year: number;
+  /** 예상 배당으로 가중한 전년 대비 증감률 — 넣은 종목이 없으면 null. */
+  rate: number | null;
+  included: number;
+  excluded: Array<{ reason: ExcludeReason; names: string[] }>;
+}
+
+/** 전체 한 줄 — 지난해의 전년 대비 증감률을 앞으로 12개월 예상 배당(세전)으로 가중 평균한다. `others`는 표에 없는 종목(받지 못함 등). */
+export function portfolioDividendGrowth(
+  rows: StockDividendGrowth[],
+  expected: Map<string, number | null>,
+  others: Array<{ name: string; reason: ExcludeReason }>,
+  today: string
+): PortfolioDividendGrowth {
+  const year = Number(today.slice(0, 4)) - 1;
+  const names = new Map<ExcludeReason, string[]>();
+  const skip = (reason: ExcludeReason, name: string) => names.set(reason, [...(names.get(reason) ?? []), name]);
+  let weight = 0;
+  let sum = 0;
+  let included = 0;
+  for (const r of rows) {
+    const w = expected.get(stockKey(r));
+    if (r.baseYear !== null && r.baseYear !== year) skip('lastYearPending', r.name);
+    else if (r.yoy.rate === null) skip(r.yoy.issue, r.name);
+    else if (w === null) skip('noFx', r.name);
+    else if (!w) skip('noExpected', r.name);
+    else {
+      weight += w;
+      sum += w * r.yoy.rate;
+      included++;
+    }
+  }
+  for (const o of others) skip(o.reason, o.name);
+  return { year, rate: weight > 0 ? sum / weight : null, included, excluded: [...names].map(([reason, list]) => ({ reason, names: list })) };
+}

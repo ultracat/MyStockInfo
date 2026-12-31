@@ -330,6 +330,7 @@ const PLAIN_ALLOWED = new Set([
   'frontend/src/pages/Watchlist.tsx', // 관심종목 시세
   'mobile/src/view/watchlist.ts', // 관심종목 시세·목표가
   'frontend/src/pages/analysis/SimulationCard.tsx', // 입력칸 글자(가리면 저장 값이 깨진다)
+  'frontend/src/pages/dividends/DividendGrowthCard.tsx', // 주당 배당
   'frontend/src/pages/overview/InsightCards.tsx', // 환율
   'frontend/src/pages/realized/TaxFilingCard.tsx', // 결제일 환율
   'frontend/src/pages/watchlist/DailyPriceChart.tsx', // 일봉 시세·거래량

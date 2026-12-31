@@ -211,6 +211,34 @@ export interface UpcomingDividend {
   lastBuyCertain?: boolean;
 }
 
+/** 보유 종목의 여러 해 주당 배당(`GET /dividends/history`, 백엔드 `dividendHistory.ts`). */
+export interface HeldStockRef {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+}
+export interface DividendHistoryEvent {
+  recordDate: string;
+  /** 주당 세전 금액(그 종목 통화) — 미정이면 null. */
+  perShare: number | null;
+  special?: true;
+  /** 같은 기준일에 다른 금액이 또 있다. */
+  conflict?: true;
+}
+export interface StockDividendHistory extends HeldStockRef {
+  events: DividendHistoryEvent[];
+  /** 주식 수가 바뀐 날(분할·병합·무상증자). */
+  splits: string[];
+  fetchedOn: string;
+  from: string;
+}
+export interface DividendHistoryResult {
+  available: boolean;
+  stocks: StockDividendHistory[];
+  failed: HeldStockRef[];
+  unsupported: HeldStockRef[];
+}
+
 /** 보유 종목의 발표된 배당 중 아직 살 수 있는 것 — 지급이 몇 달 뒤인 것까지(백엔드 `AnnouncedDividend`). */
 export interface BuyableDividend {
   symbol: string;

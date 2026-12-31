@@ -753,6 +753,28 @@ Accounts whose tax type is set to ISA, pension savings or IRP in Settings appear
   - It can hold only domestic assets such as domestically listed stocks and domestic equity funds. The youth income deduction (10% of contributions, up to ₩2 million a year, with income conditions) is not calculated.
 - **Changing the limits** — if the tax law changes, edit them yourself. The defaults are checked against the law effective January 1, 2027.
 
+### Price after selling
+
+Compares the price you sold at with the current price for each stock sold that year. It needs a Toss Securities or KIS API key.
+
+1. Pick the year and brokerage in the overseas capital gains card.
+2. Click **펼치기** (expand) on the **판 뒤 주가** (price after selling) card. Quotes are fetched only when you open it.
+3. Read the summary line for how many stocks were compared and why others were left out.
+4. Click stock, sale date, change since the sale or difference to sort.
+
+- **판 평균가** (average sale price) — weighted by quantity if you sold in several trades that year. All accounts are combined.
+- **금액 차이** (difference) — (current price − average sale price) × quantity sold. It isn't a real gain or loss, so gain/loss colors aren't used.
+- **Difference in won** — the dollar difference times **today's exchange rate**. Currency moves since the sale aren't included.
+- **Not included** — dividends missed since the sale, fees and taxes, and what you did with the money.
+- **판 뒤 다시 샀음** (bought again) — there is a buy of the same stock from the day after the first sale. The difference still uses the quantity sold.
+- **액면분할이 있었는지 확인** (check for a stock split) — the price doesn't run continuously from the sale to now. No difference is shown and the stock is left out of the total. Check your brokerage's app or company filings.
+  - With a Toss Securities key, daily prices are checked. A stock is marked if it moved more than about 30% in a day (Korea), or fell more than 40% or rose more than 70% in a day (US). A real large move can be marked too.
+  - ⚠ Splits with a small ratio and bonus issues can be missed. For example, a 3-for-2 split of a US stock isn't caught.
+- **분할 확인 못 함** (split not checked) — there were no daily prices to check. This happens with only a KIS key, or about two and a half years after the sale. The stock isn't compared if the current price is below 0.55 times or above 1.8 times the sale price.
+- **현재가를 받지 못함** (no current price) — the stock may have been delisted or its ticker changed.
+- **최근 2주 동안 거래 없음** (no trades in the last two weeks) — trading may be halted. KIS quotes have no trade time, so halted stocks can't be detected there.
+- **Paper-trading accounts** — not included.
+
 ### Comparing with official brokerage figures
 
 ![Realized gains — comparison with KIS's official realized gains](images/06-realized-gains-b.png)

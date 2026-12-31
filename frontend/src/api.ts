@@ -36,6 +36,7 @@ import type {
   PlannerState,
   TradeRecord,
   DayQuote,
+  LastPrices,
   WatchlistEntry,
   WatchlistQuotes,
   DailyCandle,
@@ -498,6 +499,14 @@ export const api = {
     const revokedBroker = parseRevoked(409, res.tossError);
     if (revokedBroker) markRevoked(revokedBroker, sentAt);
     return { quotes: res.quotes, untraded: res.untraded };
+  },
+  /** 마지막 가격(실현손익 "판 뒤 주가"용). 토스가 밀려났으면 위와 같이 배너에만 표시한다. */
+  getLastPrices: async (symbols: string[]) => {
+    const sentAt = revocationClock();
+    const res = await request<LastPrices>(`/quotes/last?symbols=${encodeURIComponent(symbols.join(','))}`);
+    const revokedBroker = parseRevoked(409, res.tossError);
+    if (revokedBroker) markRevoked(revokedBroker, sentAt);
+    return res;
   },
   addWatchlist: (symbol: string) =>
     request<WatchlistEntry>('/watchlist', { method: 'POST', body: JSON.stringify({ symbol }) }),

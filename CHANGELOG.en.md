@@ -5,7 +5,7 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
-## Unreleased
+## v1.10.0 — 2026-12-31
 
 ### Numbers
 - Fixed Toss dividends already received still being listed as upcoming and counted twice.

@@ -12,7 +12,7 @@ Policies and form wording change, so re-check them against the Play Console help
 |---|---|
 | App name | MyStock |
 | Package name | `io.github.ultracat.mystock` |
-| Version | `mobile/package.json` `version` = `android/app/build.gradle` `versionName` (0.2.0), `versionCode` 2 — raise `versionCode` with every upload |
+| Version | `mobile/package.json` `version` = `android/app/build.gradle` `versionName` (0.3.0), `versionCode` 3 — raise `versionCode` with every upload |
 | App or game | App |
 | Category | Finance |
 | Free or paid | Free, no ads, no in-app purchases |
@@ -114,10 +114,10 @@ Check the final list once on the release APK with `aapt dump permissions mystock
   - `MYSTOCK_RELEASE_KEY_ALIAS`
   - `MYSTOCK_RELEASE_KEY_PASSWORD`
 - [ ] **Matching versions**: tag `mobile-v<version>` = `mobile/package.json` `version` = `build.gradle` `versionName` = Xcode `MARKETING_VERSION` (the workflow fails otherwise). From the second release on, raise `versionCode` too.
-- [ ] **Push the tag** `git tag mobile-v0.2.0 && git push origin mobile-v0.2.0` → after the signed build, "Mobile Release" creates a **draft release** for `mobile-v0.2.0`
-      (pre-release, not latest, `mystock-0.2.0.apk`, `.aab`, `mystock-0.2.0-ios-unsigned.ipa` and `SHA256SUMS.txt` attached, notes from the "## 모바일 0.2.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
+- [ ] **Push the tag** `git tag mobile-v0.3.0 && git push origin mobile-v0.3.0` → after the signed build, "Mobile Release" creates a **draft release** for `mobile-v0.3.0`
+      (pre-release, not latest, `mystock-0.3.0.apk`, `.aab`, `mystock-0.3.0-ios-unsigned.ipa` and `SHA256SUMS.txt` attached, notes from the "## 모바일 0.3.0" section of `mobile/CHANGELOG.md` — it fails if that section is missing).
       The AAB and APK are also in the run artifacts (30 days).
-- [ ] **Publish the draft after checking**: check the notes and files on the release page, then `gh release edit mobile-v0.2.0 --draft=false --latest=false`
+- [ ] **Publish the draft after checking**: check the notes and files on the release page, then `gh release edit mobile-v0.3.0 --draft=false --latest=false`
       (or Publish on the web **with Pre-release still on** and "Set as the latest release" off). If a mobile release becomes latest, old desktop installs (1.7.0 and earlier)
       read `releases/latest` and their new-version notice stops — newer desktop versions pick only `vX.Y.Z` from the release list.
 - [ ] **Upload the AAB in the Play Console** (internal testing track first, by hand). Keep the default Play App Signing (Google-managed app signing key).

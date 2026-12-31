@@ -6,7 +6,7 @@ Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). 
 The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
 [section 16 of the user manual](../docs/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
-## Unreleased
+## Mobile 0.3.0 — 2026-12-31
 
 - Net worth over time on the dashboard can switch between **Stocks / Total assets** when the PC app has recorded total assets.
 - Saving a brokerage key now checks the connection once and shows the number of accounts or the reason it failed. The key is kept either way, and the reason also stays in the brokerage list. Until it is verified, the status reads "키 저장됨" (key saved).

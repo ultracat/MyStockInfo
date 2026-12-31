@@ -503,8 +503,11 @@ Click **Expand** ("펼치기") on the **Dividend growth** ("배당 성장") card
 
 - **By year** ("연도별") — click it next to a stock to see each year's amount, number of payments and change.
 - **A year** — dividends with a record date from January to December. A dividend paid the following year still counts in the year of its record date.
-- **All holdings** ("보유 종목 전체") — last year's year-on-year change, averaged with your expected dividends for the next 12 months (pre-tax) as weights. Exchange-rate changes aren't included. It shows how many stocks were included and why others were left out.
-- **History** — up to six completed years are fetched. Years KIS has no data for aren't shown. Each stock is fetched again every 7 days, or daily while a dividend amount is undecided.
+- **All holdings** ("보유 종목 전체") — last year's year-on-year change, with each stock counted by its expected dividends for the next 12 months (pre-tax). It equals how much your total dividends would have changed if you had held today's quantities in both years. Exchange-rate changes aren't included.
+  - It shows how many stocks were included and why others were left out.
+  - ⚠ Stocks that couldn't be compared, such as those with a **sharp change per payment**, aren't in this figure. Large cuts or raises are left out, so the real change may differ.
+- **Weekly payers** — they pay 52 or 53 times a year depending on the calendar, so years are compared by **average payment × 52**. When the counts differ, the change is slightly different from what the totals in the table give.
+- **History** — up to six completed years are fetched. Years KIS has no data for aren't shown. Each stock is fetched again every 7 days, or daily while a dividend amount is undecided or its history is empty. If past dividends are missing from newly fetched data, the earlier history stays.
 - **Hide amounts** — dividends per share are public, so they stay visible.
 
 In these cases the years aren't compared and the reason is shown.
@@ -513,9 +516,11 @@ In these cases the years aren't compared and the reason is shown.
 |---|---|
 | **Different number of payments** ("지급 횟수 다름") | The payment schedule changed, a payment moved across the year end, or only part of the data is available |
 | **Split or bonus issue** ("분할·무상증자") | The number of shares changed, so per-share amounts can't be compared as they are |
-| **Sharp change per payment** ("회당 금액 급변") | A single payment rose or fell by 1.5 times or more, which can't be told apart from a split |
+| **Record date moved** ("기준일 이동") | The number of payments is the same, but a record date moved by more than 45 days, such as when the final dividend moved into the next year and an interim dividend was added |
+| **Sharp change per payment** ("회당 금액 급변") | The amount per payment rose or fell by 1.5 times or more and stayed there, which can't be told apart from a split |
 | **Possible special dividend** ("특별배당 가능성") | There was a special dividend, or one unusually large payment in only one of the years |
 | **Amount undecided** ("금액 미정") | The amount isn't set yet. If that is last year, the year before is used as the base |
+| **Amount not confirmed** ("금액 확인 안 됨") | There is still no amount more than 200 days after the record date. No dividend may have been paid |
 | **Year without records** ("배당 기록 없는 해") | It isn't known whether no dividend was paid or the data is missing |
 | **More than one amount** ("금액이 둘 이상") | Different amounts are listed for the same record date |
 | **Not enough years** ("비교할 해 부족") | Only one completed year, or none (such as a newly listed stock) |

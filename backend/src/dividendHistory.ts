@@ -1,6 +1,7 @@
 import { fetchKisDividendSchedule, fetchKisOverseasDividendRights, isKisConfigured, type KisOverseasPeriodRight } from '@ultracat/korea-broker-api';
 import { kstToday, redactText } from '@ultracat/korea-broker-api/util';
 import { appStore } from './core/platform';
+import { forgetHistoryRetries, historyRetryDue, historyRetryGeneration, markHistoryFailed } from './dividendHistoryRetry';
 import { KR_SYMBOL, listCurrentHoldings, parseKsdDate } from './upcomingDividends';
 
 // 보유 종목의 **여러 해 주당 배당**(배당금 화면 "배당 성장", 2026-12-31). 원본은 다가오는 배당과 같다 — 국내 예탁원 배당일정, 미국 해외 기간별권리.
@@ -10,7 +11,6 @@ import { KR_SYMBOL, listCurrentHoldings, parseKsdDate } from './upcomingDividend
 /** 끝난 해 6개(5년 연평균에 필요한 만큼) + 올해. */
 const COMPLETED_YEARS = 6;
 const REFRESH_DAYS = 7;
-const RETRY_MS = 30 * 60_000;
 
 export interface DividendHistoryEvent {
   /** 기준일. */
@@ -33,6 +33,8 @@ export interface StoredDividendHistory extends DividendHistory {
   fetchedOn: string;
   /** 이 날부터 받았다 — 해가 바뀌면 달라져 다시 받는다. */
   from: string;
+  /** 새 응답에서 끝난 해의 배당이 빠지기 시작한 날 — 그동안은 이 이력을 그대로 쓴다. */
+  lostSince?: string;
 }
 
 export interface HeldStock {
@@ -107,17 +109,43 @@ export function usDividendHistory(rights: KisOverseasPeriodRight[]): DividendHis
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
-/** 저장한 이력을 다시 받을 때가 됐는가 — 지난 200일 안에 금액 미정인 배당이 있으면 하루, 아니면 7일. */
+/** 저장한 이력을 다시 받을 때가 됐는가 — 지난 200일 안에 금액 미정인 배당이 있거나 배당이 하나도 없으면(빈 응답을 잘못 받은 것일 수 있다) 하루, 아니면 7일. */
 export function historyStale(h: StoredDividendHistory, from: string, today: string): boolean {
   if (h.from !== from) return true;
-  const waiting = h.events.some((e) => e.perShare === null && daysBetween(e.recordDate, today) <= 200);
+  const waiting = !h.events.length || h.events.some((e) => e.perShare === null && daysBetween(e.recordDate, today) <= 200);
   return daysBetween(h.fetchedOn, today) >= (waiting ? 1 : REFRESH_DAYS);
 }
 
-const store = () => appStore<Record<string, StoredDividendHistory>>('dividend-history.json', {}, { onCorrupt: 'reset' }); // 다시 받으면 되는 캐시
+/** 저장본에 있던 끝난 해의 배당(금액을 아는 것)이 새 응답에서 빠졌는가 — 덜 온 응답으로 멀쩡한 이력을 덮지 않게. `from` 앞은 이제 받지 않으니 보지 않는다. */
+export function losesHistory(saved: DividendHistory, next: DividendHistory, from: string, today: string): boolean {
+  const known = new Set(next.events.filter((e) => e.perShare !== null).map((e) => e.recordDate));
+  const thisYear = `${today.slice(0, 4)}-01-01`;
+  return saved.events.some((e) => e.perShare !== null && e.recordDate >= from && e.recordDate < thisYear && !known.has(e.recordDate));
+}
+
+/** 저장 형식 — 내용이 바뀌면 올린다. 다르면 버리고 다시 받는다. */
+const FORMAT_VERSION = 1;
+interface HistoryFile {
+  version: number;
+  stocks: Record<string, StoredDividendHistory>;
+}
+const store = () => appStore<HistoryFile | null>('dividend-history.json', null, { onCorrupt: 'reset' }); // 다시 받으면 되는 캐시
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isEvent = (v: unknown) => isObject(v) && isDate(v.recordDate) && (v.perShare === null || (typeof v.perShare === 'number' && Number.isFinite(v.perShare) && v.perShare > 0));
+const isHistory = (v: unknown): v is StoredDividendHistory =>
+  isObject(v) && isDate(v.fetchedOn) && isDate(v.from) && Array.isArray(v.events) && v.events.every(isEvent) && Array.isArray(v.splits) && v.splits.every(isDate);
+
+/** 저장본에서 모양이 맞는 종목만 — 틀린 것은 없는 것으로 보고 다시 받는다. */
+function savedStocks(file: unknown): Record<string, StoredDividendHistory> {
+  if (!isObject(file) || file.version !== FORMAT_VERSION || !isObject(file.stocks)) return {};
+  return Object.fromEntries(Object.entries(file.stocks).filter((e): e is [string, StoredDividendHistory] => isHistory(e[1])));
+}
+
 const keyOf = (s: HeldStock) => `${s.currency}:${s.symbol}`;
-/** 받다가 실패한 종목을 다시 해 볼 시각(ms) — 카드를 여닫을 때마다 다시 부르지 않게. */
-const retryAt = new Map<string, number>();
+/** 끝난 해의 배당이 빠진 응답이 이만큼 이어지면(빈 응답은 빼고) 증권사가 자료를 고친 것으로 보고 받아들인다. */
+const ACCEPT_LOSS_DAYS = 3;
 let job: Promise<void> | null = null;
 
 async function fetchHistory(s: HeldStock, from: string, today: string): Promise<DividendHistory> {
@@ -127,27 +155,37 @@ async function fetchHistory(s: HeldStock, from: string, today: string): Promise<
 }
 
 async function refreshStale(stocks: HeldStock[], from: string, today: string): Promise<void> {
-  const saved = store().read();
+  const saved = savedStocks(store().read());
   const due = stocks.filter((s) => {
     const h = saved[keyOf(s)];
-    return (!h || historyStale(h, from, today)) && Date.now() >= (retryAt.get(keyOf(s)) ?? 0);
+    return (!h || historyStale(h, from, today)) && historyRetryDue(keyOf(s));
   });
   if (!due.length) return;
+  const started = historyRetryGeneration();
   const got: Record<string, StoredDividendHistory> = {};
   // 요청 간격은 패키지의 한국투자증권 리미터가 지킨다(다가오는 배당과 같음)
   await Promise.all(
     due.map(async (s) => {
+      const key = keyOf(s);
       try {
-        got[keyOf(s)] = { ...(await fetchHistory(s, from, today)), fetchedOn: today, from };
-        retryAt.delete(keyOf(s));
+        const next = await fetchHistory(s, from, today);
+        const old = saved[key];
+        if (old && losesHistory(old, next, from, today)) {
+          const lostSince = old.lostSince ?? today;
+          if (!next.events.length || daysBetween(lostSince, today) < ACCEPT_LOSS_DAYS) {
+            if (next.events.length) got[key] = { ...old, lostSince };
+            throw new Error('받아 둔 지난 배당이 응답에서 빠졌습니다 — 예전 이력을 그대로 둡니다');
+          }
+        }
+        got[key] = { ...next, fetchedOn: today, from };
       } catch (e) {
-        retryAt.set(keyOf(s), Date.now() + RETRY_MS);
+        markHistoryFailed(key, started);
         console.warn(`[dividend-history] ${s.symbol} 주당 배당 이력 조회 실패: ${redactText((e as Error).message)}`);
       }
     })
   );
   const held = new Set(stocks.map(keyOf));
-  store().update((cur) => Object.fromEntries(Object.entries({ ...cur, ...got }).filter(([k]) => held.has(k))));
+  store().update((cur) => ({ version: FORMAT_VERSION, stocks: Object.fromEntries(Object.entries({ ...savedStocks(cur), ...got }).filter(([k]) => held.has(k))) }));
 }
 
 /** 지금 보유한 종목(증권사·계좌가 달라도 한 번)의 주당 배당 이력. `retry`면 실패한 종목을 기다리지 않고 다시 받는다. */
@@ -164,13 +202,13 @@ export async function getDividendHistory(opts: { retry?: boolean } = {}): Promis
   const all = [...held.values()];
   const supported = all.filter((s) => KR_SYMBOL.test(s.symbol) === (s.currency === 'KRW'));
   while (job) await job;
-  if (opts.retry) retryAt.clear();
+  if (opts.retry) forgetHistoryRetries();
   job = refreshStale(supported, from, today).finally(() => {
     job = null;
   });
   await job;
 
-  const saved = store().read();
+  const saved = savedStocks(store().read());
   return {
     available: true,
     stocks: supported.flatMap((s) => (saved[keyOf(s)] ? [{ ...s, ...saved[keyOf(s)] }] : [])),

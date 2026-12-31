@@ -33,8 +33,8 @@ const yearText = (y: DividendYear, currency: 'KRW' | 'USD') =>
   y.total !== null ? perShare(currency, y.total) : y.issue ? GROWTH_ISSUE_TEXT[y.issue] : '-';
 const changeText = (c: YearChange) => (c.issue === null ? formatRatePct(c.rate) : GROWTH_ISSUE_TEXT[c.issue]);
 /** 어느 한 해의 금액을 모르는 이유 — 그 해 칸에 이미 보이므로 비교 자리에서 되풀이하지 않는다. */
-const AMOUNT_ISSUES = new Set<GrowthIssue | null>(['none', 'pending', 'conflict']);
-const times = (y: DividendYear) => `${y.count}회${y.pending ? ` · 금액 미정 ${y.pending}회` : ''}`;
+const AMOUNT_ISSUES = new Set<GrowthIssue | null>(['none', 'pending', 'unknown', 'conflict']);
+const times = (y: DividendYear) => `${y.count}회${y.pending ? ` · ${y.issue === 'unknown' ? GROWTH_ISSUE_TEXT.unknown : GROWTH_ISSUE_TEXT.pending} ${y.pending}회` : ''}`;
 
 /**
  * 배당 성장 — 지금 보유 종목의 해마다 주당 배당과 증감률(calc/dividendGrowth.ts). 이력은 백엔드가 종목마다 받아 저장하므로
@@ -106,7 +106,8 @@ export function DividendGrowthCard({
         <>
           <Hint>
             지금 보유한 종목의 <b>주당 배당</b>(세전, 그 종목의 통화)을 해마다 비교합니다. 한 해는 기준일이 1~12월에 든 배당이고, 끝난 해끼리만 비교합니다.
-            지급 횟수가 다르거나, 분할·특별배당이 있거나, 회당 금액이 한 번에 1.5배 넘게 바뀐 해는 비교하지 않고 이유를 적습니다. 주당 금액은 분할에 맞춰 고치지 않은
+            지급 횟수나 기준일의 때가 다르거나, 분할·특별배당이 있거나, 회당 금액이 1.5배 넘게 바뀌어 이어진 해는 비교하지 않고 이유를 적습니다. 매주 분배하는 종목은
+            한 번 평균 × 52로 비교합니다. 주당 금액은 분할에 맞춰 고치지 않은
             값이고, ETF 분배금도 같은 방법으로 셉니다. 이력은 한국투자증권에서 최근 6년까지 받으며, 자료가 있는 해만 나옵니다.
           </Hint>
           {error && (
@@ -190,7 +191,7 @@ function PortfolioLine({ total, state }: { total: PortfolioDividendGrowth | null
       <p style={{ margin: 0 }}>
         <b>보유 종목 전체</b> — {total.year}년 주당 배당 전년 대비{' '}
         {total.rate === null ? '계산할 수 있는 종목이 없습니다.' : <b>{formatRatePct(total.rate)}</b>}
-        {total.rate !== null && ` (${total.included}종목, 앞으로 12개월 예상 배당으로 가중)`}
+        {total.rate !== null && ` (${total.included}종목, 앞으로 12개월 예상 배당만큼 반영)`}
       </p>
       {total.excluded.length > 0 && (
         <Hint>
@@ -236,6 +237,7 @@ function GrowthRow({ row }: { row: StockDividendGrowth }) {
         </td>
         <td>
           {row.yoy.issue === null ? formatRatePct(row.yoy.rate) : '-'}
+          {row.yoy.issue === null && row.yoy.perPayment && <span className="cell-sub">한 번 평균 × 52</span>}
           {row.yoy.issue !== null && <span className="cell-sub">{GROWTH_ISSUE_TEXT[row.yoy.issue]}</span>}
           {row.noCut && !row.lower && <span className="cell-sub">{`${row.noCut.years}년${row.noCut.atLeast ? ' 이상' : ''}`}</span>}
           {row.lower && (

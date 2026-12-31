@@ -2,6 +2,7 @@
 // 증권사 모듈은 이 파일을 모른다(경계: backend/brokers/tsconfig.json).
 import { clearBrokerRevokedNotice } from './brokerRevokedNotice';
 import { forgetKnownAccounts } from './knownAccounts';
+import { forgetHistoryRetries } from './dividendHistoryRetry';
 import { detachTossDividends } from './db/tossDividends';
 import { API_BROKER_IDS, getAdapter, invalidateBrokerTokens, type ApiBrokerId, type BrokerAdapter } from '@ultracat/korea-broker-api';
 
@@ -37,6 +38,7 @@ export function invalidateTokensFor(broker: BrokerId): void {
   if (!isApiBrokerId(broker)) return;
   clearBrokerRevokedNotice(broker);
   forgetKnownAccounts(broker);
+  forgetHistoryRetries(broker);
   if (broker === 'toss') detachTossDividends();
   invalidateBrokerTokens(broker).catch((err: unknown) => {
     console.warn(`[credentials] ${broker} 토큰 파일 삭제 실패:`, err instanceof Error ? err.message : err);

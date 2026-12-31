@@ -1,11 +1,13 @@
-import { readJson, resetDataDir } from './setup';
+import { DATA_DIR, readJson, resetDataDir } from './setup';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { KisOverseasPeriodRight } from '@ultracat/korea-broker-api';
-import { kstToday } from '@ultracat/korea-broker-api/util';
+import { addDays, kstToday } from '@ultracat/korea-broker-api/util';
 import { setCredentialFields } from '../src/credentials';
 import { replaceAllHoldings } from '../src/db/holdingsStore';
-import { getDividendHistory, historyStale, krDividendHistory, usDividendHistory } from '../src/dividendHistory';
+import { getDividendHistory, historyStale, krDividendHistory, losesHistory, usDividendHistory } from '../src/dividendHistory';
 
 // 종목·금액은 모두 지어낸 것.
 const kr = (record_date: string, per: number, over: object = {}) => ({ record_date, per_sto_divi_amt: String(per), divi_pay_dt: '', face_val: '100', stk_divi_rate: '0', ...over });
@@ -46,10 +48,12 @@ test('다시 받을 때: 7일, 금액 미정이 있으면 하루, 해가 바뀌�
   assert.equal(historyStale(h, '2020-01-01', '2026-08-16'), false);
   assert.equal(historyStale(h, '2020-01-01', '2026-08-17'), true);
   assert.equal(historyStale({ ...h, events: [{ recordDate: '2026-06-30', perShare: null }] }, '2020-01-01', '2026-08-11'), true);
+  assert.equal(historyStale({ ...h, events: [] }, '2020-01-01', '2026-08-11'), true);
   assert.equal(historyStale(h, '2021-01-01', '2026-08-11'), true);
 });
 
 let failing = new Set<string>();
+let krRows: object[] | null = null;
 let calls: string[] = [];
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 const LAST_YEAR = Number(kstToday().slice(0, 4)) - 1;
@@ -59,7 +63,7 @@ globalThis.fetch = (async (url: string | URL) => {
   const symbol = u.searchParams.get('SHT_CD') ?? u.searchParams.get('PDNO') ?? '?';
   calls.push(`${symbol}:${u.searchParams.get('F_DT') ?? u.searchParams.get('INQR_STRT_DT')}`);
   if (failing.has(symbol)) return json({ rt_cd: '1', msg_cd: 'X', msg1: '가짜 오류' });
-  if (u.pathname.endsWith('/ksdinfo/dividend')) return json({ rt_cd: '0', msg1: '', output1: [kr(`${LAST_YEAR}1231`, 500)] });
+  if (u.pathname.endsWith('/ksdinfo/dividend')) return json({ rt_cd: '0', msg1: '', output1: krRows ?? [kr(`${LAST_YEAR}1231`, 500)] });
   return json({ rt_cd: '0', msg1: '', output: u.searchParams.get('PRDT_TYPE_CD') === '512' ? [us(`${LAST_YEAR}0610`, '0.25')] : [] });
 }) as typeof fetch;
 
@@ -68,6 +72,7 @@ const held = (symbol: string, currency = 'KRW', accountId = 'a') => ({ broker: '
 beforeEach(() => {
   resetDataDir();
   failing = new Set();
+  krRows = null;
   calls = [];
 });
 
@@ -95,5 +100,76 @@ test('조회: 키가 없으면 available false, 종목마다 한 번만 6년 전
   // 판 종목은 저장본에서 빠진다
   replaceAllHoldings([held('000010'), held('000030')], () => false);
   await getDividendHistory();
-  assert.deepEqual(Object.keys(readJson<object>('dividend-history.json')).sort(), ['KRW:000010', 'KRW:000030']);
+  assert.deepEqual(Object.keys(readJson<{ stocks: object }>('dividend-history.json').stocks).sort(), ['KRW:000010', 'KRW:000030']);
+});
+
+test('losesHistory: 끝난 해의 아는 금액이 빠질 때만 — 올해·미정·받는 기간 앞은 보지 않는다', () => {
+  const h = (...dates: string[]) => ({ events: dates.map((recordDate) => ({ recordDate, perShare: 1 as number | null })), splits: [] });
+  const loses = (a: ReturnType<typeof h>, b: ReturnType<typeof h>) => losesHistory(a, b, '2021-01-01', '2026-08-10');
+  assert.equal(loses(h('2024-12-31'), h()), true);
+  assert.equal(loses(h('2020-12-31', '2026-03-31'), h()), false);
+  assert.equal(loses(h('2024-12-31'), h('2024-12-31', '2025-12-31')), false);
+  assert.equal(loses({ events: [{ recordDate: '2024-12-31', perShare: null }], splits: [] }, h()), false);
+  assert.equal(loses(h('2024-12-31'), { events: [{ recordDate: '2024-12-31', perShare: null }], splits: [] }), true);
+});
+
+const FILE = path.join(DATA_DIR, 'dividend-history.json');
+type SavedFile = { version: number; stocks: Record<string, Record<string, unknown>> };
+/** 저장본을 고쳐 쓴다 — 며칠 지난 상태를 만든다. */
+const edit = (patch: Record<string, unknown>) => {
+  const file = readJson<SavedFile>('dividend-history.json');
+  for (const k of Object.keys(file.stocks)) file.stocks[k] = { ...file.stocks[k], ...patch };
+  fs.writeFileSync(FILE, JSON.stringify(file));
+};
+let account = 20000000;
+const setKis = () => setCredentialFields('kis', { appKey: `k${++account}`, appSecret: 's', accountNumber: String(account), accountProductCode: '01' });
+const LAST = `${LAST_YEAR}-12-31`;
+
+test('빈 응답이나 지난 배당이 빠진 응답은 받아 둔 이력을 덮지 않고 실패로 친다', async () => {
+  await setKis();
+  replaceAllHoldings([held('000010')], () => false);
+  const old = addDays(kstToday(), -10);
+  const dates = async (retry = false) => (await getDividendHistory({ retry })).stocks[0].events.map((e) => e.recordDate);
+  assert.deepEqual(await dates(), [LAST]);
+  edit({ fetchedOn: old });
+
+  krRows = [];
+  assert.deepEqual(await dates(), [LAST]);
+  assert.equal(readJson<SavedFile>('dividend-history.json').stocks['KRW:000010'].fetchedOn, old);
+  calls = [];
+  assert.deepEqual(await dates(), [LAST]);
+  assert.equal(calls.length, 0, '30분 쉰다');
+
+  krRows = [kr(`${LAST_YEAR}0630`, 100)];
+  assert.deepEqual(await dates(true), [LAST]);
+  // 며칠째 그대로면 증권사가 고친 것으로 받아들인다 — 빈 응답은 끝까지 아니다
+  edit({ lostSince: addDays(kstToday(), -3) });
+  krRows = [];
+  assert.deepEqual(await dates(true), [LAST]);
+  krRows = [kr(`${LAST_YEAR}0630`, 100)];
+  assert.deepEqual(await dates(true), [`${LAST_YEAR}-06-30`]);
+  assert.equal(readJson<SavedFile>('dividend-history.json').stocks['KRW:000010'].lostSince, undefined);
+});
+
+test('저장본 모양이 틀리거나 형식 번호가 다르면 다시 받는다', async () => {
+  await setKis();
+  replaceAllHoldings([held('000010')], () => false);
+  const good = { fetchedOn: kstToday(), from: `${LAST_YEAR - 5}-01-01`, events: [{ recordDate: LAST, perShare: 1 }], splits: [] };
+  const bad = [null, [], 'x', { 'KRW:000010': good }, { version: 0, stocks: { 'KRW:000010': good } }, { version: 1, stocks: null },
+    ...[null, {}, { ...good, events: undefined }, { ...good, events: [null] }, { ...good, events: [{ recordDate: LAST, perShare: '1' }] }, { ...good, splits: null }].map((v) => ({ version: 1, stocks: { 'KRW:000010': v } }))];
+  for (const v of bad) {
+    fs.writeFileSync(FILE, JSON.stringify(v));
+    assert.equal((await getDividendHistory()).stocks[0]?.events[0]?.perShare, 500, JSON.stringify(v));
+  }
+});
+
+test('한국투자증권 키를 바꾸면 실패한 종목을 기다리지 않고 다시 받는다', async () => {
+  await setKis();
+  replaceAllHoldings([held('000010')], () => false);
+  failing.add('000010');
+  assert.equal((await getDividendHistory()).failed.length, 1);
+  failing.clear();
+  assert.equal((await getDividendHistory()).failed.length, 1);
+  await setKis();
+  assert.equal((await getDividendHistory()).failed.length, 0);
 });

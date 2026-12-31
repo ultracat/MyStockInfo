@@ -72,7 +72,7 @@ test('특별배당: 표시된 것과, 한 해에만 한 번 크게 준 것은 �
 });
 
 test('지난해 금액이 미정이면 다 정해진 앞 해를 기준으로 보이고, 전체 평균에서는 뺀다', () => {
-  const g = grow(annual({ 2023: 1000, 2024: 1100, 2025: null }));
+  const g = grow(annual({ 2023: 1000, 2024: 1100, 2025: null }), {}, '2026-03-02');
   assert.equal(g.baseYear, 2024);
   near(g.yoy.rate, 0.1);
   const p = portfolioDividendGrowth([g], new Map([['KRW:000010', 1000]]), [], TODAY);
@@ -108,7 +108,7 @@ test('전체 증감률: 예상 배당(원)으로 가중하고, 환율이 없거�
   const none = grow(quarterly({ 2024: 100, 2025: 100 }), { symbol: '000030', name: '가짜무예상' });
   const items = [item({}), item({ accountId: 'b', grossAmount: 2000 }), item({ symbol: 'FAKE', currency: 'USD', grossAmount: 1 })];
   const p = portfolioDividendGrowth([kr, us, none], expectedByStock(items, () => 1000, TODAY), [{ name: '가짜펀드', reason: 'failed' }], TODAY);
-  near(p.rate, (3000 * 0.1 + 1000 * -0.1) / 4000);
+  near(p.rate, 4000 / (3000 / 1.1 + 1000 / 0.9) - 1);
   assert.deepEqual([p.year, p.included, p.excluded], [2025, 2, [{ reason: 'noExpected', names: ['가짜무예상'] }, { reason: 'failed', names: ['가짜펀드'] }]]);
   const noFx = portfolioDividendGrowth([kr, us], expectedByStock(items, () => null, TODAY), [], TODAY);
   near(noFx.rate, 0.1);
@@ -131,4 +131,58 @@ test('종목 나누기: 배당을 받았는데 이력이 없는 종목만 이유
   assert.deepEqual(r.rows.map((x) => x.symbol), ['000010']);
   assert.deepEqual(r.others, [{ name: '000020', reason: 'noSource' }, { name: '000040', reason: 'failed' }, { name: 'KRF1', reason: 'unsupported' }]);
   assert.equal(r.nonPayers, 2);
+});
+
+const at = (recordDate: string, perShare: number | null) => ({ recordDate, perShare });
+
+test('횟수가 같아도 기준일이 다른 때로 옮겨졌으면 비교하지 않는다', () => {
+  // 결산 기준일이 이듬해 2월로 넘어가고 3분기 배당이 생긴 해 — 합계만 보면 9% 줄었다
+  const final = grow([at('2024-06-30', 500), at('2024-12-31', 600), at('2025-06-30', 500), at('2025-09-30', 500)]);
+  assert.deepEqual([final.yoy, final.lower, final.noCut], [{ rate: null, issue: 'moved' }, false, null]);
+  assert.equal(grow([at('2024-12-31', 500), at('2025-06-30', 400)]).yoy.issue, 'moved');
+  // 한 달쯤 움직인 것과 윤년은 같은 차례
+  assert.equal(grow([at('2024-03-31', 100), at('2024-12-31', 100), at('2025-04-20', 100), at('2025-12-30', 100)]).yoy.issue, null);
+});
+
+test('기말이 중간의 2배 안팎인 종목은 비교한다, 모양이 정말 바뀐 해만 특별배당 가능성', () => {
+  const semi = (y: number, a: number, b: number) => [at(`${y}-06-30`, a), at(`${y}-12-31`, b)];
+  near(grow([...semi(2024, 1000, 2100), ...semi(2025, 1100, 2100)]).yoy.rate, 3200 / 3100 - 1);
+  assert.equal(grow([...semi(2024, 1000, 1000), ...semi(2025, 1000, 2100)]).yoy.issue, 'special');
+  // 기말에 특별배당을 더 얹은 해
+  assert.equal(grow([...semi(2024, 1000, 2100), ...semi(2025, 1000, 5000)]).yoy.issue, 'special');
+});
+
+test('가운데 한 번만 고르지 않은 지급은 급변이 아니다, 해의 끝이나 시작까지 이어지면 급변', () => {
+  near(grow(quarterly({ 2024: [100, 100, 100, 100], 2025: [100, 160, 100, 100] })).yoy.rate, 0.15);
+  assert.equal(grow(quarterly({ 2024: 100, 2025: [100, 100, 50, 50] })).yoy.issue, 'jump');
+  assert.equal(grow(quarterly({ 2024: [100, 100, 50, 50], 2025: 50 })).yoy.issue, 'jump');
+  // 해 중간의 2:1 분할 뒤 마지막 지급이 늘어도 분할 모양으로 본다
+  assert.equal(grow(quarterly({ 2024: 100, 2025: [100, 100, 50, 70] })).yoy.issue, 'jump');
+  assert.equal(grow(quarterly({ 2024: 100, 2025: 60 })).yoy.issue, 'jump');
+});
+
+test('매주 분배: 52번과 53번인 해는 한 번 평균 × 52로 비교한다, 51번 아래로 비면 비교하지 않는다', () => {
+  const weeks = (y: number, n: number, per: number) => Array.from({ length: n }, (_, i) => at(new Date(Date.UTC(y, 0, 1 + i * 7)).toISOString().slice(0, 10), per));
+  const g = grow([...weeks(2022, 52, 10), ...weeks(2023, 53, 10), ...weeks(2024, 52, 10), ...weeks(2025, 52, 11)]);
+  assert.deepEqual(g.years.map((y) => [y.count, y.change?.issue, y.change?.issue === null && y.change.perPayment]), [[52, undefined, false], [53, null, true], [52, null, true], [52, null, undefined]]);
+  near(g.years[1].change!.rate, 0);
+  near(g.years[2].change!.rate, 0);
+  near(g.avg3, Math.pow(1.1, 1 / 3) - 1);
+  assert.deepEqual(g.noCut, { years: 3, atLeast: true });
+  assert.equal(grow([...weeks(2024, 52, 10), ...weeks(2025, 40, 10)]).yoy.issue, 'count');
+});
+
+test('기준일이 200일 넘게 지났는데 금액이 없으면 미정이 아니라 모름 — 앞 해를 지난해처럼 보이지 않는다', () => {
+  const events = annual({ 2023: 1100, 2024: 1200, 2025: null });
+  assert.equal(grow(events, {}, '2026-07-19').baseYear, 2024); // 200일째
+  const g = grow(events, {}, '2026-07-20');
+  assert.deepEqual([g.baseYear, g.yoy, g.noCut, g.avgLongest], [2025, { rate: null, issue: 'unknown' }, null, null]);
+});
+
+test('전체 증감률: 지금 수량의 배당 합계 변화와 같다(예상 배당으로 그냥 평균하면 부호가 바뀌는 경우)', () => {
+  const up = grow(quarterly({ 2024: 100 / 1.45, 2025: 100 }));
+  const down = grow(quarterly({ 2024: 100 / 0.7, 2025: 100 }), { symbol: '000020' });
+  const p = portfolioDividendGrowth([up, down], new Map([['KRW:000010', 400], ['KRW:000020', 400]]), [], TODAY);
+  near(p.rate, 800 / (400 / 1.45 + 400 / 0.7) - 1);
+  assert.ok(p.rate! < 0);
 });

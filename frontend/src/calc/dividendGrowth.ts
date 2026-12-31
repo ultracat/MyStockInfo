@@ -6,19 +6,23 @@ import type { DividendHistoryEvent, DividendHistoryResult, DividendRecord, Stock
 export type GrowthIssue =
   | 'none' // 그 해 배당 기록이 없다(안 준 것인지 자료가 없는 것인지 모른다)
   | 'pending' // 금액 미정
+  | 'unknown' // 기준일이 오래 지났는데도 금액이 없다(배당을 안 준 것인지 모른다)
   | 'conflict' // 같은 기준일에 다른 금액
   | 'split' // 분할·병합·무상증자
   | 'count' // 지급 횟수가 다르다(주기 변경, 연말연시로 밀린 지급, 자료 일부)
+  | 'moved' // 횟수는 같지만 기준일이 다른 때로 옮겨졌다(결산배당 기준일이 이듬해로 넘어간 해 등)
   | 'special' // 특별배당 또는 한 해에만 한 번 크게 준 배당
-  | 'jump' // 회당 금액이 한 번에 1.5배 넘게 바뀜
+  | 'jump' // 회당 금액이 1.5배 넘게 바뀌어 그 뒤(또는 앞)로 이어짐
   | 'short'; // 끝난 해가 하나뿐이거나 없다
 
 export const GROWTH_ISSUE_TEXT: Record<GrowthIssue, string> = {
   none: '배당 기록 없는 해',
   pending: '금액 미정',
+  unknown: '금액 확인 안 됨',
   conflict: '금액이 둘 이상',
   split: '분할·무상증자',
   count: '지급 횟수 다름',
+  moved: '기준일 이동',
   special: '특별배당 가능성',
   jump: '회당 금액 급변',
   short: '비교할 해 부족',
@@ -33,12 +37,13 @@ export interface DividendYear {
   /** 금액을 아는 지급 횟수. */
   count: number;
   pending: number;
-  issue: 'none' | 'pending' | 'conflict' | null;
+  issue: 'none' | 'pending' | 'unknown' | 'conflict' | null;
   /** 앞 해와의 비교(첫 해는 null). */
   change: YearChange | null;
 }
 
-export type YearChange = { rate: number; issue: null } | { rate: null; issue: GrowthIssue };
+/** `perPayment`면 매주 분배의 횟수가 달라(52·53번) 한 번 평균 × 52로 비교했다. */
+export type YearChange = { rate: number; issue: null; perPayment?: true } | { rate: null; issue: GrowthIssue };
 
 export interface StockDividendGrowth {
   symbol: string;
@@ -65,8 +70,18 @@ export interface StockDividendGrowth {
 const EPS = 1e-6; // 소수 합의 오차를 증감으로 보지 않게
 /** 회당 금액이 이 배수 이상 바뀌면 분할과 구별할 수 없다(3:2 분할까지). */
 const JUMP = 1.5;
+/** 1.5배 넘게 바뀐 차례에서 해의 시작이나 끝까지 이만큼은 같은 쪽으로 바뀌어 있어야 분할 모양이다. */
+const JUMP_TAIL = 1.25;
 /** 한 번의 지급이 그 해 둘째로 큰 지급의 이 배수 이상이면 튄 지급. */
 const SPIKE = 2;
+/** 튄 정도가 두 해 사이에 이 배수 이상 달라져야 "한 해에만 크게 준 배당"이다 — 기말이 중간의 2배 안팎인 종목은 해마다 그 모양이다. */
+const SPIKE_CHANGE = 1.5;
+/** 기준일이 이보다 많이(일, 연도 무시) 옮겨졌으면 같은 차례의 배당이 아니다. */
+const MOVED_DAYS = 45;
+/** 한 해에 이만큼 이상 주면 매주 분배 — 달력 때문에 52번과 53번이 갈린다. */
+const WEEKLY = 50;
+/** 국내 결산배당도 이듬해 봄이면 정해진다 — 기준일이 이보다 오래 지났는데 금액이 없으면 미정이 아니라 모르는 것. */
+const PENDING_DAYS = 200;
 
 const yearOf = (e: { recordDate: string }) => Number(e.recordDate.slice(0, 4));
 
@@ -76,19 +91,54 @@ function median(xs: number[]): number {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-function summarize(events: DividendHistoryEvent[], year: number): DividendYear {
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+function summarize(events: DividendHistoryEvent[], year: number, today: string): DividendYear {
   const known = events.flatMap((e) => (e.perShare === null ? [] : [e.perShare]));
   const pending = events.length - known.length;
-  const issue = !events.length ? 'none' : events.some((e) => e.conflict) ? 'conflict' : pending ? 'pending' : null;
+  const issue = !events.length ? 'none' : events.some((e) => e.conflict) ? 'conflict' : events.some((e) => e.perShare === null && daysBetween(e.recordDate, today) > PENDING_DAYS) ? 'unknown' : pending ? 'pending' : null;
   const knownSum = known.reduce((s, v) => s + v, 0);
   return { year, total: issue ? null : knownSum, knownSum, count: known.length, pending, issue, change: null };
 }
 
-function hasSpike(amounts: number[]): boolean {
-  if (amounts.length < 2) return false;
+/** 가장 큰 지급이 둘째로 큰 지급의 몇 배인가. */
+function peak(amounts: number[]): number {
+  if (amounts.length < 2) return 1;
   const [first, second] = [...amounts].sort((a, b) => b - a);
-  return first >= SPIKE * second * (1 - EPS);
+  return first / second;
 }
+
+/** 한 해에만 한 번 크게 준 모양인가. */
+function spikeChanged(a: number[], b: number[]): boolean {
+  const [low, high] = [peak(a), peak(b)].sort((x, y) => x - y);
+  // 두 해 다 튀는 종목(기말이 훨씬 많음)은 그 정도가 원래 오르내린다 — 두 배로 달라졌을 때만
+  const need = low >= SPIKE * (1 - EPS) ? SPIKE : SPIKE_CHANGE;
+  return high >= SPIKE * (1 - EPS) && high / low >= need * (1 - EPS);
+}
+
+/** 같은 차례의 배당이 해가 바뀌며 다른 때로 옮겨졌는가 — 횟수가 같아도 결산배당 하나가 빠지고 중간배당이 생긴 해가 있다. 매달·매주는 처음과 끝만. */
+function datesMoved(ea: DividendHistoryEvent[], eb: DividendHistoryEvent[]): boolean {
+  const dayOfYear = (e: DividendHistoryEvent) => daysBetween(`${e.recordDate.slice(0, 4)}-01-01`, e.recordDate);
+  const far = (a: DividendHistoryEvent, b: DividendHistoryEvent) => Math.abs(dayOfYear(a) - dayOfYear(b)) > MOVED_DAYS;
+  if (ea.length >= 12) return far(ea[0], eb[0]) || far(ea[ea.length - 1], eb[eb.length - 1]);
+  return ea.some((e, i) => far(e, eb[i]));
+}
+
+/** 회당 금액이 분할처럼 바뀌었는가 — 1.5배 넘게 바뀐 차례부터 해의 끝까지(또는 시작부터 그 차례까지) 같은 쪽으로 이어진다. 가운데 한 번만 다른 것은 아니다. */
+function levelShifted(a: number[], b: number[]): boolean {
+  const la = levels(a);
+  const ratios = levels(b).map((v, i) => v / la[i]);
+  return [ratios, ratios.map((r) => 1 / r)].some((up) =>
+    up.some((r, i) => {
+      if (r < JUMP * (1 - EPS)) return false;
+      const holds = (part: number[]) => part.every((x) => x >= JUMP_TAIL);
+      return holds(up.slice(i)) || holds(up.slice(0, i + 1));
+    })
+  );
+}
+
+/** 비교에 쓰는 한 해의 값 — 매주 분배는 한 번 평균 × 52(횟수가 52·53번으로 갈려도 같은 자로 잰다). */
+const comparable = (y: DividendYear) => (y.count >= WEEKLY ? (y.total! / y.count) * 52 : y.total!);
 
 /** 한 해의 지급을 차례대로 최대 4묶음으로 — 매달·매주 분배는 묶음의 중간값으로 견줘 한두 번의 출렁임을 거른다. */
 function levels(amounts: number[]): number[] {
@@ -102,13 +152,14 @@ function compareYears(a: DividendYear, b: DividendYear, ea: DividendHistoryEvent
   if (a.issue || b.issue || a.total === null || b.total === null) return no(b.issue ?? a.issue ?? 'none');
   if (splits.some((d) => d > ea[0].recordDate && d <= eb[eb.length - 1].recordDate)) return no('split');
   if ([...ea, ...eb].some((e) => e.special)) return no('special');
-  if (a.count !== b.count) return no('count');
+  const weekly = Math.min(a.count, b.count) >= WEEKLY && Math.abs(a.count - b.count) <= 1;
+  if (a.count !== b.count && !weekly) return no('count');
+  if (datesMoved(ea, eb)) return no('moved');
   const pa = ea.map((e) => e.perShare!);
   const pb = eb.map((e) => e.perShare!);
-  if (hasSpike(pa) !== hasSpike(pb)) return no('special');
-  const lb = levels(pb);
-  if (levels(pa).some((v, i) => Math.max(lb[i] / v, v / lb[i]) >= JUMP * (1 - EPS))) return no('jump');
-  return { rate: b.total / a.total - 1, issue: null };
+  if (spikeChanged(pa, pb)) return no('special');
+  if (levelShifted(pa, pb)) return no('jump');
+  return { rate: comparable(b) / comparable(a) - 1, issue: null, ...(a.count !== b.count ? { perPayment: true as const } : {}) };
 }
 
 /** 한 종목. `today`(YYYY-MM-DD) 뒤의 기준일은 세지 않는다. */
@@ -117,19 +168,20 @@ export function stockDividendGrowth(h: StockDividendHistory, today: string): Sto
   const events = h.events.filter((e) => e.recordDate <= today).sort((a, b) => (a.recordDate < b.recordDate ? -1 : 1));
   const inYear = (y: number) => events.filter((e) => yearOf(e) === y);
   const years: DividendYear[] = [];
-  for (let y = events.length ? yearOf(events[0]) : thisYear; y < thisYear; y++) years.push(summarize(inYear(y), y));
+  for (let y = events.length ? yearOf(events[0]) : thisYear; y < thisYear; y++) years.push(summarize(inYear(y), y, today));
   for (let i = 1; i < years.length; i++) {
     years[i].change = compareYears(years[i - 1], years[i], inYear(years[i - 1].year), inYear(years[i].year), h.splits);
   }
 
-  // 지난해 금액이 아직 미정이면(국내 결산배당은 이듬해 봄에 정해진다) 다 정해진 앞 해를 기준으로 — 화면이 연도를 같이 적는다
+  // 지난해 금액이 아직 미정이면(국내 결산배당은 이듬해 봄에 정해진다) 다 정해진 앞 해를 기준으로 — 화면이 연도를 같이 적는다. 기준일이 오래 지난
+  // `unknown`은 그러지 않는다 — 배당을 안 준 해를 앞 해의 증감률로 가리게 된다
   let base = years.length - 1;
   if (base > 0 && years[base].issue === 'pending') base--;
   const yoy: YearChange = years[base]?.change ?? { rate: null, issue: years[base]?.issue ?? 'short' };
 
   let run = 0;
   while (base - run > 0 && years[base - run].change?.issue === null) run++;
-  const avg = (n: number) => (n <= run ? Math.pow(years[base].total! / years[base - n].total!, 1 / n) - 1 : null);
+  const avg = (n: number) => (n <= run ? Math.pow(comparable(years[base]) / comparable(years[base - n]), 1 / n) - 1 : null);
   let kept = 0;
   while (kept < run && years[base - kept].change!.rate! >= -EPS) kept++;
 
@@ -145,7 +197,7 @@ export function stockDividendGrowth(h: StockDividendHistory, today: string): Sto
     avg5: avg(5),
     avgLongest: run >= 2 ? { years: run, rate: avg(run)! } : null,
     noCut: run > 0 ? { years: kept, atLeast: kept === run } : null,
-    current: summarize(inYear(thisYear), thisYear),
+    current: summarize(inYear(thisYear), thisYear, today),
   };
 }
 
@@ -207,13 +259,16 @@ export function dividendGrowthRows(
 export interface PortfolioDividendGrowth {
   /** 비교한 해(지난해). */
   year: number;
-  /** 예상 배당으로 가중한 전년 대비 증감률 — 넣은 종목이 없으면 null. */
+  /** 지금 보유 비중(예상 배당)으로 본 배당 합계의 전년 대비 증감률 — 넣은 종목이 없으면 null. */
   rate: number | null;
   included: number;
   excluded: Array<{ reason: ExcludeReason; names: string[] }>;
 }
 
-/** 전체 한 줄 — 지난해의 전년 대비 증감률을 앞으로 12개월 예상 배당(세전)으로 가중 평균한다. `others`는 표에 없는 종목(받지 못함 등). */
+/**
+ * 전체 한 줄 — 지금 수량으로 두 해를 다 갖고 있었다면 배당 합계가 몇 % 달라졌나. 예상 배당(세전)은 오른(내린) 뒤의 금액이므로 종목마다 (1 + 증감률)로
+ * 나눠 앞 해 금액으로 되돌린 뒤 합계끼리 견준다(증감률을 예상 배당으로 그냥 평균하면 많이 오른 종목이 부풀어 부호까지 바뀔 수 있다). `others`는 표에 없는 종목(받지 못함 등).
+ */
 export function portfolioDividendGrowth(
   rows: StockDividendGrowth[],
   expected: Map<string, number | null>,
@@ -224,7 +279,7 @@ export function portfolioDividendGrowth(
   const names = new Map<ExcludeReason, string[]>();
   const skip = (reason: ExcludeReason, name: string) => names.set(reason, [...(names.get(reason) ?? []), name]);
   let weight = 0;
-  let sum = 0;
+  let before = 0;
   let included = 0;
   for (const r of rows) {
     const w = expected.get(stockKey(r));
@@ -234,10 +289,10 @@ export function portfolioDividendGrowth(
     else if (!w) skip('noExpected', r.name);
     else {
       weight += w;
-      sum += w * r.yoy.rate;
+      before += w / (1 + r.yoy.rate);
       included++;
     }
   }
   for (const o of others) skip(o.reason, o.name);
-  return { year, rate: weight > 0 ? sum / weight : null, included, excluded: [...names].map(([reason, list]) => ({ reason, names: list })) };
+  return { year, rate: weight > 0 ? weight / before - 1 : null, included, excluded: [...names].map(([reason, list]) => ({ reason, names: list })) };
 }

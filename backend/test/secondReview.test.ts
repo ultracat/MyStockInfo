@@ -121,7 +121,9 @@ test('1. 늘 실패하는 종목 하나가 받은 시각을 멈추지 않는다 
   await setKis();
   replaceAllHoldings([held('samsung', '000010'), held('samsung', 'BADFUND')], () => false);
   failing = new Set(['BADFUND']);
-  assert.equal((await settle()).builtAt, null);
+  const once = await settle();
+  assert.equal(once.builtAt, null);
+  assert.deepEqual([once.failed, once.missing], [[], [{ symbol: 'BADFUND', name: '가짜BADFUND' }]], '한 번 실패한 종목도 빠졌다고 준다 — 배당이 없는 종목은 아니다');
   advance(11);
   assert.equal((await settle()).builtAt, null);
   advance(21);

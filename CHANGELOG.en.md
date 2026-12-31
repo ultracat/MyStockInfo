@@ -7,6 +7,8 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
 ## Unreleased
 
+- Dividends — save the payment dates and last days to buy of upcoming dividends as a calendar file (.ics) and see them in your phone's or computer's calendar ("캘린더 파일로 저장" on the dividend calendar card). Account numbers are never included, and amounts and quantities only if you choose to.
+- Fixed a dividend being counted twice in upcoming dividends and the 12-month forecast when a stock with record dates around the 1st had one announced at the end of the previous month because of a holiday.
 - **Today's P&L**: holdings without a previous close from the brokerage (NH, Kiwoom, LS, DB and KB Securities, KIS overseas, CSV-managed brokerages) are now calculated from Toss Securities or KIS quotes if you have either key. The card shows which quotes were used and why any stock was left out.
   A stock is left out instead of showing a wrong amount if its quote is far from the holding's price, its day's move is over 30%, or it had no trades on the latest trading day. If Toss Securities is in use on another device, the app doesn't reconnect.
 

@@ -148,6 +148,29 @@ function isWeeklyPayer(rows: ScheduleRow[]): boolean {
   return gap !== null && cadenceOf(gap) === 'weekly';
 }
 
+/** 짐작한 기준일이 이미 아는 배당과 이만큼(일) 안이면 같은 배당이다 — 휴일로 달을 넘어 옮겨진 것(1월 1일 → 12월 31일). */
+const SAME_PAYOUT_DAYS = 4;
+
+/** "매달 며칠" — 지난 기준일 일자의 중간값. 1일 무렵과 말일 무렵뿐이면(휴일로 달을 넘나듦) 많은 쪽 달로 이어 붙여 센다 — 1일과 31일의 가운데가 16일이 되지 않게. */
+function usualDayOfMonth(dates: string[]): number {
+  const days = dates.map((d) => Number(d.slice(8, 10)));
+  const low = days.filter((d) => d <= 4).length;
+  const wraps = low > 0 && days.every((d) => d <= 4 || d >= 27);
+  const joined = !wraps ? days : low * 2 >= days.length ? days.map((d) => (d >= 27 ? d - 31 : d)) : days.map((d) => (d <= 4 ? d + 31 : d));
+  return Math.max(1, Math.round(median(joined)!));
+}
+
+/** 매주 분배의 원래 날짜 — 마지막 기준일이 휴일로 옮겨졌으면 최근 5번 중 3번 이상인 요일의 가장 가까운 날(앞뒤 3일). 그런 요일이 없으면 마지막 기준일 그대로. */
+function weeklyBase(recordDates: string[]): string {
+  const last = recordDates[recordDates.length - 1];
+  const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+  const recent = recordDates.slice(-5).map(weekday);
+  const usual = recent.find((w) => recent.filter((x) => x === w).length >= 3);
+  if (usual === undefined) return last;
+  const ahead = (usual - weekday(last) + 7) % 7;
+  return addDays(last, ahead > 3 ? ahead - 7 : ahead);
+}
+
 export interface PlannedDividend {
   status: 'estimated' | 'projected';
   source: 'ksd-schedule' | 'history';
@@ -204,11 +227,13 @@ export function planSymbolDividends(
     : null;
   if (step === 'weekly') {
     if (known.length >= 3 && events.length) {
-      // 매주 — 마지막 기준일(금액 미정 일정 포함)에서 7일씩. 휴일이면 직전 영업일(같은 주 안), 다음 주는 원래 요일에서 다시 센다.
+      // 매주 — 마지막 기준일(금액 미정 일정 포함)이 든 주의 보통 요일에서 7일씩(`weeklyBase`). 휴일이면 직전 영업일, 다음 주는 다시 보통 요일.
       const last = events[events.length - 1].recordDate;
+      const base = weeklyBase(events.map((e) => e.recordDate));
       if (last >= addDays(today, -21)) {
         for (let k = 1; k <= 60; k++) {
-          const recordDate = previousBusinessDay(addDays(last, 7 * k), cal);
+          const recordDate = previousBusinessDay(addDays(base, 7 * k), cal);
+          if (recordDate <= last) continue;
           if (recordDate > until) break;
           const payDate = payGap !== null ? addBusinessDays(recordDate, payGap, cal) : null;
           if (upcoming(recordDate, payDate)) out.push({ status: 'projected', source: 'history', recordDate, payDate, perShare: medianPer! });
@@ -220,13 +245,18 @@ export function planSymbolDividends(
     // "매달 며칠" — 휴일로 앞당겨진 날이 섞여도 중간값은 원래 일자. 최근 기준일이 전부 말일 3일 안이면 말일 기준.
     const recent = known.slice(-12).map((e) => e.recordDate);
     const monthEndAnchored = recent.every((d) => daysBetween(d, lastDayOfMonth(`${d.slice(0, 7)}-01`)) <= 3);
-    const anchorDay = Math.round(median(recent.map((d) => Number(d.slice(8, 10))))!);
+    const anchorDay = usualDayOfMonth(recent);
+    const nominalIn = (monthStart: string) => {
+      const monthLast = lastDayOfMonth(monthStart);
+      return monthEndAnchored ? monthLast : `${monthStart.slice(0, 8)}${String(Math.min(anchorDay, Number(monthLast.slice(8)))).padStart(2, '0')}`;
+    };
+    // 마지막 기준일이 어느 달 몫인지 — 휴일로 달을 넘었으면(1월 1일 → 12월 31일, 1월 31일 → 2월 1일) 옆 달이다. 달력의 달로 세면 같은 배당을 한 번 더 만들거나 다음 배당을 빠뜨린다.
+    const lastMonth = `${last.slice(0, 7)}-01`;
+    const baseMonth = [addMonths(lastMonth, 1), addMonths(lastMonth, -1)].find((m) => Math.abs(daysBetween(last, nominalIn(m))) <= SAME_PAYOUT_DAYS) ?? lastMonth;
     if (last >= addMonths(today, -2 * step)) {
       for (let k = 1; k <= 24; k++) {
-        const monthStart = addMonths(`${last.slice(0, 7)}-01`, k * step);
-        const monthLast = lastDayOfMonth(monthStart);
-        const nominal = monthEndAnchored ? monthLast : `${monthStart.slice(0, 8)}${String(Math.min(anchorDay, Number(monthLast.slice(8)))).padStart(2, '0')}`;
-        const recordDate = previousBusinessDay(nominal, cal);
+        const recordDate = previousBusinessDay(nominalIn(addMonths(baseMonth, k * step)), cal);
+        if (daysBetween(last, recordDate) <= SAME_PAYOUT_DAYS) continue;
         if (recordDate > until) break;
         const payDate = payGap !== null ? addBusinessDays(recordDate, payGap, cal) : null;
         if (upcoming(recordDate, payDate)) out.push({ status: 'projected', source: 'history', recordDate, payDate, perShare: medianPer! });
@@ -315,6 +345,10 @@ export interface UpcomingDividendsResult {
   builtAt: string | null;
   /** 일정을 받지 못한 채 받은 날을 적은 보유 종목 — 화면이 빠졌다고 알린다. */
   failed?: { symbol: string; name: string }[];
+  /** 저장된 일정이 아예 없는 보유 종목(방금 산 종목의 조회 실패 등, 횟수와 무관) — 배당이 없는 종목과 다르다. 캘린더 파일이 덜 찼는지 본다. */
+  missing?: { symbol: string; name: string }[];
+  /** 발표됐고 아직 지급 전인 배당(`unpaidAnnounced`) — `items`에 없는 것(기준일이 지났는데 지급일 미정, 금액을 짐작할 수 없음)까지. 캘린더 파일만 쓴다. */
+  unpaid?: UnpaidDividend[];
   /** 백그라운드로 다시 받는 중 — 화면은 잠시 뒤 다시 부른다. */
   refreshing: boolean;
 }
@@ -409,6 +443,50 @@ function heldSymbols(holdings: HoldingRow[]): { kr: string[]; us: string[] } {
     kr: [...new Set(live.filter((h) => h.currency !== 'USD').map((h) => h.symbol))],
     us: [...new Set(live.filter((h) => h.currency === 'USD').map((h) => h.symbol))],
   };
+}
+
+function missingSchedules(snap: Pick<UpcomingSnapshot, 'kr' | 'us'>, holdings: HoldingRow[]): { symbol: string; name: string }[] {
+  const out = new Map<string, { symbol: string; name: string }>();
+  for (const h of holdings) {
+    if (h.quantity > 0 && !(h.currency === 'USD' ? snap.us : snap.kr)[h.symbol]) out.set(h.symbol, { symbol: h.symbol, name: h.name || h.symbol });
+  }
+  return [...out.values()];
+}
+
+export interface UnpaidDividend {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+  recordDate: string;
+  /** 지급일 — 미정이면 null. */
+  payDate: string | null;
+}
+
+/** 기준일 뒤 이만큼(일) 지나도 지급일이 비어 있으면 더 기다리지 않는다 — 12월 말 기준 결산 배당이 이듬해 4월에 지급된다. */
+const PAY_DATE_WAIT_DAYS = 130;
+
+/**
+ * 보유 종목의 발표된 배당 중 아직 지급 전인 것(종목 × 기준일마다 한 번). `items`는 지급일이 미정이면 기준일 다음 날 빠지고 금액을 짐작할 수 없으면
+ * 처음부터 없다 — 목록·합계는 그대로 두고 여기로만 준다. 지급일이 빈 지난 줄은 국내만 본다(미국은 ICE 범위 밖 지난 권리가 지급일 없이 들어 있다).
+ * 뒤 회차의 지급일이 이미 나왔으면 앞 회차는 지급일이 적히지 않은 지난 배당으로 본다.
+ */
+export function unpaidAnnounced(snap: Pick<UpcomingSnapshot, 'kr' | 'us'>, holdings: HoldingRow[], today: string): UnpaidDividend[] {
+  const out = new Map<string, UnpaidDividend>();
+  for (const h of holdings) {
+    if (h.quantity <= 0) continue;
+    const usd = h.currency === 'USD';
+    const dated = ((usd ? snap.us : snap.kr)[h.symbol] ?? []).flatMap((r) => {
+      const recordDate = parseKsdDate(r.record_date);
+      return recordDate ? [{ recordDate, payDate: parseKsdDate(r.divi_pay_dt) }] : [];
+    });
+    const lastPaid = dated.reduce((m, r) => (r.payDate && r.recordDate > m ? r.recordDate : m), '');
+    for (const { recordDate, payDate } of dated) {
+      const waiting = payDate ? payDate >= today : recordDate >= today || (!usd && recordDate >= addDays(today, -PAY_DATE_WAIT_DAYS) && recordDate > lastPaid);
+      const k = `${h.symbol}|${recordDate}`;
+      if (waiting && !out.get(k)?.payDate) out.set(k, { symbol: h.symbol, name: h.name || h.symbol, currency: usd ? 'USD' : 'KRW', recordDate, payDate });
+    }
+  }
+  return [...out.values()];
 }
 
 function monthEndOf(today: string): string {
@@ -745,6 +823,8 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
       const h = n >= GIVE_UP_AFTER && holdings.find((x) => x.symbol === m.slice(3) && x.quantity > 0);
       return h ? [{ symbol: h.symbol, name: h.name ?? h.symbol }] : [];
     }),
+    missing: snap ? missingSchedules(snap, holdings) : [],
+    unpaid: snap ? unpaidAnnounced(snap, holdings, today) : [],
     builtAt: snap?.builtAt || null, // 처음부터 덜 받았으면 빈 값
     refreshing: rebuildJob !== null,
   };

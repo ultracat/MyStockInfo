@@ -1,7 +1,7 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends, upcomingHoldings } from '../src/upcomingDividends';
+import { itemsFromSnapshot, overseasScheduleRows, parseKsdDate, planSymbolDividends, unpaidAnnounced, upcomingHoldings } from '../src/upcomingDividends';
 import type { StoredHolding } from '../src/db/holdingsStore';
 import { sameAccountNumber } from '../src/accountNumber';
 import type { BrokerId } from '../src/brokerIds';
@@ -387,4 +387,65 @@ test('upcomingHoldings: 저장소 행의 나이는 마지막으로 받은 시각
   const at = (iso: string | null) => () => (iso === null ? null : Date.parse(iso));
   assert.deepEqual(keyOf(upcomingHoldings(rows, () => true, fallback, undefined, at('2026-12-22T00:00:00.000Z'))), ['toss:1:000050:1']);
   assert.deepEqual(keyOf(upcomingHoldings(rows, () => true, fallback, undefined, at(null))), ['toss:1:000050:4'], '모르면 PC 행');
+});
+
+test('unpaidAnnounced: 기준일이 지났는데 지급일이 미정인 결산 배당과 금액을 짐작할 수 없는 배당까지, 목록은 그대로', () => {
+  const h = (symbol: string, currency = 'KRW', accountId = 'a') => ({ broker: 'samsung', accountId, symbol, name: `가짜${symbol}`, currency, quantity: 1 }) as StoredHolding;
+  const kr = {
+    '000010': [row('20251231', 500, '2026/04/20'), row('20261231', 0)], // 지급일 미정
+    '000020': [row('20261231', 0, '2027/04/20')], // 지난 배당이 없어 금액을 짐작하지 못한다
+    '000030': [row('20261130', 10), row('20261215', 10, '2026/12/17')], // 뒤 회차가 이미 지급 — 지급일이 안 적힌 지난 배당
+    '000040': [row('20260630', 10)], // 너무 오래됨
+  };
+  const us = { FAKE: [row('20261210', 0.1), row('20270115', 0.1, '2027/01/20')] };
+  const holdings = [h('000010'), h('000010', 'KRW', 'b'), h('000020'), h('000030'), h('000040'), h('FAKE', 'USD')];
+  assert.deepEqual(unpaidAnnounced({ kr, us }, holdings, '2027-01-04').map((d) => [d.symbol, d.recordDate, d.payDate]), [
+    ['000010', '2026-12-31', null],
+    ['000020', '2026-12-31', '2027-04-20'],
+    ['FAKE', '2027-01-15', '2027-01-20'],
+  ]);
+  assert.deepEqual(itemsFromSnapshot({ confirmed: [], krCalendar: {}, kr, us: {} }, [h('000010'), h('000020')], '2027-01-04', 'k'), []);
+});
+
+// ---- 휴일로 옮겨진 마지막 기준일 다음의 추정 ------------------------------------------------------------------------------
+
+const paid = (d: string, per = 10) => row(d.replaceAll('-', ''), per, d.replaceAll('-', '/'));
+const planned = (dates: string[], today: string, until: string, cal = {}) => planSymbolDividends(dates.map((d) => paid(d)), today, until, cal).map((p) => `${p.status === 'estimated' ? '발표' : '추정'} ${p.recordDate}`);
+const NEW_YEAR = { '2027-01-01': false };
+
+test('planSymbolDividends: 매월 1일 기준이 휴일로 전달 말에 발표되면 그 배당을 한 번 더 추정하지 않는다', () => {
+  const first = ['2026-07-01', '2026-07-31', '2026-09-01', '2026-10-01', '2026-10-30', '2026-12-01', '2026-12-31'];
+  assert.deepEqual(planned(first, '2026-12-31', '2027-03-31', NEW_YEAR), ['발표 2026-12-31', '추정 2027-02-01', '추정 2027-03-01']);
+  assert.deepEqual(planned(first, '2026-12-31', '2027-03-31').slice(0, 2), ['발표 2026-12-31', '추정 2027-02-01'], '휴장일을 몰라도');
+  // 1일과 말일이 반반이어도 달 가운데로 추정하지 않는다
+  assert.deepEqual(planned(['2026-10-01', '2026-10-30', '2026-12-01', '2026-12-31'], '2026-12-31', '2027-03-31', NEW_YEAR), ['발표 2026-12-31', '추정 2027-02-01', '추정 2027-03-01']);
+});
+
+test('planSymbolDividends: 말일 기준이 다음 달 초로 발표돼도 다음 말일을 빠뜨리지 않는다', () => {
+  assert.deepEqual(planned(['2026-09-30', '2026-10-30', '2026-11-30', '2026-12-31', '2027-02-01'], '2027-02-01', '2027-03-31'), ['발표 2027-02-01', '추정 2027-02-26', '추정 2027-03-30']); // 일자 중간값 30일
+});
+
+test('planSymbolDividends: 정기 사이의 특별 배당은 다음 정기 배당을 지우지 않는다', () => {
+  assert.deepEqual(planned(['2026-08-14', '2026-09-15', '2026-10-15', '2026-11-13', '2026-12-15', '2026-12-29'], '2026-12-20', '2027-02-28'), ['발표 2026-12-29', '추정 2027-01-15', '추정 2027-02-15']);
+});
+
+test('planSymbolDividends: 분기·연 배당은 그대로 잇는다(1일 기준은 분기 첫 달로)', () => {
+  assert.deepEqual(planned(['2026-03-31', '2026-06-30', '2026-09-30', '2026-12-30'], '2026-12-30', '2027-06-30'), ['발표 2026-12-30', '추정 2027-03-31', '추정 2027-06-30']);
+  assert.deepEqual(planned(['2026-02-10', '2026-05-12', '2026-08-11', '2026-11-10'], '2026-11-11', '2027-06-01'), ['추정 2027-02-11', '추정 2027-05-11']);
+  assert.deepEqual(planned(['2026-04-01', '2026-07-01', '2026-10-01', '2026-12-31'], '2026-12-31', '2027-07-31', NEW_YEAR), ['발표 2026-12-31', '추정 2027-04-01', '추정 2027-07-01']);
+  assert.deepEqual(planned(['2024-12-31', '2025-12-30'], '2026-11-10', '2027-12-30'), ['추정 2026-12-31']);
+});
+
+test('planSymbolDividends: 매주 분배 — 마지막 기준일이 휴일로 옮겨져도 보통 요일로 잇고, 요일이 바뀌면 세 번째부터 따라간다', () => {
+  const mondays = ['2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11'];
+  const mlk = { '2027-01-18': false };
+  assert.deepEqual(planned(mondays, '2027-01-12', '2027-02-01', mlk), ['추정 2027-01-15', '추정 2027-01-25', '추정 2027-02-01']);
+  assert.deepEqual(planned([...mondays, '2027-01-15'], '2027-01-12', '2027-02-01', mlk), ['발표 2027-01-15', '추정 2027-01-25', '추정 2027-02-01'], '앞 금요일로 발표');
+  assert.deepEqual(planned([...mondays, '2027-01-19'], '2027-01-12', '2027-02-01', mlk), ['발표 2027-01-19', '추정 2027-01-25', '추정 2027-02-01'], '화요일로 발표');
+  // 목 → 금으로 요일을 바꿈
+  const moved = ['2026-12-10', '2026-12-17', '2026-12-24', '2027-01-01', '2027-01-08'];
+  assert.deepEqual(planned(moved, '2027-01-09', '2027-01-15'), ['추정 2027-01-14']);
+  assert.deepEqual(planned([...moved, '2027-01-15'], '2027-01-16', '2027-01-22'), ['추정 2027-01-22']);
+  // 뚜렷한 요일이 없으면 마지막 기준일에서 7일씩
+  assert.deepEqual(planned(['2026-12-14', '2026-12-22', '2026-12-30', '2027-01-07'], '2027-01-08', '2027-01-21'), ['추정 2027-01-14', '추정 2027-01-21']);
 });

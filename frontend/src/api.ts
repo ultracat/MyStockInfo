@@ -30,6 +30,7 @@ import type {
   KisStockDetail,
   TossAccountCashFlows,
   BuyableDividend,
+  UnpaidDividend,
   UpcomingDividend,
   DartFilingsStatus,
   PlannerState,
@@ -365,7 +366,7 @@ export const api = {
   // 일정은 백엔드에 저장돼 하루 한 번 다시 받는다 — `refreshing`이면 뒤에서 받는 중(잠시 뒤 다시 부른다), `refresh`는 지금 다시 받기.
   // `months`를 주면 예상·추정을 이번 달 말이 아니라 그만큼 뒤까지(앞으로 12개월 예상 배당 카드).
   getUpcomingDividends: (refresh = false, months?: number) =>
-    request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; failed?: { symbol: string; name: string }[]; refreshing: boolean }>(
+    request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; failed?: { symbol: string; name: string }[]; missing?: { symbol: string; name: string }[]; unpaid?: UnpaidDividend[]; refreshing: boolean }>(
       `/dividends/upcoming?${new URLSearchParams({ ...(refresh ? { refresh: 'true' } : {}), ...(months ? { months: String(months) } : {}) })}`
     ),
   // 계획·목표 값 — 보낸 필드만 바뀐다(db/planner.ts).

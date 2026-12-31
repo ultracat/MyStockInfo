@@ -220,6 +220,9 @@ export interface BuyableDividend {
   perShare: number | null;
 }
 
+/** 보유 종목의 발표된 배당 중 아직 지급 전인 것 — 다가오는 배당 목록에 없는 것까지(백엔드 `unpaidAnnounced`, 캘린더 파일용). */
+export type UnpaidDividend = Pick<BuyableDividend, 'symbol' | 'name' | 'currency' | 'recordDate' | 'payDate'>;
+
 /** 내 종목의 공시 한 건(OpenDART, 백엔드 dart/dartFilings.ts). */
 export interface DartFiling {
   receiptNo: string;

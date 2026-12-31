@@ -480,7 +480,7 @@ So the totals here can be larger than on the Dashboard. This is what "different 
 
 - **Monthly dividends** — [upcoming dividends](#upcoming-dividends) not yet paid are stacked as **faded bars** on the dividends received (dark bars). The number right above the dark bar is **dividends received**. The faded number at the very top is the **total including expected**. Hover over a bar to see them separately.
 - **Expected dividends for the next 12 months** — switch with the **Received / Next 12 months expected** ("받은 배당 / 앞으로 12개월 예상") buttons at the top of the card. It shows monthly estimates up to a year out, with the total and monthly average. Set a **monthly dividend goal** (after tax) to see what % of it the monthly average reaches and how much you're short.
-- **Dividend calendar** — shows dividends received (dark dots) and upcoming dividends for the next 12 months (faded dots) on each date, with count and amount. Click a date to see its details. Dates several months out may be off by a day or two.
+- **Dividend calendar** — shows dividends received (dark dots) and upcoming dividends for the next 12 months (faded dots) on each date, with count and amount. Click a date to see its details. Dates several months out may be off by a day or two. To see them in your phone's calendar, [save them as a file](#adding-dividends-to-your-calendar).
 - **Dividend yield by stock** (collapsed card) — dividends received in the last 12 months (pre-tax) divided by **purchase amount** is **YOC** (yield on your own cost). Divided by **market value**, it is the yield at market price. Only stocks you currently hold, across all accounts, are listed. The **growth rate** against the 12 months before also rises if you increased your quantity.
 
 Expected amounts in the charts are **after-tax estimates** and need a KIS API key.
@@ -550,6 +550,45 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 - **If part of it fails** — Opening this screen 10–30 minutes later fetches only what failed. The "기준" (as of) time stays as it was until everything has arrived. A stock that fails three times in a row (for example a fund code with no schedule) is named on the card and tried again once a day.
 - **Reflected immediately** — quantities bought or sold that day and newly bought stocks.
 - **Refresh** — click to fetch again now. The very first time, with no saved schedule, it takes tens of seconds depending on how many stocks you hold.
+
+### Adding dividends to your calendar
+
+Save upcoming dividends as a calendar file (`.ics`) to see them in the calendar on your phone or computer. Like [upcoming dividends](#upcoming-dividends), this needs a KIS API key.
+
+1. On the **Dividend calendar** ("배당 달력") card, click **Save as calendar file** ("캘린더 파일로 저장").
+2. Choose what to include and click **Save .ics file** (".ics 파일 저장").
+3. Import the saved file in your calendar app.
+
+| Option | Events included |
+|---|---|
+| **Payment date** ("지급일") | Dividend payment dates for the next 12 months. Unless the dividend is **confirmed**, the title ends with **(예상)** (expected) |
+| **Last day to buy** ("마지막 매수일") | Only dividends whose record date has been announced. If the date couldn't be confirmed, the title says **무렵 (예상)** (around, expected). US stocks are marked **(미국 날짜)** (US date) |
+| **Include amounts and quantities** ("금액·수량도 넣기") | Pre-tax amount, quantity and per-share dividend in the event description. Off at first, and off again the next time you open the app |
+
+- **Privacy** — calendars usually sync to a cloud. Stock names and codes are always included. Account numbers and brokerage names never are. While [Hide amounts](#hide-amounts-h) is on, amounts and quantities can't be included.
+- **Several accounts** — the same dividend becomes one event. Amounts and quantities are totals.
+- **What's left out** — dividends you already received. An announced dividend with no payment date yet gets no payment event, and you're told how many there are after saving. Korean dividends are counted for up to 130 days after the record date.
+- **If a ⚠ notice appears** — the file was made before the whole dividend schedule had arrived. Save it again later.
+
+#### Importing into a calendar app
+
+It's best to create a new calendar just for dividends and import into it. That makes it easy to remove everything later.
+
+- **Google Calendar** — use a web browser on a computer. In **Settings → Import & export**, choose the file and a calendar, then click **Import** ([Google Help](https://support.google.com/calendar/answer/37118?hl=en)).
+- **Calendar on Mac** — choose **File → Import**, select the file, then the calendar to add it to ([Apple guide](https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac)).
+- **iPhone** — email the file to yourself and import it from the **Mail** app on the iPhone ([Apple guide](https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios)).
+
+#### When the schedule changes
+
+The file holds the schedule as of when you saved it and doesn't update itself. To see a new schedule, save and import again.
+
+- **The same dividend** — keeps the same identifier each time you save, usually even when an estimate becomes an announcement or a weekend or holiday moves the record date by a few days. Whether that updates the existing event or adds another one is up to the calendar app.
+- **When the identifier changes** — in these cases the same dividend may come in as a new event.
+  - The record date moves across the line between the 24th and the 25th. One period runs from the 25th to the 24th of the next month.
+  - A weekly payer's record date moves four or more days from its usual weekday, or its weekday or frequency changes.
+  - A period has two dividends (regular and special) and one of them passes or is newly added.
+- **Events that disappeared** — cancelled dividends and stocks you sold may stay in your calendar even after you import a new file.
+- **The sure way** — delete the dividend calendar, create a new one and import the new file.
 
 ### Adding a dividend record
 
@@ -1103,7 +1142,7 @@ The buttons below take you to the Holdings, Returns by Stock, Dividends, Trade H
 Use this while sharing your screen, or to show someone only weights and returns. Toggle it with **Hide amounts** ("금액 가리기", the eye icon) near the top of the sidebar or **⌘⇧H** (**Ctrl+Shift+H** on Windows and Linux). It stays on when you quit and reopen the app.
 
 > ⚠ It only hides text on screen. It does not encrypt stored data or lock the app.
-> **CSV exports, Google Sheets exports and data backup files contain the real values.**
+> **CSV exports, Google Sheets exports and data backup files contain the real values.** [Dividend calendar files](#adding-dividends-to-your-calendar) leave amounts out.
 
 | | Items |
 |---|---|

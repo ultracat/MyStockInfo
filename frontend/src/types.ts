@@ -135,6 +135,10 @@ export interface StoredTrade {
   commission: number | null;
   tax: number | null;
   executedAt: string;
+  /** 증권사가 알려 준 결제일(지금은 토스만) — 없으면 추정한다(calc/taxFiling.ts). */
+  settlementDate?: string | null;
+  /** 증권사가 준 체결 시각(지금은 토스만) — null은 물었는데 없음, 항목이 없으면 이 칸이 생기기 전에 받은 행. */
+  filledAt?: string | null;
 }
 
 export type DividendCurrency = 'KRW' | 'USD';
@@ -309,6 +313,9 @@ export interface TradeRecord {
   commission: number | null;
   tax: number | null;
   executedAt: string;
+  settlementDate?: string | null;
+  /** 증권사가 준 체결 시각(지금은 토스만) — null은 물었는데 없음, 항목이 없으면 이 칸이 생기기 전에 받은 행. */
+  filledAt?: string | null;
 }
 
 export interface StockInfo {

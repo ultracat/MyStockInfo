@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { YearEndTaxCard } from './realized/YearEndTaxCard';
 import { TaxAccountLimitsCard } from './realized/TaxAccountLimitsCard';
 import { OverseasGainsCard } from './realized/OverseasGainsCard';
+import { TaxFilingCard } from './realized/TaxFilingCard';
 import { DomesticSalesCard, OfficialCompareCards, TaxAdvantagedSalesCard } from './realized/SalesSections';
 import { DividendIncomeCard } from './realized/DividendIncomeCard';
 import { HighDividendCard } from './realized/HighDividendCard';
@@ -54,7 +55,7 @@ import SectionNav from '../components/SectionNav';
  */
 export default function RealizedGains() {
   // 받기(매매·배당·별칭·세금 유형·보유·planner·환율)는 realized/useRealizedGainsData.ts.
-  const { allTrades, loading, error, effectiveFxRate, fxSettled, monthlyRateFor, allDividends, accountLabels, taxTypes, holdings, plannerState } =
+  const { allTrades, loading, error, effectiveFxRate, fxSettled, monthlyRateFor, allDividends, accountLabels, taxTypes, holdings, taxTypesLoaded, holdingsLoaded, plannerState } =
     useRealizedGainsData();
 
   // 올해 — 모듈 상수로 두면 앱을 켜 둔 채 해가 바뀌어도 옛 연도로 남아서 렌더마다 계산한다(2026-11-26).
@@ -166,6 +167,7 @@ export default function RealizedGains() {
         items={[
           { id: 'rg-yearend', label: '연말 절세' },
           { id: 'rg-overseas', label: '해외 양도소득' },
+          { id: 'rg-filing', label: '양도세 신고 자료' },
           { id: 'rg-domestic', label: '국내 매도' },
           { id: 'rg-dividend', label: '배당소득' },
           { id: 'rg-highdiv', label: '고배당 분리과세' },
@@ -194,6 +196,18 @@ export default function RealizedGains() {
         onBrokerChange={setBroker}
         sales={overseasSales}
         showAccount={isAllMode}
+        accountLabels={accountLabels}
+      />
+
+      <div id="rg-filing" className="section-anchor" />
+      <TaxFilingCard
+        year={year}
+        onYearChange={setYear}
+        thisYear={thisYear}
+        trades={allTrades}
+        isGeneral={isGeneralAccount}
+        taxTypesLoaded={taxTypesLoaded}
+        holdings={holdingsLoaded ? holdings : null}
         accountLabels={accountLabels}
       />
 

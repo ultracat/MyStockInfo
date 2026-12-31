@@ -3,17 +3,16 @@ import { api } from '../../api';
 import type { IndexCloses, MonthlyCloses } from '../../calc/overview';
 import { addMonths, monthsBetween, type RatesByDate, type TwrNeeds } from '../../calc/timeWeighted';
 import { localToday } from '../../format';
+import { forgetMissingUsdKrwOn, loadUsdKrwOn, missingUsdKrwOn, usdKrwOn } from '../../usdKrwOn';
 
 // 시간가중 수익률 카드가 쓸 월말 종가·날짜별 환율·지수를 받는다 — 고른 기간에 필요한 것만, 조금씩 차례로(한꺼번에 던지지 않는다).
 // 지난달까지의 종가와 지난 날짜의 환율은 백엔드가 디스크에 남기고, 여기는 이 실행 동안 같은 것을 다시 묻지 않게만 한다.
 const SYMBOLS_PER_CALL = 8;
-const DATES_PER_CALL = 40;
 const CLOSE_TTL_MS = 4 * 3600_000; // 백엔드 일봉 캐시와 같게
 const MISS_TTL_MS = 10 * 60_000; // 못 받은 것은 10분 뒤(또는 "다시 받기") 다시
 const MAX_INDEX_MONTHS = 60; // /index-monthly 상한
 
 const closeCache = new Map<string, { from: string; at: number; list: MonthlyCloses[string] }>();
-const rateCache = new Map<string, { at: number; rate: number | null }>();
 const indexCache = new Map<number, { at: number; value: IndexCloses }>();
 
 /** 필요한 달의 종가가 빠짐없이 있는가 — 몇 달만 온 것도 "못 받은 것"이다(백엔드는 조회가 실패하면 저장해 둔 달만 준다). */
@@ -30,10 +29,6 @@ const neededCloses = (needs: TwrNeeds): Record<string, string[]> => ({
   ...needs.closeMonths,
   SPY: monthsBetween(needs.fromMonth, addMonths(localToday().slice(0, 7), -1)),
 });
-const rateReady = (date: string) => {
-  const r = rateCache.get(date);
-  return !!r && (r.rate !== null || Date.now() - r.at < MISS_TTL_MS);
-};
 
 export interface TwrData {
   closes: MonthlyCloses;
@@ -48,14 +43,14 @@ const chunks = <T,>(list: T[], n: number): T[][] => Array.from({ length: Math.ce
 /** 이 기간에 못 받은 것(빈 종가, 몇 달 빠진 종가, 환율)만 잊는다 — 다음 받기가 다시 묻는다. */
 export function forgetMissing(needs: TwrNeeds): void {
   for (const [s, months] of Object.entries(neededCloses(needs))) if (!closesComplete(s, months)) closeCache.delete(s);
-  for (const d of needs.fxDates) if (rateCache.get(d)?.rate == null) rateCache.delete(d);
+  forgetMissingUsdKrwOn(needs.fxDates);
 }
 
 export async function loadTwrData(needs: TwrNeeds, monthCount: number, alive: () => boolean, onProgress: (done: number, total: number) => void): Promise<TwrData> {
   const needed = neededCloses(needs);
   const wanted = Object.keys(needed);
   const symbols = wanted.filter((s) => !closeReady(s, needs.fromMonth, needed[s]));
-  const dates = needs.fxDates.filter((d) => !rateReady(d));
+  const dates = missingUsdKrwOn(needs.fxDates);
   const total = symbols.length + dates.length;
   let done = 0;
   onProgress(done, total);
@@ -87,17 +82,11 @@ export async function loadTwrData(needs: TwrNeeds, monthCount: number, alive: ()
     }
     onProgress((done += part.length), total);
   }
-  for (const part of chunks(dates, DATES_PER_CALL)) {
-    if (!alive()) break;
-    const r = await api.getUsdKrwRatesOn(part);
-    for (const d of part) rateCache.set(d, { at: Date.now(), rate: r[d]?.rate ?? null });
-    onProgress((done += part.length), total);
-    if (part.every((d) => !r[d])) break; // 키가 없거나 하루 한도가 찼다 — 나머지도 마찬가지
-  }
+  await loadUsdKrwOn(dates, alive, (n) => onProgress((done += n), total));
   const index = await indexPromise;
   return {
     closes: Object.fromEntries(wanted.map((s) => [s, closeCache.get(s)?.list ?? []])),
-    rates: Object.fromEntries(needs.fxDates.map((d) => [d, rateCache.get(d)?.rate ?? null])),
+    rates: Object.fromEntries(needs.fxDates.map((d) => [d, usdKrwOn(d)?.rate ?? null])),
     index,
     tossConfigured: await brokersPromise,
   };

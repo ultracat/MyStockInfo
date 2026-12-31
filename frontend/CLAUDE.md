@@ -27,7 +27,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - `src/App.tsx` — left nav + `page` state (`Page` type, `PAGES`, `NAV_ITEMS`), keeping screens alive (`visited`, `PageActivity`), `React.lazy` chunks, `PageErrorBoundary`.
 - `src/pageActivity.tsx` — whether a page is visible (`useResumeRefresh`, `useWhenActive`). `src/useZoom.ts` — single source of truth for the screen scale.
 - `src/api.ts` — backend calls (port and token come from the URL hash), `markDataChanged()`, `BACKGROUND_WRITES`. `src/types.ts` — mirror of backend response types.
-- `src/format.ts` — shared number/money/date formatting (`localToday`, `formatRatePct`, `formatMoneyIn`, …) and the hide-amounts mask; `src/hideAmounts.ts` — its persistence, shortcut and hook. `src/fx.ts`·`fxLoader.ts` — exchange-rate rules and fetching.
+- `src/format.ts` — shared number/money/date formatting (`localToday`, `formatRatePct`, `formatMoneyIn`, …) and the hide-amounts mask; `src/hideAmounts.ts` — its persistence, shortcut and hook. `src/fx.ts`·`fxLoader.ts` — exchange-rate rules and fetching; `src/usdKrwOn.ts` — daily USD/KRW by date (time-weighted return, tax filing data).
 - `src/brokers.ts` — broker names, order, `API_BROKER_IDS`, `CSV_ONLY_BROKER_IDS`. `src/accountLabels.ts` — account aliases and display numbers.
 - `src/dividendOwnership.ts`·`dividendMatch.ts` — dividend row ownership rules, dividend ↔ holding-account matching. `src/kbSync.ts` — KB integration status.
 - `src/csv.ts`·`importResult.ts` — CSV parser/serializer (formula-injection safe), import result messages. `src/stockLinks.ts` — resolves external stock links.

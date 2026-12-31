@@ -680,6 +680,35 @@ In the **Regular investment plan** ("적립식 계획") card at the top of the T
 - **Sales with no buy record** — left out of the calculation because their cost is unknown.
 - **Sales table** — acquisition cost is under the sale amount, and return is under P&L. Sort by date, stock, sale amount, P&L or return. The total is at the bottom.
 
+### Overseas stock tax filing data
+
+Lists your sales of foreign-listed stocks line by line and exports them to CSV, so you can copy them into the capital gains tax return in May. ⚠ This is **reference material**, not tax advice. Always check it against the official capital gains statement from your brokerage.
+
+1. Add your Korea Eximbank exchange rate key in [Settings](#2-connecting-your-brokerages-settings). Without a key, nothing is calculated.
+2. In Trade History, open every year from the first year you bought through **this year**. If you stop at the year you sold, later trades are missing, the quantity no longer matches your holdings, and correct sales drop out of the totals.
+3. Refresh the Holdings screen. The app compares the quantity counted from trades with your current holdings.
+4. In the **해외주식 양도세 신고 자료** (tax filing data) card on the Realized Gains screen, pick a year and click **신고 자료 만들기** (create filing data).
+5. For each brokerage, pick the cost method: **선입선출** (first-in, first-out) or **이동평균** (moving average). It must match the method in the brokerage's statement. The initial value is first-in, first-out, the default rule.
+6. Read the notices above the totals and the remarks on each line, then click **CSV 내보내기** (export CSV).
+
+- **What's included** — foreign-listed stocks in general accounts. All brokerages are combined, and cost is tracked separately for each brokerage account.
+- **Year** — by **settlement date**, not trade date. That's why the numbers differ from the estimate card above.
+- **Settlement date** — if the brokerage reported one, it is used as is and marked **증권사 결제일** (from the brokerage). Otherwise it is estimated and marked **추정** (estimate): the Korean business day after US settlement (the business day after the trade, two business days after for trades before May 28, 2024, three for trades before September 5, 2017). For Toss Securities, the US trade date comes from the fill time.
+- **Filling in Toss fill times** — trades fetched earlier have no fill time. When the card names some years, open those years again in Trade History for each Toss account. Once is enough.
+- **결제일·환율이 하루 다를 수 있음** (settlement date and rate may be a day off) — a trade with no fill time whose date is a Korean date, or whose date basis isn't known. Korea Investment & Securities uses US dates, so it doesn't get this remark.
+- **Exchange rate** — the base rate on the settlement date of each buy and each sale. Monthly averages and today's rate are never used instead. If no rate was published on an estimated date, the next day with a rate becomes the settlement date. If none was published on a date the brokerage gave, the last rate before it is used. Both are noted in the remarks.
+- **Necessary expenses** — fees and taxes for buying and selling. When no fee is recorded, as with US trades from Korea Investment & Securities and NH, the remarks say so and a notice above the totals counts them. The gain is then larger than it really is.
+- **귀속 연도 확인 필요** (check the tax year) — sales around year-end whose year depends on the settlement date. Check that date in your brokerage's transaction history. Sales counted in the next year are listed separately and left out of the totals.
+- **같은 날 매매 순서 확인 필요** (check the same-day order) — trades with a Toss fill time are counted in that order. For trades without a time, this marks sales whose cost depends on the order of several trades on one day. They are in the totals.
+- **보유 수량과 맞는지 확인하지 못함** (not checked against holdings) — holdings couldn't be loaded, that account shows no holdings at all, or later trades of the same stock don't match your holdings. These sales are in the totals.
+- **Sales that can't be calculated** — listed separately with the reason and left out of the totals.
+  - Not enough buy records, or a quantity that doesn't match your current holdings — first check that you collected trades from the first buy through this year and refreshed Holdings. It can also be a stock split, a reverse split or a transfer in.
+  - Shares received at zero cost, no exchange rate, or not settled yet.
+  - Foreign stocks recorded in won or in a currency other than US dollars.
+- **Before you pick moving average** — pick it only if that brokerage calculates with it. A 2010 National Tax Service reply also required that you bought for trading or short-term investment and that the brokerage uses the method every year. Whether those conditions still apply is not confirmed.
+- **Shares moved from another brokerage** — the original purchase price must be used, but the app doesn't know it. Follow the brokerage's statement.
+- **Different from the tax form** — the form asks for the ISIN instead of the ticker. The app doesn't know the ISIN, so look it up in your brokerage's statement.
+
 ### Year-end tax helper
 
 This card ("연말 절세 도우미") is at the top of the screen. It covers only overseas-listed holdings in regular accounts, and shows this year's realized gains and estimated tax.

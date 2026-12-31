@@ -109,6 +109,8 @@ export interface TossOrder {
     commission: number | null;
     tax: number | null;
     filledAt: string | null;
+    /** 결제 예정일(YYYY-MM-DD, KST) — 응답에 없거나 날짜 모양이 아니면 null. */
+    settlementDate: string | null;
   };
 }
 
@@ -177,6 +179,7 @@ export function parseOrder(o: RawTossOrder): TossOrder {
       commission: o.execution.commission === null ? null : toNum(o.execution.commission),
       tax: o.execution.tax === null ? null : toNum(o.execution.tax),
       filledAt: o.execution.filledAt,
+      settlementDate: /^\d{4}-\d{2}-\d{2}$/.test(o.execution.settlementDate ?? '') ? o.execution.settlementDate : null,
     },
   };
 }

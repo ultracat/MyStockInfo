@@ -197,13 +197,24 @@ function store() {
 }
 
 /** 저장본 + 기본값(필드가 나중에 늘어도 예전 파일이 그대로 읽히게). */
+/** 저장된 점검 기준 — 칸마다 0~100의 숫자나 null만 믿고 나머지는 기본값. 손댄 파일의 글자가 기준이면 어떤 비중도 "넘지 않음"(통과)이 된다. */
+function storedCheckLimits(raw: unknown): CheckLimits {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const limits = { ...DEFAULT_CHECK_LIMITS };
+  for (const k of Object.keys(limits) as Array<keyof CheckLimits>) {
+    const v = s[k];
+    if (Object.hasOwn(s, k) && (v === null || (typeof v === 'number' && v >= 0 && v <= 100))) limits[k] = v;
+  }
+  return limits;
+}
+
 export function getPlanner(): PlannerState {
   const s = store().read();
   return {
     ...DEFAULT_STATE,
     ...s,
     taxLimits: { ...DEFAULT_TAX_LIMITS, ...(s.taxLimits ?? {}) },
-    checkLimits: { ...DEFAULT_CHECK_LIMITS, ...(s.checkLimits ?? {}) },
+    checkLimits: storedCheckLimits(s.checkLimits),
     // 배당 변화는 백그라운드 배당 동기화를 켠다 — 배당 입금을 꺼 둔 사람에게 기본값으로 동기화가 되살아나지 않게 그때는 끈 채로 시작한다
     alerts: { ...DEFAULT_STATE.alerts, dividendChange: s.alerts?.dividendReceived !== false, ...(s.alerts ?? {}) },
   };

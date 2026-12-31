@@ -2,6 +2,7 @@ import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CHECK_LIMITS, DEFAULT_TAX_LIMITS, getPlanner, PlannerValidationError, updatePlanner } from '../src/db/planner';
+import { appStore } from '../src/core/platform';
 import { marketMaybeOpen, maybeBackgroundDividendSync, maybeWeeklySummary, notifyDividends, setNotifier, weeklySummaryText } from '../src/alerts';
 import { addDividend, listDividends, replaceSyncedDividends, type DividendRecord } from '../src/db/dividends';
 import { setHideAmounts } from '../src/desktopSettings';
@@ -194,6 +195,21 @@ test('planner: 포트폴리오 점검 기준 — 옛 파일은 기본값, 비운
   for (const bad of [{ top1: -1 }, { top1: 101 }, { top1: '20' }, { top1: NaN }, [], 3]) assert.throws(() => updatePlanner({ checkLimits: bad }), PlannerValidationError);
   assert.equal(getPlanner().checkLimits.top1, 33.3);
   assert.deepEqual(updatePlanner({ checkLimits: null }).checkLimits, DEFAULT_CHECK_LIMITS);
+});
+
+test('planner: 저장 파일의 점검 기준이 숫자가 아니거나 범위를 벗어나면 그 칸만 기본값으로 읽는다', () => {
+  const file = appStore<Record<string, unknown>>('planner.json', {});
+  const before = file.read();
+  try {
+    file.write({ ...before, checkLimits: { top1: 'x', top3: '30', top5: -1, sector: 101, currency: {}, broker: 55, cash: null, 모르는칸: 1 } });
+    assert.deepEqual(getPlanner().checkLimits, { ...DEFAULT_CHECK_LIMITS, broker: 55, cash: null });
+    for (const bad of ['x', 3, null, []]) {
+      file.write({ ...before, checkLimits: bad });
+      assert.deepEqual(getPlanner().checkLimits, DEFAULT_CHECK_LIMITS);
+    }
+  } finally {
+    file.write(before);
+  }
 });
 
 test('planner: 생산적금융 ISA 유형을 저장하고, 모르는 유형은 비운다', () => {

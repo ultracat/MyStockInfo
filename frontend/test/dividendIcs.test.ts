@@ -129,7 +129,8 @@ test('개인정보: 계좌번호·증권사는 언제나 없고, 금액·수량�
 test('icsIncompleteReason: 못 받은 것이 있으면 이유를, 다 받았으면 null', () => {
   const ok = { items: [1], available: true, builtAt: new Date(2026, 11, 31, 9).toISOString(), refreshing: false, error: null };
   assert.equal(icsIncompleteReason(ok, TODAY), null);
-  assert.match(icsIncompleteReason({ ...ok, error: 'x' }, TODAY)!, /새로 받지 못해/);
+  assert.match(icsIncompleteReason({ ...ok, error: 'x' }, TODAY)!, /전에 받은 일정만/);
+  assert.equal(icsIncompleteReason({ ...ok, items: null, error: 'x' }, TODAY), '배당 일정을 받지 못했습니다.');
   assert.match(icsIncompleteReason({ ...ok, builtAt: null }, TODAY)!, /일부 받지 못했습니다/);
   assert.match(icsIncompleteReason({ ...ok, failed: [{ symbol: 'B', name: '가짜펀드' }] }, TODAY)!, /가짜펀드/);
   assert.match(icsIncompleteReason({ ...ok, missing: [{ symbol: 'B', name: '가짜신규' }] }, TODAY)!, /가짜신규/);
@@ -138,7 +139,7 @@ test('icsIncompleteReason: 못 받은 것이 있으면 이유를, 다 받았으�
 
 test('메뉴: 금액은 꺼진 채 시작하고 가리기 중에는 고를 수 없다, 키가 없으면 그리지 않고 받는 중에는 저장할 수 없다', () => {
   const state = { items: [up()], buyable: [], available: true, error: null, builtAt: NOW.toISOString(), refreshing: false };
-  const html = (p: Partial<typeof state> = {}) => renderToStaticMarkup(createElement(DividendIcsMenu, { state: { ...state, ...p }, pending: state.items }));
+  const html = (p: Partial<typeof state> = {}) => renderToStaticMarkup(createElement(DividendIcsMenu, { state: { ...state, ...p }, pending: state.items, records: [] }));
   const boxes = (h: string) => [...h.matchAll(/<input[^>]*>/g)].map((m) => `${/checked/.test(m[0]) ? 'on' : 'off'}${/disabled/.test(m[0]) ? '-disabled' : ''}`);
   assert.deepEqual(boxes(html()), ['on', 'on', 'off']);
   assert.doesNotMatch(html(), /<button[^>]*disabled/);
@@ -146,4 +147,83 @@ test('메뉴: 금액은 꺼진 채 시작하고 가리기 중에는 고를 수 �
   assert.equal(html({ available: false }), '');
   setHideAmounts(true);
   assert.deepEqual(boxes(html()), ['on', 'on', 'off-disabled']);
+});
+
+// ---- UID가 휴일에 흔들리지 않는지 ------------------------------------------------------------------------------------------
+
+const day = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 864e5).toISOString().replace(/T.*/, '');
+/** 기준일 목록 → 기준일 순서대로의 지급일 UID. */
+const uidsOf = (dates: string[]) => {
+  const byDate = new Map(plan(dates.map((d) => up({ status: 'projected', recordDate: d, payDate: day(d, 5) }))).events.map((e) => [e.date, e.uid]));
+  return dates.map((d) => byDate.get(day(d, 5))!);
+};
+const months = Array.from({ length: 12 }, (_, i) => i + 1);
+const lastDay = (m: number, y = 2027) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const nominal = (m: number, d: number, y = 2027) => `${y}-${String(m).padStart(2, '0')}-${String(Math.min(d, lastDay(m, y))).padStart(2, '0')}`;
+
+test('UID: 매달 분배 — 1일·15일·20일·말일 무렵 기준일이 앞뒤 4일 움직여도 그 회차도 다른 회차도 그대로다', () => {
+  for (const year of [2027, 2028]) {
+    for (const d of [1, 2, 5, 10, 15, 20, 30, 31]) {
+      const base = months.map((m) => nominal(m, d, year));
+      const want = uidsOf(base);
+      assert.equal(new Set(want).size, 12);
+      for (let i = 0; i < 12; i++) {
+        for (let s = -4; s <= 4; s++) {
+          if (d >= 30 && i === 1 && lastDay(2, year) + s < 25) continue; // 2월 말일은 사흘까지(25일이 경계)
+          assert.deepEqual(uidsOf(base.map((x, k) => (k === i ? day(x, s) : x))), want, `${d}일, ${base[i]} ${s}일`);
+        }
+      }
+    }
+  }
+});
+
+test('UID: 분기·연 배당 — 12월 말 기준일이 30일·31일·1월 초 어디로 잡혀도 같다', () => {
+  const a = uidsOf(['2026-12-31', '2027-03-31', '2027-06-30', '2027-09-30']);
+  assert.deepEqual(uidsOf(['2026-12-30', '2027-04-02', '2027-06-28', '2027-10-01']), a);
+  assert.equal(uidsOf(['2027-01-02'])[0], a[0]);
+});
+
+test('UID: 매주 분배 — 어느 요일이든 하루 이틀, 월요일은 앞 금요일·화요일로 움직여도 그대로다', () => {
+  for (let w = 0; w < 7; w++) {
+    const base = Array.from({ length: 20 }, (_, i) => day('2027-01-04', w + 7 * i));
+    const want = uidsOf(base);
+    assert.equal(new Set(want).size, 20);
+    for (let i = 0; i < 20; i++) for (let s = -3; s <= 3; s++) assert.deepEqual(uidsOf(base.map((x, k) => (k === i ? day(x, s) : x))), want, `${base[i]} ${s}일`);
+    assert.deepEqual(uidsOf(base.slice(1)), want.slice(1), '앞 회차가 지나가도');
+  }
+});
+
+test('UID: 특별 배당이 끼어도 정기 배당은 그대로고, 한 계획 안에서 겹치는 UID가 없다', () => {
+  const base = months.map((m) => nominal(m, 15));
+  const want = uidsOf(base);
+  for (const special of ['2027-03-10', '2027-03-15', '2027-03-19', '2027-03-26']) {
+    const all = [...base.map((d) => up({ status: 'projected', recordDate: d, payDate: day(d, 5) })), up({ recordDate: special, payDate: '2027-04-09' })];
+    const uids = plan(all).events.map((e) => e.uid);
+    assert.equal(new Set(uids).size, 13, special);
+    for (const u of want) assert.ok(uids.includes(u), `${special}: ${u}`);
+  }
+  // 기준일이 같은 정기 + 특별(확정 두 건), 지급일까지 같은 것도
+  const c = (payDate: string) => up({ broker: 'kis', status: 'confirmed', payDate });
+  const same = plan([c('2027-01-20'), c('2027-01-25'), c('2027-01-25'), c('2027-01-25'), up({ payDate: '2027-01-25' })], [buy()]);
+  assert.equal(same.payDays, 4);
+  assert.equal(new Set(same.events.map((e) => e.uid)).size, same.events.length);
+  assert.notEqual(plan([up({ symbol: 'A/B' })]).events[0].uid, plan([up({ symbol: 'A B' })]).events[0].uid);
+});
+
+test('발표됐지만 목록에 없는 배당: 지급일 미정이면 세고, 정해졌으면 넣고, 받았거나 이미 있는 것은 두 번 세지 않는다', () => {
+  const unpaid = (payDate: string | null) => [{ symbol: '000001', name: '가짜전자', currency: 'KRW' as const, recordDate: '2026-12-30', payDate }];
+  const run = (p: Partial<Parameters<typeof dividendIcsPlan>[0]>) => dividendIcsPlan({ all: [], pending: [], buyable: [], today: TODAY, ...p }, ALL);
+  assert.deepEqual([run({ unpaid: unpaid(null) }).noPayDate, run({ unpaid: unpaid(null) }).events.length], [1, 0]);
+  assert.deepEqual(run({ unpaid: unpaid('2027-04-20') }).events.map((e) => [e.date, e.summary]), [['2027-04-20', '가짜전자 배당 지급일 (예상)']]);
+  assert.equal(run({ unpaid: unpaid(null), records: [{ symbol: '000001', paidDate: '2026-12-31' }] }).noPayDate, 0);
+  assert.equal(run({ unpaid: unpaid(null), records: [{ symbol: '000001', paidDate: '2026-11-20' }] }).noPayDate, 1, '지난 회차를 받은 기록');
+  const item = up({ recordDate: '2026-12-30' });
+  assert.deepEqual([run({ all: [item], pending: [item], unpaid: unpaid(null) })].map((r) => [r.payDays, r.noPayDate]), [[1, 0]]);
+  assert.equal(run({ all: [item], unpaid: unpaid('2027-04-20') }).payDays, 0, '받은 배당을 되살리지 않는다');
+});
+
+test('금액: 지난 배당으로 짐작한 금액에는 추정이라고 적는다', () => {
+  const text = (p: Partial<UpcomingDividend>) => plan([up(p)], [], { ...ALL, amounts: true }).events[0].description;
+  assert.match(text({ status: 'projected', lastBuyDate: '2027-01-13' }), /금액\(세전, 추정\): 12,340원\n수량: 10주\n주당\(세전, 추정\): 1,234원/);
+  assert.match(text({}), /금액\(세전\): .*\n수량: 10주\n주당\(세전\)/);
 });

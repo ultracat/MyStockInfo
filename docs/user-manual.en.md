@@ -559,7 +559,7 @@ Save upcoming dividends as a calendar file (`.ics`) to see them in the calendar 
 
 - **Privacy** — calendars usually sync to a cloud. Stock names and codes are always included. Account numbers and brokerage names never are. While [Hide amounts](#hide-amounts-h) is on, amounts and quantities can't be included.
 - **Several accounts** — the same dividend becomes one event. Amounts and quantities are totals.
-- **What's left out** — dividends you already received. A dividend with no payment date yet gets no payment event, and you're told how many there are after saving.
+- **What's left out** — dividends you already received. An announced dividend with no payment date yet gets no payment event, and you're told how many there are after saving. Korean dividends are counted for up to 130 days after the record date.
 - **If a ⚠ notice appears** — the file was made before the whole dividend schedule had arrived. Save it again later.
 
 #### Importing into a calendar app
@@ -574,8 +574,11 @@ It's best to create a new calendar just for dividends and import into it. That m
 
 The file holds the schedule as of when you saved it and doesn't update itself. To see a new schedule, save and import again.
 
-- **The same dividend** — keeps the same identifier each time you save, even when an estimate becomes an announcement or a date moves by a few days. Whether that updates the existing event or adds another one is up to the calendar app.
-- **When the identifier changes** — if the record date moves to another month (another week for weekly payers), or a stock that pays twice in a month moves on to its next payment, it may come in as a new event.
+- **The same dividend** — keeps the same identifier each time you save, usually even when an estimate becomes an announcement or a weekend or holiday moves the record date by a few days. Whether that updates the existing event or adds another one is up to the calendar app.
+- **When the identifier changes** — in these cases the same dividend may come in as a new event.
+  - The record date moves across the line between the 24th and the 25th. One period runs from the 25th to the 24th of the next month.
+  - A weekly payer's record date moves four or more days from its usual weekday, or its weekday or frequency changes.
+  - A period has two dividends (regular and special) and one of them passes or is newly added.
 - **Events that disappeared** — cancelled dividends and stocks you sold may stay in your calendar even after you import a new file.
 - **The sure way** — delete the dividend calendar, create a new one and import the new file.
 

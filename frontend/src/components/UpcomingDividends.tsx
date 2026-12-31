@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AccountLabel, BuyableDividend, UpcomingDividend } from '../types';
+import type { AccountLabel, BuyableDividend, UnpaidDividend, UpcomingDividend } from '../types';
 import { BROKER_LABELS } from '../brokers';
 import { findAccountLabel } from '../accountLabels';
 import AccountCell from './AccountCell';
@@ -28,6 +28,8 @@ export interface UpcomingDividendsState {
   failed?: { symbol: string; name: string }[];
   /** 일정을 한 번도 받지 못한 보유 종목(한두 번 실패한 것 포함) — 캘린더 파일이 빠진 종목을 알린다. */
   missing?: { symbol: string; name: string }[];
+  /** 발표됐고 아직 지급 전인 배당 — 이 표에는 쓰지 않고 캘린더 파일만 본다. */
+  unpaid?: UnpaidDividend[];
   /** 백엔드가 뒤에서 다시 받는 중. */
   refreshing: boolean;
 }

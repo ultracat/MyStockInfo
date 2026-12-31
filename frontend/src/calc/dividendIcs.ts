@@ -1,7 +1,7 @@
 // 다가오는 배당을 캘린더 파일(.ics, RFC 5545)로 — 순수 함수, 테스트 frontend/test/dividendIcs.test.ts. 설계 이유: frontend/notes/페이지-배당-매매.md.
 // 캘린더는 대개 클라우드에 올라간다 — 계좌번호·증권사 이름은 어떤 선택에서도 넣지 않고, 금액·수량은 고른 때만(금액 가리기 중에는 안) 넣는다.
 import { formatLocalDate, isHidingAmounts, krw, qtyFmt, usd4dp, usdFmt } from '../format';
-import type { BuyableDividend, UpcomingDividend } from '../types';
+import type { BuyableDividend, DividendRecord, UnpaidDividend, UpcomingDividend } from '../types';
 import { upcomingLoadNotice } from './dividends';
 
 // ---- iCalendar 글자 ----------------------------------------------------------------------------------------------------
@@ -85,6 +85,10 @@ export interface DividendIcsInput {
   /** 그중 아직 받지 않은 것(`excludeReceived`) — `all`과 같은 객체여야 한다. */
   pending: UpcomingDividend[];
   buyable: BuyableDividend[];
+  /** 발표됐고 지급 전인 배당 — 위 둘에 없는 것을 채운다. */
+  unpaid?: UnpaidDividend[];
+  /** 받은 기록 — `unpaid`에만 있는 배당을 이미 받았는지 본다. */
+  records?: Pick<DividendRecord, 'symbol' | 'paidDate'>[];
   today: string;
 }
 
@@ -92,6 +96,7 @@ export interface DividendIcsInput {
 interface Payout {
   items: UpcomingDividend[];
   buyable: BuyableDividend | null;
+  unpaid: UnpaidDividend | null;
 }
 
 /** 기준일이 이만큼(일) 안이면 같은 배당 — 백엔드가 확정 건과 예상을 맞추는 폭과 같다(`itemsFromSnapshot`). */
@@ -99,7 +104,7 @@ const SAME_PAYOUT_DAYS = 3;
 
 const anchorOf = (p: { recordDate: string | null; payDate: string | null }) => p.recordDate ?? p.payDate;
 
-function groupPayouts(all: UpcomingDividend[], buyable: BuyableDividend[]): Map<string, Payout[]> {
+function groupPayouts(all: UpcomingDividend[], buyable: BuyableDividend[], unpaid: UnpaidDividend[]): Map<string, Payout[]> {
   const bySymbol = new Map<string, Payout[]>();
   const near = (a: string | null, b: string | null) => a !== null && b !== null && Math.abs(dayNumber(a) - dayNumber(b)) <= SAME_PAYOUT_DAYS;
   const listOf = (d: { currency: string; symbol: string }) => {
@@ -111,13 +116,14 @@ function groupPayouts(all: UpcomingDividend[], buyable: BuyableDividend[]): Map<
     if (!anchorOf(i)) continue;
     const list = listOf(i);
     // 한 계좌의 두 배당은 날짜가 가까워도 다른 배당이다
-    const found = list.find(
+    const matches = list.filter(
       (p) =>
         p.items.every((x) => x.broker !== i.broker || x.accountId !== i.accountId) &&
         p.items.some((x) => (x.recordDate && i.recordDate ? near(x.recordDate, i.recordDate) : near(x.payDate, i.payDate)))
     );
+    const found = matches.find((p) => p.items.some((x) => x.payDate === i.payDate)) ?? matches[0];
     if (found) found.items.push(i);
-    else list.push({ items: [i], buyable: null });
+    else list.push({ items: [i], buyable: null, unpaid: null });
   }
   for (const b of buyable) {
     const list = listOf(b);
@@ -125,7 +131,13 @@ function groupPayouts(all: UpcomingDividend[], buyable: BuyableDividend[]): Map<
       list.find((p) => !p.buyable && p.items.some((x) => x.recordDate === b.recordDate)) ??
       list.find((p) => !p.buyable && p.items.some((x) => near(x.recordDate ?? x.payDate, b.recordDate)));
     if (found) found.buyable = b;
-    else list.push({ items: [], buyable: b });
+    else list.push({ items: [], buyable: b, unpaid: null });
+  }
+  for (const u of unpaid) {
+    const list = listOf(u);
+    const found = list.find((p) => p.buyable?.recordDate === u.recordDate || p.items.some((x) => near(x.recordDate ?? x.payDate, u.recordDate)));
+    if (!found) list.push({ items: [], buyable: null, unpaid: u });
+    else found.unpaid ??= u;
   }
   return bySymbol;
 }
@@ -138,25 +150,53 @@ const byFirmness = (items: UpcomingDividend[]) => [...items].sort((a, b) => RANK
 
 function payoutAnchor(p: Payout): string {
   const lead = byFirmness(p.items)[0];
-  return p.buyable?.recordDate ?? lead.recordDate ?? lead.payDate!;
+  return lead?.recordDate ?? p.buyable?.recordDate ?? p.unpaid?.recordDate ?? lead.payDate!;
 }
 
+const payDateOf = (p: Payout) => byFirmness(p.items).find((i) => i.payDate)?.payDate ?? p.buyable?.payDate ?? p.unpaid?.payDate ?? null;
+
+/** 회차의 첫날 — 25일~다음 달 24일을 한 회차로 센다. 1일 무렵과 말일 무렵 기준일은 휴일로 달을 넘나들어, 달의 첫날을 경계로 두면 이름이 바뀐다. */
+const PERIOD_START_DAY = 25;
+const mod7 = (n: number) => ((n % 7) + 7) % 7;
+const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1];
+
 /**
- * 다시 저장해도 같은 배당이면 같은 이름 — 추정이 발표로 바뀌며 기준일·지급일이 며칠 움직여도 그대로이게 날짜가 아니라 **기준일이 든 달**(매주
- * 분배는 그 주 월요일)로 짓는다. 한 달에 두 번(정기 + 특별) 있으면 그 둘만 기준일로 가른다. 기준일이 다른 달(주)로 넘어가면 바뀐다.
+ * 다시 저장해도 같은 배당이면 같은 이름 — 추정이 발표로 바뀌며 기준일이 휴일만큼 움직여도 그대로이게 날짜가 아니라 **회차**(달, 매주 분배는 주)로 짓는다.
+ * - 달: 25일부터는 다음 달로 센다. 그 배당의 기준일만 보므로 다른 회차가 바뀌어도 그대로다.
+ * - 주: 그 종목의 보통 요일(가장 흔한 요일)에 가장 가까운 주 — 월요일 분배가 휴일로 앞 금요일이나 화요일이 돼도 같은 주다.
+ * - 한 회차에 둘(정기 + 특별)이면 **보통 날짜에 가까운 쪽이 회차 이름을 갖고** 다른 쪽만 기준일(겹치면 지급일, 그래도 겹치면 번호)을 쓴다.
  */
 function payoutKeys(payouts: Payout[]): Map<Payout, string> {
-  const days = payouts.map((p) => dayNumber(payoutAnchor(p))).sort((a, b) => a - b);
-  const gaps = days.slice(1).map((d, i) => d - days[i]).sort((a, b) => a - b);
-  const weekly = gaps.length >= 2 && gaps[gaps.length >> 1] <= 10;
-  const periodOf = (p: Payout) => {
-    const anchor = payoutAnchor(p);
-    const day = dayNumber(anchor);
-    return weekly ? `w${compactDay(day - ((day + 3) % 7))}` : `m${anchor.slice(0, 7).replace('-', '')}`; // 1970-01-01은 목요일
-  };
-  const count = new Map<string, number>();
-  for (const p of payouts) count.set(periodOf(p), (count.get(periodOf(p)) ?? 0) + 1);
-  return new Map(payouts.map((p) => [p, count.get(periodOf(p)) === 1 ? periodOf(p) : `d${payoutAnchor(p).replaceAll('-', '')}`]));
+  const rows = payouts.map((p) => ({ p, day: dayNumber(payoutAnchor(p)), pay: payDateOf(p) ?? '' }));
+  const days = rows.map((r) => r.day).sort((a, b) => a - b);
+  const gaps = days.slice(1).map((d, i) => d - days[i]);
+  const weekly = gaps.length >= 2 && median(gaps) <= 10;
+  let period: (day: number) => string;
+  let offset: (day: number) => number; // 회차 안에서 보통 날짜와 얼마나 먼지
+  if (weekly) {
+    const counts = Array.from({ length: 7 }, (_, w) => days.filter((d) => mod7(d + 3) === w).length); // 0 = 월요일(1970-01-01은 목요일)
+    const usual = counts.indexOf(Math.max(...counts));
+    offset = (day) => mod7(day + 3 - usual + 3) - 3;
+    period = (day) => `w${compactDay(day - offset(day) - usual)}`; // 그 주 월요일
+  } else {
+    const dom = (day: number) => Number(compactDay(day).slice(6));
+    const position = (day: number) => (dom(day) >= PERIOD_START_DAY ? dom(day) - 31 : dom(day));
+    const usual = median(days.map(position));
+    offset = (day) => position(day) - usual;
+    period = (day) => `m${compactDay(dom(day) >= PERIOD_START_DAY ? day + 7 : day).slice(0, 6)}`;
+  }
+  rows.sort((a, b) => Math.abs(offset(a.day)) - Math.abs(offset(b.day)) || a.day - b.day || (a.pay || '9').localeCompare(b.pay || '9'));
+  const used = new Set<string>();
+  return new Map(
+    rows.map(({ p, day, pay }) => {
+      const byDate = `d${compactDay(day)}`;
+      const full = `${byDate}-p${pay.replaceAll('-', '') || '0'}`;
+      let key = [period(day), byDate, full].find((k) => !used.has(k));
+      for (let n = 2; key === undefined; n++) if (!used.has(`${full}-${n}`)) key = `${full}-${n}`;
+      used.add(key);
+      return [p, key];
+    })
+  );
 }
 
 const STATUS_TEXT = {
@@ -171,12 +211,15 @@ const perShareText = (currency: 'KRW' | 'USD', v: number) => (currency === 'USD'
 
 function amountLines(items: UpcomingDividend[], buyable: BuyableDividend | null): string[] {
   const currency = items[0]?.currency ?? buyable?.currency ?? 'KRW';
-  const per = items.find((i) => i.perShare !== null)?.perShare ?? buyable?.perShare ?? null;
+  const priced = items.find((i) => i.perShare !== null);
+  const per = priced?.perShare ?? buyable?.perShare ?? null;
+  // 주당 금액을 지난 배당으로 짐작했으면 금액도 짐작이다
+  const label = (guessed: boolean) => (guessed ? '(세전, 추정)' : '(세전)');
   const known = items.length > 0 && items.every((i) => i.quantity > 0);
   return [
-    items.length ? `금액(세전): ${money(currency, items.reduce((s, i) => s + i.grossAmount, 0))}` : '',
+    items.length ? `금액${label(items.some((i) => i.status === 'projected'))}: ${money(currency, items.reduce((s, i) => s + i.grossAmount, 0))}` : '',
     known ? `수량: ${qtyFmt.format(items.reduce((s, i) => s + i.quantity, 0))}주` : '',
-    per !== null ? `주당(세전): ${perShareText(currency, per)}` : '',
+    per !== null ? `주당${label(priced?.status === 'projected')}: ${perShareText(currency, per)}` : '',
   ];
 }
 
@@ -190,30 +233,33 @@ export interface DividendIcsPlan {
 
 /**
  * 고른 종류의 일정 목록(날짜순). 지급일은 배당 달력과 같은 12개월치에 "매수 기한이 남은 배당"의 발표된 지급일을 더하고, 마지막 매수일은 발표된
- * 기준일로 계산한 `buyable`만 쓴다(짐작한 기준일에는 없다). 날짜가 없으면 만들지 않는다.
+ * 기준일로 계산한 `buyable`만 쓴다(짐작한 기준일에는 없다). 날짜가 없으면 만들지 않고 센다.
  */
-export function dividendIcsPlan({ all, pending, buyable, today }: DividendIcsInput, options: DividendIcsOptions): DividendIcsPlan {
+export function dividendIcsPlan({ all, pending, buyable, unpaid = [], records = [], today }: DividendIcsInput, options: DividendIcsOptions): DividendIcsPlan {
   const withAmounts = options.amounts && !isHidingAmounts();
   const pendingSet = new Set(pending);
   const plan: DividendIcsPlan = { events: [], payDays: 0, lastBuyDays: 0, noPayDate: 0 };
+  // 기준일 뒤(지급일을 알면 그 3일 전부터)에 같은 종목 배당을 받았으면 받은 것으로 본다
+  const alreadyPaid = (u: UnpaidDividend) =>
+    records.some((r) => r.symbol === u.symbol && r.paidDate > u.recordDate && (!u.payDate || dayNumber(r.paidDate) >= dayNumber(u.payDate) - SAME_PAYOUT_DAYS));
   const describe = (lines: string[]) => [...lines, `${today}에 MyStock에서 저장한 일정입니다.`].filter(Boolean).join('\n');
 
-  for (const [symbolKey, payouts] of groupPayouts(all, buyable)) {
+  for (const [symbolKey, payouts] of groupPayouts(all, buyable, unpaid)) {
     const keys = payoutKeys(payouts);
-    const uid = (kind: string, p: Payout) => `${kind}-${symbolKey.replace(/[^A-Za-z0-9._-]/g, '_')}-${keys.get(p)}@mystock`;
+    const uid = (kind: string, p: Payout) => `${kind}-${symbolKey.replace(/[^A-Za-z0-9.-]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)}-${keys.get(p)}@mystock`;
     for (const p of payouts) {
       const items = byFirmness(p.items.filter((i) => pendingSet.has(i)));
-      const name = items[0]?.name || p.buyable?.name || p.items[0]?.name || symbolKey.slice(3);
+      const name = items[0]?.name || p.buyable?.name || p.unpaid?.name || p.items[0]?.name || symbolKey.slice(3);
       const code = `종목코드: ${symbolKey.slice(3)}`;
-      const received = p.items.length > 0 && items.length === 0;
+      const received = p.items.length ? items.length === 0 : p.buyable === null && alreadyPaid(p.unpaid!);
 
       if (options.payDays && !received) {
-        const payDate = items.find((i) => i.payDate)?.payDate ?? p.buyable?.payDate ?? null;
+        const payDate = items.find((i) => i.payDate)?.payDate ?? p.buyable?.payDate ?? p.unpaid?.payDate ?? null;
         if (!payDate) plan.noPayDate++;
         else if (payDate >= today) {
           const last = items[items.length - 1]; // 가장 덜 확실한 계좌 몫에 맞춰 적는다
           const status = !last ? 'estimated' : last.status === 'projected' && isAnnounced(last) ? 'announcedOnly' : last.status;
-          const recordDate = items[0]?.recordDate ?? p.buyable?.recordDate;
+          const recordDate = items[0]?.recordDate ?? p.buyable?.recordDate ?? p.unpaid?.recordDate;
           plan.payDays++;
           plan.events.push({
             uid: uid('pay', p),
@@ -251,7 +297,7 @@ export function icsIncompleteReason(
   s: Parameters<typeof upcomingLoadNotice>[0] & { error: string | null; missing?: { symbol: string; name: string }[] },
   today: string
 ): string | null {
-  if (s.error) return '배당 일정을 새로 받지 못해 전에 받은 일정으로 만들었습니다.';
+  if (s.error) return s.items === null ? '배당 일정을 받지 못했습니다.' : '배당 일정을 새로 받지 못했습니다. 전에 받은 일정만 있습니다.';
   const notice = upcomingLoadNotice(s);
   if (notice) return notice;
   if (s.missing?.length) {

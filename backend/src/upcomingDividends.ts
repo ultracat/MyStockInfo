@@ -317,6 +317,8 @@ export interface UpcomingDividendsResult {
   failed?: { symbol: string; name: string }[];
   /** 저장된 일정이 아예 없는 보유 종목(방금 산 종목의 조회 실패 등, 횟수와 무관) — 배당이 없는 종목과 다르다. 캘린더 파일이 덜 찼는지 본다. */
   missing?: { symbol: string; name: string }[];
+  /** 발표됐고 아직 지급 전인 배당(`unpaidAnnounced`) — `items`에 없는 것(기준일이 지났는데 지급일 미정, 금액을 짐작할 수 없음)까지. 캘린더 파일만 쓴다. */
+  unpaid?: UnpaidDividend[];
   /** 백그라운드로 다시 받는 중 — 화면은 잠시 뒤 다시 부른다. */
   refreshing: boolean;
 }
@@ -417,6 +419,42 @@ function missingSchedules(snap: Pick<UpcomingSnapshot, 'kr' | 'us'>, holdings: H
   const out = new Map<string, { symbol: string; name: string }>();
   for (const h of holdings) {
     if (h.quantity > 0 && !(h.currency === 'USD' ? snap.us : snap.kr)[h.symbol]) out.set(h.symbol, { symbol: h.symbol, name: h.name || h.symbol });
+  }
+  return [...out.values()];
+}
+
+export interface UnpaidDividend {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+  recordDate: string;
+  /** 지급일 — 미정이면 null. */
+  payDate: string | null;
+}
+
+/** 기준일 뒤 이만큼(일) 지나도 지급일이 비어 있으면 더 기다리지 않는다 — 12월 말 기준 결산 배당이 이듬해 4월에 지급된다. */
+const PAY_DATE_WAIT_DAYS = 130;
+
+/**
+ * 보유 종목의 발표된 배당 중 아직 지급 전인 것(종목 × 기준일마다 한 번). `items`는 지급일이 미정이면 기준일 다음 날 빠지고 금액을 짐작할 수 없으면
+ * 처음부터 없다 — 목록·합계는 그대로 두고 여기로만 준다. 지급일이 빈 지난 줄은 국내만 본다(미국은 ICE 범위 밖 지난 권리가 지급일 없이 들어 있다).
+ * 뒤 회차의 지급일이 이미 나왔으면 앞 회차는 지급일이 적히지 않은 지난 배당으로 본다.
+ */
+export function unpaidAnnounced(snap: Pick<UpcomingSnapshot, 'kr' | 'us'>, holdings: HoldingRow[], today: string): UnpaidDividend[] {
+  const out = new Map<string, UnpaidDividend>();
+  for (const h of holdings) {
+    if (h.quantity <= 0) continue;
+    const usd = h.currency === 'USD';
+    const dated = ((usd ? snap.us : snap.kr)[h.symbol] ?? []).flatMap((r) => {
+      const recordDate = parseKsdDate(r.record_date);
+      return recordDate ? [{ recordDate, payDate: parseKsdDate(r.divi_pay_dt) }] : [];
+    });
+    const lastPaid = dated.reduce((m, r) => (r.payDate && r.recordDate > m ? r.recordDate : m), '');
+    for (const { recordDate, payDate } of dated) {
+      const waiting = payDate ? payDate >= today : recordDate >= today || (!usd && recordDate >= addDays(today, -PAY_DATE_WAIT_DAYS) && recordDate > lastPaid);
+      const k = `${h.symbol}|${recordDate}`;
+      if (waiting && !out.get(k)?.payDate) out.set(k, { symbol: h.symbol, name: h.name || h.symbol, currency: usd ? 'USD' : 'KRW', recordDate, payDate });
+    }
   }
   return [...out.values()];
 }
@@ -756,6 +794,7 @@ export async function getUpcomingDividends(opts: { refresh?: boolean; horizonMon
       return h ? [{ symbol: h.symbol, name: h.name ?? h.symbol }] : [];
     }),
     missing: snap ? missingSchedules(snap, holdings) : [],
+    unpaid: snap ? unpaidAnnounced(snap, holdings, today) : [],
     builtAt: snap?.builtAt || null, // 처음부터 덜 받았으면 빈 값
     refreshing: rebuildJob !== null,
   };

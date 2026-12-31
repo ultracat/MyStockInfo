@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ActionMenu from '../../components/ActionMenu';
 import CardNotice from '../../components/CardNotice';
 import type { UpcomingDividendsState } from '../../components/UpcomingDividends';
@@ -6,17 +6,29 @@ import { buildIcs, dividendIcsPlan, icsIncompleteReason, type DividendIcsOptions
 import { downloadBlob } from '../../csv';
 import { localToday } from '../../format';
 import { useHideAmounts } from '../../hideAmounts';
-import type { UpcomingDividend } from '../../types';
+import type { DividendRecord, UpcomingDividend } from '../../types';
 import { useCardNotice } from '../settings/notify';
 
 /**
  * 다가오는 배당을 캘린더 파일(.ics)로 저장 — 배당 달력 카드 안. 무엇을 넣을지는 calc/dividendIcs.ts.
  * 선택은 저장해 두지 않는다 — 금액 넣기가 켜진 채 남으면 모르고 클라우드 캘린더에 올릴 수 있다.
  */
-export function DividendIcsMenu({ state, pending }: { state: UpcomingDividendsState; pending: UpcomingDividend[] | null }) {
+export function DividendIcsMenu({
+  state,
+  pending,
+  records,
+}: {
+  state: UpcomingDividendsState;
+  pending: UpcomingDividend[] | null;
+  records: DividendRecord[];
+}) {
   const hiding = useHideAmounts();
   const [options, setOptions] = useState<DividendIcsOptions>({ payDays: true, lastBuyDays: true, amounts: false });
   const { notice, notify } = useCardNotice();
+  // 가리기를 켜면 고른 것을 푼다 — 다시 껐을 때 켜진 채 돌아오지 않게
+  useEffect(() => {
+    if (hiding) setOptions((o) => ({ ...o, amounts: false }));
+  }, [hiding]);
   if (!state.available) return null; // 키가 필요하다는 안내는 "다가오는 배당" 카드에 있다
 
   const loading = state.refreshing || (state.items === null && !state.error);
@@ -33,11 +45,15 @@ export function DividendIcsMenu({ state, pending }: { state: UpcomingDividendsSt
   );
 
   function save() {
+    if (state.items === null) {
+      notify.fail('배당 일정을 받지 못해 파일을 만들 수 없습니다. 다가오는 배당 카드의 새로고침을 누른 뒤 다시 해 보세요.');
+      return;
+    }
     const today = localToday();
-    const plan = dividendIcsPlan({ all: state.items ?? [], pending: pending ?? [], buyable: state.buyable ?? [], today }, options);
+    const plan = dividendIcsPlan({ all: state.items, pending: pending ?? [], buyable: state.buyable ?? [], unpaid: state.unpaid, records, today }, options);
     const incomplete = icsIncompleteReason(state, today);
     if (plan.events.length === 0) {
-      notify.fail(['캘린더에 넣을 일정이 없습니다.', incomplete].filter(Boolean).join('\n'));
+      notify.fail(['캘린더에 넣을 일정이 없습니다.', plan.noPayDate ? `지급일이 정해지지 않은 배당이 ${plan.noPayDate}건 있습니다.` : '', incomplete].filter(Boolean).join('\n'));
       return;
     }
     downloadBlob(`mystock-dividends-${today}.ics`, new Blob([buildIcs(plan.events, new Date())], { type: 'text/calendar;charset=utf-8' })); // BOM 없이

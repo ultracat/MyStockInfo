@@ -65,7 +65,7 @@ export function DividendCalendarCard({
             <span className="cal-dot cal-dot-received" /> 받은 배당(세후 기록) &nbsp;
             <span className="cal-dot cal-dot-upcoming" /> 다가오는 배당(세후 추정, 앞으로 12개월). 날짜를 누르면 그날 내역이 보입니다.
           </p>
-          <DividendIcsMenu state={upcomingState} pending={upcomingItems} />
+          <DividendIcsMenu state={upcomingState} pending={upcomingItems} records={records} />
           <div className="cal-grid" aria-label={`${month} 배당 달력`}>
             {WEEKDAYS.map((w) => (
               <div key={w} className="cal-head">

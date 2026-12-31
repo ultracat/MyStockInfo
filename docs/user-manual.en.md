@@ -11,7 +11,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 > The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
 > label in quotes the first time it appears.
 >
-> This manual covers **v1.10.0**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
+> This manual covers **v1.11.0**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
 
 ## Contents
 
@@ -237,7 +237,7 @@ That includes MyStock running elsewhere or your own program. MyStock doesn't rec
 
 ## 3. Dashboard
 
-![Dashboard — summary cards and today's P&L (made-up data)](images/01-dashboard.png)
+![Dashboard — summary cards and holdings weights (made-up data)](images/01-dashboard.png)
 
 **Dashboard** ("대시보드") is the first screen you see when you open the app. It summarizes **all brokerages and all accounts combined**.
 
@@ -281,7 +281,7 @@ The "% of investment" under **Dividends received this year** is based on your **
 
 #### Total assets and manual assets
 
-The **Total assets** ("총자산") card splits the sum into stocks, broker cash, manual assets and loans. Market value, returns and weights still use stocks only.
+The **Total assets** ("총자산") card at the bottom of the screen splits the sum into stocks, broker cash, manual assets and loans. It starts collapsed; click **Expand** ("펼치기") to open it. Market value, returns and weights still use stocks only.
 
 To add an asset, enter its name, type and amount at the bottom of the card and click **Add asset** ("자산 추가"). Use **Edit** ("수정") or **Delete** ("삭제") on its row to change it.
 
@@ -303,7 +303,7 @@ Unknown cash is never counted as ₩0. It is left out of the total and the card 
 
 #### How today's P&L is calculated
 
-The **Today's P&L — by stock** ("오늘 손익 — 종목별") card lists the amount and % per stock, largest moves first. With more than 10, click "Show all" ("전체 보기").
+The **Today's P&L — by stock** ("오늘 손익 — 종목별") card at the bottom of the screen lists the amount and % per stock, largest moves first. It starts collapsed; click **Expand** ("펼치기") to open it. With more than 10, click "Show all" ("전체 보기").
 
 - **Values from the brokerage** — Always used first when available. For Toss Securities, Toss's own "daily P&L" is used as is. For KIS domestic stocks, it is calculated from the previous close in the holdings response.
 - **Holdings filled from quotes** — CSV-managed brokerages (Samsung, Mirae Asset, etc.), KIS overseas, NH, Kiwoom, LS, DB and KB Securities don't provide a previous close. If you have a Toss Securities or KIS key, the current price and previous close from that quote are used. The screen appears first and these are filled in shortly after.
@@ -1597,13 +1597,13 @@ Switch between **보유종목 · 매매내역 · 관심종목** (Holdings · Tra
 You download a file and install it yourself, without a store. A Google Play Store release is **in preparation**; the app is not on the App Store.
 
 - **Required version** — Android 8.0 or later; iOS 16 or later on iPhone and iPad.
-- **Where to get it** — on GitHub Releases, look for **releases whose tag starts with `mobile-v`**. Example: `mobile-v0.3.0`, marked **Pre-release**.
+- **Where to get it** — on GitHub Releases, look for **releases whose tag starts with `mobile-v`**. Example: `mobile-v0.4.0`, marked **Pre-release**.
 - **Not the PC app** — the two are versioned separately. The "Latest" release at the top of the list is the PC app.
 - **Checking the file** — works the same way as for the PC app. See [Checking the downloaded file](#checking-the-downloaded-file-optional).
 
 Steps 1–3 below are for Android. On iPhone and iPad, finish [Installing on iPhone and iPad](#installing-on-iphone-and-ipad) first, then continue from step 4.
 
-1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser. Download `mystock-<version>.apk` (e.g. `mystock-0.3.0.apk`) from a `mobile-v…` release.
+1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser. Download `mystock-<version>.apk` (e.g. `mystock-0.4.0.apk`) from a `mobile-v…` release.
    The `v…` releases with `.dmg`, `.exe`, `.deb` and `.AppImage` files are for the PC.
 2. **Allow installing from unknown sources** — when you open the APK, Android blocks it ("For your security, your phone is not allowed to install unknown apps from this source").
    - Tap **Settings** in that prompt and turn on **Allow from this source** for the app you opened the APK with (Chrome, My Files, …). Go back and tap **Install**. You can turn it off again afterwards.

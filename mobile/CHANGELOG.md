@@ -6,7 +6,7 @@ MyStock 모바일 앱(Android·iOS, `mobile/`)의 버전별 변경 사항입니�
 설치 파일(Android APK, iOS용 서명 없는 IPA)은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)의 `mobile-v<버전>` 릴리스에 올라갑니다. 설치·첫 실행·삭제는
 [사용자 매뉴얼 16절](../docs/user-manual.md#16-모바일-앱-androidios-미리보기)을 보세요.
 
-## 출시 전
+## 모바일 0.4.0 — 2027-01-01
 
 - 매월 1일 무렵이 기준일인 종목의 배당이 휴일 때문에 전달 말로 발표되면 다가오는 배당에 두 번 세던 문제를 고쳤습니다.
 

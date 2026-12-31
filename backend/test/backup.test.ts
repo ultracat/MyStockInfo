@@ -8,6 +8,7 @@ import { createBackupZip, restoreBackupZip } from '../src/backup';
 import { BackupPasswordError, openSecrets, sealSecrets } from '../src/backupCrypto';
 import { getCredentialFields, listConfiguredBrokers, setCredentialFields } from '../src/credentials';
 import * as googleStore from '../src/google/store';
+import { getPlanner, updatePlanner } from '../src/db/planner';
 
 const PASSWORD = 'correct horse battery';
 const SECRET = 'super-secret-app-value';
@@ -101,6 +102,15 @@ test('복원: 비밀번호 없이 만든 백업은 지금 등록된 키를 그�
 
   assert.equal(result.secrets, 'not-in-backup');
   assert.deepEqual(listConfiguredBrokers().sort(), ['kis', 'toss']);
+});
+
+test('백업·복원: 포트폴리오 점검 기준도 같이 간다', async () => {
+  updatePlanner({ checkLimits: { top1: 35, cash: null } });
+  const { buffer } = await createBackupZip();
+  updatePlanner({ checkLimits: null });
+  assert.equal(getPlanner().checkLimits.top1, 20);
+  await restoreBackupZip(buffer);
+  assert.deepEqual([getPlanner().checkLimits.top1, getPlanner().checkLimits.cash, getPlanner().checkLimits.top5], [35, null, 70]);
 });
 
 test('예전 형식 백업: 키체인 파일은 받고 평문 접속 토큰은 건너뛴다', async () => {

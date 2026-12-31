@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
+import { domesticSymbols, loadEtfComponents, type EtfComponents } from '../../etfComponents';
 import CollapseToggle from '../../components/CollapseToggle';
 import { fxEffect, lookThrough } from '../../calc/insights';
 import { holdingValue, type FlatHolding } from '../../calc/overview';
@@ -117,18 +118,15 @@ export function FxEffectCard({ holdings, trades, currentFx }: { holdings: FlatHo
  */
 export function LookThroughCard({ holdings, toKrw }: { holdings: FlatHolding[]; toKrw: (amount: number, currency: string | null) => number | null }) {
   const [collapsed, setCollapsed] = useState(true);
-  const [etfs, setEtfs] = useState<Record<string, Array<{ symbol: string; name: string; weight: number }>> | null>(null);
+  const [etfs, setEtfs] = useState<EtfComponents | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const domestic = useMemo(() => [...new Set(holdings.filter((h) => h.currency === 'KRW' && /^[0-9A-Z]{6}$/.test(h.symbol)).map((h) => h.symbol))].sort(), [holdings]);
+  const domestic = useMemo(() => domesticSymbols(holdings), [holdings]);
   const domesticKey = domestic.join(',');
   useEffect(() => {
     if (collapsed || domestic.length === 0) return;
     let alive = true;
-    // 백엔드가 한 번에 60종목까지만 받으므로 나눠 부른다(넘으면 뒤쪽 ETF가 말없이 빠졌다)
-    const chunks: string[][] = [];
-    for (let i = 0; i < domestic.length; i += 60) chunks.push(domestic.slice(i, i + 60));
-    Promise.all(chunks.map((c) => api.getEtfLookThrough(c)))
-      .then((rs) => alive && (setEtfs(Object.assign({}, ...rs.map((r) => r.etfs))), setError(null)))
+    loadEtfComponents(domestic)
+      .then((r) => alive && (setEtfs(r), setError(null)))
       .catch((e) => alive && setError((e as Error).message));
     return () => {
       alive = false;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { api } from './api';
-import type { PlannerState } from './types';
+import type { PlannerFields, PlannerState } from './types';
 
 // 계획·목표 값(backend db/planner.ts) — **화면들이 하나의 저장소를 공유한다**(2026-11-17 UI 점검: 화면마다 따로 받아서, 설정에서 알림을 켜도
 // 관심종목 화면엔 "꺼져 있습니다"가 남는 식으로 어긋났다). 처음 쓰는 화면이 한 번 받고, `update`는 서버가 돌려준 값으로 모두에게 알린다.
@@ -34,7 +34,7 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
-export type PlannerPatch = Partial<PlannerState> | ((latest: PlannerState) => Partial<PlannerState>);
+export type PlannerPatch = PlannerFields | ((latest: PlannerState) => PlannerFields);
 
 let queue: Promise<unknown> = Promise.resolve();
 

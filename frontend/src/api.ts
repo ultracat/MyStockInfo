@@ -33,6 +33,7 @@ import type {
   UnpaidDividend,
   UpcomingDividend,
   DartFilingsStatus,
+  PlannerFields,
   PlannerState,
   TradeRecord,
   DayQuote,
@@ -345,7 +346,7 @@ export const api = {
   // 토스 시장 정보 보조 기능 — 토스 미연동이면 빈 결과(화면은 이 정보 없이 동작).
   getMarketStatus: () => request<{ kr: MarketStatus | null; us: MarketStatus | null }>('/market-info/market-status'),
   getStockWarnings: (symbols: string[]) =>
-    request<{ bySymbol: Record<string, ActiveWarning[]> }>(
+    request<{ bySymbol: Record<string, ActiveWarning[]>; checked: number }>(
       `/market-info/warnings?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
   getIndexMonthly: (months: number) =>
@@ -373,7 +374,7 @@ export const api = {
   getPlanner: () => request<PlannerState>('/planner'),
   // 지금 화면(보고서)을 PDF로 — 메인 프로세스가 저장 대화상자를 띄운다. 취소하면 saved: null.
   saveReportPdf: (fileName: string) => request<{ saved: string | null }>('/report/pdf', { method: 'POST', body: JSON.stringify({ fileName }) }),
-  updatePlanner: (patch: Partial<PlannerState>) =>
+  updatePlanner: (patch: PlannerFields) =>
     request<PlannerState>('/planner', { method: 'PUT', body: JSON.stringify(patch) }),
   getKisRealized: (from: string, to: string) =>
     request<{ accountId: string; rows: KisRealizedRow[]; overseasRows: KisRealizedRow[] | null }>(`/kis/realized?from=${from}&to=${to}`),

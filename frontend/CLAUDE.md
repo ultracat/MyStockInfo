@@ -33,6 +33,7 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - `src/csv.ts`·`importResult.ts` — CSV parser/serializer (formula-injection safe), import result messages. `src/stockLinks.ts` — resolves external stock links.
 - `src/brokerSession.ts` — "in use on another device" (409 `BROKER_TOKEN_REVOKED`) state, pure + tested; `brokerReconnect.ts` reconnects (button or window focus only), `components/RevokedBanner.tsx` shows it.
 - `src/marketInsights.ts` — buy-caution and market-status hooks. `src/usePlanner.ts` — plan and target values. `src/allHoldings.ts` — holdings of all accounts (`loadAllHoldings`).
+- `src/etfComponents.ts` — ETF components already fetched by the dashboard card (the portfolio check reads them and never fetches).
 - `src/calc/` — pure calculations (tests in `frontend/test/`). Screen files hold only state, fetching and rendering.
 - `src/components/` — shared parts (`Hint`, `ActionMenu`, `SortButton`, `StockCell`, `AccountCell`, `SectionNav`, `CollapseToggle`, `QuickSearch`) and charts.
 - `src/pages/` — screen main files + per-screen subfolders (`overview/`, `holdings/`, `dividends/`, `trades/`, `realized/`, `settings/`, `watchlist/`, `analysis/`) — table in [Screen file split](notes/화면-파일-분할.md).

@@ -832,6 +832,37 @@ Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlat
 - **"High"** ("높음", 0.7 or higher, in bold) — the two move almost together, so holding both doesn't spread your risk much.
 - **Truncated stock names** — hover to see the full name and code.
 
+### Portfolio check
+
+Compares your current weights with **limits you set yourself** ("포트폴리오 점검"). The limits are your own reference. The starting values aren't recommended weights either.
+
+1. For each item, read the current weight ("지금"), the limit ("기준") and the result ("결과").
+2. Click **Change limits** ("기준 바꾸기"), edit the numbers and click **Save limits** ("기준 저장"). Leave a box empty to see the value without a limit.
+3. Click **Reset to defaults** ("기본값으로") to go back to the starting limits.
+
+| Result | Meaning |
+|---|---|
+| Pass ("통과") | Within the limit. |
+| **Check** ("확인") | Outside the limit. It doesn't mean you should buy or sell. |
+| Can't be checked ("확인할 수 없음") | Data is missing, so there is no verdict. It isn't counted as a pass. The reason is shown under the item. |
+| No limit ("기준 없음") | You left the limit empty. |
+
+| Item | Starting limit | How it's calculated |
+|---|---|---|
+| Largest stock | 20% or less | The same stock is combined across accounts. An ETF counts as one stock. |
+| Top 3 · top 5 stocks | 50% · 70% or less | Added from the largest down. |
+| Largest sector | 40% or less | Needs a Toss Securities key. If adding the holdings with no known sector could push it over the limit, it can't be checked. |
+| Largest currency · largest brokerage | 80% or less | Added up by won and dollar, and by brokerage. |
+| Cash | 5% or more | Divided by stocks plus cash. If any brokerage's cash is unknown, it can't be checked. |
+| Largest stock looking through ETFs | 25% or less | Appears after you expand the dashboard's **real weights including ETFs** card ("ETF 포함 실질 보유 비중"). Expand it again after restarting the app. |
+| Stocks with buy warnings | 0% or less | Stocks under liquidation trading, investment warnings and so on. Needs a Toss Securities key. |
+| Holdings with no known sector | 20% or less | Parts with no sector data, such as US index ETFs and bonds. |
+
+- **If every item can't be checked** — a brokerage or account couldn't be fetched, or a stock has no exchange rate or current price. Weights need the full total.
+- **Paper-trading accounts** — not included.
+- **See diversification** ("분산 현황 보기") — jumps down to the full weights by currency, asset class and brokerage.
+- Limits are saved on this PC and included in [backups](#14-data-backup-restore-and-google-sheets).
+
 ### Diversification and cost analysis
 
 - **Diversification** — weights by currency (won/dollar), **asset class**, brokerage and account type (regular, ISA, pension), plus the weight of the largest holding and the top 5.

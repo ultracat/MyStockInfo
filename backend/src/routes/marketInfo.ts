@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncRoute } from './asyncRoute';
 import { fetchEximbankUsdKrwRatesOnDates } from '../fx/eximbankClient';
-import { getActiveWarnings, getIndexMonthlyCloses, getSectorsFor } from '../marketInsights';
+import { getActiveWarningsDetailed, getIndexMonthlyCloses, getSectorsFor } from '../marketInsights';
 
 export const marketInfoRouter = Router();
 
@@ -14,8 +14,10 @@ function symbolsQuery(q: unknown): string[] {
 }
 
 // 보유·관심 종목의 활성 매수 유의사항(정리매매·투자경고·VI 등) — 경고가 있는 종목만 키로 온다.
+// `checked`(확인한 종목 수)로 "유의사항 없음"과 "확인하지 못함"(토스 미연동이면 0, 조회 실패)을 가른다.
 marketInfoRouter.get('/warnings', asyncRoute(async (req, res) => {
-  res.json({ bySymbol: await getActiveWarnings(symbolsQuery(req.query.symbols)) });
+  const { active, checked } = await getActiveWarningsDetailed(symbolsQuery(req.query.symbols));
+  res.json({ bySymbol: active, checked });
 }));
 
 // 코스피·코스닥 월말 종가(대시보드의 "지수와 비교" 표).

@@ -1,7 +1,7 @@
 import { resetDataDir } from './setup';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_TAX_LIMITS, getPlanner, PlannerValidationError, updatePlanner } from '../src/db/planner';
+import { DEFAULT_CHECK_LIMITS, DEFAULT_TAX_LIMITS, getPlanner, PlannerValidationError, updatePlanner } from '../src/db/planner';
 import { marketMaybeOpen, maybeBackgroundDividendSync, maybeWeeklySummary, notifyDividends, setNotifier, weeklySummaryText } from '../src/alerts';
 import { addDividend, listDividends, replaceSyncedDividends, type DividendRecord } from '../src/db/dividends';
 import { setHideAmounts } from '../src/desktopSettings';
@@ -182,6 +182,18 @@ test('planner: 한도를 일부만 보내면 나머지는 지금 값 그대로(�
   updatePlanner({ taxLimits: { isaGeneral: 5000000 } });
   const t = getPlanner().taxLimits;
   assert.deepEqual([t.isaGeneral, t.isaAnnualContribution], [5000000, 40000000]);
+});
+
+test('planner: 포트폴리오 점검 기준 — 옛 파일은 기본값, 비운 칸은 기준 없음, 범위 밖은 거절, null은 기본값으로', () => {
+  updatePlanner({ dividendGoalMonthlyKrw: 1 }); // checkLimits가 없는 파일
+  assert.deepEqual(getPlanner().checkLimits, DEFAULT_CHECK_LIMITS);
+  updatePlanner({ checkLimits: { top1: 33.33, cash: null } });
+  assert.deepEqual(getPlanner().checkLimits, { ...DEFAULT_CHECK_LIMITS, top1: 33.3, cash: null });
+  updatePlanner({ checkLimits: { warning: 5, 모르는칸: 1 } }); // 보낸 칸만 바뀐다
+  assert.deepEqual(getPlanner().checkLimits, { ...DEFAULT_CHECK_LIMITS, top1: 33.3, cash: null, warning: 5 });
+  for (const bad of [{ top1: -1 }, { top1: 101 }, { top1: '20' }, { top1: NaN }, [], 3]) assert.throws(() => updatePlanner({ checkLimits: bad }), PlannerValidationError);
+  assert.equal(getPlanner().checkLimits.top1, 33.3);
+  assert.deepEqual(updatePlanner({ checkLimits: null }).checkLimits, DEFAULT_CHECK_LIMITS);
 });
 
 test('planner: 생산적금융 ISA 유형을 저장하고, 모르는 유형은 비운다', () => {

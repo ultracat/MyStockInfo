@@ -17,10 +17,10 @@ import { isKisSymbolError, KR_SYMBOL_RE } from './stockNameResolver';
 // **한 출처에서 함께** 받는다. 어느 보유에 쓸지·믿을 만한지는 화면 계산(frontend/src/calc/todayPnl.ts)이 정한다.
 
 /** 해외 종목코드(티커) — 영문으로 시작. 펀드 코드 같은 긴 코드를 토스에 보내지 않게 짧게 제한한다. */
-const US_SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
+export const US_SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
 /** 한 번에 받는 종목 수 상한(라우트가 400으로 거절). */
 export const MAX_DAY_QUOTE_SYMBOLS = 300;
-const TOSS_CHUNK = 200;
+export const TOSS_CHUNK = 200;
 /** 묶음이 통째로 거절됐을 때 나눠 다시 묻는 최대 횟수. */
 const MAX_RETRY_GROUPS = 10;
 
@@ -50,7 +50,7 @@ function isUntradedMove(market: Market, volume: string | undefined, price: numbe
 }
 
 /** 인증·허용 IP·호출 한도가 아닌 4xx — 모르는 종목 하나 때문에 묶음 전체가 거절됐을 수 있다. */
-function isBatchRejection(err: unknown): boolean {
+export function isBatchRejection(err: unknown): boolean {
   return isBrokerApiError(err) && err.status >= 400 && err.status < 500 && ![401, 403, 429].includes(err.status);
 }
 
@@ -77,7 +77,7 @@ async function tossPrices(symbols: string[]): Promise<TossPriceItem[]> {
   }
 }
 
-const positive = (v: unknown): number | null => {
+export const positive = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 };

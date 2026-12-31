@@ -342,9 +342,11 @@ function fifoUnsureDays(trades: StoredTrade[], won: (t: StoredTrade) => number):
     const buys = d.trades.filter((t) => t.side === 'BUY' && t.quantity > 0);
     const sells = sumQty(d.trades.filter((t) => t.side === 'SELL'));
     if (!d.known && buys.length > 1) batches.push({ from: bought, to: bought + sumQty(buys), buys });
-    if (sells > 0) sales.push({ from: sold, to: sold + sells, day: d.day });
     bought += sumQty(buys);
-    sold += sells;
+    // 매수 기록보다 많이 판 매도는 산 만큼만 — 넘친 수량을 세면 뒤 매도의 구간이 밀려 표시가 빠진다(원가 계산도 0주로 되돌린다)
+    const to = Math.min(sold + sells, bought);
+    if (sells > 0) sales.push({ from: sold, to, day: d.day });
+    sold = to;
   }
   const unsure = new Set<string>();
   for (const b of batches) {
@@ -593,7 +595,8 @@ function tossYearsToReopen(input: FilingInput): string[] {
     const y = t.executedAt.slice(0, 4);
     return t.executedAt.slice(5, 10) === '01-01' ? [String(Number(y) - 1), y] : [y];
   };
-  const reopened = new Set(input.trades.filter((t) => t.broker === 'toss' && t.filledAt !== undefined).flatMap((t) => yearsOf(t).map((y) => `${t.accountId}|${y}`)));
+  // 1/1 매매는 어느 해를 다시 열어 받은 것인지 알 수 없어 '다시 열었다'는 근거로 쓰지 않는다
+  const reopened = new Set(input.trades.filter((t) => t.broker === 'toss' && t.filledAt !== undefined && t.executedAt.slice(5, 10) !== '01-01').flatMap((t) => yearsOf(t).map((y) => `${t.accountId}|${y}`)));
   const years = groupsFor(input, inYear)
     .filter((g) => g.trades[0].broker === 'toss' && g.trades.every((t) => t.currency === 'USD') && (!input.tossAccounts || input.tossAccounts.has(g.trades[0].accountId)))
     .flatMap((g) => tradesUsed(g, input.year))

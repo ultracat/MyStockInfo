@@ -482,11 +482,50 @@ So the totals here can be larger than on the Dashboard. This is what "different 
 - **Expected dividends for the next 12 months** — switch with the **Received / Next 12 months expected** ("받은 배당 / 앞으로 12개월 예상") buttons at the top of the card. It shows monthly estimates up to a year out, with the total and monthly average. Set a **monthly dividend goal** (after tax) to see what % of it the monthly average reaches and how much you're short.
 - **Dividend calendar** — shows dividends received (dark dots) and upcoming dividends for the next 12 months (faded dots) on each date, with count and amount. Click a date to see its details. Dates several months out may be off by a day or two. To see them in your phone's calendar, [save them as a file](#adding-dividends-to-your-calendar).
 - **Dividend yield by stock** (collapsed card) — dividends received in the last 12 months (pre-tax) divided by **purchase amount** is **YOC** (yield on your own cost). Divided by **market value**, it is the yield at market price. Only stocks you currently hold, across all accounts, are listed. The **growth rate** against the 12 months before also rises if you increased your quantity.
+- **Dividend growth** ("배당 성장", collapsed card) — how the **dividend per share** of your holdings changed from year to year. See [below](#dividend-growth).
 
 Expected amounts in the charts are **after-tax estimates** and need a KIS API key.
 
 - **Tax** — confirmed items have their actual tax subtracted. Expected and estimated items assume 15.4% for Korea and 15% for the US. Domestic dividends in accounts set to **ISA, pension savings or IRP** in Settings have no withholding, so they stay pre-tax.
 - **Next 12 months** — estimated from past schedules and the quantity you hold now. The figures change if dividend policies change.
+
+### Dividend growth
+
+Click **Expand** ("펼치기") on the **Dividend growth** ("배당 성장") card to compare the dividend per share of your holdings year by year. It needs a KIS API key. The first time takes up to tens of seconds, depending on how many stocks you hold.
+
+| Column | Meaning |
+|---|---|
+| **Dividend per share** ("주당 배당") | Total per share for last year and the year before (pre-tax, in the stock's own currency) |
+| **Year on year** ("전년 대비") | Change between those two years. **Lower than the year before** ("앞 해보다 적음") is added if last year was lower |
+| **Years without a cut** ("줄지 않은 해") | Years in a row the dividend per share didn't fall. **Or more** ("이상") means earlier years can't be compared, so it may be longer |
+| **Annual average** ("연평균") | Compound annual change over the last 5 and 3 years. With less than 5 years, the period that can be compared |
+| **This year** | Total and number of payments so far. The year isn't over, so it isn't compared |
+
+- **By year** ("연도별") — click it next to a stock to see each year's amount, number of payments and change.
+- **A year** — dividends with a record date from January to December. A dividend paid the following year still counts in the year of its record date.
+- **All holdings** ("보유 종목 전체") — last year's year-on-year change, with each stock counted by its expected dividends for the next 12 months (pre-tax). It is roughly how much your total dividends would have changed if you had held today's quantities in both years. Exchange-rate changes aren't included.
+  - It shows how many stocks were included and why others were left out.
+  - ⚠ Stocks that couldn't be compared, such as those with a **sharp change per payment**, aren't in this figure. Large cuts or raises are left out, so the real change may differ.
+- **Weekly payers** — they pay 52 or 53 times a year depending on the calendar, so years are compared by **average payment × 52**. When the counts differ, the change is slightly different from what the totals in the table give.
+- **History** — up to six completed years are fetched. Years KIS has no data for aren't shown. Each stock is fetched again every 7 days, or daily while a dividend amount is undecided or its history is empty. If past dividends are missing from newly fetched data, the earlier history stays.
+- **Hide amounts** — dividends per share are public, so they stay visible.
+
+In these cases the years aren't compared and the reason is shown.
+
+| Label | Meaning |
+|---|---|
+| **Different number of payments** ("지급 횟수 다름") | The payment schedule changed, a payment moved across the year end, or only part of the data is available |
+| **Split or bonus issue** ("분할·무상증자") | The number of shares changed, so per-share amounts can't be compared as they are |
+| **Record date moved** ("기준일 이동") | The number of payments is the same, but a record date moved by more than 45 days, such as when the final dividend moved into the next year and an interim dividend was added |
+| **Sharp change per payment** ("회당 금액 급변") | The amount per payment rose or fell by 1.5 times or more and stayed there, which can't be told apart from a split |
+| **Possible special dividend** ("특별배당 가능성") | There was a special dividend, or one unusually large payment in only one of the years |
+| **Amount undecided** ("금액 미정") | The amount isn't set yet. If that is last year, the year before is used as the base |
+| **Amount not confirmed** ("금액 확인 안 됨") | There is still no amount more than 200 days after the record date. No dividend may have been paid |
+| **Year without records** ("배당 기록 없는 해") | It isn't known whether no dividend was paid or the data is missing |
+| **More than one amount** ("금액이 둘 이상") | Different amounts are listed for the same record date |
+| **Not enough years** ("비교할 해 부족") | Only one completed year, or none (such as a newly listed stock) |
+
+⚠ Per-share amounts aren't adjusted for splits. Small bonus issues and stock dividends can't be detected and may look like a decrease. Special dividends that are less than about 1.7 times the usual payment can't be detected either, and may look like a raise that year and a decrease the next.
 
 ### Importing dividends by brokerage
 

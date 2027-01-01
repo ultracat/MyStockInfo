@@ -5,7 +5,7 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
-## Unreleased
+## v1.11.1 — 2027-01-01
 
 - Fixed the "please reconnect" error staying on screen after you reconnected your Google account, when automatic export had failed because the sign-in expired. Reconnecting now clears the error right away and exports automatically 30 seconds later.
 

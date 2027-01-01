@@ -6,7 +6,7 @@ Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). 
 The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
 [section 16 of the user manual](../docs/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
-## Unreleased
+## Mobile 0.5.0 — 2027-01-01
 
 - **Monthly dividends by year, plus what's expected** — in monthly dividends on the Dashboard and the Dividends tab you can pick a year or "Next 12 months". Expected dividends (faded bars, after tax) are stacked on
   those received (dark bars), and this year's total includes what is expected through December. The Dividends tab also lists expected amounts by month and by stock. Expected dividends need a Korea Investment & Securities key.

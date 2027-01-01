@@ -5,7 +5,7 @@
 MyStock의 버전별 변경 사항입니다. 설치 파일은 [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases)에서 받습니다.
 기능별 사용법은 [사용자 매뉴얼](docs/user-manual.md)을 참고하세요.
 
-## 출시 전
+## v1.11.1 — 2027-01-01
 
 - Google 로그인이 만료돼 자동 내보내기가 실패한 뒤 계정을 다시 연결해도 "다시 연결해 주세요" 오류가 그대로 남던 문제를 고쳤습니다. 이제 다시 연결하면 오류가 바로 사라지고 30초 뒤 자동으로 내보냅니다.
 

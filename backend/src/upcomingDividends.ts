@@ -625,6 +625,9 @@ async function fetchKrCalendar(today: string): Promise<BusinessDays | null> {
   }
 }
 
+/** 연 1회 배당의 지난 기준일이 두 번 이상 들어오는 기간. */
+const YEARLY_LOOKBACK_DAYS = 800;
+
 /** 4) 미국 — 종목마다 ICE 일정 + 기간별권리 주당 금액. 배당 없는 종목은 빈 배열, 실패한 종목은 결과에 없다. */
 export async function fetchUsRows(symbols: string[], today: string, lookbackDays = 400): Promise<Record<string, ScheduleRow[]>> {
   const out: Record<string, ScheduleRow[]> = {};
@@ -636,8 +639,11 @@ export async function fetchUsRows(symbols: string[], today: string, lookbackDays
         const ice = await fetchKisOverseasIceRights(symbol, addDays(today, -120), until);
         // ICE에 배당이 없어도 기간별권리를 본다 — 연·반기 배당 종목은 마지막 기준일이 120일보다 오래되고 다음 것이 아직 발표되지 않은
         // 동안 여기서 "배당 없음"으로 끝나 예상에서 사라졌다(2027-01-02). 둘 다 없으면 빈 배열이 된다.
-        const rights = await fetchKisOverseasDividendRights(symbol, addDays(today, -lookbackDays), until);
-        out[symbol] = overseasScheduleRows(ice, rights);
+        const rowsSince = async (days: number) => overseasScheduleRows(ice, await fetchKisOverseasDividendRights(symbol, addDays(today, -days), until));
+        let rows = await rowsSince(lookbackDays);
+        // 한 번뿐이면 주기를 모른다 — 연 1회 배당이 두 번 들어오게 넓혀 다시 본다(이런 종목만 한 번 더 부른다).
+        if (rows.length === 1 && lookbackDays < YEARLY_LOOKBACK_DAYS) rows = await rowsSince(YEARLY_LOOKBACK_DAYS);
+        out[symbol] = rows;
       } catch (e) {
         console.warn(`[upcoming-dividends] ${symbol} 해외 배당 일정 조회 실패: ${(e as Error).message}`);
       }

@@ -7,8 +7,10 @@ import { getCredentialFields, setCredentialFields, clearCredential, hasCredentia
 import { bumpKeyGeneration } from '../src/keyGeneration';
 import { singleRun } from '../src/dividendSync/singleRun';
 import { getSectorsFor } from '../src/marketInsights';
-import { fetchUsRows } from '../src/upcomingDividends';
+import { fetchUsRows, planSymbolDividends } from '../src/upcomingDividends';
 import { listDividends } from '../src/db/dividends';
+import { listTrades } from '../src/db/tradesStore';
+import { parseTradeImportRow } from '../src/importRows';
 import type { DividendSyncResult } from '../src/dividendSyncTypes';
 
 // 2027-01-02 전체 검토에서 고친 것들의 회귀 테스트. 종목·금액·계좌는 모두 지어낸 값.
@@ -52,7 +54,7 @@ test('배당 동기화: 도는 중에 키가 바뀌면 저장 직전에 멈추�
   assert.deepEqual(saved, [2]);
 });
 
-test('섹터 표: 일부 호출이 실패하면 그 섹터는 이전 표를 잇고 오늘 것으로 치지 않으며, 바로 다시 만들지 않는다', async () => {
+test('섹터 표: 일부 호출이 실패하면 그 섹터는 이전 표를 잇고, 받은 것은 바로 쓰며, 잠시 뒤에만 다시 만든다', async () => {
   await setCredentialFields('toss', { clientId: 'fake', clientSecret: 'fake' });
   appStore<unknown>('toss-sector-cache.json', null).write({ date: '2026-01-01', bySymbol: { '000010': ['IT'], '000020': ['금융'], '000030': ['금융'] } });
   appStore<unknown>('toss-sector-etf-cache.json', null).write({ date: kstToday(), etfBySymbol: {} });
@@ -65,7 +67,8 @@ test('섹터 표: 일부 호출이 실패하면 그 섹터는 이전 표를 잇�
   };
   const r = await getSectorsFor(['000010', '000020', '000030']);
   assert.deepEqual(r.bySymbol, { '000020': ['금융'], '000030': ['IT', '금융'] });
-  assert.equal(r.date, '2026-01-01');
+  assert.equal(r.date, kstToday(), '받은 만큼 쓴다 — 날짜가 없으면 화면이 표 전체를 버린다');
+  assert.equal(appStore<{ partial?: number } | null>('toss-sector-cache.json', null).read()?.partial, 1);
   const before = calls;
   await getSectorsFor(['000020']);
   assert.equal(calls, before, '잠시 뒤에 다시 받는다');
@@ -77,8 +80,17 @@ test('미국 배당: ICE 일정(앞뒤 120일)이 비어도 기간별권리의 �
     if (u.pathname.includes('period-rights')) return { rt_cd: '0', output: [{ pdno: 'X', rght_type_cd: '03', acpl_bass_dt: '20260601', alct_frcr_unpr: '0.5', crcy_cd: 'USD', dfnt_yn: 'Y' }] };
     return { rt_cd: '0', output1: [] };
   };
+  const past = ['20240603', '20250602', '20260601'];
+  const all = handler;
+  handler = (u) => {
+    const body = all(u) as { output?: Array<Record<string, string>> };
+    if (!body.output) return body;
+    const from = Object.entries(Object.fromEntries(u.searchParams)).find(([k]) => /STRT/i.test(k))![1];
+    return { ...body, output: past.filter((d) => d >= from).map((d) => ({ ...body.output![0], acpl_bass_dt: d })) };
+  };
   const rows = await fetchUsRows(['X'], '2026-12-20');
-  assert.deepEqual(rows.X?.map((r) => r.record_date), ['2026-06-01']);
+  assert.deepEqual(rows.X?.map((r) => r.record_date), ['2025-06-02', '2026-06-01'], '400일에 한 번뿐이면 800일로 넓힌다');
+  assert.deepEqual(planSymbolDividends(rows.X!, '2026-12-20', '2027-12-20').map((p) => p.recordDate.slice(0, 7)), ['2027-06'], '연 1회 배당도 예상에 나온다');
   handler = () => ({ rt_cd: '0', output: [], output1: [] });
   assert.deepEqual(await fetchUsRows(['Y'], '2026-12-20'), { Y: [] });
 });
@@ -109,4 +121,12 @@ test('자격증명: 다시 암호화하는 사이 지운 키는 되살아나지 
   } finally {
     m.mock.restore();
   }
+});
+
+test('매매 통화를 소문자로 적어도 같은 통화로 읽는다 — 가져올 때도, 예전에 저장된 행도', () => {
+  const row = { broker: 'kb', accountId: '123-45-678901', id: '1', symbol: '000010', name: 'A', side: 'BUY', quantity: 1, price: 1, amount: 1, currency: 'krw', commission: null, tax: null, executedAt: '2026-01-02' };
+  const parsed = parseTradeImportRow(row);
+  assert.ok('input' in parsed && parsed.input.currency === 'KRW');
+  appStore<unknown[]>('trades.json', []).write([row]);
+  assert.equal(listTrades()[0].currency, 'KRW');
 });

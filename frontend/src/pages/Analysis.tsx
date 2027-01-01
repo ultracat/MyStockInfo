@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 import { BROKER_LABELS } from '../brokers';
 import { accountLabelKey, TAX_TYPE_LABELS } from '../accountLabels';
 import { holdingValue, monthlyAmountRows as monthlyAmountRowsOf, type MonthlyCloses } from '../calc/overview';
@@ -37,7 +38,8 @@ export default function Analysis() {
   const saveCheckLimits = (checkLimits: CheckLimits | null) => update({ checkLimits });
   const [usBench, setUsBench] = useState<Record<string, MonthlyReturn[]>>({});
   const [taxTypes, setTaxTypes] = useState<AccountTaxTypeEntry[]>([]);
-  useEffect(() => {
+  // 화면은 계속 떠 있으므로 돌아올 때와 새로고침 때도 받는다 — 설정에서 바꾼 세금 유형이 옛 값으로 남고, 한 번 실패한 지수가 돌아오지 않았다.
+  const loadExtras = useCallback(() => {
     api
       .getMonthlyClosePrices(['SPY', 'QQQ'], 14)
       .then((r) =>
@@ -46,8 +48,10 @@ export default function Analysis() {
       .catch(() => {});
     api.listAccountTaxTypes().then(setTaxTypes).catch(() => {});
   }, []);
+  useEffect(loadExtras, [loadExtras]);
+  useResumeRefresh(loadExtras, RESUME_REFRESH_MS);
 
-  const amountRows = useMemo(() => monthlyAmountRowsOf(holdings, trades, data.monthlyClosePrices, toKrw), [holdings, trades, data.monthlyClosePrices, toKrw]);
+  const amountRows = useMemo(() => monthlyAmountRowsOf(holdings, trades, data.monthlyClosePrices, toKrw, undefined, 13), [holdings, trades, data.monthlyClosePrices, toKrw]);
   const mine = useMemo(() => monthlyReturns(amountRows), [amountRows]);
   const benches = useMemo(() => {
     const out: Record<string, MonthlyReturn[]> = {};
@@ -105,7 +109,7 @@ export default function Analysis() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h2 className="page-title" style={{ margin: 0 }}>분석</h2>
-        <button type="button" className="ghost" onClick={() => data.handleRefresh()} disabled={data.refreshing}>
+        <button type="button" className="ghost" onClick={() => { loadExtras(); void data.handleRefresh(); }} disabled={data.refreshing}>
           {data.refreshing ? '불러오는 중...' : '새로고침'}
         </button>
       </div>

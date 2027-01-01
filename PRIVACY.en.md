@@ -2,7 +2,7 @@
 
 [한국어](PRIVACY.md)
 
-Effective date: 2026-12-31
+Effective date: 2027-01-02
 
 MyStock (the desktop app and the Android and iOS apps) is an open-source app that gathers my holdings, trades and dividends from several
 Korean brokerages' Open APIs onto one screen. This document explains what information the app handles, where it keeps it, and where it sends it.
@@ -36,10 +36,10 @@ The app connects to the servers below **directly**, never through a developer se
 
 | Destination | When | What is sent |
 |---|---|---|
-| The official Open API servers of the brokerages whose keys I entered (Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom Securities, LS Securities, DB Securities, KB Securities) | When I view that brokerage's data. On desktop, also at regular intervals for the notifications I have on (target prices, purchase cautions, dividends and so on) and for dividend sync, including while the window is closed and the app is only in the tray | My API keys and tokens, the account numbers and stocks being looked up |
+| The official Open API servers of the brokerages whose keys I entered (Toss Securities, Korea Investment & Securities, NH Investment & Securities, Kiwoom Securities, LS Securities, DB Securities, KB Securities) | When I view that brokerage's data. On desktop, also at regular intervals for the notifications I have on (target prices, purchase cautions, dividends and so on) and for dividend sync, and once each weekday after 3:40 p.m. Korea time to record net worth, including while the window is closed and the app is only in the tray | My API keys and tokens, the account numbers and stocks being looked up |
 | Export-Import Bank of Korea exchange-rate API (desktop) | When I entered an exchange-rate key | My key and the dates being looked up |
 | Financial Supervisory Service OpenDART (desktop) | Once when I save an OpenDART API key (to check it), then when disclosure notifications are on | My key and the dates being looked up (my holdings are not sent) |
-| Google (sign-in, Sheets, Drive — desktop) | When I connect Google Sheets and export or import | The records I export. The app only touches spreadsheets it created (`drive.file`) |
+| Google (sign-in, Sheets, Drive — desktop) | When I connect Google Sheets and export or import | The records I export. The app only touches spreadsheets it created. The permissions granted at sign-in are `drive.file` and read/write access to spreadsheets (`spreadsheets`) |
 | Google (authorization, Sheets read — Android) | When I connect and read a Google sheet in the phone's Settings | The authorization request (Google Play services consent screen) and sheet read requests. The scope is **read-only** spreadsheets (`spreadsheets.readonly`), and the access token is kept only in memory while the app is running |
 | Google (sign-in, Sheets read — iOS) | When I connect and read a Google sheet in the phone's Settings | Sign-in (system authentication window) and sheet read requests. The scope is **read-only** spreadsheets (`spreadsheets.readonly`). The access token is kept only in memory; the refresh token, which avoids signing in again, is kept in a this-device-only keychain |
 | GitHub (desktop) | When checking for a new version | Only a request for public release information (none of my information) |

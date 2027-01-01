@@ -117,6 +117,8 @@ export async function getCredentialFields(broker: BrokerId): Promise<Record<stri
   // 그 자리에서 다시 쓴다 — 평문이 디스크에 계속 남지 않게.
   if (reseal) {
     const resealed = await sealJson(json);
+    // 다시 봉하는 사이 사용자가 키를 지우거나 바꿨으면 쓰지 않는다 — 지운 키가 되살아난다.
+    if (store().read()[broker]?.data !== stored.data) return getCredentialFields(broker);
     store().update((current) => ({ ...current, [broker]: resealed }));
     decryptedCache.set(broker, { data: resealed.data, fields });
     return { ...fields };

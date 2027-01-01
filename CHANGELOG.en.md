@@ -5,6 +5,23 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
+## Unreleased
+
+- Fixed a security issue when restoring a backup: a file whose name differed only in upper and lower case could overwrite your Google connection or API keys.
+- Holdings — refreshing didn't fetch deposits and withdrawals again for **principal based on deposits** ("입금 기준 투자원금"), so money you had just deposited looked like profit. Fixed.
+- Rebalancing — saving a target weight typed as `62,5` or `60%` deleted that stock's target. The app now tells you instead of saving.
+- Fixed dividends from two accounts being mixed when you changed a brokerage key to another login while dividends were being fetched.
+- Fixed the annualized return showing thousands of percent for an account whose first deposit counts as today.
+- Trades in currencies other than KRW and USD were counted as if they were won. They are now left out of realized gains and cost analysis, and the app says so.
+- Dollar dividends and buys without an exchange rate are no longer dropped silently. The year-end tax helper shows how many were left out, and the regular investment plan shows "환율 미적용" (no exchange rate) instead of "누락" (missed).
+- Fixed US stocks that pay once or twice a year missing from the dividend forecast.
+- Fixed stocks losing their sector on days when part of the Toss Securities sector data couldn't be fetched.
+- Fixed the "올해" (this year) return missing from the Analysis screen in December.
+- Connecting a Google account or changing an account's tax type in Settings now shows up on other screens right away. Before, you had to restart the app.
+- Adding a trade while a watchlist detail is open now shows when you come back to it.
+- Editing a trade no longer accepts a negative fee or tax, and the app shows why when alert settings can't be saved.
+- The phone spreadsheet and file now include each account's tax type (ISA, pension savings, IRP).
+
 ## v1.11.1 — 2027-01-01
 
 - Fixed the "please reconnect" error staying on screen after you reconnected your Google account, when automatic export had failed because the sign-in expired. Reconnecting now clears the error right away and exports automatically 30 seconds later.

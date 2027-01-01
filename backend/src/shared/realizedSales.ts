@@ -102,8 +102,9 @@ export function computeRealizedSales<B extends string>(
     // 이 종목의 모든 달러 거래가 환산 가능한지 먼저 확인한다 — 하나라도
     // 못 구하면(월평균도 없고 effectiveFxRate도 없음) 이 종목 전체를 계산에서
     // 뺀다(일부 거래만 반영하면 원가 추적 자체가 깨져서 숫자가 틀어짐).
+    // 원화·달러가 아닌 매매(CSV로 넣은 엔화 등)도 환산할 수 없어 뺀다 — 1:1 원화로 세면 손익과 세금이 틀린다.
     const canCompute = sorted.every(
-      (t) => t.currency !== 'USD' || rateFor(t.executedAt.slice(0, 7)) !== null
+      (t) => t.currency === 'KRW' || (t.currency === 'USD' && rateFor(t.executedAt.slice(0, 7)) !== null)
     );
     if (!canCompute) {
       excluded.push(symbol);

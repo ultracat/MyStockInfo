@@ -7,6 +7,7 @@ import {
   KNOWN_BROKERS,
   META_HOLDINGS_FETCHED_PREFIX,
   META_SHEET_HEADER,
+  PHONE_ACCOUNT_LABELS_SHEET_HEADER,
   PHONE_SNAPSHOTS_SHEET_HEADER,
   SHEET_SCHEMA_VERSION,
   SNAPSHOTS_SHEET_HEADER,
@@ -17,6 +18,7 @@ import {
   dividendsRowToInput,
   holdingsRowToInput,
   listAccountLabels,
+  listAccountTaxTypes,
   listDividends,
   listHoldings,
   missingColumns,
@@ -25,6 +27,7 @@ import {
   parseTradeImportRow,
   platform,
   replaceAllAccountLabels,
+  replaceAllAccountTaxTypes,
   replaceAllDividends,
   replaceAllHoldings,
   replaceAllSnapshots,
@@ -33,6 +36,7 @@ import {
   sameAccountNumber,
   tradesRowToInput,
   type AccountLabel,
+  type AccountTaxTypeEntry,
   type BrokerId,
   type HoldingImportRow,
   type ImportTradeInput,
@@ -249,6 +253,22 @@ function watchlistSeen(exportedAt: string): boolean {
   return w !== null && (w.exportedAt === exportedAt || w.missingAt === exportedAt);
 }
 
+const TAX_DEFERRED_TYPES: readonly string[] = ['ISA', 'PENSION_SAVINGS', 'IRP'];
+
+/** AccountLabels 탭의 세금 유형(ISA·연금저축·IRP만) — 컬럼이 없으면(옛 PC 앱) null. 모르는 값은 일반 계좌로 둔다(다른 데이터까지 막지 않게). */
+function readTaxTypes(rows: string[][] | undefined, localAccountId: (broker: string, accountId: string) => string): AccountTaxTypeEntry[] | null {
+  if (!rows || missingColumns(PHONE_ACCOUNT_LABELS_SHEET_HEADER, rows).length > 0) return null;
+  const out = new Map<string, AccountTaxTypeEntry>();
+  for (const r of cellsToRecords(PHONE_ACCOUNT_LABELS_SHEET_HEADER, rows)) {
+    const broker = r.broker.trim().toLowerCase();
+    const taxType = r.taxType.trim().toUpperCase();
+    if (!BROKER_IDS.includes(broker as BrokerId) || !r.accountId.trim() || !TAX_DEFERRED_TYPES.includes(taxType)) continue;
+    const accountId = localAccountId(broker, r.accountId.trim());
+    if (!out.has(`${broker}|${accountId}`)) out.set(`${broker}|${accountId}`, { broker: broker as BrokerId, accountId, taxType: taxType as AccountTaxTypeEntry['taxType'] });
+  }
+  return [...out.values()];
+}
+
 function readMeta(rows: string[][] | undefined): { exportedAt: string; usdKrwRate: number | null; fetchedAt: Record<string, string> } | null {
   if (!rows || missingColumns(META_SHEET_HEADER, rows).length > 0) return null;
   const meta = new Map(cellsToRecords(META_SHEET_HEADER, rows).map((r) => [r.key.trim(), r.value.trim()]));
@@ -322,22 +342,24 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
   if (opts.skipIfOlderThan && Date.parse(meta.exportedAt) < Date.parse(opts.skipIfOlderThan)) {
     return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped: [], unchanged: true, older: true };
   }
+  const kbLinked = opts.kbAccountId?.trim() || null;
+  /** KB 계좌번호를 이 기기 KB 키의 표기로(같은 번호일 때만). */
+  const localAccountId = <T extends string | null | undefined>(broker: unknown, accountId: T): T | string =>
+    broker === 'kb' && kbLinked && typeof accountId === 'string' && sameAccountNumber(accountId, kbLinked) ? kbLinked : accountId;
+  const taxTypes = readTaxTypes(snap.tabs.accountLabels, localAccountId);
   if (
     opts.unchangedIf &&
     opts.unchangedIf === meta.exportedAt &&
     readSheetFallback()?.exportedAt === meta.exportedAt &&
     readSheetFxMonthly()?.exportedAt === meta.exportedAt &&
     readSheetTrades()?.exportedAt === meta.exportedAt &&
-    watchlistSeen(meta.exportedAt)
+    watchlistSeen(meta.exportedAt) &&
+    // 세금 유형을 모르던 앱 버전이 이미 반영한 시트 — 앱을 올린 뒤 한 번 다시 반영한다.
+    (taxTypes === null || JSON.stringify(taxTypes) === JSON.stringify(listAccountTaxTypes()))
   ) {
     return { ok: true, exportedAt: meta.exportedAt, usdKrwRate: meta.usdKrwRate, skipped: [], unchanged: true };
   }
   const skipped: TabSkip[] = [];
-  const kbLinked = opts.kbAccountId?.trim() || null;
-  /** KB 계좌번호를 이 기기 KB 키의 표기로(같은 번호일 때만). */
-  const localAccountId = <T extends string | null | undefined>(broker: unknown, accountId: T): T | string =>
-    broker === 'kb' && kbLinked && typeof accountId === 'string' && sameAccountNumber(accountId, kbLinked) ? kbLinked : accountId;
-
   // ---- 계좌 별칭(토스 표시 번호 → accountSeq 역맵도 여기서)
   let labels: AccountLabel[] | null = null;
   const labelRecs = tabRecords(snap, 'accountLabels', ACCOUNT_LABELS_SHEET_HEADER, skipped);
@@ -482,6 +504,7 @@ export function applySheetSnapshot(snap: SheetSnapshot, spreadsheetId?: string, 
 
   // ---- 쓰기(검사가 다 끝난 뒤)
   if (labels) replaceAllAccountLabels(labels);
+  if (taxTypes) replaceAllAccountTaxTypes(taxTypes);
   if (trades) replaceAllTrades(trades, (t) => isApiBroker(t.broker));
   if (apiTrades) appStore<SheetTrades | null>(SHEET_TRADES_FILE, null, { onCorrupt: 'reset' }).write({ exportedAt: meta.exportedAt, ...apiTrades });
   if (holdingRows) {

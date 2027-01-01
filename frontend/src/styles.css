@@ -916,7 +916,8 @@ button.ghost:disabled {
   border-color: var(--critical);
   color: var(--critical);
 }
-.savings-current {
+.savings-current,
+.savings-unknown {
   border-style: dashed;
 }
 

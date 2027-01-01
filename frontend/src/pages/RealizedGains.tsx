@@ -125,7 +125,7 @@ export default function RealizedGains() {
     () => overseasGeneralGainForYear(sales, thisYear, isGeneralAccount),
     [sales, thisYear, isGeneralAccount]
   );
-  const thisYearDividendKrw = useMemo(
+  const thisYearDividend = useMemo(
     () => generalGrossDividendKrwForYear(allDividends, thisYear, dividendTaxType, monthlyRateFor),
     [allDividends, thisYear, dividendTaxType, monthlyRateFor]
   );
@@ -155,7 +155,7 @@ export default function RealizedGains() {
       {excludedSymbols.length > 0 && (
         <p className="card text-critical" style={{ fontSize: 13 }}>
           환율 정보를 구하지 못해 계산에서 제외된 종목: {excludedSymbols.join(', ')} — 설정에서
-          수동 환율을 입력하면 다시 계산됩니다.
+          수동 환율을 입력하면 다시 계산됩니다(원화·달러가 아닌 매매가 있는 종목은 계산하지 않습니다).
         </p>
       )}
 
@@ -185,7 +185,8 @@ export default function RealizedGains() {
         isGeneral={isGeneralAccount}
         usdRate={effectiveFxRate}
         fxSettled={fxSettled}
-        dividendIncomeKrw={thisYearDividendKrw}
+        dividendIncomeKrw={thisYearDividend.grossKrw}
+        dividendUnconverted={thisYearDividend.unconvertedCount}
         year={thisYear}
       />
 

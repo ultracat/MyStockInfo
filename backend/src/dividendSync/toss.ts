@@ -5,22 +5,18 @@ import { replaceTossDividends } from '../db/tossDividends';
 import { listHoldings } from '../db/holdingsStore';
 import { listTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
+import { singleRun } from './singleRun';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 
 // 토스증권 배당 동기화 — 분류 규칙(DIVIDEND·DEPOSIT·우선주 코드)은 증권사 모듈(brokers/src/toss/tossDividendSync.ts)에 있고,
 // 여기는 그 후보를 **로컬 배당 기록에 덮어쓰는** 앱 쪽이다: 토스 계좌의 배당 기록은 동기화할 때마다 API 내용으로 통째로 교체된다
 // (2026-11-09 사용자 결정). 그래서 토스 배당 행은 화면 수정·CSV/Sheets 가져오기 대상이 아니다(rowOwnership.ts의 `isDividendSyncOwned`).
 
-let inFlight: Promise<DividendSyncResult> | null = null;
-
 /** 모든 토스 계좌의 배당·국내 ETF 분배금·외화세금환급으로 그 계좌의 배당 기록을 통째로 교체한다.
  *  동시 호출은 실제 동기화 하나로 합친다(in-flight 공유). */
-export function syncTossDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => { inFlight = null; });
-  return inFlight;
-}
+export const syncTossDividends = singleRun('toss', runSync);
 
-async function runSync(): Promise<DividendSyncResult> {
+async function runSync(assertSameKey: () => void): Promise<DividendSyncResult> {
   const { accounts, perAccount: fetched } = await fetchTossDividendCandidates();
   const result: DividendSyncResult = {
     broker: 'toss',
@@ -55,6 +51,7 @@ async function runSync(): Promise<DividendSyncResult> {
   }
 
   const bySeq = new Map(fetched.map((f) => [String(f.account.accountSeq), f]));
+  assertSameKey();
   const replaced = replaceTossDividends(
     accounts.map((a) => ({
       seq: String(a.accountSeq),

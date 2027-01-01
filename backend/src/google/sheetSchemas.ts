@@ -48,6 +48,9 @@ export const DIVIDENDS_SHEET_HEADER = ['broker', 'accountId', 'symbol', 'currenc
 
 // ---- 내보내기 전용 탭(폰이 읽는다) — PC 가져오기 대상이 아니라 `SheetDataType`에 넣지 않는다.
 export const ACCOUNT_LABELS_SHEET_HEADER = ['broker', 'accountId', 'label', 'accountNumber'];
+/** 휴대폰용 시트·파일의 AccountLabels 탭 — 맨 뒤에 세금 유형(ISA·PENSION_SAVINGS·IRP, 일반 계좌는 빈칸). 폰의 예상 배당이 이 계좌들의 국내 세금을
+ *  떼지 않게 한다. 필수 컬럼은 위 네 개뿐이라 옛 폰·옛 시트도 그대로 읽힌다(schemaVersion 1). */
+export const PHONE_ACCOUNT_LABELS_SHEET_HEADER = [...ACCOUNT_LABELS_SHEET_HEADER, 'taxType'];
 export const SNAPSHOTS_SHEET_HEADER = ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw'];
 /** 휴대폰용 시트·파일의 Snapshots 탭 — 맨 뒤에 총자산(없는 날은 빈칸). 폰은 필수 컬럼을 `SNAPSHOTS_SHEET_HEADER`로만 보므로 옛 폰·옛 시트도
  *  그대로 읽힌다(schemaVersion 1). */

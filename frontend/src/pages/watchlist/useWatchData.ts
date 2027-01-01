@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api';
+import { HEAVY_RESUME_REFRESH_MS, useResumeRefresh } from '../../pageActivity';
 import type { PricePoint } from '../../components/PriceChart';
 import type { DailyCandle, OverseasStockDetail, StoredTrade, SymbolDividends, WatchlistEntry } from '../../types';
 
@@ -12,21 +13,22 @@ const CANDLE_DAYS = 800;
 /** 받기 결과 — 불러오는 중(null) / 실패 문구 / 값. */
 export type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; value: T };
 
-function useLoad<T>(key: string | null, fn: () => Promise<T>): Load<T> {
+/** `round`가 늘면 보이던 값을 둔 채 다시 받는다(실패하면 이전 값 유지). */
+function useLoad<T>(key: string | null, round: number, fn: () => Promise<T>): Load<T> {
   const [res, setRes] = useState<Load<T>>({ state: 'loading' });
   useEffect(() => {
     if (key === null) return;
     let cancelled = false;
-    setRes({ state: 'loading' });
+    setRes((prev) => (round > 0 && prev.state === 'ok' ? prev : { state: 'loading' }));
     fn()
       .then((value) => !cancelled && setRes({ state: 'ok', value }))
-      .catch((e: Error) => !cancelled && setRes({ state: 'error', message: e.message }));
+      .catch((e: Error) => !cancelled && setRes((prev) => (prev.state === 'ok' ? prev : { state: 'error', message: e.message })));
     return () => {
       cancelled = true;
     };
     // fn은 key가 같으면 같은 요청이다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, round]);
   return res;
 }
 
@@ -36,12 +38,15 @@ function useLoad<T>(key: string | null, fn: () => Promise<T>): Load<T> {
 export function useWatchData(entry: WatchlistEntry) {
   const { symbol, currency } = entry;
   const usd = currency === 'USD';
-  const candlesRes = useLoad<DailyCandle[]>(symbol, () => api.getDailyCandles(symbol, CANDLE_DAYS).then((r) => r.candles));
+  // 상세를 열어 둔 채 다른 메뉴에서 매매를 넣고 돌아오면 다시 받는다. 아무것도 바뀌지 않았으면 10분에 한 번.
+  const [round, setRound] = useState(0);
+  useResumeRefresh(() => setRound((n) => n + 1), HEAVY_RESUME_REFRESH_MS);
+  const candlesRes = useLoad<DailyCandle[]>(symbol, round, () => api.getDailyCandles(symbol, CANDLE_DAYS).then((r) => r.candles));
   const candles = useMemo(() => (candlesRes.state === 'ok' ? candlesRes.value : []), [candlesRes]);
   const last = entry.lastPrice ?? candles[candles.length - 1]?.close ?? null;
-  const tradesRes = useLoad<StoredTrade[]>(symbol, () => api.listTradesStore());
-  const divRes = useLoad<SymbolDividends>(`${symbol}:${currency}`, () => api.getSymbolDividends(symbol, usd ? 'USD' : 'KRW'));
-  const overseasRes = useLoad<OverseasStockDetail>(usd ? symbol : null, () => api.getOverseasStockDetail(symbol));
+  const tradesRes = useLoad<StoredTrade[]>(symbol, round, () => api.listTradesStore());
+  const divRes = useLoad<SymbolDividends>(`${symbol}:${currency}`, round, () => api.getSymbolDividends(symbol, usd ? 'USD' : 'KRW'));
+  const overseasRes = useLoad<OverseasStockDetail>(usd ? symbol : null, round, () => api.getOverseasStockDetail(symbol));
   return { candlesRes, candles, last, tradesRes, divRes, overseasRes };
 }
 

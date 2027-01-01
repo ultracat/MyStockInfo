@@ -22,6 +22,7 @@ const WATCHED_FILES = new Set([
   'trades.json',
   'dividends.json',
   'accountLabels.json',
+  'account-tax-types.json',
   'portfolio-snapshots.json',
   'watchlist.json',
   'planner.json', // 관심종목 목표가 — 다른 계획만 바뀌면 내용이 같아 내보내지 않는다

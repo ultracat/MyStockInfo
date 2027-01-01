@@ -1,6 +1,7 @@
 import { fetchDbDividendCandidates, type DividendSyncKind } from '@ultracat/korea-broker-api';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
 import { isTaxDeferredAccount } from '../db/accountTaxTypes';
+import { singleRun } from './singleRun';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 
 // DB증권 배당 동기화 — 토스·한투·NH·키움과 같은 원칙(API 우선, 그 계좌 배당 기록을 통째로 교체). 후보(원화 국내 거래내역, 달러 해외 거래내역)는
@@ -11,20 +12,16 @@ import type { DividendSyncResult } from '../dividendSyncTypes';
 // 기간이라 교체 범위에서 뺀다(replaceSyncedDividends의 since). 라이브러리 쪽이 앞당겨져도 API가 준 가장 이른 날짜까지 범위가 넓어진다.
 const SYNC_SINCE = '2015-01-01';
 
-let inFlight: Promise<DividendSyncResult> | null = null;
+export const syncDbDividends = singleRun('db', runSync);
 
-export function syncDbDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => (inFlight = null));
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+async function runSync(assertSameKey: () => void): Promise<DividendSyncResult> {
   const { accountId, candidates } = await fetchDbDividendCandidates((id) => isTaxDeferredAccount('db', id));
   const byKind: Record<DividendSyncKind, number> = { dividend: 0, etfDistribution: 0, taxRefund: 0 };
   const inputs: NewDividendInput[] = candidates.map((c) => {
     byKind[c.kind]++;
     return { broker: 'db', accountId, symbol: c.symbol, name: c.name, currency: c.currency, amount: c.amount, tax: c.tax, paidDate: c.paidDate, memo: null };
   });
+  assertSameKey();
   const r = replaceSyncedDividends('db', (rec) => rec.accountId === null || rec.accountId === accountId, inputs, {
     since: SYNC_SINCE,
   });

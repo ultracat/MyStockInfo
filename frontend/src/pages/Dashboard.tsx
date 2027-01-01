@@ -48,6 +48,7 @@ export default function Dashboard() {
   } = h;
   // 계좌를 바꾼 뒤 새 계좌를 받기 전(또는 못 받았을 때) 옛 계좌의 보유를 새 계좌 것처럼 보이지 않는다.
   const portfolio = fetchedFor?.broker === selectedBroker && fetchedFor?.accountId === accountId ? loadedPortfolio : null;
+  const [refreshCount, setRefreshCount] = useState(0); // 입금 기준 원금 카드도 같이 새로 받게
   const transfer = useHoldingsTransfer(h.refreshAfterStoreImport);
   const { importResult, googleSyncResult } = transfer;
   // 종목명 클릭 시 열 외부 링크 — "종목 링크" 화면에서 관리, 여기선 읽기만.
@@ -106,7 +107,7 @@ export default function Dashboard() {
             </span>
           )}
           {isCurrentBrokerApi && (
-            <button className="ghost" onClick={handleRefresh} disabled={refreshing}>
+            <button className="ghost" onClick={() => { setRefreshCount((n) => n + 1); void handleRefresh(); }} disabled={refreshing}>
               {refreshing ? '새로고침 중...' : '새로고침'}
             </button>
           )}
@@ -337,6 +338,7 @@ export default function Dashboard() {
               broker={selectedBroker}
               portfolio={portfolio}
               accountSeqs={accountId === ALL_ACCOUNTS ? accounts.filter((a) => !a.paper).map((a) => a.id) : [accountId]}
+              refreshCount={refreshCount}
               fxRate={effectiveFxRate}
             />
           )}

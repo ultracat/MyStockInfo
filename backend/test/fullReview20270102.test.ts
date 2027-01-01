@@ -1,0 +1,112 @@
+import { resetDataDir } from './setup';
+import { beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { kstToday } from '@ultracat/korea-broker-api/util';
+import { appStore } from '../src/core/platform';
+import { getCredentialFields, setCredentialFields, clearCredential, hasCredential } from '../src/credentials';
+import { bumpKeyGeneration } from '../src/keyGeneration';
+import { singleRun } from '../src/dividendSync/singleRun';
+import { getSectorsFor } from '../src/marketInsights';
+import { fetchUsRows } from '../src/upcomingDividends';
+import { listDividends } from '../src/db/dividends';
+import type { DividendSyncResult } from '../src/dividendSyncTypes';
+
+// 2027-01-02 전체 검토에서 고친 것들의 회귀 테스트. 종목·금액·계좌는 모두 지어낸 값.
+const realFetch = globalThis.fetch;
+type Handler = (u: URL) => unknown;
+let handler: Handler = () => undefined;
+globalThis.fetch = (async (url: string | URL) => {
+  const u = new URL(String(url));
+  if (/token/.test(u.pathname)) return new Response(JSON.stringify({ access_token: 'tok', token_type: 'Bearer', expires_in: 86400 }), { status: 200 });
+  const body = handler(u);
+  return new Response(JSON.stringify(body ?? { error: 'fail' }), { status: body === undefined ? 404 : 200, headers: { 'content-type': 'application/json' } });
+}) as typeof fetch;
+process.on('exit', () => (globalThis.fetch = realFetch));
+
+beforeEach(() => {
+  resetDataDir();
+  handler = () => undefined;
+});
+
+const result = (total: number) => ({ broker: 'toss', added: 0, removed: 0, unchanged: 0, total, byKind: { dividend: 0, etfDistribution: 0, taxRefund: 0 }, skipped: 0 }) as DividendSyncResult;
+
+test('배당 동기화: 도는 중에 키가 바뀌면 저장 직전에 멈추고, 바뀐 뒤의 호출은 새로 돈다', async () => {
+  const gates: Array<() => void> = [];
+  const saved: number[] = [];
+  let n = 0;
+  const sync = singleRun('toss', async (assertSameKey) => {
+    const id = ++n;
+    await new Promise<void>((r) => gates.push(r));
+    assertSameKey();
+    saved.push(id);
+    return result(id);
+  });
+  const first = sync();
+  assert.equal(sync(), first, '같은 키면 하나로 합친다');
+  bumpKeyGeneration('toss');
+  const second = sync();
+  assert.notEqual(second, first);
+  gates.forEach((g) => g());
+  await assert.rejects(first, /API 키가 바뀌어/);
+  assert.equal((await second).total, 2);
+  assert.deepEqual(saved, [2]);
+});
+
+test('섹터 표: 일부 호출이 실패하면 그 섹터는 이전 표를 잇고 오늘 것으로 치지 않으며, 바로 다시 만들지 않는다', async () => {
+  await setCredentialFields('toss', { clientId: 'fake', clientSecret: 'fake' });
+  appStore<unknown>('toss-sector-cache.json', null).write({ date: '2026-01-01', bySymbol: { '000010': ['IT'], '000020': ['금융'], '000030': ['금융'] } });
+  appStore<unknown>('toss-sector-etf-cache.json', null).write({ date: kstToday(), etfBySymbol: {} });
+  let calls = 0;
+  handler = (u) => {
+    calls++;
+    if (u.pathname === '/api/v1/sectors') return { result: { sectors: [{ sectorId: 'a', name: 'IT', depth: 0 }, { sectorId: 'b', name: '금융', depth: 0 }] } };
+    if (u.pathname === '/api/v1/sectors/a/stocks') return { result: { stocks: u.searchParams.get('marketCountry') === 'KR' ? [{ symbol: '000030' }] : [] } };
+    return undefined; // 금융 섹터는 실패
+  };
+  const r = await getSectorsFor(['000010', '000020', '000030']);
+  assert.deepEqual(r.bySymbol, { '000020': ['금융'], '000030': ['IT', '금융'] });
+  assert.equal(r.date, '2026-01-01');
+  const before = calls;
+  await getSectorsFor(['000020']);
+  assert.equal(calls, before, '잠시 뒤에 다시 받는다');
+});
+
+test('미국 배당: ICE 일정(앞뒤 120일)이 비어도 기간별권리의 지난 배당을 쓴다(연·반기 배당)', async () => {
+  await setCredentialFields('kis', { appKey: 'fake', appSecret: 'fake', accountNumber: '12345678-01' });
+  handler = (u) => {
+    if (u.pathname.includes('period-rights')) return { rt_cd: '0', output: [{ pdno: 'X', rght_type_cd: '03', acpl_bass_dt: '20260601', alct_frcr_unpr: '0.5', crcy_cd: 'USD', dfnt_yn: 'Y' }] };
+    return { rt_cd: '0', output1: [] };
+  };
+  const rows = await fetchUsRows(['X'], '2026-12-20');
+  assert.deepEqual(rows.X?.map((r) => r.record_date), ['2026-06-01']);
+  handler = () => ({ rt_cd: '0', output: [], output1: [] });
+  assert.deepEqual(await fetchUsRows(['Y'], '2026-12-20'), { Y: [] });
+});
+
+test('tax 칸이 생기기 전의 배당 기록은 null로 읽는다(시트에 "undefined"가 적히지 않게)', () => {
+  appStore<unknown[]>('dividends.json', []).write([{ id: '1', broker: 'kb', accountId: '123-45-678901', symbol: 'A', name: 'A', currency: 'KRW', amount: 1, paidDate: '2026-01-01', memo: null }]);
+  assert.equal(listDividends()[0].tax, null);
+});
+
+test('자격증명: 다시 암호화하는 사이 지운 키는 되살아나지 않는다', async () => {
+  await setCredentialFields('kis', { appKey: 'old', appSecret: 's', accountNumber: '12345678-01' });
+  // 평문으로 저장된 항목 + 이제 암호화할 수 있는 PC를 흉내 낸다. 암호화하는 순간 사용자가 키를 지운다.
+  const Module = require('node:module') as { _load: (request: string, ...rest: unknown[]) => unknown };
+  const fake = {
+    getSelectedStorageBackend: () => 'gnome_libsecret',
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s: string) => {
+      if (hasCredential('kis')) clearCredential('kis');
+      return Buffer.from(`fake:${s}`);
+    },
+    decryptStringAsync: async (b: Buffer) => ({ result: b.toString().replace(/^fake:/, ''), shouldReEncrypt: false }),
+  };
+  const load = Module._load;
+  const m = mock.method(Module, '_load', (request: string, ...rest: unknown[]) => (request === 'electron' ? { safeStorage: fake } : load(request, ...rest)));
+  try {
+    assert.equal(await getCredentialFields('kis'), null);
+    assert.equal(hasCredential('kis'), false);
+  } finally {
+    m.mock.restore();
+  }
+});

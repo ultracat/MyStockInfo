@@ -12,6 +12,7 @@ import type { DividendSyncResult } from './dividendSyncTypes';
 import type { BrokerId } from './brokerIds';
 import { notifyIfTokenRevoked } from './core/errors';
 import { userErrorMessage } from './userErrorMessage';
+import { allKeysGeneration } from './keyGeneration';
 import { listDividends, type DividendRecord } from './db/dividends';
 import { redactText } from '@ultracat/korea-broker-api/util';
 
@@ -22,7 +23,7 @@ export interface DividendSyncAllResult {
   added: DividendRecord[];
 }
 
-let running: Promise<DividendSyncAllResult> | null = null;
+let running: { generation: number; promise: Promise<DividendSyncAllResult> } | null = null;
 const listeners = new Set<(added: DividendRecord[]) => void>();
 
 /** 새 배당 기록이 생길 때마다 불린다(alerts.ts가 알림을 띄운다). 해제 함수를 돌려준다. */
@@ -31,10 +32,11 @@ export function onDividendsAdded(fn: (added: DividendRecord[]) => void): () => v
   return () => listeners.delete(fn);
 }
 
-/** 동시에 두 번 돌지 않게 진행 중인 것을 공유한다(화면 진입 동기화와 백그라운드 동기화가 겹칠 수 있다). */
+/** 동시에 두 번 돌지 않게 진행 중인 것을 공유한다(화면 진입 동기화와 백그라운드 동기화가 겹칠 수 있다). 그사이 키가 바뀌었으면 얹히지 않고 새로 돈다. */
 export function syncAllDividends(): Promise<DividendSyncAllResult> {
-  if (running) return running;
-  running = (async () => {
+  const generation = allKeysGeneration();
+  if (running?.generation === generation) return running.promise;
+  const promise = (async () => {
     // "새 배당" = 동기화 전에 없던 (증권사·계좌·종목·지급일·통화). id로 비교하면 세금 정정·계좌 세금 유형 변경처럼 내용만 바뀐 기록도
     // 새 id를 받아 "입금"으로 알려졌다(2026-11-17 점검). 동기화한 증권사의 기록만 본다(그사이 직접 입력한 다른 증권사 기록 제외).
     const contentKey = (d: DividendRecord) => `${d.broker}|${d.accountId ?? ''}|${d.symbol}|${d.paidDate}|${d.currency}`;
@@ -68,7 +70,8 @@ export function syncAllDividends(): Promise<DividendSyncAllResult> {
     if (added.length) for (const fn of listeners) fn(added);
     return { results, errors, added };
   })().finally(() => {
-    running = null;
+    if (running?.promise === promise) running = null;
   });
-  return running;
+  running = { generation, promise };
+  return promise;
 }

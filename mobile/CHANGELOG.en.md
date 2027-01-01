@@ -6,6 +6,12 @@ Changes in each version of the MyStock mobile app (Android and iOS, `mobile/`). 
 The installers (an Android APK and an unsigned IPA for iOS) are published on [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) as `mobile-v<version>` releases. For install, first run and removal, see
 [section 16 of the user manual](../docs/user-manual.en.md#16-mobile-app-android-and-ios-preview).
 
+## Unreleased
+
+- Fixed expected dividends in ISA, pension savings and IRP accounts having the 15.4% Korean tax subtracted. Update the PC app too, then export the phone spreadsheet or file once more.
+- Fixed expected dividends showing as 0 won when they had never been fetched.
+- US stocks that pay once or twice a year now appear in the forecast.
+
 ## Mobile 0.5.0 — 2027-01-01
 
 - **Monthly dividends by year, plus what's expected** — in monthly dividends on the Dashboard and the Dividends tab you can pick a year or "Next 12 months". Expected dividends (faded bars, after tax) are stacked on

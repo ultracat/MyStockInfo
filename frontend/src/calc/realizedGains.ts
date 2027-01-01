@@ -133,20 +133,22 @@ export function overseasGeneralGainForYear(
     .reduce((sum, s) => sum + s.gainKrw, 0);
 }
 
-/** 연말 절세 도우미 — 그 해 일반 계좌 배당의 **세전** 원화 합(종합과세 기준). 환율을 못 구한 달러 배당은 빠진다. */
+/** 연말 절세 도우미 — 그 해 일반 계좌 배당의 **세전** 원화 합(종합과세 기준). 환율을 못 구한 달러 배당은 합계에서 빼고 건수를 준다(화면이 0원으로 단정하지 않게). */
 export function generalGrossDividendKrwForYear(
   dividends: DividendRecord[],
   year: number,
   taxTypeOf: (d: DividendRecord) => AccountTaxType,
   rateFor: (month: string) => number | null
-): number {
-  let total = 0;
+): { grossKrw: number; unconvertedCount: number } {
+  let grossKrw = 0;
+  let unconvertedCount = 0;
   for (const d of dividends) {
     if (d.paidDate.slice(0, 4) !== String(year) || taxTypeOf(d) !== 'GENERAL') continue;
     const rate = d.currency === 'USD' ? rateFor(d.paidDate.slice(0, 7)) : 1;
-    if (rate) total += (d.amount + (d.tax ?? 0)) * rate;
+    if (rate) grossKrw += (d.amount + (d.tax ?? 0)) * rate;
+    else unconvertedCount++;
   }
-  return total;
+  return { grossKrw, unconvertedCount };
 }
 
 /**

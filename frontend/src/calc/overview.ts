@@ -357,7 +357,9 @@ export function monthlyAmountRows(
   trades: StoredTrade[],
   monthlyCloses: MonthlyCloses,
   toKrw: ToKrw,
-  now: Date = new Date()
+  now: Date = new Date(),
+  /** 최근 몇 달까지 — 분석 화면은 13(12월에 "올해" 수익률 열두 달을 내려면 지난해 12월 말이 있어야 한다). */
+  maxMonths = 12
 ): MonthlyInvestmentRow[] {
   const lastPriceBySymbol = new Map<string, { lastPrice: number; currency: string | null }>();
   // 평단가는 종목 단위로 Σ매입금액(원화) ÷ Σ수량 — 같은 종목을 여러 계좌에 들고 있으면 계좌마다 평단가가 달라서, 예전처럼
@@ -431,7 +433,7 @@ export function monthlyAmountRows(
     }
     if (totalInvested > 0) rows.push({ month, investedKrw: totalInvested, currentKrw: totalCurrent });
   }
-  return rows.slice(-12);
+  return rows.slice(-maxMonths);
 }
 
 export type IndexCloses = Record<string, Array<{ month: string; close: number }>>;

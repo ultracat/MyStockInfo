@@ -181,12 +181,26 @@ interface EtfSectorCache {
 
 const sectorStore = () => appStore<SectorCache | null>('toss-sector-cache.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
 const etfSectorStore = () => appStore<EtfSectorCache | null>('toss-sector-etf-cache.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
+// 일부 호출이 실패한 날 — 표를 오늘 것으로 치지 않고 이 시각 뒤에 다시 만든다. 화면이 30초마다 물어도 호출 수십~수백 건을 되풀이하지 않게 띄운다.
+const SECTOR_RETRY_MS = 10 * 60_000;
+const ETF_SECTOR_RETRY_MS = 60 * 60_000;
+let sectorRetryAt = 0;
+let etfSectorRetryAt = 0;
 let sectorBuild: Promise<SectorCache> | null = null;
 let etfSectorBuild: Promise<EtfSectorCache> | null = null;
 
 function addTo(map: Record<string, string[]>, sym: string, name: string) {
   const list = (map[sym] ??= []);
   if (!list.includes(name)) list.push(name);
+}
+
+/** 섹터별 결과 → "종목 → 대분류" 표. 실패한 섹터(null)는 이전 표에서 그 대분류를 이어받는다 — 빈 목록으로 치면 종목이 섹터를 잃는다. */
+function sectorTable(results: Array<string[] | null>, names: string[], prev: Record<string, string[]>): { table: Record<string, string[]>; failed: number } {
+  const table: Record<string, string[]> = {};
+  const failedNames = new Set<string>();
+  results.forEach((symbols, k) => (symbols ? symbols.forEach((sym) => addTo(table, sym, names[k])) : failedNames.add(names[k])));
+  for (const [sym, list] of Object.entries(prev)) for (const name of list) if (failedNames.has(name)) addTo(table, sym, name);
+  return { table, failed: results.filter((r) => r === null).length };
 }
 
 /** 대분류(depth 0) 섹터마다 국내·미국 구성 주식(하위 섹터 포함)으로 "종목 → 대분류" 표 — 약 80회 호출. 호출은 한꺼번에
@@ -196,10 +210,11 @@ async function buildSectorMap(): Promise<SectorCache> {
   const jobs = sectors
     .filter((s) => s.depth === 0)
     .flatMap((sector) => (['KR', 'US'] as const).map((c) => ({ sector, c })));
-  const results = await Promise.all(jobs.map(({ sector, c }) => fetchTossSectorStocks(sector.sectorId, c).catch(() => [])));
-  const bySymbol: Record<string, string[]> = {};
-  results.forEach((symbols, k) => symbols.forEach((sym) => addTo(bySymbol, sym, jobs[k].sector.name)));
-  const cache = { date: kstToday(), bySymbol };
+  const results = await Promise.all(jobs.map(({ sector, c }) => fetchTossSectorStocks(sector.sectorId, c).catch(() => null)));
+  const prev = sectorStore().read();
+  const { table, failed } = sectorTable(results, jobs.map((j) => j.sector.name), prev?.bySymbol ?? {});
+  if (failed > 0) sectorRetryAt = Date.now() + SECTOR_RETRY_MS;
+  const cache = { date: failed > 0 ? (prev?.date ?? '') : kstToday(), bySymbol: table };
   sectorStore().write(cache);
   return cache;
 }
@@ -218,10 +233,11 @@ async function buildEtfSectorMap(): Promise<EtfSectorCache> {
     .map((s) => ({ s, top: topNameOf(s.sectorId) }))
     .filter((x): x is { s: (typeof sectors)[number]; top: string } => x.top !== null)
     .flatMap((x) => (['KR', 'US'] as const).map((c) => ({ ...x, c })));
-  const results = await Promise.all(jobs.map(({ s, c }) => fetchTossSectorEtfs(s.sectorId, c).catch(() => [])));
-  const etfBySymbol: Record<string, string[]> = {};
-  results.forEach((symbols, k) => symbols.forEach((sym) => addTo(etfBySymbol, sym, jobs[k].top)));
-  const cache = { date: kstToday(), etfBySymbol };
+  const results = await Promise.all(jobs.map(({ s, c }) => fetchTossSectorEtfs(s.sectorId, c).catch(() => null)));
+  const prev = etfSectorStore().read();
+  const { table, failed } = sectorTable(results, jobs.map((j) => j.top), prev?.etfBySymbol ?? {});
+  if (failed > 0) etfSectorRetryAt = Date.now() + ETF_SECTOR_RETRY_MS;
+  const cache = { date: failed > 0 ? (prev?.date ?? '') : kstToday(), etfBySymbol: table };
   etfSectorStore().write(cache);
   return cache;
 }
@@ -305,7 +321,7 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   if (!isTossConfigured()) return { ...none, tossKey: false };
 
   let cache = sectorStore().read();
-  if (!cache || cache.date !== kstToday()) {
+  if (!cache || (cache.date !== kstToday() && Date.now() >= sectorRetryAt)) {
     sectorBuild ??= buildSectorMap().finally(() => {
       sectorBuild = null;
     });
@@ -321,7 +337,7 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   // 걸렸다(실측).
   const etfCache = etfSectorStore().read();
   const etfFresh = !!etfCache && etfCache.date === kstToday();
-  if (!etfFresh && !etfSectorBuild) {
+  if (!etfFresh && !etfSectorBuild && Date.now() >= etfSectorRetryAt) {
     etfSectorBuild = buildEtfSectorMap()
       .catch((err) => {
         console.warn('[sectors] ETF 섹터 분류표 생성 실패:', (err as Error).message);
@@ -377,5 +393,5 @@ export async function getSectorsFor(symbols: string[]): Promise<{
       sources[s] = 'etf-sector';
     }
   }
-  return { bySymbol, weights, sources, stockComponents: [...stockComponents].sort(), date: cache.date, etfPending: !etfFresh, tossKey: true, kisKey: kis };
+  return { bySymbol, weights, sources, stockComponents: [...stockComponents].sort(), date: cache.date || null, etfPending: !etfFresh && etfSectorBuild !== null, tossKey: true, kisKey: kis };
 }

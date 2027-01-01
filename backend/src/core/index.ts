@@ -42,6 +42,7 @@ export {
   TRADES_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
   ACCOUNT_LABELS_SHEET_HEADER,
+  PHONE_ACCOUNT_LABELS_SHEET_HEADER,
   SNAPSHOTS_SHEET_HEADER,
   PHONE_SNAPSHOTS_SHEET_HEADER,
   FX_MONTHLY_SHEET_HEADER,
@@ -72,5 +73,6 @@ export { getKbLinkedAccountId, isKbConfigured } from '@ultracat/korea-broker-api
 export { listTrades, replaceAllTrades, type StoredTrade, type ImportTradeInput } from '../db/tradesStore';
 export { listDividends, replaceAllDividends, type DividendRecord, type NewDividendInput } from '../db/dividends';
 export { listAccountLabels, replaceAllAccountLabels, type AccountLabel } from '../db/accountLabels';
+export { listAccountTaxTypes, replaceAllAccountTaxTypes, type AccountTaxTypeEntry } from '../db/accountTaxTypes';
 export { listSnapshots, replaceAllSnapshots, type SnapshotRecord } from '../db/portfolioSnapshots';
 export { listWatchlist, replaceAllWatchlist, type WatchlistEntry } from '../db/watchlist';

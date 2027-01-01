@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
-import { createBackupZip, restoreBackupZip } from '../src/backup';
+import { createBackupZip, PC_ONLY_FILES, restoreBackupZip } from '../src/backup';
 import { BackupPasswordError, openSecrets, sealSecrets } from '../src/backupCrypto';
 import { getCredentialFields, listConfiguredBrokers, setCredentialFields } from '../src/credentials';
 import * as googleStore from '../src/google/store';
@@ -218,4 +218,16 @@ test('지금 키로 받은 계좌 목록(account-lists.json)도 백업에 넣지
   const result = await restoreBackupZip(old.toBuffer());
   assert.ok(result.skipped.includes('account-lists.json'));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'account-lists.json'), 'utf-8')), { toss: ['1'] });
+});
+
+test('복원: 대소문자만 바꾼 이름으로 키·연결·설정 파일을 덮어쓰지 못한다(macOS·Windows는 같은 파일로 연다)', async () => {
+  const names = ['Google-account.json', 'Google-client.json', 'Google-auto-export.json', 'Ai-connection.json', 'Credentials.json', 'Desktop-settings.json', 'Kis-token.json', 'Account-lists.json'];
+  const zip = new AdmZip((await createBackupZip()).buffer);
+  for (const n of names) zip.addFile(n, Buffer.from(JSON.stringify({ planted: true })));
+  const before = fs.readdirSync(DATA_DIR).sort();
+  const result = await restoreBackupZip(zip.toBuffer());
+  for (const n of names) assert.ok(result.skipped.includes(n), n);
+  for (const f of fs.readdirSync(DATA_DIR)) assert.ok(!fs.readFileSync(path.join(DATA_DIR, f), 'utf-8').includes('planted'), f);
+  assert.deepEqual(fs.readdirSync(DATA_DIR).filter((f) => !before.includes(f) && names.includes(f)), []);
+  for (const f of PC_ONLY_FILES) assert.equal(f, f.toLowerCase(), '이름 비교는 소문자로 한다');
 });

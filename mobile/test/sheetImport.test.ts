@@ -12,12 +12,14 @@ import {
   WATCHLIST_SHEET_HEADER,
   createMemoryPlatform,
   listAccountLabels,
+  listAccountTaxTypes,
   listDividends,
   listHoldings,
   listSnapshots,
   listTrades,
   listWatchlist,
   replaceAllAccountLabels,
+  PHONE_ACCOUNT_LABELS_SHEET_HEADER,
   replaceAllHoldings,
   replaceAllDividends,
   setPlatform,
@@ -524,4 +526,26 @@ test('보유 탭이 깨졌으면(온전한 API 행이 없음·수량 칸이 빔�
     assert.deepEqual(readSheetFallback(), before);
     assert.equal(listHoldings({ broker: 'kb' }).length, 1);
   }
+});
+
+test('세금 유형: 시트에 있으면 받고(KB 번호는 이 기기 표기), 이미 반영한 시트라도 한 번 더 반영한다. 컬럼이 없는 옛 시트면 그대로 둔다', () => {
+  const sheet = fullSheet({
+    accountLabels: tab(PHONE_ACCOUNT_LABELS_SHEET_HEADER, [
+      { broker: 'toss', accountId: '1', label: '토스 가짜', accountNumber: '111-22-333333' },
+      { broker: 'kb', accountId: '123-45-678901', taxType: 'IRP' },
+      { broker: 'kis', accountId: '9', label: '모름', taxType: 'NEW_TYPE' },
+    ]),
+  });
+  const opts = { unchangedIf: EXPORTED_AT, kbAccountId: '12345678901' };
+  applySheetSnapshot(fullSheet(), 'fake-sheet', opts);
+  const before = applySheetSnapshot(fullSheet(), 'fake-sheet', opts);
+  const r = applySheetSnapshot(sheet, 'fake-sheet', opts);
+  assert.ok(r.ok && !r.unchanged, '유형을 아직 모르면 같은 시각이어도 반영한다');
+  assert.deepEqual(listAccountTaxTypes(), [{ broker: 'kb', accountId: '12345678901', taxType: 'IRP' }]);
+  assert.deepEqual(listAccountLabels('kb'), [], '유형만 있는 줄은 별칭이 아니다');
+  const again = applySheetSnapshot(sheet, 'fake-sheet', opts);
+  assert.equal(again.ok && again.unchanged, before.ok && before.unchanged, '다음부터는 다시 쓰지 않는다');
+
+  applySheetSnapshot(fullSheet(), 'fake-sheet');
+  assert.equal(listAccountTaxTypes().length, 1, '옛 PC 앱의 시트로는 지우지 않는다');
 });

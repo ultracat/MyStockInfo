@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../api';
+import { useGoogleConnected } from '../../useGoogleConnected';
 import { BROKER_LABELS, BROKER_ORDER } from '../../brokers';
 import type { BrokerFilter } from '../../calc/dividends';
 import { downloadCsv, parseCsv } from '../../csv';
@@ -131,16 +132,9 @@ export function DividendTransferBar({
   // Google Sheets 연동 — Settings.tsx에서 연결 여부만 확인하고, 실제 내보내기/
   // 가져오기는 여기서 실행한다(CSV 내보내기/가져오기와 같은 대상: 전체 배당
   // 기록, 브로커/계좌 필터 없음 — importBroker 필터는 CSV 전용).
-  const [googleConnected, setGoogleConnected] = useState(false);
+  const googleConnected = useGoogleConnected();
   const [googleSyncing, setGoogleSyncing] = useState(false);
   const [googleSyncResult, setGoogleSyncResult] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .getGoogleStatus()
-      .then((s) => setGoogleConnected(s.connected))
-      .catch(() => setGoogleConnected(false));
-  }, []);
 
   async function onExportToGoogleSheet() {
     // 내보내기는 시트의 해당 탭 전체를 지우고 로컬 내용으로 다시 쓴다(전체

@@ -41,7 +41,11 @@ export class SealedValueStore<T> {
       const value = this.parse(JSON.parse(json));
       if (value === null) return null;
       if (reseal) {
-        await this.write(value);
+        const sealed = await sealJson(JSON.stringify(this.serialize(value)));
+        // 다시 봉하는 사이 지우거나 바꾼 값을 되살리지 않는다.
+        if (this.file().read()?.data !== stored.data) return this.read();
+        this.file().write(sealed);
+        this.cache = { data: sealed.data, value };
         return value;
       }
       this.cache = { data: stored.data, value };

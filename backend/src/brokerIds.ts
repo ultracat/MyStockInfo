@@ -3,6 +3,7 @@
 import { clearBrokerRevokedNotice } from './brokerRevokedNotice';
 import { forgetKnownAccounts } from './knownAccounts';
 import { forgetHistoryRetries } from './dividendHistoryRetry';
+import { bumpKeyGeneration } from './keyGeneration';
 import { detachTossDividends } from './db/tossDividends';
 import { API_BROKER_IDS, getAdapter, invalidateBrokerTokens, type ApiBrokerId, type BrokerAdapter } from '@ultracat/korea-broker-api';
 
@@ -36,6 +37,7 @@ export function invalidatesTokensOnSave(broker: BrokerId, changed: boolean): boo
  *  — 기다리지 않는다(모바일 보안 저장소는 호출 순서대로 처리돼 뒤따르는 저장이 삭제를 앞지르지 않는다). 삭제가 실패해도 자격증명 저장은 막지 않고 경고만 남긴다. */
 export function invalidateTokensFor(broker: BrokerId): void {
   if (!isApiBrokerId(broker)) return;
+  bumpKeyGeneration(broker);
   clearBrokerRevokedNotice(broker);
   forgetKnownAccounts(broker);
   forgetHistoryRetries(broker);

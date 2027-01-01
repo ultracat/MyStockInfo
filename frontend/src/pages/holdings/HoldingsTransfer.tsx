@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../api';
+import { useGoogleConnected } from '../../useGoogleConnected';
 import { downloadCsv, parseCsv } from '../../csv';
 import { formatImportResult } from '../../importResult';
 import type { BrokerId } from '../../types';
@@ -146,16 +147,9 @@ export function useHoldingsTransfer(refreshAfterStoreImport: () => Promise<void>
   // Google Sheets 연동 — Settings.tsx에서 연결 여부만 확인하고, 실제 내보내기/
   // 가져오기는 여기서 실행한다(CSV 내보내기/가져오기와 같은 대상: holdings-store
   // 전체, 브로커/계좌 필터 없음).
-  const [googleConnected, setGoogleConnected] = useState(false);
+  const googleConnected = useGoogleConnected();
   const [googleSyncing, setGoogleSyncing] = useState(false);
   const [googleSyncResult, setGoogleSyncResult] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .getGoogleStatus()
-      .then((s) => setGoogleConnected(s.connected))
-      .catch(() => setGoogleConnected(false));
-  }, []);
 
   async function onExportToGoogleSheet() {
     // 내보내기/가져오기 둘 다 전체 교체다(Dividends.tsx와 같은 이유) — 어느

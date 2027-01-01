@@ -12,6 +12,7 @@ import { knownAccountIds } from '../knownAccounts';
 import { KNOWN_BROKERS } from '../knownBrokers';
 import { upcomingHoldings } from '../upcomingDividends';
 import { listAccountLabels } from '../db/accountLabels';
+import { listAccountTaxTypes } from '../db/accountTaxTypes';
 import { listSnapshots } from '../db/portfolioSnapshots';
 import { getPlanner } from '../db/planner';
 import { listWatchlist } from '../db/watchlist';
@@ -24,7 +25,7 @@ import * as store from './store';
 import * as sheetsApi from './sheetsApi';
 import { runNonInteractive, setAfterConnect } from './oauth';
 import {
-  ACCOUNT_LABELS_SHEET_HEADER,
+  PHONE_ACCOUNT_LABELS_SHEET_HEADER,
   DIVIDENDS_SHEET_HEADER,
   FX_MONTHLY_SHEET_HEADER,
   HOLDINGS_SHEET_HEADER,
@@ -309,15 +310,24 @@ function tabValues(dataType: SheetDataType, tossMap: Map<string, string>): strin
  *  표시 번호를 accountSeq로 되돌리는 역맵이 이 탭뿐이라서(mobile/src/sheets/sheetImport.ts). 다른 증권사는 별칭 있는 계좌만. */
 function accountLabelsToRows(tossMap: Map<string, string>): string[][] {
   const labels = listAccountLabels();
+  const taxTypes = new Map(listAccountTaxTypes().map((t) => [`${t.broker}|${t.accountId}`, t.taxType === 'GENERAL' ? '' : t.taxType]));
+  const taxOf = (broker: string, accountId: string) => taxTypes.get(`${broker}|${accountId}`) ?? '';
   const rows = labels.map((l) => [
     l.broker,
     l.accountId,
     l.label ?? '',
     l.accountNumber || (l.broker === 'toss' ? (tossMap.get(l.accountId) ?? '') : ''),
+    taxOf(l.broker, l.accountId),
   ]);
   const labelledToss = new Set(labels.filter((l) => l.broker === 'toss').map((l) => l.accountId));
   for (const [accountId, accountNumber] of tossMap) {
-    if (!labelledToss.has(accountId) && accountNumber) rows.push(['toss', accountId, '', accountNumber]);
+    if (!labelledToss.has(accountId) && accountNumber) rows.push(['toss', accountId, '', accountNumber, taxOf('toss', accountId)]);
+  }
+  // 별칭 없이 세금 유형만 정한 계좌도 한 줄 — 폰은 별칭·번호가 빈 줄을 별칭으로 저장하지 않는다(replaceAllAccountLabels).
+  const written = new Set(rows.map((r) => `${r[0]}|${r[1]}`));
+  for (const t of listAccountTaxTypes()) {
+    const taxType = taxOf(t.broker, t.accountId);
+    if (taxType && !written.has(`${t.broker}|${t.accountId}`)) rows.push([t.broker, t.accountId, '', '', taxType]);
   }
   return rows;
 }
@@ -461,7 +471,7 @@ async function buildPayload(): Promise<{ payload: Record<SheetTab, string[][]>; 
     holdings: phoneHoldingsValues(tossMap, phoneRows),
     trades: tabValues('trades', tossMap),
     dividends: tabValues('dividends', tossMap),
-    accountLabels: [ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
+    accountLabels: [PHONE_ACCOUNT_LABELS_SHEET_HEADER, ...accountLabelsToRows(tossMap)],
     snapshots: [PHONE_SNAPSHOTS_SHEET_HEADER, ...snapshotsToRows()],
     fxMonthly: [FX_MONTHLY_SHEET_HEADER, ...(await fxMonthlyToRows())],
     watchlist: [WATCHLIST_SHEET_HEADER, ...watchlistToRows()],

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { getAdapter } from '@ultracat/korea-broker-api';
 import { listHoldings, replaceAllHoldings } from '../src/db/holdingsStore';
 import { upsertAccountLabel } from '../src/db/accountLabels';
+import { upsertAccountTaxType } from '../src/db/accountTaxTypes';
 import { upsertSnapshot } from '../src/db/portfolioSnapshots';
 import { updatePlanner } from '../src/db/planner';
 import { upsertWatchlistEntry } from '../src/db/watchlist';
@@ -142,8 +143,8 @@ test('exportAll — 휴대폰용 시트에만 모든 탭을 각 헤더로 쓰고
 
   const rows = Object.fromEntries(writes.map((w) => [w.tab, w.values]));
   assert.deepEqual(rows.AccountLabels, [
-    ['broker', 'accountId', 'label', 'accountNumber'],
-    ['toss', '1', '예시계좌', '123-45-678901'],
+    ['broker', 'accountId', 'label', 'accountNumber', 'taxType'],
+    ['toss', '1', '예시계좌', '123-45-678901', ''],
   ]);
   assert.deepEqual(rows.Snapshots, [
     ['date', 'totalMarketValueKrw', 'totalPurchaseAmountKrw', 'totalProfitLossKrw', 'totalAssetsKrw'],
@@ -180,13 +181,16 @@ test('AccountLabels — 표시 번호가 빈 토스 별칭은 API 계좌번호�
   ]);
   upsertAccountLabel('toss', '2', { label: '번호없음' });
   upsertAccountLabel('kis', '2', { label: '다른증권사' });
+  upsertAccountTaxType('toss', '3', 'ISA');
+  upsertAccountTaxType('kb', '123-45-678901', 'IRP'); // 별칭 없이 유형만 정한 계좌
 
   const { accountLabels } = await buildExportPayload();
   assert.deepEqual(accountLabels.slice(1), [
-    ['toss', '1', '예시계좌', '123-45-678901'],
-    ['toss', '2', '번호없음', '222-22-222222'],
-    ['kis', '2', '다른증권사', ''],
-    ['toss', '3', '', '333-33-333333'],
+    ['toss', '1', '예시계좌', '123-45-678901', ''],
+    ['toss', '2', '번호없음', '222-22-222222', ''],
+    ['kis', '2', '다른증권사', '', ''],
+    ['toss', '3', '', '333-33-333333', 'ISA'],
+    ['kb', '123-45-678901', '', '', 'IRP'],
   ]);
 });
 

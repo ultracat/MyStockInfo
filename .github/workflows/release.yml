@@ -137,7 +137,8 @@ jobs:
 
   release:
     # 태그 ref로 실행했을 때만(npm run release:build). 브랜치로 실행하면 빌드만 하고 끝난다.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # 일부 OS만 골라 태그로 실행하면 빌드만 한다 — 설치 파일이 빠진 초안이 정상 초안처럼 만들어지지 않게.
+    if: startsWith(github.ref, 'refs/tags/v') && inputs.platforms == 'all'
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import type { PortfolioOverview, TossAccountCashFlows } from '../types';
 import { krw, localToday, usdFmt } from '../format';
 import CollapseToggle from './CollapseToggle';
 import { flowsFromMonthlyNet, xirr } from '../calc/xirr';
 import Hint from './Hint';
+import { RESUME_REFRESH_MS, useResumeRefresh } from '../pageActivity';
 
 // 보유 종목 화면(토스증권·NH투자증권) — 은행에서 넣고 뺀 돈(토스: 거래내역의 입금·출금, 백엔드 tossCashFlows.ts /
 // NH: 입출금내역, nhCashFlows.ts)으로
@@ -20,26 +21,44 @@ export default function PrincipalCard({
   portfolio,
   accountSeqs,
   fxRate,
+  refreshCount,
 }: {
   broker?: 'toss' | 'nh' | 'kiwoom';
   portfolio: PortfolioOverview;
   /** 대상 계좌(토스 accountSeq / NH 계좌번호) — "전체 계좌"면 실전 계좌 전부. */
   accountSeqs: string[];
   fxRate: number | null;
+  /** 화면의 "새로고침"을 누른 횟수 — 바뀌면 입출금도 캐시를 건너뛰고 다시 받는다. 자산만 새로 받으면 방금 넣은 돈이 수익으로 보인다. */
+  refreshCount: number;
 }) {
   const [flows, setFlows] = useState<TossAccountCashFlows[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(true);
 
+  const lastLoad = useRef(0);
+  const load = (forceRefresh: boolean) => {
+    const id = ++lastLoad.current;
+    const opts = { forceRefresh };
+    (broker === 'nh' ? api.getNhCashFlows(opts) : broker === 'kiwoom' ? api.getKiwoomCashFlows(opts) : api.getTossCashFlows(opts))
+      .then((f) => {
+        if (id !== lastLoad.current) return;
+        setFlows(f);
+        setError(null);
+      })
+      .catch((e) => id === lastLoad.current && setError((e as Error).message));
+  };
+  // 증권사가 바뀌면 이 카드를 새로 만든다(Dashboard.tsx의 key) — 처음 한 번은 캐시를 쓰고, 새로고침을 누른 뒤에만 건너뛴다.
+  const seenRefresh = useRef(refreshCount);
   useEffect(() => {
-    let cancelled = false;
-    (broker === 'nh' ? api.getNhCashFlows() : broker === 'kiwoom' ? api.getKiwoomCashFlows() : api.getTossCashFlows())
-      .then((f) => !cancelled && setFlows(f))
-      .catch((e) => !cancelled && setError((e as Error).message));
+    load(seenRefresh.current !== refreshCount);
+    seenRefresh.current = refreshCount;
     return () => {
-      cancelled = true;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      lastLoad.current++; // 늦게 온 응답을 버린다
     };
-  }, [broker]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [broker, refreshCount]);
+  useResumeRefresh(() => load(false), RESUME_REFRESH_MS);
 
   const picked = (flows ?? []).filter((f) => accountSeqs.includes(f.accountSeq));
   const sum = (k: 'depositKrw' | 'withdrawalKrw' | 'depositUsd' | 'withdrawalUsd' | 'transferIn') =>

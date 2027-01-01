@@ -91,6 +91,8 @@ test('pendingDividends: 이미 받은 배당은 빼고, 기록·일정을 모르
   assert.equal(pendingDividends({ items, available: true }, null, []), null);
   assert.equal(pendingDividends({ items: null, available: true }, [], []), null);
   assert.equal(pendingDividends({ items: [], available: false }, [], []), null);
+  assert.equal(pendingDividends({ items: [], available: true, builtAt: null }, [], []), null, '첫 조회가 모두 실패 — 예상 0원이 아니다');
+  assert.deepEqual(pendingDividends({ items: [], available: true, builtAt: '2026-04-10T00:00:00Z' }, [], []), []);
 });
 
 test('forecastNotice: 키 없음·불러오는 중·실패를 구분하고, 다 받았으면 없다', () => {

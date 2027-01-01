@@ -115,6 +115,11 @@ export function TradeListCard({
       setEditError('종목코드, 수량(양수), 단가(0 이상), 체결일을 입력해주세요.');
       return;
     }
+    const fees = [editDraft.commission, editDraft.tax].filter((v) => v.trim()).map(Number);
+    if (fees.some((v) => !Number.isFinite(v) || v < 0)) {
+      setEditError('수수료와 세금은 0 이상의 숫자로 입력해주세요(모르면 비워 두세요).');
+      return;
+    }
     // 종목코드만 바꾸고 종목명 칸은 그대로면 이름을 비워 보내 백엔드가 새 코드로 다시 찾게 한다 — 안 그러면 옛 이름이 직접 입력값으로
     // 저장되고, "종목명 일괄 갱신"은 이름이 빈 행만 채우므로 영영 안 고쳐진다(실사례: 코드 오기입 수정).
     const nameToSave = editedName(t, editDraft);

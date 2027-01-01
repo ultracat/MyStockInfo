@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { usePlanner } from '../../usePlanner';
 import type { AlertSettings } from '../../types';
 
@@ -18,6 +19,7 @@ const ITEMS: Array<{ key: keyof AlertSettings; label: string; hint: string }> = 
  */
 export function AlertsCard() {
   const { planner, update, error } = usePlanner();
+  const [saveError, setSaveError] = useState<string | null>(null);
   return (
     <div className="card">
       <h3 style={{ marginTop: 0 }}>알림</h3>
@@ -25,6 +27,7 @@ export function AlertsCard() {
         컴퓨터의 알림 센터로 알려 줍니다. 앱이 켜져 있을 때만 동작합니다(창을 닫아도 트레이에 남아 있으면 옵니다 — 아래 "앱 동작"). 토스증권 연결이 다른 기기에 끊기면 "연결 끊김"을 한 번 알리고, 다시 연결할 때까지 토스증권이 필요한 알림은 멈춥니다. 처음엔 운영체제가 MyStock의 알림을 허용할지 물을 수 있습니다.
       </p>
       {error && <p className="text-critical">{error}</p>}
+      {saveError && <p className="text-critical" role="alert">알림 설정을 저장하지 못했습니다: {saveError}</p>}
       {planner &&
         ITEMS.map((it) => (
           <label key={it.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
@@ -33,7 +36,8 @@ export function AlertsCard() {
               checked={planner.alerts[it.key]}
               onChange={(e) => {
                 const on = e.target.checked;
-                void update((latest) => ({ alerts: { ...latest.alerts, [it.key]: on } })).catch(() => {});
+                setSaveError(null);
+                void update((latest) => ({ alerts: { ...latest.alerts, [it.key]: on } })).catch((err: Error) => setSaveError(err.message));
               }}
             />
             <span>

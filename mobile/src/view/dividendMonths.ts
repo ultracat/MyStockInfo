@@ -56,13 +56,15 @@ function viewMonths(view: DividendView, today: string): string[] {
   return monthsFrom(view === 'next12' ? today : `${view}-01-01`, 12);
 }
 
-/** 아직 받지 않은 다가오는 배당 — 일정이나 받은 기록을 아직 못 받았으면 null(기록 없이 세면 이미 받은 배당을 또 센다). */
+/** 아직 받지 않은 다가오는 배당 — 일정이나 받은 기록을 아직 못 받았으면 null(기록 없이 세면 이미 받은 배당을 또 센다).
+ *  첫 일정 조회가 모두 실패하면 코어는 빈 목록에 `builtAt: null`을 준다 — 예상 0원이 아니라 모르는 것이다. */
 export function pendingDividends(
-  upcoming: { items: UpcomingDividend[] | null; available: boolean },
+  upcoming: { items: UpcomingDividend[] | null; available: boolean; builtAt?: string | null },
   records: DividendRecord[] | null,
   labels: AccountLabel[],
 ): UpcomingDividend[] | null {
   if (!upcoming.available || upcoming.items === null || records === null) return null;
+  if (upcoming.items.length === 0 && upcoming.builtAt === null) return null;
   return excludeReceived(upcoming.items, records, labels);
 }
 

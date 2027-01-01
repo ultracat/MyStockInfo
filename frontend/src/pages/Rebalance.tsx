@@ -76,6 +76,9 @@ export default function Rebalance() {
     JSON.stringify((planner?.targets ?? []).map((t) => [t.symbol, t.weight]).sort());
 
   const save = async () => {
+    // 읽을 수 없는 값("62,5"·"60%"·음수)은 계산에서 빠진다 — 그대로 저장하면 그 종목의 목표가 말없이 지워진다.
+    const bad = Object.entries(draft).filter(([, v]) => v.trim() !== '' && !(Number.isFinite(Number(v)) && Number(v) >= 0)).map(([s]) => (s === CASH_TARGET_SYMBOL ? '현금' : (lines?.find((l) => l.symbol === s)?.name ?? s)));
+    if (bad.length > 0) return setMessage(`저장하지 않았습니다 — 목표 비중은 0 이상의 숫자로 적어 주세요(예: 62.5): ${bad.join(', ')}`);
     try {
       await update({ targets: draftTargets });
       setMessage('목표 비중을 저장했습니다.');

@@ -123,3 +123,10 @@ test('holdingValue: 증권사 평가금액(marketValue)을 먼저, 없으면 수
   assert.equal(holdingValue({ quantity: 10, lastPrice: 1_000, marketValue: 10_050 }), 10_050);
   assert.equal(holdingValue({ quantity: 10, lastPrice: 1_000 }), 10_000);
 });
+
+test('monthlyAmountRows: 기본은 12개월, 분석 화면은 13개월(12월의 "올해"에 지난해 12월 말이 필요하다)', () => {
+  const trades = [trade('A', 'BUY', 1, '2024-01-02')];
+  const now = new Date('2026-12-15T00:00:00');
+  assert.equal(monthlyAmountRows([h({ symbol: 'A' })], trades, {}, toKrw, now).length, 12);
+  assert.equal(monthlyAmountRows([h({ symbol: 'A' })], trades, {}, toKrw, now, 13)[0].month, '2025-12');
+});

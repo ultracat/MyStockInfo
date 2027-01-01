@@ -60,8 +60,9 @@ pitfalls that span tasks; write new details and measurements in the note.
 - `src/useKeyedBrokers.ts` + `src/KeyStatusGate.tsx` — the shared "which brokers have keys" outer layer of Overview/Holdings/Dividends
   (first-read failure = error + retry, never "no keys"; failed resume read keeps the old value — transitions in `view/keyStatus.ts`).
 - `src/pages/Dividends.tsx` — read-only: received dividends (local records, empty until Sheets import) + desktop `useUpcomingDividends`; no sync/edit/import.
+  The monthly card (`components/DividendMonthsCard.tsx`, math in `view/dividendMonths.ts`: year or next 12 months, received + expected after tax) is shared with Overview.
   The "add keys in Settings" empty state shows only when there are no keys **and** no records (records must stay visible without keys).
-- `src/view/dashboard.ts` + `src/components/DashboardCharts.tsx` + `src/usePullToRefresh.ts` — phone-first dashboard (top holdings, stacked broker bar, monthly dividend bars, net-worth periods, pull-to-refresh); hand-written div/SVG charts, no chart library.
+- `src/view/dashboard.ts` + `src/components/DashboardCharts.tsx` + `src/usePullToRefresh.ts` — phone-first dashboard (top holdings, stacked broker bar, net-worth periods, pull-to-refresh); hand-written div/SVG charts, no chart library.
 - `src/demo/` — **sample-data mode (the `예시 데이터로 둘러보기` button; ships in the build)** + first-run guide (`pages/Onboarding.tsx`, conditions/texts in `view/onboarding.ts`, picked in `App.tsx`).
   `demoSession.ts` (flags: demo = `sessionStorage`, "guide seen" = `localStorage`; entering/leaving **reloads the page**), `demoBoot.ts` (`bootOrDemo` from `main.tsx` → real `boot()` with
   all-in-memory `BootDeps` from `memoryDeps.ts` + throwing broker fetch, seeded via `applySheetSnapshot(demoSnapshot())`), `demoTransport.ts` (wraps the transport: non-GET → 403, broker reads answered with fake values),

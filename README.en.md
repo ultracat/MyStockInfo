@@ -33,7 +33,7 @@ A **read-only** app for seeing your portfolio on your phone (preview).
 
 <sub>Taken with the sample data built into the app (not a real account).</sub>
 
-- **Dashboard, Holdings, Dividends** — total market value and P&L, today's P&L, stock and brokerage weights, received and upcoming dividends. The Holdings tab also shows the trade history and watchlist exported by the PC app. Editing, CSV import and the other screens stay in the PC app.
+- **Dashboard, Holdings, Dividends** — total market value and P&L, today's P&L, stock and brokerage weights, dividends received by year and expected over the next 12 months. The Holdings tab also shows the trade history and watchlist exported by the PC app. Editing, CSV import and the other screens stay in the PC app.
 - **Connecting data** — enter brokerage API keys on the phone, or bring in the PC app's data as a passphrase-encrypted file or through a Google sheet. You can also look around with sample data first.
 - **No server** — keys stay only in the phone's secure storage (Android Keystore · iOS Keychain) and are left out of device backups. There is an app lock (fingerprint, face or device passcode) and a hide-amounts button.
 

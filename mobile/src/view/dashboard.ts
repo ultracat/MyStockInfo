@@ -84,50 +84,6 @@ export function stackedShares(slices: DonutSlice[]): StackedShare[] {
   return positive.map((s, i) => ({ ...s, share: s.value / total, pctText: `${(floors[i] / 10).toFixed(1)}%` }));
 }
 
-// ---- 월별 배당 막대 ------------------------------------------------------------------------------------------------
-
-export interface MonthBar {
-  /** 1~12 */
-  month: number;
-  /** 원화 합(달러는 그 달 환율 — 환율이 없으면 그 달러는 빠지고 `unconvertedUsd`). */
-  krw: number;
-  unconvertedUsd: boolean;
-}
-
-export interface MonthlyDividendBars {
-  bars: MonthBar[];
-  /** = 대시보드 "올해 배당"(`yearDividendTotal`) — 막대를 다 더한 값과 같다. */
-  totalKrw: number;
-  /** 월평균 = 합계 ÷ `months`(올해면 이번 달까지, 지난해면 12). */
-  averageKrw: number;
-  months: number;
-  max: number;
-}
-
-/**
- * 그 해 12개월 배당 막대(세후 실수령, 원화) — 계산은 대시보드 "올해 배당"과 같은 `dividendMonthlyRows` + `rateFor`(지급월 평균 환율, 없으면
- * 현재 환율)라 막대 합 = 올해 배당 합계. `throughMonth`는 월평균의 분모(올해는 지금 달, 지난 해는 12).
- */
-export function monthlyDividendBars(
-  dividends: Parameters<typeof dividendMonthlyRows>[0],
-  year: number,
-  rateFor: RateFor,
-  throughMonth: number,
-): MonthlyDividendBars {
-  const rows = dividendMonthlyRows(dividends, year);
-  const bars: MonthBar[] = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, krw: 0, unconvertedUsd: false }));
-  for (const r of rows) {
-    const idx = Number(r.month.slice(5, 7)) - 1;
-    if (idx < 0 || idx > 11) continue;
-    const rate = rateFor(r.month);
-    bars[idx].krw = r.totalKrw + (rate ? r.totalUsd * rate : 0);
-    bars[idx].unconvertedUsd = r.totalUsd > 0 && !rate;
-  }
-  const totalKrw = yearDividendTotal(rows, rateFor).totalKrw;
-  const months = Math.min(12, Math.max(1, throughMonth));
-  return { bars, totalKrw, averageKrw: totalKrw / months, months, max: Math.max(0, ...bars.map((b) => b.krw)) };
-}
-
 // ---- 순자산 흐름 기간 -----------------------------------------------------------------------------------------------
 
 export type NetWorthPeriod = '1M' | '3M' | '1Y' | 'ALL';

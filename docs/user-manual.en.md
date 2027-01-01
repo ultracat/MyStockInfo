@@ -1558,7 +1558,7 @@ Like the PC app, it works without a server. Your API keys and data are stored on
 
 - **Dashboard** ("대시보드") — total market value and P&L, holding weights, monthly dividends and net worth over time.
 - **Holdings** ("보유") — holdings and P&L by brokerage and account. The switch at the top opens [Trade History and Watchlist](#trade-history-and-watchlist).
-- **Dividends** ("배당") — dividends received by year, and upcoming dividends.
+- **Dividends** ("배당") — dividends received by year, and expected dividends for the next 12 months.
 - **Settings** ("설정") — connect brokerage keys and PC data, and turn on screen protection.
 
 Taken on an Android emulator with sample data. You can see the same screens in the app by [looking around with sample data](#looking-around-with-sample-data).
@@ -1733,7 +1733,7 @@ Pull down from the top of the screen and release to reload, the same as the **Re
 - **Summary card** — total market value ("총 평가금액"; total assets including cash are shown below under Net worth over time, as recorded by the PC), unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year (against invested amount).
 - **Top holdings by weight** — shows 5; expand with **show top 10** ("상위 10개까지 보기"). Each row shows "오늘 +amount (%)" (today). Tap a row to open Holdings.
 - **Weight by brokerage** — one stacked bar and a list.
-- **Monthly dividends** — this year's after-tax KRW bars for January–December and the monthly average. Tap a bar for that month's amount. The total equals dividends this year.
+- **Monthly dividends** — pick a **year** or **Next 12 months** ("앞으로 12개월") with the buttons at the top. Dark bars are dividends received, faded bars are expected (all after tax, in KRW). Tap a bar for that month's amount. This year's "받음" (received) amount equals dividends this year above.
 - **Net worth over time** — 1M, 3M, 1Y, All. If the PC app has recorded total assets, switch with the **Stocks / Total assets** ("주식 / 총자산") buttons. The date the PC app recorded the value is shown below it.
 
 **Today's P&L** uses the same formula as the PC [Dashboard](#how-todays-pl-is-calculated). The phone doesn't fill in missing holdings from quotes, so the amount can differ from the PC.
@@ -1749,8 +1749,12 @@ If a **refresh** fails while you're looking (for example, you moved to mobile da
 
 #### Dividends tab
 
-- **Received** — by year: monthly bars with the monthly average, and records grouped by month. Each group header shows that month's total.
-- **Upcoming** — shown when you have a Korea Investment & Securities key.
+- **Monthly dividends** ("월별 배당") — same as on the Dashboard. This year includes what is expected through December; past years show only dividends received.
+- **Expected by month** ("달마다 예상 배당") — expected amounts (after tax) from this month on. Tap a month to see it by stock.
+- **Records** ("배당 기록") — dividends received in the selected year, grouped by month. Each group header shows that month's total.
+- **Upcoming** ("다가오는 배당") — dividends confirmed for payment and this month's expected ones (before tax).
+
+Expected and upcoming dividends appear when the phone has a Korea Investment & Securities key. Expected amounts are estimated from your current quantities and past dividends, so actual amounts can differ.
 
 #### Settings tab
 

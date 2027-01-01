@@ -1041,7 +1041,8 @@ button.m-more {
 
 .m-mbar-col {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  justify-content: flex-end;
   border-bottom: 1px solid var(--baseline);
 }
 
@@ -1054,7 +1055,8 @@ button.m-more {
   background: var(--series-1);
 }
 
-.m-mbar.future .m-mbar-fill {
+/* 예상(아직 안 받은) — 받은 막대 위에 흐리게 */
+.m-mbar-expected {
   opacity: 0.45;
 }
 
@@ -1079,6 +1081,27 @@ button.m-more {
   gap: 0.375rem;
   margin-bottom: 0.75rem;
   flex-wrap: wrap;
+}
+
+/* 배당 연도 칩 — 해가 많아도 한 줄, 옆으로 민다 */
+.m-chips-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.m-chips-scroll > button.m-chip {
+  flex-shrink: 0;
+}
+
+.m-expected > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  font-size: calc(0.9375rem * var(--text-scale, 1));
+  cursor: pointer;
 }
 
 .m-line-summary {

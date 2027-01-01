@@ -1104,6 +1104,20 @@ button.m-more {
   cursor: pointer;
 }
 
+.m-expected > summary::before {
+  content: '›';
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.m-expected[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.m-expected > summary > :first-of-type {
+  flex: 1;
+}
+
 .m-line-summary {
   display: flex;
   flex-wrap: wrap;

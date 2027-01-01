@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { dividendMonthlyRows, yearDividendTotal } from '@frontend/calc/overview';
 import { AMOUNT_MASK, setHideAmounts } from '@frontend/format';
 import type { DividendRecord, UpcomingDividend } from '@frontend/types';
-import { dividendMonths, dividendViews, expectedGroups, forecastNotice, hasForecast, pendingDividends } from '../src/view/dividendMonths';
+import { currentRateNote, dividendMonths, dividendViews, expectedGroups, forecastNotice, hasForecast, pendingDividends } from '../src/view/dividendMonths';
 
 // 월별 배당 카드 계산 — 계좌·종목·금액은 가짜 값.
 
@@ -33,7 +33,7 @@ test('지난 해: 받은 배당만, 합계는 대시보드 연도 합계와 같�
   assert.deepEqual(d.bars.map((b) => b.receivedKrw), [1500, 0, 3000, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(d.totalKrw, yearDividendTotal(dividendMonthlyRows(recs, 2025), rateFor).totalKrw);
   assert.equal(d.expectedKrw, 0);
-  assert.equal(d.averageKrw, 4500 / 12);
+  assert.deepEqual(d.average, { krw: 4500 / 12, months: 12 });
   assert.equal(d.max, 3000);
 });
 
@@ -42,13 +42,32 @@ test('올해: 받은 배당 + 이번 달부터 연말까지 예상(세후). 지�
   const pending = [next('2026-03-30', 50), next('2026-04-20', 100), next('2026-12-20', 1000, { tax: null }), next('2027-01-20', 5000)];
   const d = dividendMonths(2026, recs, pending, () => 1400, TODAY);
   assert.deepEqual([d.bars[2].expectedKrw, d.bars[3].receivedKrw, d.bars[3].expectedKrw, d.bars[11].expectedKrw], [0, 300, 100, 846]);
-  assert.deepEqual([d.receivedKrw, d.expectedKrw, d.totalKrw, d.averageMonths], [1500, 946, 2446, 12]);
+  assert.deepEqual([d.receivedKrw, d.expectedKrw, d.totalKrw, d.average?.months], [1500, 946, 2446, 12]);
   assert.equal(d.max, 1200);
 });
 
 test('올해: 예상을 모르면(null) 받은 것만, 월평균은 이번 달까지로 나눈다', () => {
   const d = dividendMonths(2026, [got('2026-01-10', 1200)], null, () => null, TODAY);
-  assert.deepEqual([d.totalKrw, d.averageMonths, d.averageKrw], [1200, 4, 300]);
+  assert.deepEqual([d.totalKrw, d.average], [1200, { krw: 300, months: 4 }]);
+});
+
+test('월평균은 아는 달만 센다: 받은 기록이 없는 올해는 이번 달부터, 예상을 모르는 12개월은 내지 않는다', () => {
+  const d = dividendMonths(2026, [], [next('2026-05-01', 900)], () => null, TODAY);
+  assert.deepEqual(d.average, { krw: 100, months: 9 });
+  assert.equal(dividendMonths('next12', [got('2026-04-02', 1200)], null, () => null, TODAY).average, null);
+});
+
+test('currentRateNote: 보이는 달의 달러를 오늘 환율로 바꿨을 때만(예상 포함), 대체 환율이면 출처', () => {
+  const usd = [got('2025-03-05', 2, 'USD')];
+  const pending = [next('2026-06-10', 5, { currency: 'USD' })];
+  const note = (view: number | 'next12', avg: boolean, rate: number | null = 1400) => currentRateNote(view, usd, pending, () => rate, () => avg, null, TODAY);
+  assert.match(note(2025, false)!, /현재 환율/);
+  assert.equal(note(2025, true), null);
+  assert.match(note('next12', false)!, /현재 환율/);
+  assert.equal(note(2024, false), null);
+  assert.equal(note(2025, false, null), null);
+  const pc = { at: new Date(2026, 3, 9, 15, 5).toISOString(), source: 'pc-fetched' as const };
+  assert.match(currentRateNote(2025, usd, null, () => 1400, () => false, pc, TODAY)!, /^달러 배당 일부 — 환율: PC 기준/);
 });
 
 test('앞으로 12개월: 이번 달부터 해를 넘겨 12칸, 1월 1일에도 그해 12월까지', () => {

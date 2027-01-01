@@ -171,23 +171,35 @@ interface SectorCache {
   date: string;
   /** 보통주 심볼 → 속한 대분류 섹터 이름들(한 종목이 여러 섹터일 수 있다). */
   bySymbol: Record<string, string[]>;
+  /** 오늘 일부 호출이 실패한 횟수 — 있으면 `MAX_PARTIAL_BUILDS`번까지 다시 만든다. */
+  partial?: number;
 }
 
 /** ETF 심볼 → 토스가 분류한 대분류 섹터 이름들(중·소분류에 들어간 ETF는 대분류로 올렸다). 따로 저장·백그라운드 생성. */
 interface EtfSectorCache {
   date: string;
   etfBySymbol: Record<string, string[]>;
+  partial?: number;
 }
 
 const sectorStore = () => appStore<SectorCache | null>('toss-sector-cache.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
 const etfSectorStore = () => appStore<EtfSectorCache | null>('toss-sector-etf-cache.json', null, { onCorrupt: 'reset' }); /* 다시 받으면 되는 캐시 — 손상되면 격리 후 비운 채로(jsonStore.ts) */
-// 일부 호출이 실패한 날 — 표를 오늘 것으로 치지 않고 이 시각 뒤에 다시 만든다. 화면이 30초마다 물어도 호출 수십~수백 건을 되풀이하지 않게 띄운다.
+// 일부 호출이 실패한 날 — 받은 만큼 저장해 쓰면서 이 시각 뒤에 다시 만든다(하루 몇 번까지 — 늘 실패하는 섹터가 있어도 끝나게). 화면이 30초마다 물어도 호출 수십~수백 건을 되풀이하지 않게 띄운다.
 const SECTOR_RETRY_MS = 10 * 60_000;
 const ETF_SECTOR_RETRY_MS = 60 * 60_000;
+const MAX_PARTIAL_BUILDS = 3;
 let sectorRetryAt = 0;
 let etfSectorRetryAt = 0;
 let sectorBuild: Promise<SectorCache> | null = null;
 let etfSectorBuild: Promise<EtfSectorCache> | null = null;
+
+/** 오늘 더 만들 필요가 없는 표인가. */
+const isComplete = (c: { date: string; partial?: number } | null) => !!c && c.date === kstToday() && (!c.partial || c.partial >= MAX_PARTIAL_BUILDS);
+/** 저장할 날짜와 실패 횟수 — 오늘 것이 이미 일부 실패였으면 이어서 센다. */
+const stamp = (prev: { date: string; partial?: number } | null, failed: number) => ({
+  date: kstToday(),
+  ...(failed > 0 ? { partial: (prev?.date === kstToday() ? (prev.partial ?? 0) : 0) + 1 } : {}),
+});
 
 function addTo(map: Record<string, string[]>, sym: string, name: string) {
   const list = (map[sym] ??= []);
@@ -214,7 +226,7 @@ async function buildSectorMap(): Promise<SectorCache> {
   const prev = sectorStore().read();
   const { table, failed } = sectorTable(results, jobs.map((j) => j.sector.name), prev?.bySymbol ?? {});
   if (failed > 0) sectorRetryAt = Date.now() + SECTOR_RETRY_MS;
-  const cache = { date: failed > 0 ? (prev?.date ?? '') : kstToday(), bySymbol: table };
+  const cache = { ...stamp(prev, failed), bySymbol: table };
   sectorStore().write(cache);
   return cache;
 }
@@ -237,7 +249,7 @@ async function buildEtfSectorMap(): Promise<EtfSectorCache> {
   const prev = etfSectorStore().read();
   const { table, failed } = sectorTable(results, jobs.map((j) => j.top), prev?.etfBySymbol ?? {});
   if (failed > 0) etfSectorRetryAt = Date.now() + ETF_SECTOR_RETRY_MS;
-  const cache = { date: failed > 0 ? (prev?.date ?? '') : kstToday(), etfBySymbol: table };
+  const cache = { ...stamp(prev, failed), etfBySymbol: table };
   etfSectorStore().write(cache);
   return cache;
 }
@@ -321,7 +333,7 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   if (!isTossConfigured()) return { ...none, tossKey: false };
 
   let cache = sectorStore().read();
-  if (!cache || (cache.date !== kstToday() && Date.now() >= sectorRetryAt)) {
+  if (!cache || (!isComplete(cache) && Date.now() >= sectorRetryAt)) {
     sectorBuild ??= buildSectorMap().finally(() => {
       sectorBuild = null;
     });
@@ -336,7 +348,7 @@ export async function getSectorsFor(symbols: string[]): Promise<{
   // 뒤에** 시작한다 — 같은 SECTOR 리미터를 쓰므로 먼저 시작하면 ETF 600건 뒤에 종목 80건이 줄 서서 첫 화면이 2분 넘게
   // 걸렸다(실측).
   const etfCache = etfSectorStore().read();
-  const etfFresh = !!etfCache && etfCache.date === kstToday();
+  const etfFresh = isComplete(etfCache);
   if (!etfFresh && !etfSectorBuild && Date.now() >= etfSectorRetryAt) {
     etfSectorBuild = buildEtfSectorMap()
       .catch((err) => {
@@ -393,5 +405,5 @@ export async function getSectorsFor(symbols: string[]): Promise<{
       sources[s] = 'etf-sector';
     }
   }
-  return { bySymbol, weights, sources, stockComponents: [...stockComponents].sort(), date: cache.date || null, etfPending: !etfFresh && etfSectorBuild !== null, tossKey: true, kisKey: kis };
+  return { bySymbol, weights, sources, stockComponents: [...stockComponents].sort(), date: cache.date, etfPending: !etfFresh && etfSectorBuild !== null, tossKey: true, kisKey: kis };
 }

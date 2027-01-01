@@ -36,8 +36,10 @@ export default function PrincipalCard({
   const [collapsed, setCollapsed] = useState(true);
 
   const lastLoad = useRef(0);
+  const forcing = useRef(0); // 진행 중인 "새로고침" 요청 번호 — 그동안 돌아오기 갱신(캐시)이 그 결과를 밀어내지 않게
   const load = (forceRefresh: boolean) => {
     const id = ++lastLoad.current;
+    if (forceRefresh) forcing.current = id;
     const opts = { forceRefresh };
     (broker === 'nh' ? api.getNhCashFlows(opts) : broker === 'kiwoom' ? api.getKiwoomCashFlows(opts) : api.getTossCashFlows(opts))
       .then((f) => {
@@ -45,7 +47,11 @@ export default function PrincipalCard({
         setFlows(f);
         setError(null);
       })
-      .catch((e) => id === lastLoad.current && setError((e as Error).message));
+      // 돌아올 때의 갱신이 실패하면 보이던 값을 둔다 — 직접 누른 새로고침과 첫 조회의 실패만 알린다.
+      .catch((e) => id === lastLoad.current && (forceRefresh || !flows) && setError((e as Error).message))
+      .finally(() => {
+        if (forcing.current === id) forcing.current = 0;
+      });
   };
   // 증권사가 바뀌면 이 카드를 새로 만든다(Dashboard.tsx의 key) — 처음 한 번은 캐시를 쓰고, 새로고침을 누른 뒤에만 건너뛴다.
   const seenRefresh = useRef(refreshCount);
@@ -58,7 +64,9 @@ export default function PrincipalCard({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [broker, refreshCount]);
-  useResumeRefresh(() => load(false), RESUME_REFRESH_MS);
+  useResumeRefresh(() => {
+    if (!forcing.current) load(false);
+  }, RESUME_REFRESH_MS);
 
   const picked = (flows ?? []).filter((f) => accountSeqs.includes(f.accountSeq));
   const sum = (k: 'depositKrw' | 'withdrawalKrw' | 'depositUsd' | 'withdrawalUsd' | 'transferIn') =>

@@ -286,9 +286,9 @@ export interface TradeImportSummary {
 // 기존 저장분엔 name 필드 자체가 없던 레코드가 있다(이 필드가 생기기 전에 저장된
 // 행) — JsonStore가 그대로 읽으면 undefined가 되는데, holdings의 memo/dividends의
 // accountId와 같은 이유로 여기서 null로 정규화해 프론트가 항상 string | null만
-// 다루게 한다.
+// 다루게 한다. 예전에 가져온 `krw`·`usd`도 여기서 대문자로 맞춘다.
 function normalize(t: StoredTrade): StoredTrade {
-  return { ...t, name: t.name ?? null };
+  return { ...t, name: t.name ?? null, currency: t.currency.trim().toUpperCase() };
 }
 
 // 필터 두 번 + normalize 한 번, 총 세 번 배열을 훑는 대신 한 번에 처리한다 —
@@ -301,7 +301,7 @@ export function listTrades(filter?: { broker?: BrokerId; accountId?: string }): 
   for (const t of store().read()) {
     if (filter?.broker && t.broker !== filter.broker) continue;
     if (filter?.accountId && t.accountId !== filter.accountId) continue;
-    result.push(t.name === undefined ? normalize(t) : t);
+    result.push(t.name === undefined || (t.currency !== 'KRW' && t.currency !== 'USD') ? normalize(t) : t);
   }
   return result;
 }

@@ -143,6 +143,7 @@ export function parseTradeImportRow(body: unknown): { input: ImportTradeInput } 
     };
   }
 
+  const currencyCode = currency.trim().toUpperCase(); // `krw`로 적힌 CSV도 같은 통화다
   const numOrNull = (v: unknown): number | null | undefined =>
     v === null || v === '' || v === undefined ? undefined : typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 
@@ -151,13 +152,13 @@ export function parseTradeImportRow(body: unknown): { input: ImportTradeInput } 
       broker: broker as BrokerId,
       accountId,
       id: typeof id === 'string' && id ? id : undefined,
-      symbol: normalizeSymbol(symbol, marketOf(null, currency)),
+      symbol: normalizeSymbol(symbol, marketOf(null, currencyCode)),
       name: typeof name === 'string' && name.trim() ? name.trim() : null,
       side,
       quantity,
       price,
       amount,
-      currency,
+      currency: currencyCode,
       commission: numOrNull(commission) ?? null,
       tax: numOrNull(tax) ?? null,
       executedAt,

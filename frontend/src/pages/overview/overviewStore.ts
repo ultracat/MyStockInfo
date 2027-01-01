@@ -143,7 +143,8 @@ async function loadMonthlyClosePrices(heldSymbols: Set<string>, allTrades: Store
     return;
   }
   set({ loadingClosePrices: true });
-  const closePrices = await api.getMonthlyClosePrices(tradedSymbols).catch(() => ({}));
+  // 13개월 — 분석 화면이 12월에 "올해" 수익률을 내려면 지난해 12월 말 종가가 있어야 한다(없으면 지금 가격으로 평가돼 틀린다).
+  const closePrices = await api.getMonthlyClosePrices(tradedSymbols, 13).catch(() => ({}));
   if (requestId === closeRequestId) set({ monthlyClosePrices: closePrices, loadingClosePrices: false });
 }
 

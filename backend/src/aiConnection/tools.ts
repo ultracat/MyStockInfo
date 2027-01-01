@@ -392,7 +392,7 @@ function realizedGains(weightsOnly: boolean): Record<string, unknown> {
     notes: [
       'general…은 일반 계좌, taxAdvantaged는 ISA·연금저축·IRP 계좌의 매도입니다. 매도가 없으면 returnPercent가 null입니다.',
       '이동평균법으로 계산한 참고용 추정치입니다. 앱에 매수 기록이 없는 매도는 빠집니다.',
-      ...(excludedSymbols.length ? ['저장된 환율이 없어 달러 종목을 뺐습니다.'] : []),
+      ...(excludedSymbols.length ? ['저장된 환율이 없는 외화 종목을 뺐습니다.'] : []),
       ...fx.notes(),
     ],
   };

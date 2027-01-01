@@ -291,7 +291,7 @@ export function CostCard({ rows }: { rows: CostYear[] }) {
           <div className="value">{cell(total.d, noRateDividends)}</div>
         </div>
       </div>
-      {noRateText && <p className="text-critical" style={{ fontSize: 13 }}>환율이 없어 달러 {noRateText}을 금액에서 뺐습니다(환율 미적용).</p>}
+      {noRateText && <p className="text-critical" style={{ fontSize: 13 }}>환율이 없어 외화 {noRateText}을 금액에서 뺐습니다(환율 미적용).</p>}
       <div className="table-scroll">
         <table className="num2">
           <thead>

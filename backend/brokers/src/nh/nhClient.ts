@@ -467,7 +467,8 @@ export function fetchNhOverseasTransactions(
 export function fetchNhDepositWithdrawals(
   accountNo: string,
   from: string,
-  to: string
+  to: string,
+  opts: FetchOpts = {}
 ): Promise<NhRow<'/common/inquiry/v1/depositWithdrawal', 'Output_0'>[]> {
   return withCache(`nh:dw:${accountNo}:${from}:${to}`, 3600_000, async () => {
     const pages = await nhPostAll('/common/inquiry/v1/depositWithdrawal', {
@@ -478,7 +479,7 @@ export function fetchNhDepositWithdrawals(
       act_trd_dtl_cd: '01',
     }, await baseFor(accountNo));
     return typedRows('/common/inquiry/v1/depositWithdrawal', pages, 'Output_0');
-  });
+  }, opts);
 }
 
 // ── 공식 실현손익 ──────────────────────────────────────────────────────────────

@@ -99,7 +99,7 @@ export function fetchNhCashFlows(opts: FetchOpts = {}): Promise<NhAccountCashFlo
       const out: NhAccountCashFlowsBase[] = [];
       for (const a of accounts) {
         const [dw, transfers] = await Promise.all([
-          fetchNhDepositWithdrawals(a.accountNo, FROM, today),
+          fetchNhDepositWithdrawals(a.accountNo, FROM, today, opts),
           fetchNhTotalTransactions(a.accountNo, FROM, today, '02', opts),
         ]);
         out.push({

@@ -4,6 +4,11 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
+## Unreleased
+
+- Fixed: rate limiting — a call already waiting for its turn ignored a longer wait set in the meantime (limit exceeded, few requests left)
+- Fixed: the NH cash-flow summary didn't pass `forceRefresh` on to the deposit/withdrawal query. `fetchNhDepositWithdrawals` takes an optional `opts`
+
 ## 0.7.0 — 2026-12-31
 
 - Added: `TradeRecord.settlementDate` (optional) — the settlement date stated in the broker's trade response. Never estimated; currently filled by Toss only (`execution.settlementDate`, Korean date). It can be an expected date before settlement, and is `null` when Toss sends none. Absent for the other brokers

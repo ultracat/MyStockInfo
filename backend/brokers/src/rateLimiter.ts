@@ -61,8 +61,8 @@ export class RateLimiter {
 
   schedule<T>(fn: () => Promise<T>): Promise<T> {
     const turn = this.chain.then(async () => {
-      const wait = this.nextAvailableAt - Date.now();
-      if (wait > 0) await sleep(wait);
+      // Re-check after every sleep: a penalty (or a low-water mark) may have pushed the slot out while this turn was waiting.
+      for (let wait = this.nextAvailableAt - Date.now(); wait > 0; wait = this.nextAvailableAt - Date.now()) await sleep(wait);
       this.nextAvailableAt = Date.now() + this.currentIntervalMs();
     });
     this.chain = turn;

@@ -9,14 +9,13 @@ import {
   netWorthLines,
   netWorthRowsFor,
   netWorthValue,
-  type MonthlyDividendBars,
   type NetWorthMode,
   type NetWorthPeriod,
   type StackedShare,
   type TopHoldings,
 } from '../view/dashboard';
 
-// 휴대폰 대시보드 차트 — 새 의존성 없이 직접 그린다(가로 막대·누적 막대는 div 폭, 월별 막대·선은 SVG).
+// 휴대폰 대시보드 차트 — 새 의존성 없이 직접 그린다(가로 막대·누적 막대는 div 폭, 선은 SVG; 월별 배당은 DividendMonthsCard.tsx).
 // 색은 데스크톱 팔레트 변수(--series-*), 손익 색(--good/--critical)은 손익에만. 계산은 view/dashboard.ts.
 // CSP style-src 'self': React style 객체는 CSSOM이라 막히지 않는다(노트 "앱 셸").
 
@@ -93,45 +92,6 @@ export function StackedShareBar({ shares }: { shares: StackedShare[] }) {
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-const BAR_H = 96;
-
-/** 월별 배당 — 1~12월 막대(세후 원화). 막대를 누르면 그 달 금액이 위에 보인다. */
-export function MonthBarsChart({ data, year, currentMonth }: { data: MonthlyDividendBars; year: number; currentMonth: number | null }) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const shown = picked !== null ? data.bars[picked - 1] : null;
-  const label = data.bars.filter((b) => b.krw > 0).map((b) => `${b.month}월 ${formatKrwValue(b.krw)}`).join(', ');
-  return (
-    <div>
-      <div className="m-mbars-head">
-        {shown ? (
-          <span>
-            {shown.month}월 <strong>{formatKrwValue(shown.krw)}</strong>
-            {shown.unconvertedUsd && <span className="text-muted"> · 환율 미적용 달러 제외</span>}
-          </span>
-        ) : (
-          <span className="text-muted">막대를 누르면 그 달 금액</span>
-        )}
-      </div>
-      <div className="m-mbars" role="group" aria-label={`${year}년 월별 배당(세후): ${label || '없음'}`}>
-        {data.bars.map((b) => (
-          <button
-            key={b.month}
-            type="button"
-            className={`m-mbar${picked === b.month ? ' active' : ''}${currentMonth !== null && b.month > currentMonth ? ' future' : ''}`}
-            aria-label={`${b.month}월 ${formatKrwValue(b.krw)}`}
-            onClick={() => setPicked(picked === b.month ? null : b.month)}
-          >
-            <span className="m-mbar-col" style={{ height: BAR_H }}>
-              <span className="m-mbar-fill" style={{ height: data.max > 0 ? Math.max(b.krw > 0 ? 2 : 0, (b.krw / data.max) * BAR_H) : 0 }} />
-            </span>
-            <span className="m-mbar-label">{b.month}</span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

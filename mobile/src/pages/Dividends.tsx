@@ -2,17 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@frontend/api';
 import { effectiveRate } from '@frontend/fx';
 import { fxFallbackOf, loadUsdKrwRates, type UsdKrwRates } from '@frontend/fxLoader';
-import { currentYear, formatKrwValue, localToday } from '@frontend/format';
+import { currentYear, localToday } from '@frontend/format';
 import { useAmountMemo } from '@frontend/hideAmounts';
 import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { upcomingLoadNotice } from '@frontend/calc/dividends';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
 import type { AccountLabel, BrokerId, DividendRecord } from '@frontend/types';
-import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearOptions, yearTotal } from '../view/dividends';
-import { MonthBarsChart } from '../components/DashboardCharts';
+import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearTotal } from '../view/dividends';
+import { DividendMonthsCard } from '../components/DividendMonthsCard';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { latestOnly } from '../latestOnly';
-import { monthlyDividendBars } from '../view/dashboard';
+import { expectedGroups, pendingDividends, viewTitle, type DividendView } from '../view/dividendMonths';
 import { useSheetApplied } from '../useSheetApplied';
 import { dividendsPcFxNote } from '../view/pcBasis';
 import { useKeyedBrokers } from '../useKeyedBrokers';
@@ -96,26 +96,22 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   useSheetApplied(() => {
     loadRecords();
     void loadFx();
+    loadUpcoming(); // 예상은 시트의 보유 수량으로 계산한다
   });
 
-  const [year, setYear] = useState(currentYear);
+  const [view, setView] = useState<DividendView>(currentYear);
+  const year = view === 'next12' ? null : view; // 받은 기록 목록은 연도 보기에만
   const today = localToday();
-  const years = useMemo(() => yearOptions(records ?? [], today), [records, today]);
-  const months = useAmountMemo(() => monthTotals(records ?? [], year, rateFor), [records, year, rateFor]);
+  const months = useAmountMemo(() => (year === null ? [] : monthTotals(records ?? [], year, rateFor)), [records, year, rateFor]);
   const total = useAmountMemo(
-    () => yearTotal(records ?? [], year, rateFor, (m) => monthlyFx[m]?.rate != null),
+    () => (year === null ? null : yearTotal(records ?? [], year, rateFor, (m) => monthlyFx[m]?.rate != null)),
     [records, year, rateFor, monthlyFx],
   );
-  const rows = useAmountMemo(() => recordRows(records ?? [], year), [records, year]);
+  const rows = useAmountMemo(() => (year === null ? [] : recordRows(records ?? [], year)), [records, year]);
   const groups = useMemo(() => groupRecordsByMonth(rows, months), [rows, months]);
-  const thisYear = Number(today.slice(0, 4));
-  const thisMonth = Number(today.slice(5, 7));
-  // 월별 막대 — 합계는 위 연도 합계와 같은 식(yearDividendTotal). 월평균 분모는 올해면 이번 달까지, 지난 해면 12.
-  const bars = useMemo(
-    () => monthlyDividendBars(records ?? [], year, rateFor, year === thisYear ? thisMonth : 12),
-    [records, year, rateFor, thisYear, thisMonth],
-  );
-  const pcFxNote = dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackOf(fx));
+  const pending = useMemo(() => pendingDividends(upcoming, records, accountLabels), [upcoming, records, accountLabels]);
+  const expected = useAmountMemo(() => (pending ? expectedGroups(view, pending, rateFor, today) : []), [view, pending, rateFor, today]);
+  const pcFxNote = year === null ? null : dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackOf(fx));
   const cards = useAmountMemo(
     () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today, accountLabels)) : null),
     [upcoming.items, records, today, accountLabels],
@@ -142,7 +138,7 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
         <h1 className="m-page-title">배당</h1>
       </div>
 
-      <h2 className="m-section-title">받은 배당</h2>
+      <h2 className="m-section-title">월별 배당</h2>
       {reason === 'loading' && <p className="text-muted">불러오는 중…</p>}
       {recordsError && (
         <p className="notice text-critical" role="alert">
@@ -154,43 +150,49 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
           <p className="m-note text-muted">{recordsEmptyText}</p>
         </div>
       )}
-      {reason === null && (
+      {records !== null && (records.length > 0 || upcoming.available) && (
         <>
-          {years.length > 1 && (
-            <div className="m-selects">
-              <label className="m-field">
-                연도
-                <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
-                  {years.map((y) => (
-                    <option key={y} value={y}>
-                      {y}년
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          <DividendMonthsCard
+            records={records}
+            pending={pending}
+            upcoming={upcoming}
+            rateFor={rateFor}
+            view={view}
+            onView={setView}
+            notes={[total?.note ?? null, pcFxNote]}
+          />
+          {expected.length > 0 && (
+            <>
+              <h2 className="m-section-title">달마다 예상 배당 (세후)</h2>
+              {/* 달을 누르면 종목별 — 처음에는 접어 둔다(주간 분배 종목이 많으면 길다) */}
+              <ul className="m-list">
+                {expected.map((g) => (
+                  <li key={g.month}>
+                    <details className="m-expected">
+                      <summary>
+                        <span>{g.title}</span>
+                        <span className="m-holding-value">{g.totalText}</span>
+                      </summary>
+                      <ul className="m-list-inner">
+                        {g.rows.map((r) => (
+                          <li key={r.key} className="m-holding">
+                            <div className="m-holding-line">
+                              <span className="m-holding-title">{r.name}</span>
+                              <span className="m-holding-value">{r.amountText}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          <div className="m-card">
-            <div className="m-tile-line">
-              <span className="text-muted">{year}년 합계</span>
-              <span className="m-tile-value">{total.text}</span>
-            </div>
-            {total.note && <div className="m-tile-sub text-muted">{total.note}</div>}
-            {pcFxNote && <div className="m-tile-sub text-muted">{pcFxNote}</div>}
-          </div>
-          {rows.length === 0 ? (
-            <p className="text-muted">{year}년에 받은 배당이 없습니다.</p>
+          {year === null ? null : rows.length === 0 ? (
+            records.length > 0 && <p className="text-muted">{viewTitle(year)}에 받은 배당이 없습니다.</p>
           ) : (
             <>
-              <h2 className="m-section-title">월별 합계</h2>
-              <div className="m-card">
-                <div className="m-line-summary">
-                  <span className="text-muted">
-                    월평균 {formatKrwValue(bars.averageKrw)} ({bars.months}개월)
-                  </span>
-                </div>
-                <MonthBarsChart data={bars} year={year} currentMonth={year === thisYear ? thisMonth : null} />
-              </div>
               <h2 className="m-section-title">배당 기록</h2>
               {/* 달마다 머리 줄(그 달 합계 — 위 월별 합계와 같은 글자) + 그 달 기록 */}
               <ul className="m-list">

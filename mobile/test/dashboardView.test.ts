@@ -5,7 +5,6 @@ import type { DividendRecord, SnapshotRecord } from '@frontend/types';
 import {
   defaultNetWorthPeriod,
   filterNetWorth,
-  monthlyDividendBars,
   monthsBefore,
   netWorthChange,
   netWorthLines,
@@ -97,27 +96,12 @@ test('stackedShares: 여러 모양에서도 100.0%, 0 이하는 빼고, 빈 입�
   assert.deepEqual(stackedShares([{ label: 'a', value: 0, color: 'x' }]), []);
 });
 
-test('monthlyDividendBars: 12개월, 막대 합 = 올해 배당 합계(yearDividendTotal), 달러는 그 달 환율', () => {
-  const ds = [dividend('2026-01-10', 1000), dividend('2026-01-20', 500), dividend('2026-03-05', 2, 'USD'), dividend('2026-11-30', 700), dividend('2025-12-01', 9999)];
-  const rateFor = (m: string) => (m === '2026-03' ? 1500 : FX);
-  const b = monthlyDividendBars(ds, 2026, rateFor, 12);
-  assert.equal(b.bars.length, 12);
-  assert.deepEqual(b.bars.map((x) => x.krw), [1500, 0, 3000, 0, 0, 0, 0, 0, 0, 0, 700, 0]);
-  assert.equal(b.totalKrw, yearDividendTotal(dividendMonthlyRows(ds, 2026), rateFor).totalKrw);
-  assert.equal(b.bars.reduce((s, x) => s + x.krw, 0), b.totalKrw);
-  assert.equal(b.averageKrw, 5200 / 12);
-  assert.equal(b.max, 3000);
-});
-
-test('monthlyDividendBars: 환율이 없는 달의 달러는 빼고 표시, 월평균 분모는 이번 달까지', () => {
-  const ds = [dividend('2026-02-10', 1000), dividend('2026-02-11', 3, 'USD')];
-  const b = monthlyDividendBars(ds, 2026, () => null, 4);
-  assert.equal(b.bars[1].krw, 1000);
-  assert.equal(b.bars[1].unconvertedUsd, true);
-  assert.equal(b.totalKrw, 1000);
-  assert.equal(b.months, 4);
-  assert.equal(b.averageKrw, 250);
-  assert.equal(monthlyDividendBars([], 2026, () => FX, 0).months, 1); // 0으로 나누지 않는다
+test('monthsBefore: 달 길이가 다르면 말일로', () => {
+  assert.equal(monthsBefore('2026-12-22', 1), '2026-11-22');
+  assert.equal(monthsBefore('2026-03-31', 1), '2026-02-28');
+  assert.equal(monthsBefore('2024-03-31', 1), '2024-02-29');
+  assert.equal(monthsBefore('2026-01-15', 3), '2025-10-15');
+  assert.equal(monthsBefore('2026-12-22', 12), '2025-12-22');
 });
 
 const snap = (date: string, market: number, invested = 100): SnapshotRecord => ({
@@ -125,14 +109,6 @@ const snap = (date: string, market: number, invested = 100): SnapshotRecord => (
   totalMarketValueKrw: market,
   totalPurchaseAmountKrw: invested,
   totalProfitLossKrw: market - invested,
-});
-
-test('monthsBefore: 달 길이가 다르면 말일로', () => {
-  assert.equal(monthsBefore('2026-12-22', 1), '2026-11-22');
-  assert.equal(monthsBefore('2026-03-31', 1), '2026-02-28');
-  assert.equal(monthsBefore('2024-03-31', 1), '2024-02-29');
-  assert.equal(monthsBefore('2026-01-15', 3), '2025-10-15');
-  assert.equal(monthsBefore('2026-12-22', 12), '2025-12-22');
 });
 
 test('filterNetWorth: 기간 시작일 포함, 날짜순, 전체는 모두', () => {

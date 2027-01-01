@@ -288,7 +288,7 @@ export function demoOverview(broker: string, accountId: string, now: Date = new 
   };
 }
 
-/** 다가오는 배당(예시) — 다음 달부터 몇 건. 금액은 세전, 지어낸 주당 금액 × 예시 수량. */
+/** 다가오는 배당(예시) — 다음 달부터 11개월(월별 배당의 "예상" 막대가 달마다 보이게). 금액은 세전, 지어낸 주당 금액 × 예시 수량. */
 export function demoUpcoming(now: Date = new Date()): UpcomingDividend[] {
   const day = (monthsAhead: number, d: number) => ymd(new Date(now.getFullYear(), now.getMonth() + monthsAhead, d));
   const item = (
@@ -314,11 +314,11 @@ export function demoUpcoming(now: Date = new Date()): UpcomingDividend[] {
   });
   const by = (broker: string, symbol: string) => HOLDINGS.find((h) => h.broker === broker && h.symbol === symbol)!;
   return [
-    item(by('kb', '069500'), 'projected', 'history', 130, day(1, 2)),
+    ...Array.from({ length: 11 }, (_, i) => item(by('kb', '069500'), 'projected', 'history', 130, day(i + 1, 2))),
     item(by('kis', '005930'), 'confirmed', 'kis-account', 361, day(1, 17)),
     item(by('toss', '005930'), 'estimated', 'ksd-schedule', 361, day(1, 17)),
-    item(by('toss', 'SPY'), 'projected', 'history', 1.75, day(1, 28)),
-    item(by('samsung', 'AAPL'), 'projected', 'history', 0.25, day(2, 14)),
+    ...[1, 4, 7, 10].map((m) => item(by('toss', 'SPY'), 'projected', 'history', 1.75, day(m, 28))),
+    ...[2, 5, 8, 11].map((m) => item(by('samsung', 'AAPL'), 'projected', 'history', 0.25, day(m, 14))),
     item(by('kis', '000660'), 'estimated', 'ksd-schedule', 375, day(2, 24)),
   ];
 }

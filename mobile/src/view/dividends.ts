@@ -26,13 +26,17 @@ export function yearOptions(records: Pick<DividendRecord, 'paidDate'>[], today: 
  */
 export function monthTotals(records: DividendRecord[], year: number, rateFor: RateFor): Array<{ month: number; text: string }> {
   const prefix = `${year}-`;
-  return monthlySummaryRows(records.filter((r) => r.paidDate.startsWith(prefix))).map((row) => {
-    const rate = rateFor(row.month);
-    const month = Number(row.month.slice(5, 7));
-    if (row.totalUsd === 0 || rate) return { month, text: formatKrwValue(row.totalKrw + (rate ? row.totalUsd * rate : 0)) };
-    const usd = `${usdFmt.format(row.totalUsd)} (환율 미적용)`;
-    return { month, text: row.totalKrw !== 0 ? `${formatKrwValue(row.totalKrw)} + ${usd}` : usd };
-  });
+  return monthlySummaryRows(records.filter((r) => r.paidDate.startsWith(prefix))).map((row) => ({
+    month: Number(row.month.slice(5, 7)),
+    text: monthMoneyText(row, rateFor(row.month)),
+  }));
+}
+
+/** 한 달 합계 글자 — 환율이 없으면 "원화 + $x (환율 미적용)". */
+export function monthMoneyText(row: { totalKrw: number; totalUsd: number }, rate: number | null): string {
+  if (row.totalUsd === 0 || rate) return formatKrwValue(row.totalKrw + (rate ? row.totalUsd * rate : 0));
+  const usd = `${usdFmt.format(row.totalUsd)} (환율 미적용)`;
+  return row.totalKrw !== 0 ? `${formatKrwValue(row.totalKrw)} + ${usd}` : usd;
 }
 
 /**

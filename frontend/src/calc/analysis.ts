@@ -283,8 +283,8 @@ export function costByYear(trades: StoredTrade[], dividends: DividendRecord[], r
     if (!r) years.set(y, (r = { year: y, tradedKrw: 0, commissionKrw: 0, tradeTaxKrw: 0, dividendTaxKrw: 0, costRatePct: null, unknownTrades: 0, unconvertedTrades: 0, unconvertedDividends: 0 }));
     return r;
   };
-  /** 그 달 환율 — 없으면 null(0원으로 세지 않고 건너뛴 건수를 알린다). */
-  const rateOf = (currency: string, month: string) => (currency === 'USD' ? rateFor(month) || null : 1);
+  /** 그 달 환율 — 없거나 원화·달러가 아니면 null(0원이나 1:1로 세지 않고 건너뛴 건수를 알린다). */
+  const rateOf = (currency: string, month: string) => (currency === 'USD' ? rateFor(month) || null : currency === 'KRW' ? 1 : null);
   for (const t of trades) {
     const y = get(t.executedAt.slice(0, 4));
     if (t.commission === null && t.tax === null) y.unknownTrades++;

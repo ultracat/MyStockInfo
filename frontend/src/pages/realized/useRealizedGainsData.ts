@@ -65,7 +65,13 @@ export function useRealizedGainsData() {
 
   // 메뉴를 옮겼다 돌아오면 지금 화면을 그대로 둔 채 뒤에서 다시 받는다(pageActivity.tsx) — 실패하면 이전 값 유지.
   useResumeRefresh(() => {
-    api.listTradesStore().then(setAllTrades).catch(() => {});
+    api
+      .listTradesStore()
+      .then((v) => {
+        setAllTrades(v);
+        setError(null);
+      })
+      .catch(() => {});
     api.listDividends().then(setAllDividends).catch(() => {});
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
     api

@@ -339,3 +339,7 @@ test('환율 효과: 평가금액은 증권사 값(marketValue)을 먼저 쓴다
   const r = fxEffect(holdings, [trade({ quantity: 10, price: 90, amount: 900 })], () => 1300, 1400);
   assert.equal(r.rows[0].totalKrw, 997 * 1400 - 900 * 1300);
 });
+
+test('XIRR: 흐름이 모두 같은 날이면 null — 지난 시간이 없어 연 수익률도 없다(손익 0원이 +4950%로 보였다)', () => {
+  assert.equal(xirr([{ date: '2026-04-10', amount: -1000 }, { date: '2026-04-10', amount: 1000 }]), null);
+});

@@ -43,6 +43,11 @@ export function expressErrorHandler(err: unknown, _req: Request, res: Response, 
     sendCoreReply(res, revoked);
     return;
   }
+  // 본문 한도(server.ts express.json) 초과 — 거의 백업 복원이다. 영어 500 대신 무엇이 문제인지 알린다.
+  if (!res.headersSent && (err as { type?: unknown } | null)?.type === 'entity.too.large') {
+    res.status(413).json({ error: '보낸 파일이 너무 커서 처리할 수 없습니다.' });
+    return;
+  }
   console.error('[server] Unhandled error:', err);
   if (res.headersSent) return;
   // 응답 문장도 로그처럼 긴 숫자열(계좌번호 등)을 가린다(2026-11-19 보안 리뷰). 증권사 오류도 여기선 500.

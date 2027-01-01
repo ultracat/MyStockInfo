@@ -51,6 +51,11 @@ export function upsertAccountTaxType(broker: BrokerId, accountId: string, taxTyp
   return entry;
 }
 
+/** 폰의 Sheets·파일 반영 전용(mobile/src/sheets/sheetImport.ts) — 전체를 PC의 것으로 바꾼다. 데스크톱은 부르지 않는다. */
+export function replaceAllAccountTaxTypes(entries: AccountTaxTypeEntry[]): void {
+  store().write(entries.map(({ broker, accountId, taxType }) => ({ broker, accountId, taxType })));
+}
+
 /** GENERAL로 되돌린다 — 저장소에서 그냥 지운다(기본값이 GENERAL이라 엔트리가
  *  없는 것과 같은 의미). */
 export function deleteAccountTaxType(broker: BrokerId, accountId: string): boolean {

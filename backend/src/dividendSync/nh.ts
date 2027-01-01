@@ -1,5 +1,6 @@
 import { fetchNhDividendCandidates } from '@ultracat/korea-broker-api';
 import { replaceSyncedDividends, type NewDividendInput } from '../db/dividends';
+import { singleRun } from './singleRun';
 import type { DividendSyncResult } from '../dividendSyncTypes';
 
 // NH투자증권(나무) 배당 동기화 — 토스·한투와 같은 원칙(API 우선으로 그 계좌 배당 기록을 통째로 교체). 후보(국내 종합거래내역 입출금, 미국 해외
@@ -9,14 +10,9 @@ import type { DividendSyncResult } from '../dividendSyncTypes';
 // 조회 시작일(brokers/src/nh/nhDividendSync.ts의 SYNC_FROM과 같아야 한다) — 그 전 기록은 교체 범위 밖(kiwoom.ts 참고).
 const SYNC_SINCE = '2000-01-01';
 
-let inFlight: Promise<DividendSyncResult> | null = null;
+export const syncNhDividends = singleRun('nh', runSync);
 
-export function syncNhDividends(): Promise<DividendSyncResult> {
-  if (!inFlight) inFlight = runSync().finally(() => (inFlight = null));
-  return inFlight;
-}
-
-async function runSync(): Promise<DividendSyncResult> {
+async function runSync(assertSameKey: () => void): Promise<DividendSyncResult> {
   const fetched = await fetchNhDividendCandidates();
   const accountCount = fetched.length;
   const result: DividendSyncResult = {
@@ -47,6 +43,7 @@ async function runSync(): Promise<DividendSyncResult> {
       };
     });
     // 교체 범위: 이 계좌 + 계좌 칸이 빈 NH 기록(앱키에 연결된 실전 계좌가 하나뿐일 때만 그 계좌 것으로 본다).
+    assertSameKey();
     const r = replaceSyncedDividends(
       'nh',
       (rec) => (rec.accountId === null ? accountCount === 1 : rec.accountId === accountId),

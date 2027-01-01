@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { handleBrokerApiError } from './brokerApiError';
 import { getBrokerAdapter, type BrokerId } from '../brokerIds';
+import { keyGeneration } from '../keyGeneration';
 import { upsertTrades } from '../db/tradesStore';
 import { resolveStockNames } from '../stockNameResolver';
 
@@ -18,6 +19,7 @@ tradesRouter.get('/:broker/:accountId', async (req, res) => {
     return res.status(400).json({ error: 'from, to 쿼리 파라미터(YYYY-MM-DD)가 필요합니다.' });
   }
 
+  const keyAtStart = keyGeneration(broker);
   try {
     const adapter = getBrokerAdapter(broker);
     if (!adapter.isConfigured()) {
@@ -46,7 +48,10 @@ tradesRouter.get('/:broker/:accountId', async (req, res) => {
     // 모의투자 계좌는 저장하지 않는다 — 로컬 매매 저장소는 실현손익·세금 계산의 원천이다.
     let stored = true;
     try {
-      if (!(await adapter.isPaperAccount?.(accountId))) upsertTrades(broker, accountId, trades);
+      const paper = await adapter.isPaperAccount?.(accountId);
+      // 받는 사이 키가 바뀌었으면 다른 로그인의 거래가 섞였을 수 있어 저장하지 않는다.
+      if (keyGeneration(broker) !== keyAtStart) stored = false;
+      else if (!paper) upsertTrades(broker, accountId, trades);
     } catch (storeErr) {
       console.error('[trades-store] 로컬 저장 실패:', storeErr);
       stored = false; // 화면엔 보여 주되, 지난해 채우기가 "받았다"고 기록하지 않게 알린다

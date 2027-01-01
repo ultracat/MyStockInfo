@@ -700,7 +700,7 @@ In **Trade History** ("매매내역") in the sidebar, choose a **brokerage** (or
 
 In the **Regular investment plan** ("적립식 계획") card at the top of the Trade History screen, enter a stock code, monthly amount and start month. The plan is compared with your actual buys across all accounts, month by month.
 
-- **Status** — **Met** ("달성", 95% or more of the plan), **Short** ("부족"), **Missed** ("누락") and **In progress** ("진행 중", this month).
+- **Status** — **Met** ("달성", 95% or more of the plan), **Short** ("부족"), **Missed** ("누락") and **In progress** ("진행 중", this month). A month that can't be judged because a dollar buy has no exchange rate shows **No exchange rate** ("환율 미적용") and is left out of the totals.
 - **Also shown** — the amount bought each month, total and achievement rate through last month, consecutive months met, and the amount left this month.
 - **For accurate results** — your trade history must be collected in the app. Brokerage API accounts build it up once you've looked up that period on the Trade History screen.
 - **Dollar buys** — converted at that month's average exchange rate.
@@ -1410,7 +1410,7 @@ The right column is sent in addition to the middle one. With amounts, weights ar
 
 - **Send weights only, no amounts** ("금액 빼고 비중만 보내기") — on from the start. Turn it off to send amounts too.
 - **Weight ranges** — weights are sent in 5%-wide ranges such as "10~15%" or "5% 미만" (under 5%). Weights and the overall return are deliberately blurred by up to about 10%, to make amounts harder to guess. They are usually at most one range off the value on screen. The loan ratio can be further off. Returns of single stocks are not blurred and are sent as whole percents.
-- **What remains possible** — amounts and quantities are not sent, but a rough estimate of your total from the ranges and public share prices can't be fully ruled out. This matters more if your portfolio is small if you hold only a few shares of expensive stocks, or if the AI reads often over a long time while you keep buying the same number of shares. If that is a problem, don't turn the AI connection on.
+- **What remains possible** — amounts and quantities are not sent, but a rough estimate of your total from the ranges and public share prices can't be fully ruled out. This matters more if your portfolio is small, if you hold only a few shares of expensive stocks, or if the AI reads often over a long time while you keep buying the same number of shares. If that is a problem, don't turn the AI connection on.
 - **Hide amounts (⌘⇧H)** — while it is on, only weights are sent, whatever the setting above.
 - **Never sent** — account numbers, API keys, tokens, email addresses, memos, names of manual assets, file locations.
 - **Account names** — the alias is sent. If there is no alias, or it contains digits that look like an account number, a name like "토스증권 계좌 1" (Toss Securities account 1) is sent instead. A person's name in an alias can't be detected, so leave it out.

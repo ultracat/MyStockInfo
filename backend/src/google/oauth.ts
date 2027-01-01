@@ -299,12 +299,14 @@ export async function reconnectAndGetAccessToken(): Promise<string> {
     throw new Error('Google 로그인이 만료되었거나 권한이 부족합니다. 설정에서 연결을 해제한 뒤 다시 연결해 주세요.');
   }
   await store.clearAccount();
+  const started = generation;
   await startConnectFlow();
 
   const POLL_INTERVAL_MS = 1000;
   const start = Date.now();
   while (Date.now() - start < CONNECT_TIMEOUT_MS) {
     await sleep(POLL_INTERVAL_MS);
+    assertCurrent(started); // 그사이 "연결 해제"를 눌렀으면 여기서 끝낸다(5분 동안 다른 내보내기까지 막지 않게)
     const status = currentStatus;
     if (status.state === 'connected') {
       const token = (await store.getState()).accessToken;

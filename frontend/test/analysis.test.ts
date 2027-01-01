@@ -215,3 +215,15 @@ test('비용·연말 절세: 환율이 없으면 0원으로 세지 않고 몇 �
   assert.equal(yearEndPlan(0, [usd, usd], () => true, null).unconverted, 1);
   assert.equal(yearEndPlan(0, [usd], () => true, 1400).unconverted, 0);
 });
+
+test('적립식: 환율을 모르는 달러 매수가 있는 달은 누락이 아니라 "환율 미적용" — 합계와 연속 달성에서 뺀다', () => {
+  const plan = { symbol: 'A', name: 'A', monthlyKrw: 100_000, startMonth: '2026-09' };
+  const buys = [
+    trade({ amount: 100_000, executedAt: '2026-09-10' }),
+    trade({ amount: 70, currency: 'USD', executedAt: '2026-10-10' }),
+    trade({ amount: 70, currency: 'USD', executedAt: '2026-11-10' }),
+  ];
+  const s = savingsStatus([plan], buys, () => null, '2026-11-17')[0];
+  assert.deepEqual(s.months.map((m) => m.state), ['met', 'unknown', 'current']);
+  assert.deepEqual([s.plannedKrw, s.boughtKrw, s.streak, s.thisMonthRemainingKrw], [100_000, 100_000, 1, null]);
+});

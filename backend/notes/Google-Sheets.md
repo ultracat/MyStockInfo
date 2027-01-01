@@ -154,7 +154,8 @@ CSV export/import를 향후 대체할 목적으로 만들었다 — Drive 루트
 
 `exportAll()`(휴대폰용 시트)은 기존 세 탭에 더해 `AccountLabels`(broker·accountId·label·accountNumber — 토스도 저장된 accountSeq 그대로, 표시 번호는
 accountNumber 컬럼, 직접 넣은 번호가 없으면 API accountNo로 채움. **별칭이 없는 토스 계좌도 label 빈칸으로 한 줄씩** — 폰이 데이터 탭의 표시 번호를
-accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22), `Snapshots`(일별 원화 총액), `FxMonthly`(month·usdKrwRate — 아래),
+accountSeq로 되돌리는 역맵이 이 탭뿐이라서, 2026-12-22. 맨 뒤 `taxType`(ISA·PENSION_SAVINGS·IRP, 일반은 빈칸)은 2027-01-02에 추가 — 폰의 예상 배당이 이 계좌들에서도
+15.4%를 떼던 문제. 별칭 없이 유형만 정한 계좌도 한 줄 쓴다. 필수 컬럼이 아니라 `schemaVersion`은 그대로 1), `Snapshots`(일별 원화 총액), `FxMonthly`(month·usdKrwRate — 아래),
 `Meta`(key·value: `schemaVersion`=1·`exportedAt`·`usdKrwRate`·`appVersion`)를 이 순서로 쓴다(Meta는 맨 끝).
 휴대폰용 시트의 `Holdings` 탭만 맨 뒤에 `name` 컬럼이 있다(`PHONE_HOLDINGS_SHEET_HEADER`, 2026-12-23) — 매매 행이 없는 보유가 폰에서 코드만 보였다. 기본 시트·CSV 헤더는 그대로이고, 컬럼을 이름으로 찾으므로 `schemaVersion`은 1 그대로다.
 `Snapshots` 탭도 같은 방식으로 맨 뒤에 선택 컬럼 `totalAssetsKrw`가 있다(`PHONE_SNAPSHOTS_SHEET_HEADER`, 2026-12-30, 모르는 날은 빈칸). 폰은 옛 헤더만 필수로 보므로 새 PC+옛 폰·옛 PC+새 폰이 모두 된다. 직접 입력 자산 목록과 예수금은 내보내지 않는다(총자산 숫자 하나만).
@@ -198,7 +199,7 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
 ## 자동 내보내기 (2026-12-22, `google/autoExport.ts`)
 
 - **트리거는 저장소 쓰기 한 곳** — `jsonStore.ts`의 `onJsonStoreWrite`. 보는 파일은 `holdings`·`trades`·`dividends`·`accountLabels`·
-  `portfolio-snapshots`.json과 `credentials.json`(키를 지우면 그 증권사 행이 빠지므로). **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
+  `account-tax-types`·`portfolio-snapshots`.json과 `credentials.json`(키를 지우면 그 증권사 행이 빠지므로). **내보내는 데이터가 새 파일에 생기면 `WATCHED_FILES`에도 넣는다.** 설정(수동 환율)은 보지 않는다.
   백업 복원은 파일을 직접 쓰므로 알림이 없다 — 다음 쓰기 때 내보낸다.
 - **PC마다 켜야 한다(기본 꺼짐)** — 일부 데이터만 있는 PC(새 PC에 API 키만 등록)가 시트를 덮지 않게, 손으로 고친 시트를 모르는 사이
   덮지 않게. 상태 파일의 `enabled`, `POST /google/auto-export {enabled}`. 켜면 해시를 지우고 한 번 예약, 끄면 대기 중인 것을 취소.

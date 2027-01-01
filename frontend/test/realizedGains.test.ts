@@ -151,8 +151,8 @@ test('올해 해외 일반 계좌 실현손익·세전 배당 합', () => {
   ] as const;
   assert.equal(overseasGeneralGainForYear([...sales], 2026, (_b, acc) => acc !== 'isa'), 100);
   const divs = [d({ amount: 100, tax: 10, paidDate: '2026-01-05' }), d({ amount: 1, tax: 0.5, currency: 'USD', paidDate: '2026-02-05' })];
-  assert.equal(generalGrossDividendKrwForYear(divs, 2026, () => 'GENERAL', () => 1000), 110 + 1500);
-  assert.equal(generalGrossDividendKrwForYear(divs, 2026, () => 'GENERAL', () => null), 110);
+  assert.deepEqual(generalGrossDividendKrwForYear(divs, 2026, () => 'GENERAL', () => 1000), { grossKrw: 110 + 1500, unconvertedCount: 0 });
+  assert.deepEqual(generalGrossDividendKrwForYear(divs, 2026, () => 'GENERAL', () => null), { grossKrw: 110, unconvertedCount: 1 });
 });
 
 test('ISA 매매손익은 계좌마다 따로 이동평균한다', () => {
@@ -164,4 +164,15 @@ test('ISA 매매손익은 계좌마다 따로 이동평균한다', () => {
   const sales = isaRealizedSales([{ broker: 'toss', accountId: 'isa', taxType: 'ISA' }, { broker: 'toss', accountId: 'gen', taxType: 'GENERAL' }], trades, won);
   assert.equal(sales.length, 1);
   assert.equal(sales[0].gainKrw, 100); // 일반 계좌 매입가(1000)가 섞이지 않는다
+});
+
+test('원화·달러가 아닌 매매가 있는 종목은 1:1 원화로 세지 않고 뺀다', () => {
+  const r = computeRealizedSales(
+    [
+      t({ side: 'BUY', quantity: 1, price: 100, executedAt: '2026-01-01', symbol: 'JP', currency: 'JPY' }),
+      t({ side: 'SELL', quantity: 1, price: 200, executedAt: '2026-02-01', symbol: 'JP', currency: 'JPY' }),
+    ],
+    () => 1000
+  );
+  assert.deepEqual([r.sales, r.excludedSymbols], [[], ['JP']]);
 });

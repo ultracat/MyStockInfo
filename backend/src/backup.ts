@@ -41,11 +41,15 @@ export const SAFE_FILENAME_RE = /^[\w.-]+\.(json|sqlite)$/;
 // 증권사가 늘 때마다 목록을 고치다 NH·키움 토큰이 백업에 평문으로 들어간 적이 있어(2026-11-16 보안 검토)
 // 이름 규칙(`<브로커>-token.json`)으로 고른다 — 새 브로커 토큰 파일도 이 이름이면 자동으로 빠진다.
 const ACCESS_TOKEN_FILE_RE = /^[a-z0-9]+-token\.json$/;
-const isAccessTokenFile = (name: string) => ACCESS_TOKEN_FILE_RE.test(name);
+// 이름은 늘 소문자로 바꿔 견준다 — macOS·Windows 파일 시스템은 대소문자를 가리지 않아, `Google-account.json`이라는 항목이
+// 검사를 지나 `google-account.json`을 덮어쓸 수 있었다(2027-01-02 보안 재검토). 아래 이름 집합도 모두 소문자여야 한다(테스트가 본다).
+const isAccessTokenFile = (name: string) => ACCESS_TOKEN_FILE_RE.test(name.toLowerCase());
+const isKeychainFile = (name: string) => KEYCHAIN_FILES.has(name.toLowerCase());
+const isPcOnlyFile = (name: string) => PC_ONLY_FILES.has(name.toLowerCase());
 export const KEYCHAIN_FILES: ReadonlySet<string> = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, DART_KEY_FILE, GOOGLE_CLIENT_FILE]);
 /** 이 PC의 것 — 백업에 넣지 않고, 백업에 들어 있어도 덮어쓰지 않는다: 앱 동작 설정(desktopSettings.ts), 지금 키로 받은 계좌 목록(savedAccountLists.ts), 휴대폰용 시트 자동 내보내기 상태,
  *  AI 연결 설정·토큰(aiConnection/settings.ts — 복원으로 켜지거나 다른 PC의 토큰이 살아나면 안 된다. 비밀번호 백업에도 넣지 않는다). */
-const PC_ONLY_FILES: ReadonlySet<string> = new Set([DESKTOP_SETTINGS_FILE, ACCOUNT_LISTS_FILE, AUTO_EXPORT_STATE_FILE, AI_CONNECTION_FILE, AI_TOKEN_FILE]);
+export const PC_ONLY_FILES: ReadonlySet<string> = new Set([DESKTOP_SETTINGS_FILE, ACCOUNT_LISTS_FILE, AUTO_EXPORT_STATE_FILE, AI_CONNECTION_FILE, AI_TOKEN_FILE]);
 const SECRETS_ENTRY = 'secrets.enc.json';
 
 interface SecretsPayload {
@@ -126,7 +130,7 @@ export async function createBackupZip(password?: string): Promise<{ buffer: Buff
 
   for (const name of fs.readdirSync(dataDir)) {
     if (!SAFE_FILENAME_RE.test(name)) continue; // 혹시 모를 임시 파일(.tmp 등) 제외
-    if (isAccessTokenFile(name) || KEYCHAIN_FILES.has(name) || PC_ONLY_FILES.has(name)) continue;
+    if (isAccessTokenFile(name) || isKeychainFile(name) || isPcOnlyFile(name)) continue;
     zip.addLocalFile(path.join(dataDir, name));
   }
 
@@ -164,7 +168,7 @@ function contentLooksValid(name: string, data: Buffer): boolean {
     const value = JSON.parse(data.toString('utf-8'));
     // 예전 형식 백업의 키체인 파일은 **이 PC 키체인으로 암호화된 봉투**만 받는다 — 평문 봉투(`encrypted:false`)를
     // 받으면 조작된 백업이 남의 API 키를 심을 수 있다(그 키로 조회되는 건 남의 계좌지만, 사용자는 모른다).
-    if (KEYCHAIN_FILES.has(name)) return isEncryptedEnvelopeFile(value);
+    if (isKeychainFile(name)) return isEncryptedEnvelopeFile(value);
     return true;
   } catch {
     return false;
@@ -235,7 +239,7 @@ export async function restoreBackupZip(buf: Buffer, password?: string, options: 
     const unsafe = !SAFE_FILENAME_RE.test(name);
     // 앱 동작 설정·계좌 목록·자동 내보내기 상태는 이 PC의 것을 그대로 둔다(빼기 전에 만든 백업에 들어 있을 수 있다).
     // 자동 내보내기 상태를 받으면 사용자가 켜지 않은 자동 내보내기가 켜져 휴대폰용 시트를 덮어쓴다.
-    if (unsafe || isAccessTokenFile(name) || PC_ONLY_FILES.has(name) || (secretsEntry && KEYCHAIN_FILES.has(name))) {
+    if (unsafe || isAccessTokenFile(name) || isPcOnlyFile(name) || (secretsEntry && isKeychainFile(name))) {
       skipped.push(name);
       continue;
     }

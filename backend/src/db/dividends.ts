@@ -72,7 +72,7 @@ export function normalizeDividend(r: DividendRecord): DividendRecord {
 export function listDividends(): DividendRecord[] {
   return dividendStore()
     .read()
-    .map((r) => (r.accountId === undefined ? normalizeDividend(r) : r))
+    .map((r) => (r.accountId === undefined || r.tax === undefined ? normalizeDividend(r) : r))
     .sort((a, b) => (a.paidDate < b.paidDate ? 1 : -1));
 }
 

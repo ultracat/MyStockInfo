@@ -626,7 +626,7 @@ async function fetchKrCalendar(today: string): Promise<BusinessDays | null> {
 }
 
 /** 4) 미국 — 종목마다 ICE 일정 + 기간별권리 주당 금액. 배당 없는 종목은 빈 배열, 실패한 종목은 결과에 없다. */
-async function fetchUsRows(symbols: string[], today: string, lookbackDays = 400): Promise<Record<string, ScheduleRow[]>> {
+export async function fetchUsRows(symbols: string[], today: string, lookbackDays = 400): Promise<Record<string, ScheduleRow[]>> {
   const out: Record<string, ScheduleRow[]> = {};
   const until = addDays(today, 120);
   await Promise.all(
@@ -634,10 +634,8 @@ async function fetchUsRows(symbols: string[], today: string, lookbackDays = 400)
       try {
         // ICE는 한 번에 50건까지라 기간을 짧게(지급 간격·발표된 일정용), 주당 중간값·주기는 기간별권리 400일로 본다.
         const ice = await fetchKisOverseasIceRights(symbol, addDays(today, -120), until);
-        if (!ice.some((e) => (e.ca_title ?? '').includes('배당'))) {
-          out[symbol] = []; // 배당 없는 종목 — 기간별권리 조회 생략
-          return;
-        }
+        // ICE에 배당이 없어도 기간별권리를 본다 — 연·반기 배당 종목은 마지막 기준일이 120일보다 오래되고 다음 것이 아직 발표되지 않은
+        // 동안 여기서 "배당 없음"으로 끝나 예상에서 사라졌다(2027-01-02). 둘 다 없으면 빈 배열이 된다.
         const rights = await fetchKisOverseasDividendRights(symbol, addDays(today, -lookbackDays), until);
         out[symbol] = overseasScheduleRows(ice, rights);
       } catch (e) {

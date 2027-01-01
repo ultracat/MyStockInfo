@@ -19,6 +19,7 @@ export function YearEndTaxCard({
   usdRate,
   fxSettled,
   dividendIncomeKrw,
+  dividendUnconverted,
   year,
 }: {
   realizedOverseasKrw: number;
@@ -28,6 +29,8 @@ export function YearEndTaxCard({
   /** 환율 조회가 끝났는지 — 받는 중에는 "환율 미적용"이라고 하지 않는다. */
   fxSettled: boolean;
   dividendIncomeKrw: number;
+  /** 환율을 몰라 위 금액에서 빠진 달러 배당 건수. */
+  dividendUnconverted: number;
   year: number;
 }) {
   const plan = useMemo(() => yearEndPlan(realizedOverseasKrw, holdings, isGeneral, usdRate), [realizedOverseasKrw, holdings, isGeneral, usdRate]);
@@ -64,6 +67,11 @@ export function YearEndTaxCard({
             {(ratio * 100).toFixed(0)}%{ratio >= 0.8 ? ' ⚠ 기준 가까움' : ''}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>올해 일반 계좌 세전 배당 {won(dividendIncomeKrw)} 기준(이자 제외)</div>
+          {dividendUnconverted > 0 && (
+            <div style={{ fontSize: 12 }} className={fxSettled ? 'text-critical' : undefined}>
+              {fxSettled ? `환율 미적용 — 달러 배당 ${dividendUnconverted}건이 빠졌습니다` : '달러 배당 환율을 불러오는 중...'}
+            </div>
+          )}
         </div>
       </div>
       {fxMissing && fxSettled && <p className="text-critical" style={{ fontSize: 13 }}>환율을 가져오지 못해 해외 종목 {plan.unconverted}개의 평가손익을 계산하지 못했습니다(환율 미적용).</p>}

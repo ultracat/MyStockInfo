@@ -19,6 +19,8 @@ function npv(rate: number, flows: DatedFlow[], t0: number): number {
 export function xirr(flows: DatedFlow[]): number | null {
   const fs = flows.filter((f) => Number.isFinite(f.amount) && f.amount !== 0).sort((a, b) => (a.date < b.date ? -1 : 1));
   if (!fs.some((f) => f.amount > 0) || !fs.some((f) => f.amount < 0)) return null;
+  // 모두 같은 날이면 지난 시간이 없어 연 수익률도 없다 — 이달 15일 전에 첫 입금한 계좌는 입금일이 오늘로 잡혀, 손익 0원이 +4950%로 보였다(2027-01-02).
+  if (fs[0].date === fs[fs.length - 1].date) return null;
   const t0 = dayNum(fs[0].date);
   // 이분법 — −99.99% ~ +10000% 사이에서 부호가 바뀌는 곳을 찾는다(뉴턴법보다 느리지만 발산하지 않는다).
   let lo = -0.9999;

@@ -10,7 +10,7 @@ import type { SavingsPlan, StoredTrade } from '../../types';
 import Hint from '../../components/Hint';
 
 const won = (v: number) => `${krw.format(Math.round(v))}원`;
-const STATE_LABEL = { met: '달성', partial: '부족', missed: '누락', current: '진행 중' } as const;
+const STATE_LABEL = { met: '달성', partial: '부족', missed: '누락', unknown: '환율 미적용', current: '진행 중' } as const;
 
 /**
  * 적립식 계획 추적 — "이 종목을 매달 얼마씩"을 정해 두면 모든 계좌의 실제 매수(매매내역 저장소, 원화 환산)와 달마다 맞춰 본다(calc/savings.ts).
@@ -112,7 +112,7 @@ export function SavingsPlanCard({ allTrades, fxRate }: { allTrades: StoredTrade[
                   <span style={{ fontSize: 13 }}>
                     매달 {won(s.plan.monthlyKrw)} · 지난 달까지 {won(s.boughtKrw)} / {won(s.plannedKrw)}
                     {s.plannedKrw > 0 && ` (${Math.round((s.boughtKrw / s.plannedKrw) * 100)}%)`} · 연속 달성 {s.streak}개월 · 이번 달 남은 금액{' '}
-                    <b>{won(s.thisMonthRemainingKrw)}</b>
+                    <b>{s.thisMonthRemainingKrw === null ? '환율 미적용' : won(s.thisMonthRemainingKrw)}</b>
                   </span>
                   <button type="button" className="ghost" onClick={() => void save((latest) => latest.filter((p) => p.symbol !== s.plan.symbol))}>
                     삭제

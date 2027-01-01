@@ -5,6 +5,10 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
+## Unreleased
+
+- Fixed the "please reconnect" error staying on screen after you reconnected your Google account, when automatic export had failed because the sign-in expired. Reconnecting now clears the error right away and exports automatically 30 seconds later.
+
 ## v1.11.0 — 2027-01-01
 
 - On the Dashboard, the **Today's P&L — by stock** ("오늘 손익 — 종목별") and **Total assets** ("총자산") cards can now be expanded and collapsed. They start collapsed and have moved to the bottom of the screen. The totals still appear in the summary cards at the top.

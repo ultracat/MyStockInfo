@@ -26,15 +26,15 @@ export interface GoogleAccountState {
   mobileSpreadsheetUnconfirmed?: boolean;
 }
 
-const accountListeners = new Set<() => void>();
+const accountListeners = new Set<(connected: boolean) => void>();
 
-/** 연결·해제·계정 교체 알림 — autoExport.ts가 "지난번과 같음" 기록과 예약한 재시도를 버린다. */
-export function onAccountChanged(listener: () => void): void {
+/** 연결·해제·계정 교체 알림(`connected` = 방금 로그인을 마침) — autoExport.ts가 "지난번과 같음" 기록·옛 오류·예약한 재시도를 버리고, 연결이면 새로 예약한다. */
+export function onAccountChanged(listener: (connected: boolean) => void): void {
   accountListeners.add(listener);
 }
 
-function accountChanged(): void {
-  for (const listener of accountListeners) listener();
+function accountChanged(connected = false): void {
+  for (const listener of accountListeners) listener(connected);
 }
 
 const EMPTY_STATE: GoogleAccountState = {
@@ -189,7 +189,7 @@ export async function clearMobileSpreadsheetInfo(): Promise<void> {
 /** 로그인(연결)이 끝났을 때 — 저장해 둔 스프레드시트는 다른 계정 것일 수 있다. */
 export async function markNewConnection(): Promise<void> {
   await update((current) => ({ ...current, spreadsheetUnconfirmed: true, mobileSpreadsheetUnconfirmed: true }));
-  accountChanged();
+  accountChanged(true);
 }
 
 // spreadsheetId/spreadsheetUrl은 지우지 않는다 — 예전엔 이걸 포함해 전체를

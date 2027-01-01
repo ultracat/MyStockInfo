@@ -422,3 +422,13 @@ test('해외 실현손익: 통합 tradingPnl을 해외(2)·미국(200)·USD·원
   });
   assert.deepEqual(rows.map((r) => [r.iem_cd, r.sll_dcp_cns_qty, r.rzt_pls_amt]), [['AAPL', 2, 30000]]);
 });
+
+test('입출금: forceRefresh면 저장된 응답을 쓰지 않고 다시 받는다', async () => {
+  handlers['/common/inquiry/v1/depositWithdrawal'] = () => ({ body: { rsp_cd: '00000', Output_0: [] } });
+  await nhAdapter.listAccounts({ forceRefresh: true });
+  await fetchNhDepositWithdrawals(LIVE, '2025-01-01', '2025-01-31');
+  await fetchNhDepositWithdrawals(LIVE, '2025-01-01', '2025-01-31');
+  assert.equal(apiCalls('/common/inquiry/v1/depositWithdrawal').length, 1);
+  await fetchNhDepositWithdrawals(LIVE, '2025-01-01', '2025-01-31', { forceRefresh: true });
+  assert.equal(apiCalls('/common/inquiry/v1/depositWithdrawal').length, 2);
+});

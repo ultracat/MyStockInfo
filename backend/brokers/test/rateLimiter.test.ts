@@ -20,3 +20,13 @@ test('RateLimiter 피크 시간대: 한국 시각 08:00 이상 08:30 미만에�
   assert.equal(intervalAt('2026-03-02T23:30:00Z'), 100, 'KST 08:30 — 피크 끝(제외)');
   assert.equal(intervalAt('2026-03-02T08:10:00Z'), 100, 'UTC 08:10은 KST 17:10 — 평소');
 });
+
+test('RateLimiter: a call already waiting for its slot also waits out a penalty set in the meantime', async () => {
+  const fast = new RateLimiter({ tps: 50 }, 'test');
+  const started = Date.now();
+  await fast.schedule(async () => undefined);
+  const queued = fast.schedule(async () => Date.now() - started);
+  await new Promise((r) => setTimeout(r, 5));
+  fast.penalizeUntil(started + 150);
+  assert.ok((await queued) >= 149, 'the queued call starts after the penalty, not in the middle of it');
+});

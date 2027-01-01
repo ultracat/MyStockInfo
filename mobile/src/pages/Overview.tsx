@@ -10,8 +10,12 @@ import { useKeyedBrokers } from '../useKeyedBrokers';
 import { useSheetApplied } from '../useSheetApplied';
 import { emptyReason } from '../view/holdings';
 import { PullIndicator } from '../components/PullIndicator';
-import { MonthBarsChart, NetWorthLineChart, StackedShareBar, TopHoldingsList } from '../components/DashboardCharts';
-import { monthlyDividendBars, stackedShares, topHoldings } from '../view/dashboard';
+import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
+import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
+import { DividendMonthsCard } from '../components/DividendMonthsCard';
+import { NetWorthLineChart, StackedShareBar, TopHoldingsList } from '../components/DashboardCharts';
+import { stackedShares, topHoldings } from '../view/dashboard';
+import { pendingDividends, type DividendView } from '../view/dividendMonths';
 import {
   brokerSlices,
   heroSummary,
@@ -27,7 +31,7 @@ import type { MobileTab } from '../view/shell';
 
 // 모바일 대시보드 — 데이터는 데스크톱 useOverviewData 그대로(공용 저장소 overviewStore: 전 증권사·전 계좌 보유, 배당, 환율, 순자산 기록),
 // 배치는 휴대폰용(2026-12-22 재설계): 요약 카드(큰 총 평가금액·평가손익·배당 포함·올해 배당) → 보유 비중 상위 종목 → 증권사 비중 누적 막대
-// → 월별 배당 → 순자산 흐름(기간 칩). 끌어서 새로고침 = [새로고침]. 계산은 view/overview.ts(요약)·view/dashboard.ts(차트).
+// → 월별 배당(연도·앞으로 12개월) → 순자산 흐름(기간 칩). 끌어서 새로고침 = [새로고침]. 계산은 view/overview.ts(요약)·view/dashboard.ts(차트).
 // "오늘 손익(전일 대비)"은 데스크톱과 같은 계산(@frontend/calc/todayPnl) — 전일 종가를 주는 증권사의 실시간 보유만, PC 기준 행은 "—"·일부 제외. 지수 월말 종가는 앱 안 전송이 빈 결과로 넘긴다(inAppTransport.ts).
 
 /**
@@ -62,7 +66,6 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   const { holdings, dividends, accountLabels, totalPurchaseKrw, totalMarketKrw, dividendFxRateFor, monthlyAvgFxRates, toKrw } = data;
   const year = currentYear();
   const today = localToday();
-  const thisMonth = Number(today.slice(5, 7));
   const [expanded, setExpanded] = useState(false);
 
   const hero = useAmountMemo(
@@ -76,7 +79,14 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   const todayOf = useCallback((symbol: string) => todayRowText(todayBySymbol.get(symbol)), [todayBySymbol]);
   const top = useMemo(() => topHoldings(holdings, toKrw, expanded ? TOP_EXPANDED : TOP_COLLAPSED), [holdings, toKrw, expanded]);
   const shares = useMemo(() => stackedShares(brokerSlices(holdings, toKrw)), [holdings, toKrw]);
-  const bars = useMemo(() => monthlyDividendBars(dividends, year, dividendFxRateFor, thisMonth), [dividends, year, dividendFxRateFor, thisMonth]);
+  // 월별 배당 카드 — 받은 배당 + 남은 예상(일정은 코어가 하루 한 번 받아 저장한 것을 배당 탭과 같이 쓴다).
+  // 보유를 받은 뒤에 부르고, 다시 받을 때마다 새 수량으로 다시 계산한다(보유를 못 받았으면 저장된 수량으로).
+  const { upcoming, loadUpcoming } = useUpcomingDividends(data.lastLoadedAt?.getTime() ?? (data.loading ? null : 'stored'));
+  const pending = useMemo(() => pendingDividends(upcoming, dividends, accountLabels), [upcoming, dividends, accountLabels]);
+  const [dividendView, setDividendView] = useState<DividendView>(year);
+  useResumeRefresh(() => {
+    if (!upcoming.refreshing) loadUpcoming();
+  }, RESUME_REFRESH_MS);
   const fxNotice = unconvertedNotice(unconvertedUsdCount(holdings, toKrw));
 
   const reason = emptyReason(keyed, data.loading, data.error, holdings.length);
@@ -89,7 +99,11 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   useSheetApplied(() => void reloadOverview({ afterInflight: true }));
 
   const busy = data.refreshing || data.loading;
-  const refresh = data.handleRefresh;
+  const refresh = async () => {
+    await data.handleRefresh();
+    // 예상은 보유를 받으면 다시 계산된다(위 loadKey). 배당 일정을 덜 받은 상태면 쉬는 시간을 기다리지 않고 지금 다시 받는다.
+    if (upcoming.available && !upcoming.builtAt) loadUpcoming(true);
+  };
 
   return (
     <section className="m-page">
@@ -184,22 +198,22 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
           )}
 
           <h2 className="m-section-title">월별 배당</h2>
-          <div className="m-card">
-            {dividends.length === 0 ? (
+          {dividends.length === 0 && !upcoming.available ? (
+            <div className="m-card">
               <p className="m-note text-muted">배당 기록이 없습니다(위 올해 배당 안내).</p>
-            ) : (
-              <>
-                <div className="m-line-summary">
-                  <span className="m-line-value">{formatKrwValue(bars.totalKrw)}</span>
-                  <span className="text-muted">
-                    월평균 {formatKrwValue(bars.averageKrw)} ({bars.months}개월)
-                  </span>
-                </div>
-                <MonthBarsChart data={bars} year={year} currentMonth={thisMonth} />
-                <p className="m-note text-muted">{year}년 세후 실수령액(원화 환산) — 합계는 위 올해 배당과 같습니다.</p>
-              </>
-            )}
-          </div>
+            </div>
+          ) : (
+            <DividendMonthsCard
+              records={dividends}
+              pending={pending}
+              upcoming={upcoming}
+              rateFor={dividendFxRateFor}
+              hasMonthlyAvg={(m) => monthlyAvgFxRates[m]?.rate != null}
+              fxFallback={data.fxFallback}
+              view={dividendView}
+              onView={setDividendView}
+            />
+          )}
 
           <h2 className="m-section-title">순자산 흐름</h2>
           <div className="m-card">

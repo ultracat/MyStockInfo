@@ -11,7 +11,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 > The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
 > label in quotes the first time it appears.
 >
-> This manual covers **v1.10.0**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
+> This manual covers **v1.11.1**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
 
 ## Contents
 
@@ -205,6 +205,7 @@ It converts dollar dividends at **the average exchange rate of the month they we
 - **USD/KRW exchange rate** — A rate you set yourself. Once entered, it always takes priority over the live rate, so enter one only when the live rate can't be fetched.
 - **Google Sheets integration** (experimental) — Enter your own Google OAuth client (Client ID/Secret), then click **Save client** ("클라이언트 저장") → **Connect Google account** ("Google 계정 연결") ([chapter 14](#google-sheets-integration), [appendix](#setting-up-a-google-api-key-oauth-client)).
 - **Phone file** ("휴대폰용 파일") — Moves data to the phone app without a Google account. Set a passphrase and click **Export phone file** ("휴대폰용 파일로 내보내기") ([chapter 14](#phone-file-send-to-your-phone-without-google)).
+- **AI connection** ("AI 연결") — Lets AI apps such as Claude read your saved portfolio. It is off at first ([chapter 15](#ai-connection-ask-claude-about-your-portfolio)).
 
 ### Setting account nicknames and tax types
 
@@ -236,7 +237,7 @@ That includes MyStock running elsewhere or your own program. MyStock doesn't rec
 
 ## 3. Dashboard
 
-![Dashboard — summary cards and today's P&L (made-up data)](images/01-dashboard.png)
+![Dashboard — summary cards and holdings weights (made-up data)](images/01-dashboard.png)
 
 **Dashboard** ("대시보드") is the first screen you see when you open the app. It summarizes **all brokerages and all accounts combined**.
 
@@ -280,7 +281,7 @@ The "% of investment" under **Dividends received this year** is based on your **
 
 #### Total assets and manual assets
 
-The **Total assets** ("총자산") card splits the sum into stocks, broker cash, manual assets and loans. Market value, returns and weights still use stocks only.
+The **Total assets** ("총자산") card at the bottom of the screen splits the sum into stocks, broker cash, manual assets and loans. It starts collapsed; click **Expand** ("펼치기") to open it. Market value, returns and weights still use stocks only.
 
 To add an asset, enter its name, type and amount at the bottom of the card and click **Add asset** ("자산 추가"). Use **Edit** ("수정") or **Delete** ("삭제") on its row to change it.
 
@@ -302,11 +303,19 @@ Unknown cash is never counted as ₩0. It is left out of the total and the card 
 
 #### How today's P&L is calculated
 
-The **Today's P&L — by stock** ("오늘 손익 — 종목별") card lists the amount and % per stock, largest moves first. With more than 10, click "Show all" ("전체 보기").
+The **Today's P&L — by stock** ("오늘 손익 — 종목별") card at the bottom of the screen lists the amount and % per stock, largest moves first. It starts collapsed; click **Expand** ("펼치기") to open it. With more than 10, click "Show all" ("전체 보기").
 
-- **Previous close** — Comes **only from values the brokerage provides**. For Toss Securities, Toss's own "daily P&L" is used as is. For KIS domestic stocks, it is calculated from the previous close in the holdings response.
-- **Holdings left out** — There is no previous close for CSV-managed brokerages (Samsung, Mirae Asset, etc.), KIS overseas, NH, Kiwoom, LS, DB and KB Securities. They show "—" and are left out of the total.
-- **"일부 제외 — N종목은 전일 종가 없음"** (partly excluded — N stocks have no previous close) — The amount is the sum of the calculated stocks only, not of everything. If nothing can be calculated, "—" is shown instead of an amount.
+- **Values from the brokerage** — Always used first when available. For Toss Securities, Toss's own "daily P&L" is used as is. For KIS domestic stocks, it is calculated from the previous close in the holdings response.
+- **Holdings filled from quotes** — CSV-managed brokerages (Samsung, Mirae Asset, etc.), KIS overseas, NH, Kiwoom, LS, DB and KB Securities don't provide a previous close. If you have a Toss Securities or KIS key, the current price and previous close from that quote are used. The screen appears first and these are filled in shortly after.
+- **Quote source** — Korean stocks use KIS first and US stocks use Toss first; if one fails, the other is used. "N종목은 토스증권 시세로 계산" (N stocks calculated from Toss quotes) and small text under each stock show the source. KIS quotes for US stocks can be about 10 minutes old.
+- **CSV-managed holdings** — The quantity is **what you last entered** (for KB Securities, the last import or sync). If you have traded since, import again.
+- **"일부 제외 — N종목은 전일 종가 없음"** (partly excluded — N stocks have no previous close) — You have no key, or no quote was received. They show "—" and are left out of the total. The amount is the sum of the calculated stocks only, not of everything. If nothing can be calculated, "—" is shown instead of an amount.
+- **"N종목은 시세가 보유 가격과 크게 다름"** (the quote is far from the holding's price) — Left out because of a possible stock split or a different stock. This happens when the quote differs from the holding's current price by more than 15%. Stored prices of CSV and KB Securities holdings may be old, so they are left out only at 0.6 times or less, or 1.6 times or more.
+- **"N종목은 하루 등락이 30%를 넘어 확인 필요"** (day's move over 30%, needs checking) — Left out because it may be the day of a split, reverse split or bonus issue. Leveraged ETFs and US stocks are left out even if the move is real.
+- **"N종목은 최근 거래일에 거래 없음"** (no trades on the latest trading day) — The last trade is older than the latest trading day, for example because trading is halted. A move from days ago isn't counted as today's.
+- **What can't be detected** — For CSV and KB Securities holdings, a 3:2 split, or a 2:1 split after the price rose a lot since you entered it, can be missed. Enter the quantity again after a split.
+- **Ex-date of a bonus issue or stock dividend** — A stock filled from Toss quotes may show a larger loss than the real one (for issues of up to about 40% new shares). It disappears on the next trading day.
+- **When Toss Securities is in use on another device** — The app doesn't reconnect by itself. It uses KIS quotes or leaves "—".
 - **Stocks traded today** — Shares bought today are counted from the previous close, not your purchase price (for Toss, as Toss calculates it). Stocks sold completely today aren't included.
 - **Dollar stocks** — The change is converted at the current exchange rate. The part caused by the rate moving during the day isn't included.
 - **Prices** — Actual traded prices, not adjusted prices.
@@ -472,13 +481,52 @@ So the totals here can be larger than on the Dashboard. This is what "different 
 
 - **Monthly dividends** — [upcoming dividends](#upcoming-dividends) not yet paid are stacked as **faded bars** on the dividends received (dark bars). The number right above the dark bar is **dividends received**. The faded number at the very top is the **total including expected**. Hover over a bar to see them separately.
 - **Expected dividends for the next 12 months** — switch with the **Received / Next 12 months expected** ("받은 배당 / 앞으로 12개월 예상") buttons at the top of the card. It shows monthly estimates up to a year out, with the total and monthly average. Set a **monthly dividend goal** (after tax) to see what % of it the monthly average reaches and how much you're short.
-- **Dividend calendar** — shows dividends received (dark dots) and upcoming dividends for the next 12 months (faded dots) on each date, with count and amount. Click a date to see its details. Dates several months out may be off by a day or two.
+- **Dividend calendar** — shows dividends received (dark dots) and upcoming dividends for the next 12 months (faded dots) on each date, with count and amount. Click a date to see its details. Dates several months out may be off by a day or two. To see them in your phone's calendar, [save them as a file](#adding-dividends-to-your-calendar).
 - **Dividend yield by stock** (collapsed card) — dividends received in the last 12 months (pre-tax) divided by **purchase amount** is **YOC** (yield on your own cost). Divided by **market value**, it is the yield at market price. Only stocks you currently hold, across all accounts, are listed. The **growth rate** against the 12 months before also rises if you increased your quantity.
+- **Dividend growth** ("배당 성장", collapsed card) — how the **dividend per share** of your holdings changed from year to year. See [below](#dividend-growth).
 
 Expected amounts in the charts are **after-tax estimates** and need a KIS API key.
 
 - **Tax** — confirmed items have their actual tax subtracted. Expected and estimated items assume 15.4% for Korea and 15% for the US. Domestic dividends in accounts set to **ISA, pension savings or IRP** in Settings have no withholding, so they stay pre-tax.
 - **Next 12 months** — estimated from past schedules and the quantity you hold now. The figures change if dividend policies change.
+
+### Dividend growth
+
+Click **Expand** ("펼치기") on the **Dividend growth** ("배당 성장") card to compare the dividend per share of your holdings year by year. It needs a KIS API key. The first time takes up to tens of seconds, depending on how many stocks you hold.
+
+| Column | Meaning |
+|---|---|
+| **Dividend per share** ("주당 배당") | Total per share for last year and the year before (pre-tax, in the stock's own currency) |
+| **Year on year** ("전년 대비") | Change between those two years. **Lower than the year before** ("앞 해보다 적음") is added if last year was lower |
+| **Years without a cut** ("줄지 않은 해") | Years in a row the dividend per share didn't fall. **Or more** ("이상") means earlier years can't be compared, so it may be longer |
+| **Annual average** ("연평균") | Compound annual change over the last 5 and 3 years. With less than 5 years, the period that can be compared |
+| **This year** | Total and number of payments so far. The year isn't over, so it isn't compared |
+
+- **By year** ("연도별") — click it next to a stock to see each year's amount, number of payments and change.
+- **A year** — dividends with a record date from January to December. A dividend paid the following year still counts in the year of its record date.
+- **All holdings** ("보유 종목 전체") — last year's year-on-year change, with each stock counted by its expected dividends for the next 12 months (pre-tax). It is roughly how much your total dividends would have changed if you had held today's quantities in both years. Exchange-rate changes aren't included.
+  - It shows how many stocks were included and why others were left out.
+  - ⚠ Stocks that couldn't be compared, such as those with a **sharp change per payment**, aren't in this figure. Large cuts or raises are left out, so the real change may differ.
+- **Weekly payers** — they pay 52 or 53 times a year depending on the calendar, so years are compared by **average payment × 52**. When the counts differ, the change is slightly different from what the totals in the table give.
+- **History** — up to six completed years are fetched. Years KIS has no data for aren't shown. Each stock is fetched again every 7 days, or daily while a dividend amount is undecided or its history is empty. If past dividends are missing from newly fetched data, the earlier history stays.
+- **Hide amounts** — dividends per share are public, so they stay visible.
+
+In these cases the years aren't compared and the reason is shown.
+
+| Label | Meaning |
+|---|---|
+| **Different number of payments** ("지급 횟수 다름") | The payment schedule changed, a payment moved across the year end, or only part of the data is available |
+| **Split or bonus issue** ("분할·무상증자") | The number of shares changed, so per-share amounts can't be compared as they are |
+| **Record date moved** ("기준일 이동") | The number of payments is the same, but a record date moved by more than 45 days, such as when the final dividend moved into the next year and an interim dividend was added |
+| **Sharp change per payment** ("회당 금액 급변") | The amount per payment rose or fell by 1.5 times or more and stayed there, which can't be told apart from a split |
+| **Possible special dividend** ("특별배당 가능성") | There was a special dividend, or one unusually large payment in only one of the years |
+| **Amount undecided** ("금액 미정") | The amount isn't set yet. If that is last year, the year before is used as the base |
+| **Amount not confirmed** ("금액 확인 안 됨") | There is still no amount more than 200 days after the record date. No dividend may have been paid |
+| **Year without records** ("배당 기록 없는 해") | It isn't known whether no dividend was paid or the data is missing |
+| **More than one amount** ("금액이 둘 이상") | Different amounts are listed for the same record date |
+| **Not enough years** ("비교할 해 부족") | Only one completed year, or none (such as a newly listed stock) |
+
+⚠ Per-share amounts aren't adjusted for splits. Small bonus issues and stock dividends can't be detected and may look like a decrease. Special dividends that are less than about 1.7 times the usual payment can't be detected either, and may look like a raise that year and a decrease the next.
 
 ### Importing dividends by brokerage
 
@@ -542,6 +590,45 @@ Shows scheduled Korean and US dividends in **pre-tax** amounts (US dividends are
 - **If part of it fails** — Opening this screen 10–30 minutes later fetches only what failed. The "기준" (as of) time stays as it was until everything has arrived. A stock that fails three times in a row (for example a fund code with no schedule) is named on the card and tried again once a day.
 - **Reflected immediately** — quantities bought or sold that day and newly bought stocks.
 - **Refresh** — click to fetch again now. The very first time, with no saved schedule, it takes tens of seconds depending on how many stocks you hold.
+
+### Adding dividends to your calendar
+
+Save upcoming dividends as a calendar file (`.ics`) to see them in the calendar on your phone or computer. Like [upcoming dividends](#upcoming-dividends), this needs a KIS API key.
+
+1. On the **Dividend calendar** ("배당 달력") card, click **Save as calendar file** ("캘린더 파일로 저장").
+2. Choose what to include and click **Save .ics file** (".ics 파일 저장").
+3. Import the saved file in your calendar app.
+
+| Option | Events included |
+|---|---|
+| **Payment date** ("지급일") | Dividend payment dates for the next 12 months. Unless the dividend is **confirmed**, the title ends with **(예상)** (expected) |
+| **Last day to buy** ("마지막 매수일") | Only dividends whose record date has been announced. If the date couldn't be confirmed, the title says **무렵 (예상)** (around, expected). US stocks are marked **(미국 날짜)** (US date) |
+| **Include amounts and quantities** ("금액·수량도 넣기") | Pre-tax amount, quantity and per-share dividend in the event description. Off at first, and off again the next time you open the app |
+
+- **Privacy** — calendars usually sync to a cloud. Stock names and codes are always included. Account numbers and brokerage names never are. While [Hide amounts](#hide-amounts-h) is on, amounts and quantities can't be included.
+- **Several accounts** — the same dividend becomes one event. Amounts and quantities are totals.
+- **What's left out** — dividends you already received. An announced dividend with no payment date yet gets no payment event, and you're told how many there are after saving. Korean dividends are counted for up to 130 days after the record date.
+- **If a ⚠ notice appears** — the file was made before the whole dividend schedule had arrived. Save it again later.
+
+#### Importing into a calendar app
+
+It's best to create a new calendar just for dividends and import into it. That makes it easy to remove everything later.
+
+- **Google Calendar** — use a web browser on a computer. In **Settings → Import & export**, choose the file and a calendar, then click **Import** ([Google Help](https://support.google.com/calendar/answer/37118?hl=en)).
+- **Calendar on Mac** — choose **File → Import**, select the file, then the calendar to add it to ([Apple guide](https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac)).
+- **iPhone** — email the file to yourself and import it from the **Mail** app on the iPhone ([Apple guide](https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios)).
+
+#### When the schedule changes
+
+The file holds the schedule as of when you saved it and doesn't update itself. To see a new schedule, save and import again.
+
+- **The same dividend** — keeps the same identifier each time you save, usually even when an estimate becomes an announcement or a weekend or holiday moves the record date by a few days. Whether that updates the existing event or adds another one is up to the calendar app.
+- **When the identifier changes** — in these cases the same dividend may come in as a new event.
+  - The record date moves across the line between the 24th and the 25th. One period runs from the 25th to the 24th of the next month.
+  - A weekly payer's record date moves four or more days from its usual weekday, or its weekday or frequency changes.
+  - A period has two dividends (regular and special) and one of them passes or is newly added.
+- **Events that disappeared** — cancelled dividends and stocks you sold may stay in your calendar even after you import a new file.
+- **The sure way** — delete the dividend calendar, create a new one and import the new file.
 
 ### Adding a dividend record
 
@@ -633,6 +720,35 @@ In the **Regular investment plan** ("적립식 계획") card at the top of the T
 - **Sales with no buy record** — left out of the calculation because their cost is unknown.
 - **Sales table** — acquisition cost is under the sale amount, and return is under P&L. Sort by date, stock, sale amount, P&L or return. The total is at the bottom.
 
+### Overseas stock tax filing data
+
+Lists your sales of foreign-listed stocks line by line and exports them to CSV, so you can copy them into the capital gains tax return in May. ⚠ This is **reference material**, not tax advice. Always check it against the official capital gains statement from your brokerage.
+
+1. Add your Korea Eximbank exchange rate key in [Settings](#2-connecting-your-brokerages-settings). Without a key, nothing is calculated.
+2. In Trade History, open every year from the first year you bought through **this year**. If you stop at the year you sold, later trades are missing, the quantity no longer matches your holdings, and correct sales drop out of the totals.
+3. Refresh the Holdings screen. The app compares the quantity counted from trades with your current holdings.
+4. In the **해외주식 양도세 신고 자료** (tax filing data) card on the Realized Gains screen, pick a year and click **신고 자료 만들기** (create filing data).
+5. For each brokerage, pick the cost method: **선입선출** (first-in, first-out) or **이동평균** (moving average). It must match the method in the brokerage's statement. The initial value is first-in, first-out, the default rule.
+6. Read the notices above the totals and the remarks on each line, then click **CSV 내보내기** (export CSV).
+
+- **What's included** — foreign-listed stocks in general accounts. All brokerages are combined, and cost is tracked separately for each brokerage account.
+- **Year** — by **settlement date**, not trade date. That's why the numbers differ from the estimate card above.
+- **Settlement date** — if the brokerage reported one, it is used as is and marked **증권사 결제일** (from the brokerage). Otherwise it is estimated and marked **추정** (estimate): the Korean business day after US settlement (the business day after the trade, two business days after for trades before May 28, 2024, three for trades before September 5, 2017). For Toss Securities, the US trade date comes from the fill time.
+- **Filling in Toss fill times** — trades fetched earlier have no fill time. When the card names some years, open those years again in Trade History for each Toss account. Once is enough.
+- **결제일·환율이 하루 다를 수 있음** (settlement date and rate may be a day off) — a trade with no fill time whose date is a Korean date, or whose date basis isn't known. Korea Investment & Securities uses US dates, so it doesn't get this remark.
+- **Exchange rate** — the base rate on the settlement date of each buy and each sale. Monthly averages and today's rate are never used instead. If no rate was published on an estimated date, the next day with a rate becomes the settlement date. If none was published on a date the brokerage gave, the last rate before it is used. Both are noted in the remarks.
+- **Necessary expenses** — fees and taxes for buying and selling. When no fee is recorded, as with US trades from Korea Investment & Securities and NH, the remarks say so and a notice above the totals counts them. The gain is then larger than it really is.
+- **귀속 연도 확인 필요** (check the tax year) — sales around year-end whose year depends on the settlement date. Check that date in your brokerage's transaction history. Sales counted in the next year are listed separately and left out of the totals.
+- **같은 날 매매 순서 확인 필요** (check the same-day order) — trades with a Toss fill time are counted in that order. For trades without a time, this marks sales whose cost depends on the order of several trades on one day. They are in the totals.
+- **보유 수량과 맞는지 확인하지 못함** (not checked against holdings) — holdings couldn't be loaded, that account shows no holdings at all, or later trades of the same stock don't match your holdings. These sales are in the totals.
+- **Sales that can't be calculated** — listed separately with the reason and left out of the totals.
+  - Not enough buy records, or a quantity that doesn't match your current holdings — first check that you collected trades from the first buy through this year and refreshed Holdings. It can also be a stock split, a reverse split or a transfer in.
+  - Shares received at zero cost, no exchange rate, or not settled yet.
+  - Foreign stocks recorded in won or in a currency other than US dollars.
+- **Before you pick moving average** — pick it only if that brokerage calculates with it. A 2010 National Tax Service reply also required that you bought for trading or short-term investment and that the brokerage uses the method every year. Whether those conditions still apply is not confirmed.
+- **Shares moved from another brokerage** — the original purchase price must be used, but the app doesn't know it. Follow the brokerage's statement.
+- **Different from the tax form** — the form asks for the ISIN instead of the ticker. The app doesn't know the ISIN, so look it up in your brokerage's statement.
+
 ### Year-end tax helper
 
 This card ("연말 절세 도우미") is at the top of the screen. It covers only overseas-listed holdings in regular accounts, and shows this year's realized gains and estimated tax.
@@ -676,6 +792,30 @@ Accounts whose tax type is set to ISA, pension savings or IRP in Settings appear
   - The contribution limit is ₩20 million × (1 + years, up to 9) − contributions, ₩200 million in total. It is per person, so the app adds up all productive-finance ISAs it knows.
   - It can hold only domestic assets such as domestically listed stocks and domestic equity funds. The youth income deduction (10% of contributions, up to ₩2 million a year, with income conditions) is not calculated.
 - **Changing the limits** — if the tax law changes, edit them yourself. The defaults are checked against the law effective January 1, 2027.
+
+### Price after selling
+
+Compares the price you sold at with the current price for each stock sold that year. It needs a Toss Securities or KIS API key.
+
+1. Pick the year and brokerage in the overseas capital gains card.
+2. Click **펼치기** (expand) on the **판 뒤 주가** (price after selling) card. Quotes are fetched only when you open it.
+3. Read the summary line for how many stocks were compared and why others were left out.
+4. Click stock, sale date, change since the sale or difference to sort.
+
+- **판 평균가** (average sale price) — weighted by quantity if you sold in several trades that year. All accounts are combined.
+- **금액 차이** (difference) — (current price − average sale price) × quantity sold. It isn't a real gain or loss, so gain/loss colors aren't used.
+- **Difference in won** — the dollar difference times the **applied exchange rate** (적용 환율): your manual rate in Settings, or the live rate if there is none. Currency moves since the sale aren't included.
+- **Not included** — dividends missed since the sale, fees and taxes, and what you did with the money.
+- **판 뒤 다시 샀음** (bought again) — there is a buy of the same stock from the day after the first sale. The difference still uses the quantity sold.
+- **액면분할이 있었는지 확인** (check for a stock split) — the price doesn't run continuously from the sale to now. No difference is shown and the stock is left out of the total. Check your brokerage's app or company filings.
+  - With a Toss Securities key, daily prices are checked. A stock is marked if it moved more than about 30% in a day (Korea), or fell more than 40% or rose more than 70% in a day (US). A real large move can be marked too.
+  - ⚠ Splits with a small ratio and bonus issues can be missed. For example, a 3-for-2 split of a US stock isn't caught.
+- **분할 확인 못 함** (split not checked) — there were no daily prices to check. This happens with only a KIS key, or about two and a half years after the sale. The stock isn't compared if the current price is below 0.55 times or above 1.8 times the sale price.
+- **현재가를 받지 못함** (no current price) — the stock may have been delisted or its ticker changed.
+- **이번에 조회하지 못함** (not looked up this time) — the brokerage lookup stopped partway, so it isn't known whether there is a price. Click **시세 다시 받기** (fetch quotes again).
+- **최근 2주 동안 거래 없음** (no trades in the last two weeks) — trading may be halted. KIS quotes have no trade time, so halted stocks can't be detected there.
+- **When quotes were fetched** — shown under the table. If the card is open when you come back to this screen, quotes older than 5 minutes are fetched again.
+- **Paper-trading accounts** — not included.
 
 ### Comparing with official brokerage figures
 
@@ -731,6 +871,22 @@ Shows **how much the stocks you picked rose**, without the effect of adding or t
 | Trade prices and closes differ by a split ratio | Treated as a split after you sold. Large moves that don't look like a split stay in, and the card names the stocks. |
 | No dollar exchange rate | Enter a Korea Eximbank exchange rate API key. |
 
+### Profit contribution
+
+Shows **which stocks made or lost money, and how much**, in won over the chosen period ("수익 기여도"). Stocks you've sold completely count too.
+
+1. Choose a period: **12 months, this year, 3 years or all** ("12개월·올해·3년·전체"). The [time-weighted return](#time-weighted-return-including-stocks-youve-sold) card just above switches with it.
+2. Read each stock's profit and contribution in the table. The 10 largest amounts come first, and the rest are grouped in one row. Click **Show all N stocks** ("전체 N종목 보기") to expand them.
+3. Expand **Stocks left out** ("계산에서 뺀 종목") to see what is missing and why. Their profit isn't in the total.
+
+- **Profit** ("수익") — end value − start value − purchases + sales + dividends. The rows add up exactly to the total.
+- **Start value** ("처음 평가") — market value on the day before the period begins. For this year, that is the last day of last year.
+- **Fees and taxes** — added to purchases and taken off sales. Dividends are after tax.
+- **Contribution (%p)** ("기여도") — profit divided by the average amount invested per day. Only days when you held stocks count. It includes the effect of adding or taking out money, so the total differs from the time-weighted return.
+- **Price and currency** ("가격·환율") — your dollar profit converted at the period-end rate is the price part, and the rest is the currency part. For a stock you've sold completely, the rate on the last sale date is used. Won stocks have a currency part of ₩0.
+- **Same stock** — combined into one row across accounts. If only some accounts could be calculated, the row says "일부 계좌 빠짐" (some accounts left out).
+- **Stocks left out** — the same rules as the time-weighted return. A stock is also left out here if any dollar rate it needs is missing. Click **Download missing data again** ("못 받은 자료 다시 받기").
+
 ### Risk metrics
 
 Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlation** against KOSPI, and the best/worst months. With only 12 months of monthly data, these are for reference.
@@ -739,6 +895,40 @@ Shows annualized **volatility**, **maximum drawdown (MDD)**, **beta and correlat
 - **Correlation between stocks** — how much two stocks moved together each month (−1 to 1). 1 means identically, near 0 unrelated, and negative opposite. The diagonal is each stock with itself.
 - **"High"** ("높음", 0.7 or higher, in bold) — the two move almost together, so holding both doesn't spread your risk much.
 - **Truncated stock names** — hover to see the full name and code.
+
+### Portfolio check
+
+Compares your current weights with **limits you set yourself** ("포트폴리오 점검"). The limits are your own reference. The starting values aren't recommended weights either.
+
+1. For each item, read the current weight ("지금"), the limit ("기준") and the result ("결과").
+2. Click **Change limits** ("기준 바꾸기"), edit the numbers and click **Save limits** ("기준 저장"). Leave a box empty to see the value without a limit.
+3. Click **Reset to defaults** ("기본값으로") to go back to the starting limits.
+
+| Result | Meaning |
+|---|---|
+| Pass ("통과") | Within the limit. |
+| **Check** ("확인") | Outside the limit. It doesn't mean you should buy or sell. |
+| Can't be checked ("확인할 수 없음") | Data is missing, so there is no verdict. It isn't counted as a pass. The reason is shown under the item. |
+| No limit ("기준 없음") | You left the limit empty. |
+
+| Item | Starting limit | How it's calculated |
+|---|---|---|
+| Largest stock | 20% or less | The same stock is combined across accounts. An ETF counts as one stock. |
+| Top 3 · top 5 stocks | 50% · 70% or less | Added from the largest down. |
+| Largest sector | 40% or less | Needs a Toss Securities key. A stock in several sectors is split evenly between them. If the split or the holdings with no known sector could change the result, it can't be checked. |
+| Largest currency · largest brokerage | 80% or less | Added up by won and dollar, and by brokerage. |
+| Cash | 5% or more | Divided by stocks plus cash. If any brokerage's cash is unknown, it can't be checked. |
+| Largest stock looking through ETFs | 25% or less | A Toss Securities key tells ETFs and stocks apart. A KIS key fetches what Korean ETFs hold. If adding the part with unknown contents could push it over the limit, it can't be checked. |
+| Stocks with buy warnings | 0% or less | Stocks under liquidation trading, investment warnings and so on. Needs a Toss Securities key. |
+| Holdings with no known sector | 20% or less | Parts with no sector data, such as US index ETFs and bonds. |
+
+- **If you hold Korean ETFs** — expand the dashboard's **real weights including ETFs** card ("ETF 포함 실질 보유 비중"). That fetches what they hold. Expand it again after restarting the app or when the date changes.
+- **Part with unknown contents** — US ETFs, Korean ETFs whose contents couldn't be fetched, and anything outside an ETF's top 30. It also includes contents not confirmed as stocks, such as an ETF inside an ETF or a foreign stock listed under another code.
+- **Fetching again** — buy warnings and sectors are fetched again every 30 minutes while the screen is visible. After a failure, the app retries in 1 minute, then at growing intervals.
+- **If every item can't be checked** — a brokerage or account couldn't be fetched, or a stock has no exchange rate or current price. Weights need the full total.
+- **Paper-trading accounts** — not included.
+- **See diversification** ("분산 현황 보기") — jumps down to the full weights by currency, asset class and brokerage.
+- Limits are saved on this PC and included in [backups](#14-data-backup-restore-and-google-sheets).
 
 ### Diversification and cost analysis
 
@@ -930,6 +1120,7 @@ MyStock's data is stored only on this computer. Make a backup before you change 
 | Holdings, trade history, dividend records, account nicknames and tax types, watchlist, stock links, asset snapshots, manual assets, last known broker cash, settings (manual exchange rate, etc.), stock name cache | ✅ Included | ✅ Included (not encrypted) |
 | Brokerage API keys, Korea Eximbank exchange rate API key, OpenDART API key, Google OAuth client and account connection | ❌ Not included | ✅ Included, encrypted with that password |
 | Brokerage access tokens (KIS, KB Securities, NH, Kiwoom Securities, LS Securities, DB Securities) | ❌ Never included | ❌ Never included |
+| AI connection setting and token | ❌ Never included | ❌ Never included |
 
 - **API keys** — normally locked with this PC's OS keychain. With a backup password they are re-encrypted with that password (scrypt + AES-256-GCM), so **you can restore them on another PC too, as long as you know the password**.
 - **Access tokens** — they expire within about a day, and the app fetches new ones when needed.
@@ -1095,7 +1286,7 @@ The buttons below take you to the Holdings, Returns by Stock, Dividends, Trade H
 Use this while sharing your screen, or to show someone only weights and returns. Toggle it with **Hide amounts** ("금액 가리기", the eye icon) near the top of the sidebar or **⌘⇧H** (**Ctrl+Shift+H** on Windows and Linux). It stays on when you quit and reopen the app.
 
 > ⚠ It only hides text on screen. It does not encrypt stored data or lock the app.
-> **CSV exports, Google Sheets exports and data backup files contain the real values.**
+> **CSV exports, Google Sheets exports and data backup files contain the real values.** [Dividend calendar files](#adding-dividends-to-your-calendar) leave amounts out.
 
 | | Items |
 |---|---|
@@ -1178,6 +1369,63 @@ With **Keep running in the tray when the window is closed** ("창을 닫아도 �
 - **macOS** — you can also turn it off under **Login Items** in System Settings. If the OS doesn't accept the registration, the checkbox clears itself.
 - **Linux** — the app can't set this for you. Add MyStock to your desktop environment's startup applications yourself.
 
+### AI connection (ask Claude about your portfolio)
+
+Lets AI apps such as Claude Desktop and Claude Code read the portfolio saved in MyStock and answer questions about it. It is off at first.
+It is read-only. The AI cannot trade or change your records.
+
+> ⚠ **Whatever the AI reads is sent to the servers of the company that makes it.** MyStock cannot delete it after that. Check that company's privacy policy first.
+
+**Turning it on**
+
+1. In **Settings → AI connection** ("AI 연결"), select **Turn on AI connection** ("AI 연결 켜기").
+2. Read the notice and confirm.
+3. Connect the AI app you use, as described below.
+
+**Connecting Claude Desktop** (macOS and Windows)
+
+1. Click **Download extension file** ("확장 파일 내려받기") and save `mystock.mcpb`.
+2. Double-click the file, or drag it onto the Claude Desktop window, and install it.
+3. In MyStock, click **Copy token** ("토큰 복사").
+4. Paste it into **연결 토큰** (connection token) on Claude Desktop's install screen.
+
+**Connecting Claude Code**
+
+1. Click **Copy command** ("명령 복사").
+2. Paste it into a terminal and run it.
+
+> ⚠ This command contains the token. It stays as is in the clipboard, your terminal history and Claude Code's settings file. While the command runs, other programs on this PC may briefly see it too.
+
+**What is sent to the AI**
+
+| What you can ask about | Weights only (default) | With amounts |
+|---|---|---|
+| Portfolio summary | Number of stocks, range of the overall return, ranges for the share of stocks, cash, other assets and loans | Market value and cost, profit, broker cash, total assets, exchange rate used |
+| Holdings | Stock name, code and currency, weight range, return, accounts holding it | Quantity, price, average cost, cost and market value, profit |
+| Dividends | Range for each month's and stock's share of the year's dividends, schedule for the next 3 months | Amounts by month and stock, per-share amount, quantity and pre-tax amount of upcoming dividends |
+| Realized gains | Return by year (general accounts overseas and domestic, tax-advantaged accounts) | Proceeds, cost, gain and number of sales by year |
+| Allocation | Weight ranges by currency, brokerage, account and tax type | Market value of each |
+
+The right column is sent in addition to the middle one. With amounts, weights are sent to one decimal place instead of as ranges. The time of the values is always sent.
+
+- **Send weights only, no amounts** ("금액 빼고 비중만 보내기") — on from the start. Turn it off to send amounts too.
+- **Weight ranges** — weights are sent in 5%-wide ranges such as "10~15%" or "5% 미만" (under 5%). Weights and the overall return are deliberately blurred by up to about 10%, to make amounts harder to guess. They are usually at most one range off the value on screen. The loan ratio can be further off. Returns of single stocks are not blurred and are sent as whole percents.
+- **What remains possible** — amounts and quantities are not sent, but a rough estimate of your total from the ranges and public share prices can't be fully ruled out. This matters more if your portfolio is small if you hold only a few shares of expensive stocks, or if the AI reads often over a long time while you keep buying the same number of shares. If that is a problem, don't turn the AI connection on.
+- **Hide amounts (⌘⇧H)** — while it is on, only weights are sent, whatever the setting above.
+- **Never sent** — account numbers, API keys, tokens, email addresses, memos, names of manual assets, file locations.
+- **Account names** — the alias is sent. If there is no alias, or it contains digits that look like an account number, a name like "토스증권 계좌 1" (Toss Securities account 1) is sent instead. A person's name in an alias can't be detected, so leave it out.
+- **If you mention an amount yourself** — once the AI knows one amount, it can roughly work out the others from the weights.
+- **How recent the values are** — they are the last values saved in the app. The AI's questions never query a brokerage. Open the dashboard first if you need the latest values. For brokerages managed by CSV, the oldest date is given separately.
+
+**Checking and disconnecting**
+
+- **See whether it is used** — the card shows the time of the last connection and how many times data was read.
+- **Disconnect** — clear **Turn on AI connection** and it stops at once. Quitting MyStock also stops it.
+- **If the token leaks** — click **Regenerate token** ("토큰 다시 만들기"). The old token stops working at once. Connect the AI app again with the new one.
+- **If it says another program is using the port** — quit that program and click **Try again** ("다시 시도"). If that doesn't work, pick another number with **Change port** ("포트 바꾸기") and connect the AI app again. If you don't know which program it is, click **Regenerate token** too. That program may have received the token from your AI app.
+- **If the AI app can't connect to MyStock** — check that MyStock is running and the AI connection is on.
+- **Backups** — this setting and the token are not included in backups. On a new PC, turn it on and connect again.
+
 ### Zooming in and out
 
 - **Zoom** — use a trackpad pinch, **⌘ (Ctrl) + scroll wheel**, or **⌘ (Ctrl) + `+` / `-` / `0`**. `0` returns to 100%.
@@ -1192,6 +1440,7 @@ With **Keep running in the tray when the window is closed** ("창을 닫아도 �
 - **Backup files** — ⚠ even with a password, holdings and the like aren't encrypted. Don't send them to anyone ([Data backup/restore](#backing-up-and-restoring-data-bottom-of-the-settings-screen)).
 - **Backup restore** — rejects files in the wrong format, files that would be excessively large when unpacked, and unencrypted API key files.
 - **External access** — the app's screens load only the app's own files and the MyStock backend on this PC. External links open in your browser.
+- **AI connection** — it opens only on this PC and only while you have it on. It uses a token separate from the app's, encrypted with the OS keychain ([AI connection](#ai-connection-ask-claude-about-your-portfolio)).
 - **Installed app** — other programs are kept from controlling the app to extract your keys.
   - Developer tools don't open. If started with remote debugging options (`--remote-debugging-port`, etc.), it quits immediately.
   - On macOS, other programs' code can't be injected into it.
@@ -1309,7 +1558,7 @@ Like the PC app, it works without a server. Your API keys and data are stored on
 
 - **Dashboard** ("대시보드") — total market value and P&L, holding weights, monthly dividends and net worth over time.
 - **Holdings** ("보유") — holdings and P&L by brokerage and account. The switch at the top opens [Trade History and Watchlist](#trade-history-and-watchlist).
-- **Dividends** ("배당") — dividends received by year, and upcoming dividends.
+- **Dividends** ("배당") — dividends received by year, and expected dividends for the next 12 months.
 - **Settings** ("설정") — connect brokerage keys and PC data, and turn on screen protection.
 
 Taken on an Android emulator with sample data. You can see the same screens in the app by [looking around with sample data](#looking-around-with-sample-data).
@@ -1348,13 +1597,13 @@ Switch between **보유종목 · 매매내역 · 관심종목** (Holdings · Tra
 You download a file and install it yourself, without a store. A Google Play Store release is **in preparation**; the app is not on the App Store.
 
 - **Required version** — Android 8.0 or later; iOS 16 or later on iPhone and iPad.
-- **Where to get it** — on GitHub Releases, look for **releases whose tag starts with `mobile-v`**. Example: `mobile-v0.3.0`, marked **Pre-release**.
+- **Where to get it** — on GitHub Releases, look for **releases whose tag starts with `mobile-v`**. Example: `mobile-v0.5.0`, marked **Pre-release**.
 - **Not the PC app** — the two are versioned separately. The "Latest" release at the top of the list is the PC app.
 - **Checking the file** — works the same way as for the PC app. See [Checking the downloaded file](#checking-the-downloaded-file-optional).
 
 Steps 1–3 below are for Android. On iPhone and iPad, finish [Installing on iPhone and iPad](#installing-on-iphone-and-ipad) first, then continue from step 4.
 
-1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser. Download `mystock-<version>.apk` (e.g. `mystock-0.3.0.apk`) from a `mobile-v…` release.
+1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser. Download `mystock-<version>.apk` (e.g. `mystock-0.5.0.apk`) from a `mobile-v…` release.
    The `v…` releases with `.dmg`, `.exe`, `.deb` and `.AppImage` files are for the PC.
 2. **Allow installing from unknown sources** — when you open the APK, Android blocks it ("For your security, your phone is not allowed to install unknown apps from this source").
    - Tap **Settings** in that prompt and turn on **Allow from this source** for the app you opened the APK with (Chrome, My Files, …). Go back and tap **Install**. You can turn it off again afterwards.
@@ -1484,10 +1733,10 @@ Pull down from the top of the screen and release to reload, the same as the **Re
 - **Summary card** — total market value ("총 평가금액"; total assets including cash are shown below under Net worth over time, as recorded by the PC), unrealized P&L and return (against cost), **today's P&L (vs. previous close)** ("오늘 손익 (전일 대비)"), P&L including dividends, and dividends this year (against invested amount).
 - **Top holdings by weight** — shows 5; expand with **show top 10** ("상위 10개까지 보기"). Each row shows "오늘 +amount (%)" (today). Tap a row to open Holdings.
 - **Weight by brokerage** — one stacked bar and a list.
-- **Monthly dividends** — this year's after-tax KRW bars for January–December and the monthly average. Tap a bar for that month's amount. The total equals dividends this year.
+- **Monthly dividends** — pick a **year** or **Next 12 months** ("앞으로 12개월") with the buttons at the top. Dark bars are dividends received, faded bars are expected (all after tax, in KRW). Tap a bar for that month's amount. This year's "받음" (received) amount equals dividends this year above.
 - **Net worth over time** — 1M, 3M, 1Y, All. If the PC app has recorded total assets, switch with the **Stocks / Total assets** ("주식 / 총자산") buttons. The date the PC app recorded the value is shown below it.
 
-**Today's P&L** is the same calculation as on the PC [Dashboard](#3-dashboard).
+**Today's P&L** uses the same formula as the PC [Dashboard](#how-todays-pl-is-calculated). The phone doesn't fill in missing holdings from quotes, so the amount can differ from the PC.
 
 - It includes only holdings **queried live on the phone** from brokerages that provide a previous close (Toss Securities, Korea Investment & Securities domestic).
 - Holdings shown as PC basis or last fetched, and other brokerages, show "—" and are left out of the total. You then see "일부 제외 — N종목은 전일 종가 없음" (partly excluded — N stocks have no previous close).
@@ -1500,8 +1749,12 @@ If a **refresh** fails while you're looking (for example, you moved to mobile da
 
 #### Dividends tab
 
-- **Received** — by year: monthly bars with the monthly average, and records grouped by month. Each group header shows that month's total.
-- **Upcoming** — shown when you have a Korea Investment & Securities key.
+- **Monthly dividends** ("월별 배당") — same as on the Dashboard. This year includes what is expected through December; past years show only dividends received.
+- **Expected by month** ("달마다 예상 배당") — expected amounts (after tax) from this month on. Tap a month to see it by stock.
+- **Records** ("배당 기록") — dividends received in the selected year, grouped by month. Each group header shows that month's total.
+- **Upcoming** ("다가오는 배당") — dividends confirmed for payment and this month's expected ones (before tax).
+
+Expected and upcoming dividends appear when the phone has a Korea Investment & Securities key. Expected amounts are estimated from your current quantities and past dividends, so actual amounts can differ. Received dividends go up to the PC app's last export, so later payments appear after the next one.
 
 #### Settings tab
 

@@ -15,23 +15,26 @@ import {
 } from '../calc/analysis';
 import { localToday } from '../format';
 import { usePlanner } from '../usePlanner';
-import type { AccountTaxType, AccountTaxTypeEntry, BrokerId } from '../types';
+import type { AccountTaxType, AccountTaxTypeEntry, BrokerId, CheckLimits } from '../types';
 import { useOverviewData } from './overview/useOverviewData';
 import { errorWithoutStored } from './overview/overviewStore';
 import { BenchmarkCard, CostCard, DiversificationCard, RiskCard } from './analysis/AnalysisCards';
-import { TwrCard } from './analysis/TwrCard';
+import { PortfolioCheckCard } from './analysis/PortfolioCheckCard';
+import { ReturnCards } from './analysis/ReturnCards';
 import { SimulationCard } from './analysis/SimulationCard';
 import SectionNav from '../components/SectionNav';
 
 /**
- * 분석 — 벤치마크 대비 성과, 시간가중 수익률(다 판 종목 포함, calc/timeWeighted.ts), 위험 지표, 분산 현황, 비용 분석, 은퇴·목표 시뮬레이션(calc/analysis.ts·simulation.ts).
+ * 분석 — 벤치마크 대비 성과, 시간가중 수익률(다 판 종목 포함, calc/timeWeighted.ts), 수익 기여도(calc/contribution.ts), 위험 지표, 포트폴리오 점검(calc/portfolioCheck.ts), 분산 현황, 비용 분석, 은퇴·목표 시뮬레이션(calc/analysis.ts·simulation.ts).
  * 데이터는 대시보드와 같은 `useOverviewData`(모든 증권사·계좌 보유, 매매내역, 배당, 월별 종가, 국내 지수)를 쓰고, 미국 벤치마크(SPY·QQQ)
  * 월말 종가와 계좌 세금 유형만 따로 받는다.
  */
 export default function Analysis() {
   const data = useOverviewData();
   const { holdings, trades, dividends, toKrw, dividendFxRateFor } = data;
-  const { planner, update } = usePlanner();
+  const { planner, error: plannerError, update } = usePlanner();
+  // null이면 백엔드가 기본값으로 되돌린다(기본값은 backend db/planner.ts 한 곳에만 있다)
+  const saveCheckLimits = (checkLimits: CheckLimits | null) => update({ checkLimits });
   const [usBench, setUsBench] = useState<Record<string, MonthlyReturn[]>>({});
   const [taxTypes, setTaxTypes] = useState<AccountTaxTypeEntry[]>([]);
   useEffect(() => {
@@ -115,12 +118,14 @@ export default function Analysis() {
         </div>
       ) : (
         <>
-          {/* 카드가 여섯 개라 화면이 길다 — 실현손익·배당금처럼 맨 위에 바로가기(2026-12-01 사용자 요청) */}
+          {/* 카드가 많아 화면이 길다 — 실현손익·배당금처럼 맨 위에 바로가기(2026-12-01 사용자 요청) */}
           <SectionNav
             items={[
               { id: 'an-benchmark', label: '벤치마크 대비 성과' },
               { id: 'an-twr', label: '시간가중 수익률' },
+              { id: 'an-contribution', label: '수익 기여도' },
               { id: 'an-risk', label: '위험 지표' },
+              { id: 'an-check', label: '포트폴리오 점검' },
               { id: 'an-diversification', label: '분산 현황' },
               { id: 'an-cost', label: '비용 분석' },
               { id: 'an-simulation', label: '은퇴·목표 시뮬레이션' },
@@ -129,8 +134,7 @@ export default function Analysis() {
           {data.loadingClosePrices && <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>월별 종가를 받는 중입니다 — 성과·위험 지표가 곧 채워집니다.</p>}
           <div id="an-benchmark" className="section-anchor" />
           <BenchmarkCard rows={benchRows} benchKeys={Object.keys(benches)} />
-          <div id="an-twr" className="section-anchor" />
-          <TwrCard
+          <ReturnCards
             holdings={holdings}
             holdingGaps={data.holdingGaps}
             trades={trades}
@@ -140,6 +144,17 @@ export default function Analysis() {
           />
           <div id="an-risk" className="section-anchor" />
           <RiskCard risk={risk} holdingRows={hRisk.rows} matrix={hRisk.matrix} />
+          <div id="an-check" className="section-anchor" />
+          <PortfolioCheckCard
+            holdings={holdings}
+            holdingGaps={data.holdingGaps}
+            toKrw={toKrw}
+            cash={data.cash}
+            fxRate={data.effectiveFxRate}
+            limits={planner?.checkLimits ?? null}
+            plannerError={plannerError}
+            onSave={saveCheckLimits}
+          />
           <div id="an-diversification" className="section-anchor" />
           <DiversificationCard d={div} />
           <div id="an-cost" className="section-anchor" />

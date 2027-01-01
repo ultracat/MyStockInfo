@@ -15,6 +15,7 @@ import { accountLabelsRouter } from './routes/accountLabels';
 import { kbRouter } from './routes/kb';
 import { googleRouter } from './routes/google';
 import { aboutRouter } from './routes/about';
+import { quotesRouter } from './routes/quotes';
 import { watchlistRouter } from './routes/watchlist';
 import { portfolioSnapshotsRouter } from './routes/portfolioSnapshots';
 import { createBackupRouter } from './routes/backup';
@@ -29,6 +30,7 @@ import { createDesktopSettingsRouter } from './routes/desktopSettings';
 import type { DesktopShell } from './desktopSettings';
 import { reportRouter } from './routes/report';
 import { dartRouter } from './routes/dart';
+import { aiConnectionRouter } from './routes/aiConnection';
 import { expressErrorHandler, mountCoreRoutes } from './expressAdapter';
 import { phase1Routes } from './core';
 
@@ -105,10 +107,12 @@ export function createApp(options: { apiToken: string; requestRestart?: () => vo
   app.use('/api/google', googleRouter);
   app.use('/api/about', aboutRouter);
   app.use('/api/watchlist', watchlistRouter);
+  app.use('/api/quotes', quotesRouter);
   app.use('/api/portfolio-snapshots', portfolioSnapshotsRouter);
   app.use('/api/phone-file', phoneFileRouter);
   app.use('/api/backup', createBackupRouter({ requestRestart: options.requestRestart }));
   app.use('/api/desktop-settings', createDesktopSettingsRouter({ shell: options.desktop }));
+  app.use('/api/ai-connection', aiConnectionRouter);
   app.use('/api/account-tax-types', accountTaxTypesRouter);
   app.use('/api/stock-links', stockLinksRouter);
 

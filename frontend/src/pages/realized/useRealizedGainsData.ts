@@ -24,6 +24,9 @@ export function useRealizedGainsData() {
   const [accountLabels, setAccountLabels] = useState<AccountLabel[]>([]);
   const [taxTypes, setTaxTypes] = useState<AccountTaxTypeEntry[]>([]);
   const [holdings, setHoldings] = useState<StoredHolding[]>([]);
+  // 신고 자료는 "못 받음"과 "없음"을 구분해야 한다 — 세금 유형을 모르면 ISA 매도가 섞이고, 보유를 모르면 수량을 맞춰 볼 수 없다.
+  const [taxTypesLoaded, setTaxTypesLoaded] = useState(false);
+  const [holdingsLoaded, setHoldingsLoaded] = useState(false);
   const plannerState = usePlanner();
 
   useEffect(() => {
@@ -46,11 +49,17 @@ export function useRealizedGainsData() {
       .catch(() => {});
     api
       .listAccountTaxTypes()
-      .then(setTaxTypes)
+      .then((v) => {
+        setTaxTypes(v);
+        setTaxTypesLoaded(true);
+      })
       .catch(() => {});
     api
       .listCurrentHoldings()
-      .then(setHoldings)
+      .then((v) => {
+        setHoldings(v);
+        setHoldingsLoaded(true);
+      })
       .catch(() => {});
   }, []);
 
@@ -59,8 +68,20 @@ export function useRealizedGainsData() {
     api.listTradesStore().then(setAllTrades).catch(() => {});
     api.listDividends().then(setAllDividends).catch(() => {});
     api.listAccountLabels().then(setAccountLabels).catch(() => {});
-    api.listAccountTaxTypes().then(setTaxTypes).catch(() => {});
-    api.listCurrentHoldings().then(setHoldings).catch(() => {});
+    api
+      .listAccountTaxTypes()
+      .then((v) => {
+        setTaxTypes(v);
+        setTaxTypesLoaded(true);
+      })
+      .catch(() => {});
+    api
+      .listCurrentHoldings()
+      .then((v) => {
+        setHoldings(v);
+        setHoldingsLoaded(true);
+      })
+      .catch(() => {});
     plannerState.reload();
   }, RESUME_REFRESH_MS);
 
@@ -105,6 +126,8 @@ export function useRealizedGainsData() {
     accountLabels,
     taxTypes,
     holdings,
+    taxTypesLoaded,
+    holdingsLoaded,
     plannerState,
   };
 }

@@ -2,7 +2,7 @@
 
 [한국어](PRIVACY.md)
 
-Effective date: 2026-12-30
+Effective date: 2026-12-31
 
 MyStock (the desktop app and the Android and iOS apps) is an open-source app that gathers my holdings, trades and dividends from several
 Korean brokerages' Open APIs onto one screen. This document explains what information the app handles, where it keeps it, and where it sends it.
@@ -13,7 +13,8 @@ The Korean version is the original; if the two differ, the Korean version applie
 - **The developer receives no personal information.** MyStock has no server run by the developer.
 - What the app handles (brokerage API keys and account, holdings, trade and dividend records) is stored **only on my device**.
 - The app connects directly only to the places a feature I turned on needs (such as my brokerage's official API servers — table below).
-- No analytics, advertising or crash-reporting tools are included. Information is never sold or handed to anyone.
+- If I turn on the desktop app's **AI connection** (off at first), the AI app I connect reads my portfolio and sends what it reads to the AI's company ("AI connection" below).
+- No analytics, advertising or crash-reporting tools are included. The developer never sells information or hands it to anyone.
 
 ## Information the app handles
 
@@ -25,6 +26,7 @@ The Korean version is the original; if the two differ, the Korean version applie
 | Holdings, broker cash, trades, dividends, account aliases, watchlist, plans | Brokerage APIs, CSV files I import, my own entries | The app's data folder on the device |
 | Manual assets (names and amounts of deposits, cash, real estate, loans etc., desktop) | My own entries | The app's data folder on the device. Google Sheets gets only the total-assets sum, never the list |
 | Google account email (desktop, only when Google Sheets is connected) | Google sign-in | On the device, only to show the connected account on the Settings screen |
+| AI connection token and setting, time of last connection and read count (desktop, only when turned on) | Created by the app | On the device. The token is encrypted with the OS keychain. Not included in backups |
 
 The Android and iOS apps exclude their data from device backup, so keys and records are not uploaded to Google or iCloud backup.
 
@@ -43,6 +45,23 @@ The app connects to the servers below **directly**, never through a developer se
 | GitHub (desktop) | When checking for a new version | Only a request for public release information (none of my information) |
 
 Any server the app connects to can see my IP address. This is why some brokerages ask me to register allowed IP addresses.
+
+## AI connection (desktop, only when I turn it on)
+
+MyStock itself sends nothing to an AI company. The AI app I connect reads MyStock inside this PC and sends what it reads to the servers of the company that makes the AI.
+What is sent is governed by that company's privacy policy, and MyStock cannot delete it.
+
+- **What it can read**
+  - Summary: number of stocks, overall return, share of stocks, cash, other assets and loans.
+  - Holdings: name, code and currency, weight, return, accounts holding it (brokerage name and alias).
+  - Dividends: each month's and stock's share of the year's dividends, schedule for the next 3 months.
+  - Realized gains: return by year (general accounts overseas and domestic, tax-advantaged accounts).
+  - Allocation: weights by currency, brokerage, account and tax type (general, ISA, pension and so on).
+  - The time of these values.
+- **Amounts** — amounts, quantities, prices per share and the exchange rate can be read only if I turn off "금액 빼고 비중만 보내기" (send weights only, no amounts). It is on from the start.
+- **Limits of leaving amounts out** — weights are given only as 5%-wide ranges. Even so, a rough estimate of the total from those ranges and public share prices can't be fully ruled out, especially for a small portfolio.
+- **What it cannot read** — account numbers, API keys and tokens, email addresses, memos, names of manual assets.
+- **Turning it off** — turning it off in Settings disconnects it at once. The Android and iOS apps don't have this feature.
 
 ## Deleting
 

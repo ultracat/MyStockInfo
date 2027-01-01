@@ -27,12 +27,13 @@ Details and history live in `notes/` (written in Korean) — read the note for t
 - `src/App.tsx` — left nav + `page` state (`Page` type, `PAGES`, `NAV_ITEMS`), keeping screens alive (`visited`, `PageActivity`), `React.lazy` chunks, `PageErrorBoundary`.
 - `src/pageActivity.tsx` — whether a page is visible (`useResumeRefresh`, `useWhenActive`). `src/useZoom.ts` — single source of truth for the screen scale.
 - `src/api.ts` — backend calls (port and token come from the URL hash), `markDataChanged()`, `BACKGROUND_WRITES`. `src/types.ts` — mirror of backend response types.
-- `src/format.ts` — shared number/money/date formatting (`localToday`, `formatRatePct`, `formatMoneyIn`, …) and the hide-amounts mask; `src/hideAmounts.ts` — its persistence, shortcut and hook. `src/fx.ts`·`fxLoader.ts` — exchange-rate rules and fetching.
+- `src/format.ts` — shared number/money/date formatting (`localToday`, `formatRatePct`, `formatMoneyIn`, …) and the hide-amounts mask; `src/hideAmounts.ts` — its persistence, shortcut and hook. `src/fx.ts`·`fxLoader.ts` — exchange-rate rules and fetching; `src/usdKrwOn.ts` — daily USD/KRW by date (time-weighted return, tax filing data).
 - `src/brokers.ts` — broker names, order, `API_BROKER_IDS`, `CSV_ONLY_BROKER_IDS`. `src/accountLabels.ts` — account aliases and display numbers.
 - `src/dividendOwnership.ts`·`dividendMatch.ts` — dividend row ownership rules, dividend ↔ holding-account matching. `src/kbSync.ts` — KB integration status.
 - `src/csv.ts`·`importResult.ts` — CSV parser/serializer (formula-injection safe), import result messages. `src/stockLinks.ts` — resolves external stock links.
 - `src/brokerSession.ts` — "in use on another device" (409 `BROKER_TOKEN_REVOKED`) state, pure + tested; `brokerReconnect.ts` reconnects (button or window focus only), `components/RevokedBanner.tsx` shows it.
 - `src/marketInsights.ts` — buy-caution and market-status hooks. `src/usePlanner.ts` — plan and target values. `src/allHoldings.ts` — holdings of all accounts (`loadAllHoldings`).
+- `src/etfComponents.ts` — ETF components already fetched by the dashboard card (the portfolio check reads them and never fetches).
 - `src/calc/` — pure calculations (tests in `frontend/test/`). Screen files hold only state, fetching and rendering.
 - `src/components/` — shared parts (`Hint`, `ActionMenu`, `SortButton`, `StockCell`, `AccountCell`, `SectionNav`, `CollapseToggle`, `QuickSearch`) and charts.
 - `src/pages/` — screen main files + per-screen subfolders (`overview/`, `holdings/`, `dividends/`, `trades/`, `realized/`, `settings/`, `watchlist/`, `analysis/`) — table in [Screen file split](notes/화면-파일-분할.md).

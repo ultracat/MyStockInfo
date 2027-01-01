@@ -11,9 +11,10 @@ import {
   monthlyAmountRows as monthlyAmountRowsOf,
   yearDividendTotal,
 } from '../calc/overview';
-import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote } from '../calc/todayPnl';
+import { TODAY_PNL_LABEL, todayPnlEmptyText, todayPnl as todayPnlOf, todayPnlExcludedNote, todayPnlQuoteNote, TODAY_PNL_LOADING_TEXT } from '../calc/todayPnl';
 import { DividendCards } from './overview/DividendCards';
 import { TodayPnlCard } from './overview/TodayPnlCard';
+import { useDayQuotes } from './overview/dayQuotesStore';
 import { DisclosuresCard, useDisclosures } from './overview/DisclosuresCard';
 import { HoldingsCards } from './overview/HoldingsCards';
 import { TrendCards } from './overview/TrendCards';
@@ -50,8 +51,9 @@ export default function Overview() {
     () => new Map(holdingDetailRows(holdings, toKrw).map((r) => [r.symbol, r.quantity])),
     [holdings, toKrw]
   );
-  // 오늘 손익(전일 대비) — 전일 종가를 주는 증권사의 보유만(calc/todayPnl.ts). 타일과 종목별 카드가 같은 값을 쓴다.
-  const todayPnl = useMemo(() => todayPnlOf(holdings, toKrw), [holdings, toKrw]);
+  // 오늘 손익(전일 대비) — 증권사 값이 없는 보유는 보유가 보인 뒤 시세로 채운다(calc/todayPnl.ts). 타일과 종목별 카드가 같은 값을 쓴다.
+  const dayQuotes = useDayQuotes(holdings, data.lastLoadedAt);
+  const todayPnl = useMemo(() => todayPnlOf(holdings, toKrw, dayQuotes.quotes), [holdings, toKrw, dayQuotes.quotes]);
   const dividendMonthlyRows = useMemo(() => dividendMonthlyRowsOf(dividends, year), [dividends, year]);
   const yearDividends = useMemo(() => yearDividendTotal(dividendMonthlyRows, dividendFxRateFor), [dividendMonthlyRows, dividendFxRateFor]);
   const heldDividends = useMemo(
@@ -136,8 +138,6 @@ export default function Overview() {
       {/* 카드가 많아 화면이 길다 — 분석·실현손익처럼 맨 위에 바로가기(2026-12-01 사용자 요청). 섹터·순자산 앵커는 카드 컴포넌트 안에 있다 */}
       <SectionNav
         items={[
-          ...(holdings.length > 0 && !storedView ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
-          { id: 'ov-assets', label: '총자산' },
           ...(disclosures ? [{ id: 'ov-disclosures', label: '내 종목 공시' }] : []),
           { id: 'ov-holdings', label: '보유종목 비중' },
           { id: 'ov-sector', label: '섹터 비중' },
@@ -147,6 +147,8 @@ export default function Overview() {
           { id: 'ov-etf', label: 'ETF 실질 비중' },
           { id: 'ov-returns', label: '수익률' },
           { id: 'ov-networth', label: '순자산 추이' },
+          ...(holdings.length > 0 && !storedView ? [{ id: 'ov-today', label: '오늘 손익' }] : []),
+          { id: 'ov-assets', label: '총자산' },
         ]}
       />
 
@@ -183,7 +185,7 @@ export default function Overview() {
           {storedView || todayPnl.totalKrw === null ? (
             <>
               <div className="value" style={{ color: 'var(--text-muted)' }}>—</div>
-              <div style={tileNote}>{storedView ? '새 값을 받은 뒤 계산합니다' : todayPnlEmptyText(todayPnl)}</div>
+              <div style={tileNote}>{storedView ? '새 값을 받은 뒤 계산합니다' : dayQuotes.loading ? TODAY_PNL_LOADING_TEXT : todayPnlEmptyText(todayPnl)}</div>
             </>
           ) : (
             <>
@@ -192,7 +194,8 @@ export default function Overview() {
               </div>
               <div style={tileNote}>전일 평가금액 대비 {formatRatePct(todayPnl.rate)}</div>
               {/* 합계에서 빠진 보유가 있으면 반드시 보인다 — 줄어든 합계를 전체처럼 읽지 않게 */}
-              {todayPnlExcludedNote(todayPnl) && <div style={tileNote}>{todayPnlExcludedNote(todayPnl)}</div>}
+              {todayPnlExcludedNote(todayPnl) && <div style={tileNote}>{dayQuotes.loading ? `일부 제외 — ${TODAY_PNL_LOADING_TEXT}` : todayPnlExcludedNote(todayPnl)}</div>}
+              {todayPnlQuoteNote(todayPnl) && <div style={tileNote}>{todayPnlQuoteNote(todayPnl)}</div>}
             </>
           )}
         </div>
@@ -226,23 +229,11 @@ export default function Overview() {
           <div style={tileNote}>예수금 {total.cashKrw === null ? '알 수 없음' : formatKrwValue(total.cashKrw)}</div>
           {!!total.manualKrw && <div style={tileNote}>직접 입력 {formatKrwValue(total.manualKrw)}</div>}
           {!!total.loanKrw && <div style={tileNote}>대출 -{formatKrwValue(total.loanKrw)}</div>}
-          {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 총자산 카드 참고</div>}
+          {cashMissing && <div style={tileNote}>일부 증권사 예수금 빠짐 — 맨 아래 총자산 카드 참고</div>}
         </div>
       </div>
       </div>
 
-      <div id="ov-today" className="section-anchor" />
-      {!storedView && <TodayPnlCard pnl={todayPnl} />}
-      <div id="ov-assets" className="section-anchor" />
-      <TotalAssetsCard
-        total={total}
-        assets={planner?.manualAssets ?? null}
-        loadError={planner ? null : plannerError}
-        onSave={async (manualAssets) => {
-          const saved = await updatePlanner({ manualAssets });
-          void recaptureTotalAssets(saved.manualAssets);
-        }}
-      />
       {disclosures && (
         <>
           <div id="ov-disclosures" className="section-anchor" />
@@ -255,7 +246,6 @@ export default function Overview() {
         accountLabels={accountLabels}
         totalMarketKrw={totalMarketKrw}
         toKrw={toKrw}
-        whenActive={data.whenActive}
       />
       <div id="ov-dividends" className="section-anchor" />
       <DividendCards
@@ -281,6 +271,18 @@ export default function Overview() {
         hasIndexData={hasIndexData}
         loadingClosePrices={data.loadingClosePrices}
         netWorthSnapshots={data.netWorthSnapshots}
+      />
+      <div id="ov-today" className="section-anchor" />
+      {!storedView && <TodayPnlCard pnl={todayPnl} loading={dayQuotes.loading} />}
+      <div id="ov-assets" className="section-anchor" />
+      <TotalAssetsCard
+        total={total}
+        assets={planner?.manualAssets ?? null}
+        loadError={planner ? null : plannerError}
+        onSave={async (manualAssets) => {
+          const saved = await updatePlanner({ manualAssets });
+          void recaptureTotalAssets(saved.manualAssets);
+        }}
       />
     </div>
   );

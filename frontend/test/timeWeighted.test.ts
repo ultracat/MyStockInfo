@@ -476,6 +476,15 @@ test('갖고 있던 종목에 단가 0으로 들어온 주식: 가격이 그대�
   near(moved.cumulative, 0);
   near(moved.months[1].buyKrw, 10000);
   assert.deepEqual(moved.freeShares.map((u) => u.symbol), ['A']);
+  // 환율을 받지 못해 금액이 0이어도 안내는 남는다
+  const USD = { symbol: 'U', currency: 'USD' };
+  const noFx = run({
+    trades: [trade('BUY', '2026-04-01', 10, 10, USD), trade('BUY', '2026-05-10', 10, 0, USD)],
+    holdings: [hold(20, 10, USD)],
+    closes: { U: series('2026-04', [10, 10, 10]).map((c) => ({ ...c, currency: 'USD' })) },
+    rates: { '2026-03-31': 1000 },
+  }).result;
+  assert.deepEqual([noFx.freeShares.map((u) => u.symbol), noFx.excluded.length], [['U'], 0]);
   const split = run({ ...o, holdings: [hold(200, 55)], closes: { A: series('2026-05', [100, 55]) } }).result;
   near(split.cumulative, 0.1); // 2:1 분할 뒤 10% 오름
   assert.deepEqual(split.freeShares, []);

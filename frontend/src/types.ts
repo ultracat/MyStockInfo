@@ -135,6 +135,10 @@ export interface StoredTrade {
   commission: number | null;
   tax: number | null;
   executedAt: string;
+  /** 증권사가 알려 준 결제일(지금은 토스만) — 없으면 추정한다(calc/taxFiling.ts). */
+  settlementDate?: string | null;
+  /** 증권사가 준 체결 시각(지금은 토스만) — null은 물었는데 없음, 항목이 없으면 이 칸이 생기기 전에 받은 행. */
+  filledAt?: string | null;
 }
 
 export type DividendCurrency = 'KRW' | 'USD';
@@ -207,6 +211,34 @@ export interface UpcomingDividend {
   lastBuyCertain?: boolean;
 }
 
+/** 보유 종목의 여러 해 주당 배당(`GET /dividends/history`, 백엔드 `dividendHistory.ts`). */
+export interface HeldStockRef {
+  symbol: string;
+  name: string;
+  currency: 'KRW' | 'USD';
+}
+export interface DividendHistoryEvent {
+  recordDate: string;
+  /** 주당 세전 금액(그 종목 통화) — 미정이면 null. */
+  perShare: number | null;
+  special?: true;
+  /** 같은 기준일에 다른 금액이 또 있다. */
+  conflict?: true;
+}
+export interface StockDividendHistory extends HeldStockRef {
+  events: DividendHistoryEvent[];
+  /** 주식 수가 바뀐 날(분할·병합·무상증자). */
+  splits: string[];
+  fetchedOn: string;
+  from: string;
+}
+export interface DividendHistoryResult {
+  available: boolean;
+  stocks: StockDividendHistory[];
+  failed: HeldStockRef[];
+  unsupported: HeldStockRef[];
+}
+
 /** 보유 종목의 발표된 배당 중 아직 살 수 있는 것 — 지급이 몇 달 뒤인 것까지(백엔드 `AnnouncedDividend`). */
 export interface BuyableDividend {
   symbol: string;
@@ -219,6 +251,9 @@ export interface BuyableDividend {
   /** 주당 금액(세전) — 국내는 미정이면, 미국은 확인하지 못했으면 null. */
   perShare: number | null;
 }
+
+/** 보유 종목의 발표된 배당 중 아직 지급 전인 것 — 다가오는 배당 목록에 없는 것까지(백엔드 `unpaidAnnounced`, 캘린더 파일용). */
+export type UnpaidDividend = Pick<BuyableDividend, 'symbol' | 'name' | 'currency' | 'recordDate' | 'payDate'>;
 
 /** 내 종목의 공시 한 건(OpenDART, 백엔드 dart/dartFilings.ts). */
 export interface DartFiling {
@@ -306,6 +341,9 @@ export interface TradeRecord {
   commission: number | null;
   tax: number | null;
   executedAt: string;
+  settlementDate?: string | null;
+  /** 증권사가 준 체결 시각(지금은 토스만) — null은 물었는데 없음, 항목이 없으면 이 칸이 생기기 전에 받은 행. */
+  filledAt?: string | null;
 }
 
 export interface StockInfo {
@@ -413,6 +451,34 @@ export interface WatchlistQuotes {
   tossError: { error?: string; detail?: string; code?: string } | null;
 }
 
+/** 현재가와 전일 종가를 한 출처에서 함께 받은 시세(`GET /quotes/day`) — "오늘 손익"의 빈칸용. */
+export interface DayQuote {
+  symbol: string;
+  price: number;
+  previousClose: number;
+  currency: 'KRW' | 'USD';
+  source: 'toss' | 'kis';
+}
+
+/** 마지막 가격 하나(`GET /quotes/last`) — `tradedAt`은 마지막 체결 시각(한국투자증권은 주지 않아 null). */
+export interface LastPrice {
+  symbol: string;
+  price: number;
+  currency: 'KRW' | 'USD';
+  tradedAt: string | null;
+  source: 'toss' | 'kis';
+}
+
+/** `hasToss`·`hasKis`는 키 등록 여부, `incomplete`는 이번에 끝까지 묻지 못한 종목(시세가 없는 종목과 다르다), `tossError`는 관심종목 시세와 같은 모양. */
+export interface LastPrices {
+  quotes: LastPrice[];
+  hasToss: boolean;
+  hasKis: boolean;
+  incomplete: string[];
+  tossError: WatchlistQuotes['tossError'];
+  kisError: { error: string } | null;
+}
+
 /** 일봉 한 줄(관심종목 상세, `GET /watchlist/candles/:symbol`). */
 export interface DailyCandle {
   date: string;
@@ -481,6 +547,20 @@ export interface DesktopSettings {
   openAtLogin: boolean;
   /** 백엔드가 마지막으로 들은 금액 가리기 상태 — OS 알림용(App.tsx가 알린다). 화면은 localStorage가 기준이라 이 값을 읽지 않는다. */
   hideAmounts: boolean;
+}
+
+/** AI 연결(읽기 전용 MCP 서버)의 상태 — backend/src/aiConnection/index.ts. 토큰은 들어 있지 않다. */
+export interface AiConnectionStatus {
+  enabled: boolean;
+  state: 'off' | 'starting' | 'on' | 'error';
+  error: string | null;
+  weightsOnly: boolean;
+  /** 금액 가리기가 켜져 있어 설정과 상관없이 비중만 나간다. */
+  hideAmounts: boolean;
+  port: number;
+  url: string;
+  readCount: number;
+  lastAccessAt: string | null;
 }
 
 export interface AppInfo {
@@ -586,6 +666,21 @@ export interface CashBalanceRecord {
   usd: { amount: number; fetchedAt: string } | null;
 }
 
+/** 포트폴리오 점검 기준(%) — null은 기준 없음. 뜻은 calc/portfolioCheck.ts. */
+export interface CheckLimits {
+  top1: number | null;
+  top3: number | null;
+  top5: number | null;
+  sector: number | null;
+  currency: number | null;
+  broker: number | null;
+  /** 이것만 "이상", 나머지는 "이하". */
+  cash: number | null;
+  lookThrough: number | null;
+  warning: number | null;
+  unclassified: number | null;
+}
+
 export interface PlannerState {
   dividendGoalMonthlyKrw: number | null;
   taxLimits: TaxLimits;
@@ -599,7 +694,11 @@ export interface PlannerState {
   simulation: SimulationPlan | null;
   savingsPlans: SavingsPlan[];
   manualAssets: ManualAsset[];
+  checkLimits: CheckLimits;
 }
+
+/** 계획 저장 요청 — 보낸 필드만 바뀐다. `checkLimits: null`은 기본값으로 되돌리기. */
+export type PlannerFields = Partial<Omit<PlannerState, 'checkLimits'>> & { checkLimits?: CheckLimits | null };
 
 /** Google Sheets 자동 내보내기 결과(backend google/autoExport.ts). `lastAt`은 마지막 성공 시각(ISO). */
 export interface GoogleAutoExportStatus {

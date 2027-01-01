@@ -1,11 +1,13 @@
 import { credentialsChanged, markRevoked, parseRevoked, revocationClock } from './brokerSession';
 import { markDataChanged } from './pageActivity';
 import { clearPreviousYearLog } from './pages/trades/previousYear';
+import type { SectorWeights } from './calc/overview';
 import type {
   AccountLabel,
   AccountTaxType,
   AccountTaxTypeEntry,
   AppInfo,
+  AiConnectionStatus,
   DesktopSettings,
   BrokerAccount,
   BrokerId,
@@ -30,10 +32,15 @@ import type {
   KisStockDetail,
   TossAccountCashFlows,
   BuyableDividend,
+  UnpaidDividend,
   UpcomingDividend,
+  DividendHistoryResult,
   DartFilingsStatus,
+  PlannerFields,
   PlannerState,
   TradeRecord,
+  DayQuote,
+  LastPrices,
   WatchlistEntry,
   WatchlistQuotes,
   DailyCandle,
@@ -104,6 +111,7 @@ const BACKGROUND_WRITES = [
   /^\/dart\/key$/, // OpenDART 인증키 — 보유·배당 데이터와 무관
   // 앱 동작 설정(트레이 상주·자동 실행)·첫 실행 안내 닫기 — 화면 데이터와 무관하다.
   /^\/desktop-settings(\/welcome\/dismiss)?$/,
+  /^\/ai-connection(\/token\/(reveal|regenerate))?$/, // AI 연결 설정·토큰 — 화면 데이터와 무관
   // "다른 기기에서 사용 중" 다시 연결 — 창 포커스마다 다시 시도하므로 실패해도 데이터 변경으로 치지 않는다(성공하면 brokerReconnect.ts가 직접 알린다).
   /^\/accounts\/[^/]+\/reconnect$/,
 ];
@@ -343,7 +351,7 @@ export const api = {
   // 토스 시장 정보 보조 기능 — 토스 미연동이면 빈 결과(화면은 이 정보 없이 동작).
   getMarketStatus: () => request<{ kr: MarketStatus | null; us: MarketStatus | null }>('/market-info/market-status'),
   getStockWarnings: (symbols: string[]) =>
-    request<{ bySymbol: Record<string, ActiveWarning[]> }>(
+    request<{ bySymbol: Record<string, ActiveWarning[]>; checked: number; tossKey: boolean }>(
       `/market-info/warnings?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
   getIndexMonthly: (months: number) =>
@@ -352,11 +360,15 @@ export const api = {
     request<{
       bySymbol: Record<string, string[]>;
       /** 종목별 섹터 배분(합 1, sector null = 분류 못 한 몫) — ETF는 구성종목·토스 ETF 분류로 채운다. */
-      weights: Record<string, Array<{ sector: string | null; weight: number }>>;
+      weights: SectorWeights;
       sources: Record<string, 'stock' | 'preferred' | 'etf-components' | 'etf-sector'>;
+      /** 물은 국내 ETF의 구성 종목 중 주식으로 확인된 코드. */
+      stockComponents: string[];
       date: string | null;
       /** 토스 ETF 분류표를 백그라운드로 만드는 중(약 2분) — 잠시 뒤 다시 부르면 채워진다. */
       etfPending: boolean;
+      tossKey: boolean;
+      kisKey: boolean;
     }>(
       `/market-info/sectors?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
@@ -364,20 +376,22 @@ export const api = {
   // 일정은 백엔드에 저장돼 하루 한 번 다시 받는다 — `refreshing`이면 뒤에서 받는 중(잠시 뒤 다시 부른다), `refresh`는 지금 다시 받기.
   // `months`를 주면 예상·추정을 이번 달 말이 아니라 그만큼 뒤까지(앞으로 12개월 예상 배당 카드).
   getUpcomingDividends: (refresh = false, months?: number) =>
-    request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; failed?: { symbol: string; name: string }[]; refreshing: boolean }>(
+    request<{ items: UpcomingDividend[]; buyable?: BuyableDividend[]; available: boolean; builtAt: string | null; failed?: { symbol: string; name: string }[]; missing?: { symbol: string; name: string }[]; unpaid?: UnpaidDividend[]; refreshing: boolean }>(
       `/dividends/upcoming?${new URLSearchParams({ ...(refresh ? { refresh: 'true' } : {}), ...(months ? { months: String(months) } : {}) })}`
     ),
+  // 보유 종목의 여러 해 주당 배당 — 백엔드가 저장해 두고 종목마다 7일에 한 번만 다시 받는다. `retry`는 실패한 종목을 바로 다시.
+  getDividendHistory: (retry = false) => request<DividendHistoryResult>(`/dividends/history${retry ? '?retry=true' : ''}`),
   // 계획·목표 값 — 보낸 필드만 바뀐다(db/planner.ts).
   getPlanner: () => request<PlannerState>('/planner'),
   // 지금 화면(보고서)을 PDF로 — 메인 프로세스가 저장 대화상자를 띄운다. 취소하면 saved: null.
   saveReportPdf: (fileName: string) => request<{ saved: string | null }>('/report/pdf', { method: 'POST', body: JSON.stringify({ fileName }) }),
-  updatePlanner: (patch: Partial<PlannerState>) =>
+  updatePlanner: (patch: PlannerFields) =>
     request<PlannerState>('/planner', { method: 'PUT', body: JSON.stringify(patch) }),
   getKisRealized: (from: string, to: string) =>
     request<{ accountId: string; rows: KisRealizedRow[]; overseasRows: KisRealizedRow[] | null }>(`/kis/realized?from=${from}&to=${to}`),
-  // 보유 국내 ETF의 구성 종목(상위 30) — 주식은 응답에서 빠진다. KIS 키 없으면 409.
+  // 보유 국내 ETF의 구성 종목(상위 30) — 주식은 응답에서 빠지고, 받지 못한 종목은 `failed`. KIS 키 없으면 409.
   getEtfLookThrough: (symbols: string[]) =>
-    request<{ etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>> }>(
+    request<{ etfs: Record<string, Array<{ symbol: string; name: string; weight: number }>>; failed: string[] }>(
       `/kis/etf-lookthrough?symbols=${encodeURIComponent(symbols.join(','))}`
     ),
   getKisStockDetail: (symbol: string) => request<KisStockDetail>(`/kis/stock-detail/${encodeURIComponent(symbol)}`),
@@ -489,6 +503,22 @@ export const api = {
     if (revokedBroker) markRevoked(revokedBroker, sentAt);
     return res;
   },
+  /** 현재가·전일 종가(오늘 손익의 빈칸용). 못 받은 종목은 빠진다. 토스가 밀려났으면 관심종목처럼 배너에만 표시하고 다시 연결하지 않는다. */
+  getDayQuotes: async (symbols: string[]) => {
+    const sentAt = revocationClock();
+    const res = await request<{ quotes: DayQuote[]; untraded: string[]; tossError: WatchlistQuotes['tossError'] }>(`/quotes/day?symbols=${encodeURIComponent(symbols.join(','))}`);
+    const revokedBroker = parseRevoked(409, res.tossError);
+    if (revokedBroker) markRevoked(revokedBroker, sentAt);
+    return { quotes: res.quotes, untraded: res.untraded };
+  },
+  /** 마지막 가격(실현손익 "판 뒤 주가"용). 토스가 밀려났으면 위와 같이 배너에만 표시한다. */
+  getLastPrices: async (symbols: string[]) => {
+    const sentAt = revocationClock();
+    const res = await request<LastPrices>(`/quotes/last?symbols=${encodeURIComponent(symbols.join(','))}`);
+    const revokedBroker = parseRevoked(409, res.tossError);
+    if (revokedBroker) markRevoked(revokedBroker, sentAt);
+    return res;
+  },
   addWatchlist: (symbol: string) =>
     request<WatchlistEntry>('/watchlist', { method: 'POST', body: JSON.stringify({ symbol }) }),
   removeWatchlist: (symbol: string) =>
@@ -527,6 +557,19 @@ export const api = {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `백업 다운로드 실패: ${res.status}`);
     }
+    return res.blob();
+  },
+  // AI 연결(설정 화면, 데스크톱만) — 토큰은 누를 때만 따로 받는다.
+  getAiConnection: () => request<AiConnectionStatus>('/ai-connection'),
+  updateAiConnection: (patch: { enabled?: boolean; weightsOnly?: boolean; port?: number }) =>
+    request<AiConnectionStatus>('/ai-connection', { method: 'PUT', body: JSON.stringify(patch) }),
+  revealAiToken: () => request<{ token: string }>('/ai-connection/token/reveal', { method: 'POST' }),
+  regenerateAiToken: () => request<AiConnectionStatus>('/ai-connection/token/regenerate', { method: 'POST' }),
+  downloadClaudeDesktopBundle: async (): Promise<Blob> => {
+    if (transport !== httpTransport) throw new Error('모바일에서는 지원하지 않는 기능입니다.');
+    const { baseUrl, token } = httpConnection();
+    const res = await fetch(`${baseUrl}/ai-connection/claude-desktop`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`확장 파일 만들기 실패: ${res.status}`);
     return res.blob();
   },
   // 휴대폰용 파일(Google 없이 폰으로 보내기) — 휴대폰용 시트와 같은 내용을 암호로 잠근 파일. 암호는 body로만 보낸다(backend routes/phoneFile.ts).

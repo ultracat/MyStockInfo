@@ -96,6 +96,7 @@ test('저장소 GET: 비어 있으면 빈 목록·기본값', async () => {
       simulation: null,
       savingsPlans: [],
       manualAssets: [],
+      checkLimits: { top1: 20, top3: 50, top5: 70, sector: 40, currency: 80, broker: 80, cash: 5, lookThrough: 25, warning: 0, unclassified: 20 },
     },
   });
 });

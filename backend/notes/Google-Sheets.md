@@ -204,7 +204,9 @@ PC가 배당 원화 환산에 쓰는 한국수출입은행 월평균(`fetchEximb
   덮지 않게. 상태 파일의 `enabled`, `POST /google/auto-export {enabled}`. 켜면 해시를 지우고 한 번 예약, 끄면 대기 중인 것을 취소.
   연결 해제해도 설정은 남는다.
 - **토스 계좌 목록(`listAccounts`)을 못 받은 회차는 자동 경로만 건너뛴다**(`lastError`) — accountSeq가 시트에 나가지 않게. 수동은 그대로.
-- **계정이 바뀌면**(연결·해제·클라이언트 변경·복원, `store.onAccountChanged`) 지난 해시와 예약한 재시도를 버린다. 저장해 둔 스프레드시트는
+- **계정이 바뀌면**(연결·해제·클라이언트 변경·복원, `store.onAccountChanged`) 지난 해시·`lastError`·예약한 재시도를 버리고, **로그인을 마쳤으면**(`markNewConnection`) 30초 뒤 한 번 내보낸다.
+  (2027-01-01: 오류를 남겨 두고 재시도만 취소해서, 로그인이 만료된 뒤 다시 연결해도 다음 데이터 쓰기까지 "다시 연결해 주세요"가 그대로 보였다 — 사용자가 두 번 다시 연결했다.
+  도는 중이던 옛 연결의 실패도 적지 않는다.) 저장해 둔 스프레드시트는
   `spreadsheetUnconfirmed`가 되고, 로그인 직후(그리고 `/status`, 실행마다 한 번, 비대화형) `confirmStoredSpreadsheet`가 메타데이터 GET으로
   확인한다 — 200이면 그대로 보이고, 404 또는 403 `PERMISSION_DENIED`(API 미사용 설정·스코프·한도 사유 제외, `isNoAccessError`)면 ID를 지워 다음 내보내기가 찾거나 만들게 하고, 그 밖의 오류면 미확인(ID 숨김)으로 둔다. `ensureSpreadsheet`도 확인하면 풀린다. 다른 계정의 파일은 404가 아니라
   403 `PERMISSION_DENIED`라 **확인 전 상태일 때만** "없다"로 보고 이름으로 찾거나 새로 만든다.

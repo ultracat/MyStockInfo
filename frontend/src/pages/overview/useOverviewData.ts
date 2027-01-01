@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { effectiveRate, toKrw as fxToKrw } from '../../fx';
-import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh, useWhenActive } from '../../pageActivity';
+import { RESUME_REFRESH_MS, usePageActive, useResumeRefresh } from '../../pageActivity';
 import { useOnReconnected } from '../../brokerSession';
 import { getOverviewState, reloadOverview, subscribeOverview } from './overviewStore';
 
@@ -27,7 +27,6 @@ export function useOverviewData() {
     ({ dataChanged }) => reloadOverview(dataChanged ? { afterInflight: true } : { maxAgeMs: SHARED_FRESH_MS }),
     RESUME_REFRESH_MS
   );
-  const whenActive = useWhenActive();
 
   // "다른 기기에서 사용 중"을 다시 연결했으면 보고 있는 화면은 바로 다시 받는다(숨겨진 화면은 markDataChanged로 다음에 보일 때).
   // 진행 중인 받기에 합류하면 안 된다 — 창을 되살릴 때 visibilitychange로 시작한 받기가 다시 연결 직전에 409를 받아 오류가 남는다.
@@ -62,7 +61,6 @@ export function useOverviewData() {
     lastLoadedAt: s.lastLoadedAt,
     storedView: s.storedView,
     handleRefresh,
-    whenActive,
     holdings: s.holdings,
     holdingGaps: s.holdingGaps,
     totalPurchaseKrw: s.totalPurchaseKrw,

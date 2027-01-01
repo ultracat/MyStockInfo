@@ -23,6 +23,7 @@ import { useInvestedByBroker } from './dividends/useInvestedByBroker';
 import { useUpcomingDividends } from './dividends/useUpcomingDividends';
 import { DividendCalendarCard } from './dividends/DividendCalendarCard';
 import { DividendYieldCard } from './dividends/DividendYieldCard';
+import { DividendGrowthCard } from './dividends/DividendGrowthCard';
 import { usePlanner } from '../usePlanner';
 import Hint from '../components/Hint';
 import SectionNav from '../components/SectionNav';
@@ -215,6 +216,7 @@ export default function Dividends() {
           { id: 'div-upcoming', label: '다가오는 배당' },
           { id: 'div-calendar', label: '배당 달력' },
           { id: 'div-yield', label: '종목별 배당수익률' },
+          { id: 'div-growth', label: '배당 성장' },
           { id: 'div-list', label: '배당 기록' },
         ]}
       />
@@ -289,10 +291,13 @@ export default function Dividends() {
 
 
       <div id="div-calendar" className="section-anchor" />
-      <DividendCalendarCard records={records} upcomingItems={upcomingAll} />
+      <DividendCalendarCard records={records} upcomingItems={upcomingAll} upcomingState={upcomingRaw} />
 
       <div id="div-yield" className="section-anchor" />
       <DividendYieldCard records={records} rateFor={dividendFxRateFor} />
+
+      <div id="div-growth" className="section-anchor" />
+      <DividendGrowthCard records={records} upcoming={upcomingRaw} upcomingItems={upcomingAll} rateFor={dividendFxRateFor} />
 
       <div id="div-list" className="section-anchor" />
       <DividendAddCard

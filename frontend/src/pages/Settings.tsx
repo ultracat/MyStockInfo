@@ -17,6 +17,7 @@ import { PhoneFileCard } from './settings/PhoneFileCard';
 import { errorText, useCardNotice } from './settings/notify';
 import { ACCOUNT_LIST_VERIFIES, runCredentialCheck, type CredentialCheck } from './settings/credentialCheck';
 import { useSettingsAccounts } from './settings/useSettingsAccounts';
+import { AiConnectionCard } from './settings/AiConnectionCard';
 import SectionNav from '../components/SectionNav';
 
 // 설정 화면 — 카드마다 파일 하나(pages/settings/, 2026-11-17 분할). 여기는 카드들이 함께 쓰는 것만 둔다:
@@ -102,6 +103,7 @@ export default function Settings() {
           { id: 'set-app', label: '앱 동작' },
           { id: 'set-google', label: 'Google Sheets' },
           { id: 'set-phone-file', label: '휴대폰용 파일' },
+          { id: 'set-ai', label: 'AI 연결' },
           { id: 'set-accounts', label: '계좌 별칭·세금 유형' },
           { id: 'set-backup', label: '백업' },
         ]}
@@ -130,6 +132,8 @@ export default function Settings() {
       <GoogleSheetsCard secureStorage={secureStorage} />
       <div id="set-phone-file" className="section-anchor" />
       <PhoneFileCard />
+      <div id="set-ai" className="section-anchor" />
+      <AiConnectionCard />
       <div id="set-accounts" className="section-anchor" />
       <AccountLabelsCard accounts={accounts} listNotice={accountsNotice} />
       <div id="set-backup" className="section-anchor" />

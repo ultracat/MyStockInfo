@@ -163,14 +163,14 @@ test('토스 숫자로 못 읽는 금액이 오면 조용히 0이 되지 않고 
 });
 
 test('토스 매매내역: status=CLOSED·기간 쿼리, 커서로 끝까지, 체결 0건 주문은 뺀다', async () => {
-  const order = (id: string, filled: string, side = 'BUY') => ({
+  const order = (id: string, filled: string, side = 'BUY', settlementDate: string | null = null) => ({
     orderId: id, symbol: 'AAPL', side, status: 'FILLED', price: '200', quantity: '1', currency: 'USD', orderedAt: '2026-01-05T10:00:00+09:00',
-    execution: { filledQuantity: filled, averageFilledPrice: '199.5', filledAmount: '199.5', commission: '0.1', tax: null, filledAt: '2026-01-05T23:31:00+09:00', settlementDate: null },
+    execution: { filledQuantity: filled, averageFilledPrice: '199.5', filledAmount: '199.5', commission: '0.1', tax: null, filledAt: '2026-01-05T23:31:00+09:00', settlementDate },
   });
   handlers['/api/v1/orders'] = (call) =>
     call.query.get('cursor') === 'C2'
       ? { body: { result: { orders: [order('o3', '0')], nextCursor: null, hasNext: false } } }
-      : { body: { result: { orders: [order('o1', '1'), order('o2', '2', 'SELL')], nextCursor: 'C2', hasNext: true } } };
+      : { body: { result: { orders: [order('o1', '1'), order('o2', '2', 'SELL', '2026-01-07')], nextCursor: 'C2', hasNext: true } } };
   const t = await tossAdapter.getTradeHistory!('1', { from: '2026-01-01', to: '2026-01-31' }, { forceRefresh: true });
   const first = pathCalls('/api/v1/orders')[0].query;
   assert.deepEqual([first.get('status'), first.get('from'), first.get('to'), first.get('limit')], ['CLOSED', '2026-01-01', '2026-01-31', '100']);
@@ -179,6 +179,9 @@ test('토스 매매내역: status=CLOSED·기간 쿼리, 커서로 끝까지, �
     ['o1', 'BUY', 1, 199.5, '2026-01-05'],
     ['o2', 'SELL', 2, 199.5, '2026-01-05'],
   ]);
+  // 결제일은 응답에 있는 값만 — 없으면 추정하지 않고 null
+  assert.deepEqual(t.map((x) => x.settlementDate), [null, '2026-01-07']);
+  assert.deepEqual(t.map((x) => x.filledAt), ['2026-01-05T23:31:00+09:00', '2026-01-05T23:31:00+09:00']); // 응답 그대로
 });
 
 test('토스 거래내역(배당·입출금 원천): 종류 필터·커서 페이지를 끝까지', async () => {

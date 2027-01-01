@@ -102,10 +102,14 @@ function cancelRetry(): void {
   retryTimer = null;
 }
 
-store.onAccountChanged(() => {
+store.onAccountChanged((connected) => {
   accountGeneration++;
   cancelRetry();
-  if (stateStore().read().hash !== null) patchState({ hash: null });
+  const { hash, lastError } = stateStore().read();
+  // 오류는 이전 연결의 것이다 — 남겨 두면 다시 연결해도 "다시 연결해 주세요"가 그대로 보인다(2027-01-01 사용자 제보).
+  if (hash !== null || lastError !== null) patchState({ hash: null, lastError: null });
+  // 위에서 재시도를 취소했으니, 다시 연결했으면 다음 데이터 쓰기를 기다리지 않고 한 번 예약한다.
+  if (connected) scheduleAutoExport();
 });
 
 /** 실제 앱 실행에서만 부른다(index.ts의 startServer — 테스트의 createApp에는 걸리지 않는다). */
@@ -215,7 +219,8 @@ async function runOnce(isRetry: boolean): Promise<void> {
   } catch (err) {
     if (!(await isConnected())) return; // 도는 중에 연결 해제 — 오류가 아니다
     if (!stateStore().read().enabled) return;
+    if (generation !== accountGeneration) return; // 도는 중에 다시 연결 — 옛 연결의 오류다. 새 연결의 내보내기가 예약돼 있다
     patchState({ lastError: redactText(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.') });
-    if (!isRetry && generation === accountGeneration) scheduleRetry();
+    if (!isRetry) scheduleRetry();
   }
 }

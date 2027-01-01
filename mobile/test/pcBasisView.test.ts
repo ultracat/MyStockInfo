@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dividendsPcFxNote, holdingsFallbackLines, pcBasisFxNote, pcBasisTotalNote } from '../src/view/pcBasis';
+import { fxBasisText, holdingsFallbackLines, pcBasisFxNote, pcBasisTotalNote } from '../src/view/pcBasis';
 
 // "PC 기준" 문구 — 값은 지어낸 것. 시각은 이 기기 시간대 기준으로 만든다.
 const AT = new Date(2026, 11, 22, 15, 5).toISOString();
@@ -53,23 +53,9 @@ test('pcBasisTotalNote: 마지막 조회 값으로 채운 증권사는 PC 기준
   assert.equal(pcBasisTotalNote({}, null, {}), null);
 });
 
-test('dividendsPcFxNote: 그 해 달러 배당 중 월평균 환율이 없는 달이 있고 오늘 환율이 PC 기준일 때만', () => {
-  const recs = [
-    { currency: 'USD', paidDate: '2026-03-15' },
-    { currency: 'KRW', paidDate: '2026-04-15' },
-  ];
-  assert.equal(dividendsPcFxNote(recs, 2026, () => false, PC, NOW), '달러 배당 일부 — 환율: PC 기준 · 12월 22일 오후 3:05 내보냄');
-  assert.equal(dividendsPcFxNote(recs, 2026, () => true, PC, NOW), null, '월평균 환율이 다 있으면 PC 환율을 안 씀');
-  assert.equal(dividendsPcFxNote(recs, 2026, () => false, null, NOW), null, '실시간·수동 환율');
-  assert.equal(dividendsPcFxNote(recs, 2025, () => false, PC, NOW), null, '그 해 달러 배당 없음');
-});
-
 test('마지막 조회 환율: PC 기준도 실시간도 아닌 "마지막 조회 시각"으로 — 대시보드·보유·배당', () => {
   const last = { at: new Date(2026, 11, 23, 6, 30).toISOString(), source: 'last-live' as const };
   assert.equal(pcBasisFxNote(last, NOW), '환율: 마지막 조회 06:30 (2시간 전)');
   assert.equal(pcBasisTotalNote({}, last, {}), '합계의 달러 환산은 마지막 조회 환율입니다.');
-  assert.equal(
-    dividendsPcFxNote([{ currency: 'USD', paidDate: '2026-03-15' }], 2026, () => false, last, NOW),
-    '달러 배당 일부 — 환율: 마지막 조회 06:30 (2시간 전)',
-  );
+  assert.equal(fxBasisText(last, NOW), '마지막 조회 06:30 (2시간 전)');
 });

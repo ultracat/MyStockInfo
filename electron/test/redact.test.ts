@@ -108,3 +108,9 @@ test('redactLogLine: 시작 줄의 버전·포트·주소는 남긴다', () => {
   const line = '[logging] MyStock 1.6.0 시작 — darwin arm64, Electron 45.5.0 / listening on http://127.0.0.1:4317';
   assert.equal(redactLogLine(line, '/home/x'), line);
 });
+
+test('redactLogLine: AI 연결 토큰(backend/src/aiConnection/settings.ts 형식)을 가린다', () => {
+  const token = `mystock-ai1-${'aB-_'.repeat(10)}xyz`; // 숫자가 하나도 없는 난수여도 머리글의 1 덕분에 걸린다
+  assert.equal(redactLogLine(`token ${token} end`, '/Users/someone'), 'token <redacted> end');
+  assert.equal(redactLogLine(`Authorization: Bearer ${token}`, '/Users/someone'), 'Authorization: Bearer <redacted>');
+});

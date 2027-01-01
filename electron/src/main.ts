@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { claimTrayHint, getCloseToTray, startServer, type DesktopShell } from '@mystock/backend';
+import { claimTrayHint, getCloseToTray, startServer, stopAiConnection, type DesktopShell } from '@mystock/backend';
 import { setupFileLogging } from './logging';
 import { autoStartAvailable, loginItemSettings, relaunchArgs, shouldQuitWhenAllWindowsClosed, shouldStartHidden, trayIconFile } from './trayPolicy';
 
@@ -424,6 +424,7 @@ async function startApp() {
     ? () => {
         // 인자를 직접 준다 — 안 주면 로그인 항목의 `--hidden`까지 물려받아 창 없이 트레이로만 다시 뜬다(trayPolicy.ts).
         app.relaunch({ args: relaunchArgs(process.argv) });
+        stopAiConnection(); // app.exit은 will-quit을 부르지 않는다
         app.exit(0);
       }
     : undefined;
@@ -462,6 +463,9 @@ async function startApp() {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 }
+
+// AI 연결(켜 둔 경우)의 문을 닫고 사용 횟수를 적는다 — 끄는 동안 새 요청을 받지 않게.
+app.on('will-quit', () => stopAiConnection());
 
 app.on('window-all-closed', () => {
   if (shouldQuitWhenAllWindowsClosed({ platform: process.platform, closeToTray: getCloseToTray(), trayReady: tray !== null })) {

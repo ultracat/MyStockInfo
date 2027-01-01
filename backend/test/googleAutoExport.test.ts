@@ -452,6 +452,33 @@ async function reconnect(): Promise<void> {
   calls = [];
 }
 
+test('로그인 만료로 실패한 뒤 다시 연결하면 옛 오류를 바로 지우고, 데이터 쓰기가 없어도 내보낸다', async () => {
+  await setGoogleClientCredentials({ clientId: '1-fake.apps.googleusercontent.com', clientSecret: 'fake-secret-value' });
+  await connect(-1000); // 만료 → 갱신이 invalid_grant
+  setHoldings(holding('000001'));
+  await elapse();
+  assert.match(getAutoExportStatus().lastError ?? '', /다시 연결/);
+  assert.equal(exportCount(), 0);
+
+  await googleStore.clearAccount();
+  await connect();
+  await googleStore.markNewConnection();
+  assert.equal(getAutoExportStatus().lastError, null);
+  await elapse();
+  assert.equal(exportCount(), 1);
+  assert.equal(getAutoExportStatus().lastError, null);
+  assert.ok(getAutoExportStatus().lastAt);
+});
+
+test('자동 내보내기가 꺼져 있으면 다시 연결해도 내보내지 않는다', async () => {
+  setAutoExportEnabled(false);
+  setHoldings(holding('000001'));
+  await connect();
+  await googleStore.markNewConnection();
+  await elapse();
+  assert.equal(exportCount(), 0);
+});
+
 test('다시 연결한 뒤 상태 조회에서 시트가 확인되면 ID·링크를 그대로 보여 준다', async () => {
   mock.timers.reset();
   await reconnect();

@@ -3,6 +3,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { getDataDir } from './paths';
 import { writeFileDurably } from './jsonStore';
+import { AI_CONNECTION_FILE, AI_TOKEN_FILE } from './aiConnection/settings';
 import { APP_VERSION } from './generated/appInfo';
 import { BackupPasswordError, MIN_BACKUP_PASSWORD_LENGTH, openSecrets, sealSecrets, type SealedSecrets } from './backupCrypto';
 import { clearCredential, getCredentialFields, listConfiguredBrokers, setCredentialFields } from './credentials';
@@ -42,8 +43,9 @@ export const SAFE_FILENAME_RE = /^[\w.-]+\.(json|sqlite)$/;
 const ACCESS_TOKEN_FILE_RE = /^[a-z0-9]+-token\.json$/;
 const isAccessTokenFile = (name: string) => ACCESS_TOKEN_FILE_RE.test(name);
 export const KEYCHAIN_FILES: ReadonlySet<string> = new Set(['credentials.json', 'google-account.json', EXIMBANK_KEY_FILE, DART_KEY_FILE, GOOGLE_CLIENT_FILE]);
-/** 이 PC의 것 — 백업에 넣지 않고, 백업에 들어 있어도 덮어쓰지 않는다: 앱 동작 설정(desktopSettings.ts), 지금 키로 받은 계좌 목록(savedAccountLists.ts), 휴대폰용 시트 자동 내보내기 상태. */
-const PC_ONLY_FILES: ReadonlySet<string> = new Set([DESKTOP_SETTINGS_FILE, ACCOUNT_LISTS_FILE, AUTO_EXPORT_STATE_FILE]);
+/** 이 PC의 것 — 백업에 넣지 않고, 백업에 들어 있어도 덮어쓰지 않는다: 앱 동작 설정(desktopSettings.ts), 지금 키로 받은 계좌 목록(savedAccountLists.ts), 휴대폰용 시트 자동 내보내기 상태,
+ *  AI 연결 설정·토큰(aiConnection/settings.ts — 복원으로 켜지거나 다른 PC의 토큰이 살아나면 안 된다. 비밀번호 백업에도 넣지 않는다). */
+const PC_ONLY_FILES: ReadonlySet<string> = new Set([DESKTOP_SETTINGS_FILE, ACCOUNT_LISTS_FILE, AUTO_EXPORT_STATE_FILE, AI_CONNECTION_FILE, AI_TOKEN_FILE]);
 const SECRETS_ENTRY = 'secrets.enc.json';
 
 interface SecretsPayload {

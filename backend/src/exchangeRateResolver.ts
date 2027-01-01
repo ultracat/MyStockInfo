@@ -17,6 +17,16 @@ export interface ResolvedExchangeRate extends ExchangeRate {
  * `Overview.tsx` 참고).
  */
 export async function resolveUsdKrwRate(opts?: { forceRefresh?: boolean }): Promise<ResolvedExchangeRate | null> {
+  const got = await fetchUsdKrwRate(opts);
+  if (got) lastKnown = { rate: got.midRate ?? got.rate, at: new Date().toISOString() };
+  return got;
+}
+
+/** 이 실행에서 마지막으로 받은 환율(메모리) — 증권사를 부르면 안 되는 곳(AI 연결)이 읽는다. 없으면 null. */
+let lastKnown: { rate: number; at: string } | null = null;
+export const lastKnownUsdKrwRate = (): { rate: number; at: string } | null => lastKnown;
+
+async function fetchUsdKrwRate(opts?: { forceRefresh?: boolean }): Promise<ResolvedExchangeRate | null> {
   if (isTossConfigured()) {
     try {
       const data = await fetchTossExchangeRate('USD', 'KRW', opts);

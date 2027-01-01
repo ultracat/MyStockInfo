@@ -5,6 +5,26 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
+## v1.11.1 — 2027-01-01
+
+- Fixed the "please reconnect" error staying on screen after you reconnected your Google account, when automatic export had failed because the sign-in expired. Reconnecting now clears the error right away and exports automatically 30 seconds later.
+
+## v1.11.0 — 2027-01-01
+
+- On the Dashboard, the **Today's P&L — by stock** ("오늘 손익 — 종목별") and **Total assets** ("총자산") cards can now be expanded and collapsed. They start collapsed and have moved to the bottom of the screen. The totals still appear in the summary cards at the top.
+- Added **AI connection** ("AI 연결") to Settings. You can ask Claude Desktop or Claude Code about your portfolio. It is read-only and off at first. Whatever the AI reads is sent to the company that makes it, so by default only weights are sent, in 5% ranges and without amounts. A rough estimate of the total still can't be fully ruled out. Account numbers, API keys and memos are never sent.
+- Added **profit contribution** ("수익 기여도") to the Analysis screen. It shows how much each stock made or lost over the chosen period, split into price, currency and dividends. Stocks you've sold completely are included, and the rows add up to the total. The period switches together with the time-weighted return card. Stocks that can't be calculated are left out with a reason.
+- Added a **portfolio check** ("포트폴리오 점검") to the Analysis screen. It compares the weight of your largest stock, sector, currency and brokerage, your cash, stocks with buy warnings and more with limits you set yourself. You can change or clear the limits. Items that can't be judged because data is missing are shown as "확인할 수 없음" (can't be checked), not as a pass.
+- Buy-warning badges and sector weights are fetched again every 30 minutes while the screen is visible. If a fetch fails, the app tries again by itself shortly after.
+- Added **price after selling** ("판 뒤 주가") to the Realized Gains screen. For each stock sold that year it shows the average sale price, the current price, the change since the sale and the difference in money. Quotes come from Toss Securities or KIS, only when you open the card. Missed dividends and fees aren't included.
+  A stock that may have split since the sale is marked "액면분할이 있었는지 확인" (check for a stock split) instead of showing a wrong difference, and the card says why any stock was left out.
+- Added **overseas stock tax filing data** ("해외주식 양도세 신고 자료") to the Realized Gains screen. It lists foreign stock sales in general accounts by settlement year with settlement-date exchange rates and exports them to CSV. You can pick first-in, first-out or moving average for each brokerage. Sales that can't be calculated, and sales whose tax year needs checking, are shown separately. For Toss Securities, the fill time gives the US trade date and the order of same-day trades (for trades fetched earlier, open those years again in Trade History). Lines whose settlement date may be a day off, or whose cost depends on the order of same-day trades, are marked. Requires a Korea Eximbank exchange rate key.
+- Dividends — save the payment dates and last days to buy of upcoming dividends as a calendar file (.ics) and see them in your phone's or computer's calendar ("캘린더 파일로 저장" on the dividend calendar card). Account numbers are never included, and amounts and quantities only if you choose to.
+- Dividends — added a **Dividend growth** ("배당 성장") card. It compares the dividend per share of your holdings year by year and shows the year-on-year change, 3- and 5-year annual averages and years in a row without a cut. It also shows the overall change across your holdings. Years with a different number of payments, moved record dates, a split or a special dividend aren't compared, and the reason is shown. Requires a KIS API key.
+- Fixed a dividend being counted twice in upcoming dividends and the 12-month forecast when a stock with record dates around the 1st had one announced at the end of the previous month because of a holiday.
+- **Today's P&L**: holdings without a previous close from the brokerage (NH, Kiwoom, LS, DB and KB Securities, KIS overseas, CSV-managed brokerages) are now calculated from Toss Securities or KIS quotes if you have either key. The card shows which quotes were used and why any stock was left out.
+  A stock is left out instead of showing a wrong amount if its quote is far from the holding's price, its day's move is over 30%, or it had no trades on the latest trading day. If Toss Securities is in use on another device, the app doesn't reconnect.
+
 ## v1.10.0 — 2026-12-31
 
 ### Numbers

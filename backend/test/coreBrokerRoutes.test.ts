@@ -17,6 +17,7 @@ const price = (krw: string) => ({ krw, usd: null });
 
 let tossAccounts: () => Response | Promise<Response> = () => json({ result: [{ accountSeq: 1, accountNo: ACCOUNT_NO, accountType: 'GENERAL' }] });
 let tossHoldings: () => Response = () => json({ error: 'no handler' }, 404);
+let kisComponents: (symbol: string) => Response = () => json({ error: 'no handler' }, 404);
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: string | URL) => {
   const u = new URL(String(url));
@@ -24,6 +25,8 @@ globalThis.fetch = (async (url: string | URL) => {
   if (u.pathname === '/api/v1/accounts') return tossAccounts();
   if (u.pathname === '/api/v1/holdings') return tossHoldings();
   if (u.pathname === '/api/v1/buying-power') return json({ result: { cashBuyingPower: '1000', currency: u.searchParams.get('currency') } });
+  if (u.pathname === '/oauth2/tokenP') return json({ access_token: 'kis-tok', token_type: 'Bearer', expires_in: 86400 });
+  if (u.pathname.endsWith('/inquire-component-stock-price')) return kisComponents(u.searchParams.get('FID_INPUT_ISCD')!);
   return json({ error: `no handler ${u.pathname}` }, 404);
 }) as typeof fetch;
 process.on('exit', () => (globalThis.fetch = realFetch));
@@ -102,6 +105,17 @@ test('증권사 500 → toErrorReply 502(본문 긴 숫자열 가림), 키 없�
   assert.deepEqual(await call('GET', '/kiwoom/cash-flows'), { status: 409, json: { error: '키움증권 API 키가 설정되지 않았습니다.' } });
   assert.deepEqual(await call('GET', '/kis/etf-lookthrough?symbols=000001'), { status: 409, json: { error: '한국투자증권 API 키가 설정되지 않았습니다.' } });
   assert.deepEqual(await call('POST', '/kb/sync-holdings'), { status: 409, json: { error: 'KB증권 API 키가 설정되지 않았습니다.' } });
+});
+
+test('ETF 구성: 받지 못한 종목은 failed로, 구성이 없는 주식은 어느 쪽에도 없다', async () => {
+  setPlatform(createMemoryPlatform({ credentials: { kis: { appKey: 'fake', appSecret: 'fake', accountNumber: '12345678-01' } } }));
+  await invalidateBrokerTokens('kis');
+  const row = { stck_shrn_iscd: '000099', hts_kor_isnm: '가짜전자', etf_cnfg_issu_rlim: '20.5' };
+  kisComponents = (s) => (s === '000083' ? json({ rt_cd: '1', msg1: '가짜 오류' }, 400) : json({ rt_cd: '0', output1: {}, output2: s === '000081' ? [row] : [] }));
+  assert.deepEqual(await call('GET', '/kis/etf-lookthrough?symbols=000081,000082,000083'), {
+    status: 200,
+    json: { etfs: { '000081': [{ symbol: '000099', name: '가짜전자', weight: 20.5 }] }, failed: ['000083'] },
+  });
 });
 
 test('GET /accounts·/accounts/toss, POST reconnect — 메모리 자격증명으로', async () => {

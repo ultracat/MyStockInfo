@@ -1754,7 +1754,7 @@ If a **refresh** fails while you're looking (for example, you moved to mobile da
 - **Records** ("배당 기록") — dividends received in the selected year, grouped by month. Each group header shows that month's total.
 - **Upcoming** ("다가오는 배당") — dividends confirmed for payment and this month's expected ones (before tax).
 
-Expected and upcoming dividends appear when the phone has a Korea Investment & Securities key. Expected amounts are estimated from your current quantities and past dividends, so actual amounts can differ.
+Expected and upcoming dividends appear when the phone has a Korea Investment & Securities key. Expected amounts are estimated from your current quantities and past dividends, so actual amounts can differ. Received dividends go up to the PC app's last export, so later payments appear after the next one.
 
 #### Settings tab
 

@@ -1,9 +1,9 @@
 import { BROKER_LABELS } from '@frontend/brokers';
-import { dividendMonthlyRows, yearDividendTotal, type RateFor } from '@frontend/calc/overview';
+import type { RateFor } from '@frontend/calc/overview';
 import { excludeReceived, monthlySummaryRows, sortUpcoming } from '@frontend/calc/dividends';
 import { formatKrwValue, formatMoneyIn, usdFmt } from '@frontend/format';
 import type { AccountLabel, DividendRecord, UpcomingDividend } from '@frontend/types';
-import { DIVIDENDS_EMPTY_TEXT, UNCONVERTED_DIVIDEND_TEXT, USD_CURRENT_RATE_TEXT, usesCurrentRate } from './overview';
+import { DIVIDENDS_EMPTY_TEXT } from './overview';
 
 // 모바일 배당 화면 계산 — 받은 배당(로컬 배당 기록, Sheets로 받기 전엔 보통 비어 있음)과 다가오는 배당(한국투자증권 키로 만든 일정).
 // 달러 배당은 데스크톱과 같은 `rateFor`(지급월 평균 환율 — 폰은 PC가 시트로 보낸 값, 없으면 오늘 환율)를 받는다. 환율이 없으면 합치지 않고 따로 알린다.
@@ -37,25 +37,6 @@ export function monthMoneyText(row: { totalKrw: number; totalUsd: number }, rate
   if (row.totalUsd === 0 || rate) return formatKrwValue(row.totalKrw + (rate ? row.totalUsd * rate : 0));
   const usd = `${usdFmt.format(row.totalUsd)} (환율 미적용)`;
   return row.totalKrw !== 0 ? `${formatKrwValue(row.totalKrw)} + ${usd}` : usd;
-}
-
-/**
- * 그 해 합계 — 대시보드 "올해 배당"과 같은 식(`yearDividendTotal`). 월평균 없이 현재 환율로 바꾼 달러가 있으면 `USD_CURRENT_RATE_TEXT`
- * (`hasMonthlyAvg` — 그 달 월평균을 받았는지), 환율이 없어 빠진 달러가 있으면 대시보드와 같은 안내.
- */
-export function yearTotal(
-  records: DividendRecord[],
-  year: number,
-  rateFor: RateFor,
-  hasMonthlyAvg: (month: string) => boolean,
-): { text: string; note: string | null } {
-  const rows = dividendMonthlyRows(records, year);
-  const total = yearDividendTotal(rows, rateFor);
-  const notes = [
-    ...(usesCurrentRate(rows, rateFor, hasMonthlyAvg) ? [USD_CURRENT_RATE_TEXT] : []),
-    ...(total.hasUnconvertedUsd ? [UNCONVERTED_DIVIDEND_TEXT] : []),
-  ];
-  return { text: formatKrwValue(total.totalKrw), note: notes.length > 0 ? notes.join(' · ') : null };
 }
 
 export interface RecordRow {

@@ -80,7 +80,8 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
   const top = useMemo(() => topHoldings(holdings, toKrw, expanded ? TOP_EXPANDED : TOP_COLLAPSED), [holdings, toKrw, expanded]);
   const shares = useMemo(() => stackedShares(brokerSlices(holdings, toKrw)), [holdings, toKrw]);
   // 월별 배당 카드 — 받은 배당 + 남은 예상(일정은 코어가 하루 한 번 받아 저장한 것을 배당 탭과 같이 쓴다).
-  const { upcoming, loadUpcoming } = useUpcomingDividends();
+  // 보유를 받은 뒤에 부르고, 다시 받을 때마다 새 수량으로 다시 계산한다(보유를 못 받았으면 저장된 수량으로).
+  const { upcoming, loadUpcoming } = useUpcomingDividends(data.lastLoadedAt?.getTime() ?? (data.loading ? null : 'stored'));
   const pending = useMemo(() => pendingDividends(upcoming, dividends, accountLabels), [upcoming, dividends, accountLabels]);
   const [dividendView, setDividendView] = useState<DividendView>(year);
   useResumeRefresh(() => {
@@ -95,13 +96,14 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
 
   // 시트를 다시 가져오면(시작·재개) 보이는 화면도 바로 다시 읽는다(숨은 화면은 markDataChanged가 다음에 보일 때).
   // 첫 받기가 도는 중에 반영됐으면 그 받기는 옛 저장소를 읽었을 수 있다 — 합류하지 않고 끝난 뒤 한 번 더.
-  useSheetApplied(() => {
-    void reloadOverview({ afterInflight: true });
-    loadUpcoming();
-  });
+  useSheetApplied(() => void reloadOverview({ afterInflight: true }));
 
   const busy = data.refreshing || data.loading;
-  const refresh = data.handleRefresh;
+  const refresh = async () => {
+    await data.handleRefresh();
+    // 예상은 보유를 받으면 다시 계산된다(위 loadKey). 배당 일정을 덜 받은 상태면 쉬는 시간을 기다리지 않고 지금 다시 받는다.
+    if (upcoming.available && !upcoming.builtAt) loadUpcoming(true);
+  };
 
   return (
     <section className="m-page">
@@ -206,6 +208,8 @@ function OverviewBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileTa
               pending={pending}
               upcoming={upcoming}
               rateFor={dividendFxRateFor}
+              hasMonthlyAvg={(m) => monthlyAvgFxRates[m]?.rate != null}
+              fxFallback={data.fxFallback}
               view={dividendView}
               onView={setDividendView}
             />

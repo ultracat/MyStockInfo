@@ -28,7 +28,8 @@ export function pcBasisTotalNote(
 }
 
 /** 대체 환율의 출처와 시각 — PC가 내보낸 값과 이 기기가 마지막으로 받은 값은 문구가 다르다. */
-const fxBasisText = (fx: FxFallback, now: number) => (fx.source === 'last-live' ? lastLiveText(fx.at, now) : pcBasisText(fx.at, now));
+/** 대체 환율의 출처 글자(대시보드·배당 카드 공용). */
+export const fxBasisText = (fx: FxFallback, now: number) => (fx.source === 'last-live' ? lastLiveText(fx.at, now) : pcBasisText(fx.at, now));
 
 /** 대체 환율 한 줄 — "환율: PC 기준 · 12월 22일 오후 3:05 내보냄" 또는 "환율: 마지막 조회 14:05 (3시간 전)". 실시간·수동 환율이면 null. */
 export function pcBasisFxNote(fxFallback: FxFallback | null, now: number = Date.now()): string | null {
@@ -54,20 +55,4 @@ export function holdingsFallbackLines(
     basisNote: lastLive ? '마지막 조회 값' : 'PC 기준 값',
     ipHint: fb.reason === 'failed' && isIpNotAllowed(fb.error) ? ipNotAllowedHint(broker) : null,
   };
-}
-
-/**
- * 배당 화면 — 그 해 달러 배당 중 지급월 평균 환율이 없어 오늘 환율로 바꾼 것이 있고, 그 오늘 환율이 대체 환율(PC 기준·마지막 조회)이면 한 줄.
- * `monthHasRate(YYYY-MM)`이 false인 달만 오늘 환율을 쓴다(데스크톱 배당 화면 규칙).
- */
-export function dividendsPcFxNote(
-  records: { currency: string | null; paidDate: string }[],
-  year: number,
-  monthHasRate: (month: string) => boolean,
-  fxFallback: FxFallback | null,
-  now: number = Date.now(),
-): string | null {
-  if (fxFallback === null) return null;
-  const used = records.some((r) => r.currency === 'USD' && r.paidDate.startsWith(`${year}-`) && !monthHasRate(r.paidDate.slice(0, 7)));
-  return used ? `달러 배당 일부 — 환율: ${fxBasisText(fxFallback, now)}` : null;
 }

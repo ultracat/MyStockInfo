@@ -6,8 +6,10 @@ import type { UpcomingDividendsState } from '../../components/UpcomingDividends'
 /**
  * 다가오는 배당 — 표(UpcomingDividends)와 "월별 배당금" 그래프의 흐린 예상 막대가 같이 쓴다. 백엔드가 일정을 파일에 저장해 두고
  * 하루 한 번 뒤에서 다시 받으므로 첫 응답은 바로 온다 — `refreshing`이면 5초 뒤 다시 불러 새 값으로 바꾼다. 새로고침 버튼은 `refresh=true`.
+ * `loadKey` — null이면 아직 받지 않고, 값이 바뀌면 다시 받는다. 예상은 **저장된** 보유 수량으로 계산하므로, 보유를 함께 받는 화면(모바일 대시보드)은
+ * 보유를 받은 시각을 넘겨 그 뒤에 부른다(먼저 부르면 새 휴대폰에서 "예상 0원"이 되고, 일정 조회가 보유 조회보다 앞에 줄 선다). 안 주면 열 때 한 번.
  */
-export function useUpcomingDividends() {
+export function useUpcomingDividends(loadKey: string | number | null = 'mount') {
   const [upcoming, setUpcoming] = useState<UpcomingDividendsState>({
     items: null, available: true, error: null, builtAt: null, refreshing: false,
   });
@@ -30,11 +32,11 @@ export function useUpcomingDividends() {
   }, []);
   useEffect(() => {
     upcomingAlive.current = true;
-    loadUpcoming();
+    if (loadKey !== null) loadUpcoming();
     return () => {
       upcomingAlive.current = false;
       if (upcomingTimer.current) clearTimeout(upcomingTimer.current);
     };
-  }, [loadUpcoming]);
+  }, [loadUpcoming, loadKey]);
   return { upcoming, loadUpcoming };
 }

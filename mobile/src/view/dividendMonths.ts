@@ -3,7 +3,10 @@ import type { RateFor } from '@frontend/calc/overview';
 import { monthsFrom } from '@frontend/calc/projection';
 import { formatMoneyIn } from '@frontend/format';
 import type { AccountLabel, DividendRecord, MonthlySummaryRow, UpcomingDividend } from '@frontend/types';
+import type { FxFallback } from '@frontend/fxLoader';
 import { monthMoneyText, yearOptions } from './dividends';
+import { USD_CURRENT_RATE_TEXT, usesCurrentRate } from './overview';
+import { fxBasisText } from './pcBasis';
 
 // 월별 배당 카드(대시보드·배당 탭 공용) — 연도를 고르거나 "앞으로 12개월"을 본다. 받은 배당(세후 기록) 위에 남은 예상(세후 추정)을 얹는다.
 // 예상은 데스크톱 "앞으로 12개월 예상 배당"과 같은 원본·규칙(`upcomingMonthlyRows` — 지급월, 없으면 기준월)이고, 이번 달부터만 센다.
@@ -25,9 +28,11 @@ export interface DividendMonths {
   receivedKrw: number;
   expectedKrw: number;
   totalKrw: number;
-  /** 월평균 = 합계 ÷ `averageMonths`(예상을 더하지 못한 올해만 이번 달까지, 그 밖은 12). */
-  averageKrw: number;
-  averageMonths: number;
+  /**
+   * 월평균 = 합계 ÷ `months`. 값을 아는 달만 센다 — 지난 해·예상까지 아는 보기는 12, 예상을 모르는 올해는 이번 달까지, 받은 기록이 하나도 없는
+   * 올해는 이번 달부터. 예상을 모르는 "앞으로 12개월"은 null(한 달 치를 12로 나누게 된다).
+   */
+  average: { krw: number; months: number } | null;
   max: number;
   hasUnconvertedUsd: boolean;
 }
@@ -86,17 +91,40 @@ export function dividendMonths(
   const receivedKrw = bars.reduce((s, b) => s + b.receivedKrw, 0);
   const expectedKrw = bars.reduce((s, b) => s + b.expectedKrw, 0);
   const totalKrw = receivedKrw + expectedKrw;
-  const averageMonths = view === Number(today.slice(0, 4)) && pending === null ? Number(today.slice(5, 7)) : 12;
+  const monthNo = Number(today.slice(5, 7));
+  let known: number | null = 12;
+  if (view === 'next12') known = pending === null ? null : 12;
+  else if (hasForecast(view, today)) known = pending === null ? monthNo : records.length === 0 ? 13 - monthNo : 12;
   return {
     bars,
     receivedKrw,
     expectedKrw,
     totalKrw,
-    averageKrw: totalKrw / averageMonths,
-    averageMonths,
+    average: known === null ? null : { krw: totalKrw / known, months: known },
     max: Math.max(0, ...bars.map((b) => b.receivedKrw + b.expectedKrw)),
     hasUnconvertedUsd: bars.some((b) => b.unconvertedUsd),
   };
+}
+
+/** 이 보기의 달러 배당(받음·예상) 중 지급월 평균이 없어 오늘 환율로 바꾼 것이 있으면 한 줄 — 오늘 환율이 대체 환율(PC 기준·마지막 조회)이면 그 출처까지. */
+export function currentRateNote(
+  view: DividendView,
+  records: DividendRecord[],
+  pending: UpcomingDividend[] | null,
+  rateFor: RateFor,
+  hasMonthlyAvg: (month: string) => boolean,
+  fxFallback: FxFallback | null,
+  today: string,
+  now: number = Date.now(),
+): string | null {
+  const inView = new Set(viewMonths(view, today));
+  const thisMonth = today.slice(0, 7);
+  const rows = [
+    ...monthlySummaryRows(records),
+    ...(hasForecast(view, today) ? upcomingMonthlyRows(pending ?? [], 'ALL', 'ALL').filter((r) => r.month >= thisMonth) : []),
+  ].filter((r) => inView.has(r.month));
+  if (!usesCurrentRate(rows, rateFor, hasMonthlyAvg)) return null;
+  return fxFallback ? `달러 배당 일부 — 환율: ${fxBasisText(fxFallback, now)}` : USD_CURRENT_RATE_TEXT;
 }
 
 /** 예상이 없거나 덜 온 까닭 한 줄(다 받았으면 null) — 예상이 0원인 것과 아직 모르는 것을 구분해 보인다. */

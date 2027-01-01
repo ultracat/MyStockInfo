@@ -3,7 +3,8 @@ import type { RateFor } from '@frontend/calc/overview';
 import { formatKrwValue, localToday } from '@frontend/format';
 import type { UpcomingDividendsState } from '@frontend/components/UpcomingDividends';
 import type { DividendRecord, UpcomingDividend } from '@frontend/types';
-import { dividendMonths, dividendViews, forecastNotice, hasForecast, viewTitle, type DividendMonths, type DividendView } from '../view/dividendMonths';
+import type { FxFallback } from '@frontend/fxLoader';
+import { currentRateNote, dividendMonths, dividendViews, forecastNotice, hasForecast, viewTitle, type DividendMonths, type DividendView } from '../view/dividendMonths';
 import { UNCONVERTED_DIVIDEND_TEXT } from '../view/overview';
 
 const BAR_H = 96;
@@ -16,7 +17,8 @@ export function DividendMonthsCard({
   rateFor,
   view,
   onView,
-  notes = [],
+  hasMonthlyAvg,
+  fxFallback,
 }: {
   records: DividendRecord[];
   /** 아직 받지 않은 배당(`pendingDividends`) — null = 모름(키 없음·불러오는 중·실패). */
@@ -25,15 +27,22 @@ export function DividendMonthsCard({
   rateFor: RateFor;
   view: DividendView;
   onView: (view: DividendView) => void;
-  /** 받은 배당의 환율 안내 등 화면마다 다른 줄. */
-  notes?: (string | null)[];
+  /** 그 달의 평균 환율을 받았는지 — 아니면 오늘 환율로 바꾼 것이라 알린다. */
+  hasMonthlyAvg: (month: string) => boolean;
+  /** 오늘 환율이 대체 환율이면 그 출처. */
+  fxFallback: FxFallback | null;
 }) {
   const today = localToday();
   const views = useMemo(() => dividendViews(records, today), [records, today]);
   const data = useMemo(() => dividendMonths(view, records, pending, rateFor, today), [view, records, pending, rateFor, today]);
   const forecast = hasForecast(view, today);
   const notice = forecast ? forecastNotice(upcoming) : null;
-  const lines = [notice, ...notes, data.hasUnconvertedUsd && !notes.some((n) => n?.includes(UNCONVERTED_DIVIDEND_TEXT)) ? UNCONVERTED_DIVIDEND_TEXT : null];
+  const lines = [
+    notice,
+    forecast && pending && records.length === 0 ? '받은 배당 기록이 없어 이번 달부터의 예상만 보입니다.' : null,
+    currentRateNote(view, records, pending, rateFor, hasMonthlyAvg, fxFallback, today),
+    data.hasUnconvertedUsd ? UNCONVERTED_DIVIDEND_TEXT : null,
+  ];
   return (
     <div className="m-card">
       <div className="m-chips m-chips-scroll" role="group" aria-label="볼 기간">
@@ -58,9 +67,11 @@ export function DividendMonthsCard({
           받음 {formatKrwValue(data.receivedKrw)} · 예상 {formatKrwValue(data.expectedKrw)}
         </div>
       )}
-      <div className="m-tile-sub text-muted">
-        월평균 {formatKrwValue(data.averageKrw)} ({data.averageMonths}개월)
-      </div>
+      {data.average && (
+        <div className="m-tile-sub text-muted">
+          월평균 {formatKrwValue(data.average.krw)} ({data.average.months}개월)
+        </div>
+      )}
       {lines.map((n) => n && (
         <div key={n} className="m-tile-sub text-muted">
           {n}
@@ -80,7 +91,8 @@ export function DividendMonthsCard({
             </span>
           </div>
           <p className="m-note text-muted">
-            예상은 배당 일정과 지난 배당으로 짐작한 세후 금액입니다(지금 보유 수량 기준). 배당 정책이 바뀌면 달라집니다.
+            예상은 배당 일정과 지난 배당으로 짐작한 세후 금액입니다(지금 보유 수량 기준). 배당 정책이 바뀌면 달라집니다. 받음은 PC가 마지막으로
+            내보낸 기록까지입니다.
           </p>
         </>
       )}

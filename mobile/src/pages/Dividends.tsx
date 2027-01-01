@@ -8,13 +8,12 @@ import { RESUME_REFRESH_MS, useResumeRefresh } from '@frontend/pageActivity';
 import { upcomingLoadNotice } from '@frontend/calc/dividends';
 import { useUpcomingDividends } from '@frontend/pages/dividends/useUpcomingDividends';
 import type { AccountLabel, BrokerId, DividendRecord } from '@frontend/types';
-import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming, yearTotal } from '../view/dividends';
+import { groupRecordsByMonth, monthTotals, recordRows, recordsEmptyText, upcomingCards, visibleUpcoming } from '../view/dividends';
 import { DividendMonthsCard } from '../components/DividendMonthsCard';
 import { KeyStatusGate } from '../KeyStatusGate';
 import { latestOnly } from '../latestOnly';
 import { expectedGroups, pendingDividends, viewTitle, type DividendView } from '../view/dividendMonths';
 import { useSheetApplied } from '../useSheetApplied';
-import { dividendsPcFxNote } from '../view/pcBasis';
 import { useKeyedBrokers } from '../useKeyedBrokers';
 import { emptyReason } from '../view/holdings';
 import type { MobileTab } from '../view/shell';
@@ -103,15 +102,10 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
   const year = view === 'next12' ? null : view; // 받은 기록 목록은 연도 보기에만
   const today = localToday();
   const months = useAmountMemo(() => (year === null ? [] : monthTotals(records ?? [], year, rateFor)), [records, year, rateFor]);
-  const total = useAmountMemo(
-    () => (year === null ? null : yearTotal(records ?? [], year, rateFor, (m) => monthlyFx[m]?.rate != null)),
-    [records, year, rateFor, monthlyFx],
-  );
   const rows = useAmountMemo(() => (year === null ? [] : recordRows(records ?? [], year)), [records, year]);
   const groups = useMemo(() => groupRecordsByMonth(rows, months), [rows, months]);
   const pending = useMemo(() => pendingDividends(upcoming, records, accountLabels), [upcoming, records, accountLabels]);
   const expected = useAmountMemo(() => (pending ? expectedGroups(view, pending, rateFor, today) : []), [view, pending, rateFor, today]);
-  const pcFxNote = year === null ? null : dividendsPcFxNote(records ?? [], year, (m) => monthlyFx[m]?.rate != null, fxFallbackOf(fx));
   const cards = useAmountMemo(
     () => (upcoming.items ? upcomingCards(visibleUpcoming(upcoming.items, records ?? [], today, accountLabels)) : null),
     [upcoming.items, records, today, accountLabels],
@@ -159,12 +153,14 @@ function DividendsBody({ keyed, goTo }: { keyed: BrokerId[]; goTo: (tab: MobileT
             rateFor={rateFor}
             view={view}
             onView={setView}
-            notes={[total?.note ?? null, pcFxNote]}
+            hasMonthlyAvg={(m) => monthlyFx[m]?.rate != null}
+            fxFallback={fxFallbackOf(fx)}
           />
           {expected.length > 0 && (
             <>
               <h2 className="m-section-title">달마다 예상 배당 (세후)</h2>
               {/* 달을 누르면 종목별 — 처음에는 접어 둔다(주간 분배 종목이 많으면 길다) */}
+              <p className="m-note text-muted">달을 누르면 종목별 금액이 펼쳐집니다.</p>
               <ul className="m-list">
                 {expected.map((g) => (
                   <li key={g.month}>

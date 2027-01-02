@@ -7,7 +7,7 @@ import { getCredentialFields, setCredentialFields, clearCredential, hasCredentia
 import { bumpKeyGeneration } from '../src/keyGeneration';
 import { singleRun } from '../src/dividendSync/singleRun';
 import { getSectorsFor } from '../src/marketInsights';
-import { fetchUsRows, planSymbolDividends } from '../src/upcomingDividends';
+import { fetchKrRows, fetchUsRows, planSymbolDividends } from '../src/upcomingDividends';
 import { listDividends } from '../src/db/dividends';
 import { listTrades } from '../src/db/tradesStore';
 import { parseTradeImportRow } from '../src/importRows';
@@ -93,6 +93,31 @@ test('미국 배당: ICE 일정(앞뒤 120일)이 비어도 기간별권리의 �
   assert.deepEqual(planSymbolDividends(rows.X!, '2026-12-20', '2027-12-20').map((p) => p.recordDate.slice(0, 7)), ['2027-06'], '연 1회 배당도 예상에 나온다');
   handler = () => ({ rt_cd: '0', output: [], output1: [] });
   assert.deepEqual(await fetchUsRows(['Y'], '2026-12-20'), { Y: [] });
+});
+
+test('국내 배당 예상: 연 1회 배당 종목은 기간을 넓혀 주기를 알아본다(금액 미정 일정이 먼저 올라와도)', async () => {
+  await setCredentialFields('kis', { appKey: 'a', appSecret: 's', accountNumber: '12345678-01' });
+  const all = [
+    { record_date: '20241231', per_sto_divi_amt: '900', divi_pay_dt: '2025/04/18' },
+    { record_date: '20251231', per_sto_divi_amt: '1000', divi_pay_dt: '2026/04/17' },
+    { record_date: '20261231', per_sto_divi_amt: '0', divi_pay_dt: '' },
+  ];
+  let calls = 0;
+  handler = (u) => {
+    if (!u.pathname.endsWith('/ksdinfo/dividend')) return undefined;
+    calls++;
+    return { rt_cd: '0', output1: all.filter((r) => r.record_date >= u.searchParams.get('F_DT')!) };
+  };
+  const rows = await fetchKrRows(['000001'], '2026-12-20');
+  assert.equal(calls, 2);
+  assert.equal(rows['000001']?.length, 3);
+  const plan = planSymbolDividends(rows['000001']!, '2026-12-20', '2028-06-30');
+  assert.ok(plan.some((p) => p.recordDate === '2026-12-31' && p.perShare > 0), '금액 미정인 올해 기준일');
+  assert.ok(plan.some((p) => p.recordDate.startsWith('2027-12')), '다음 해 기준일');
+  calls = 0;
+  handler = () => (calls++, { rt_cd: '0', output1: [] });
+  assert.deepEqual(await fetchKrRows(['000002'], '2026-12-20'), { '000002': [] });
+  assert.equal(calls, 1, '배당이 없는 종목은 한 번만 부른다');
 });
 
 test('tax 칸이 생기기 전의 배당 기록은 null로 읽는다(시트에 "undefined"가 적히지 않게)', () => {

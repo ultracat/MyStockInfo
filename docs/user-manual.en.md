@@ -11,7 +11,7 @@ MyStock is a desktop app that brings together the holdings, profit and loss, div
 > The app's interface is in Korean, so the screenshots are in Korean; this manual gives the English meaning of each label and the Korean
 > label in quotes the first time it appears.
 >
-> This manual covers **v1.11.1**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
+> This manual covers **v1.11.2**. For changes by version, see the [changelog (CHANGELOG.en.md)](../CHANGELOG.en.md).
 
 ## Contents
 
@@ -1597,13 +1597,13 @@ Switch between **보유종목 · 매매내역 · 관심종목** (Holdings · Tra
 You download a file and install it yourself, without a store. A Google Play Store release is **in preparation**; the app is not on the App Store.
 
 - **Required version** — Android 8.0 or later; iOS 16 or later on iPhone and iPad.
-- **Where to get it** — on GitHub Releases, look for **releases whose tag starts with `mobile-v`**. Example: `mobile-v0.5.0`, marked **Pre-release**.
+- **Where to get it** — on GitHub Releases, look for **releases whose tag starts with `mobile-v`**. Example: `mobile-v0.5.1`, marked **Pre-release**.
 - **Not the PC app** — the two are versioned separately. The "Latest" release at the top of the list is the PC app.
 - **Checking the file** — works the same way as for the PC app. See [Checking the downloaded file](#checking-the-downloaded-file-optional).
 
 Steps 1–3 below are for Android. On iPhone and iPad, finish [Installing on iPhone and iPad](#installing-on-iphone-and-ipad) first, then continue from step 4.
 
-1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser. Download `mystock-<version>.apk` (e.g. `mystock-0.5.0.apk`) from a `mobile-v…` release.
+1. **Get the APK** — open [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases) in the phone's browser. Download `mystock-<version>.apk` (e.g. `mystock-0.5.1.apk`) from a `mobile-v…` release.
    The `v…` releases with `.dmg`, `.exe`, `.deb` and `.AppImage` files are for the PC.
 2. **Allow installing from unknown sources** — when you open the APK, Android blocks it ("For your security, your phone is not allowed to install unknown apps from this source").
    - Tap **Settings** in that prompt and turn on **Allow from this source** for the app you opened the APK with (Chrome, My Files, …). Go back and tap **Install**. You can turn it off again afterwards.

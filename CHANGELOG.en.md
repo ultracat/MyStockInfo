@@ -5,7 +5,7 @@
 Changes in each MyStock version. Download installers from [GitHub Releases](https://github.com/ultracat/MyStockInfo/releases).
 For how to use each feature, see the [user manual](docs/user-manual.en.md).
 
-## Unreleased
+## v1.11.2 — 2027-01-02
 
 - Fixed a security issue when restoring a backup: a file whose name differed only in upper and lower case could overwrite your Google connection or API keys.
 - Holdings — refreshing didn't fetch deposits and withdrawals again for **principal based on deposits** ("입금 기준 투자원금"), so money you had just deposited looked like profit. Fixed.
@@ -14,7 +14,7 @@ For how to use each feature, see the [user manual](docs/user-manual.en.md).
 - Fixed the annualized return showing thousands of percent for an account whose first deposit counts as today.
 - Trades in currencies other than KRW and USD were counted as if they were won. They are now left out of realized gains and cost analysis, and the app says so.
 - Dollar dividends and buys without an exchange rate are no longer dropped silently. The year-end tax helper shows how many were left out, and the regular investment plan shows "환율 미적용" (no exchange rate) instead of "누락" (missed).
-- Fixed US stocks that pay once or twice a year missing from the dividend forecast.
+- Fixed Korean and US stocks that pay once or twice a year missing from the dividend forecast.
 - Fixed stocks losing their sector on days when part of the Toss Securities sector data couldn't be fetched.
 - Fixed the "올해" (this year) return missing from the Analysis screen in December.
 - Connecting a Google account or changing an account's tax type in Settings now shows up on other screens right away. Before, you had to restart the app.

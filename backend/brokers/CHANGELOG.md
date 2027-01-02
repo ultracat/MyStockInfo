@@ -4,7 +4,7 @@
 
 이 패키지는 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다. 0.x 동안은 minor 버전이 호환 깨짐을 뜻할 수 있습니다.
 
-## 출시 전
+## 0.7.1 — 2027-01-02
 
 - 고침: 속도 제한 — 순서를 기다리던 호출이, 기다리는 사이 늘어난 대기 시간(한도 초과·남은 횟수 부족)을 무시하고 나가던 문제
 - 고침: NH 입출금 요약이 `forceRefresh`를 입출금내역 조회에 넘기지 않던 문제. `fetchNhDepositWithdrawals`에 `opts`(선택)를 더했다

@@ -4,7 +4,7 @@
 
 This package follows [Semantic Versioning](https://semver.org/). While on 0.x, a minor version may contain breaking changes.
 
-## Unreleased
+## 0.7.1 — 2027-01-02
 
 - Fixed: rate limiting — a call already waiting for its turn ignored a longer wait set in the meantime (limit exceeded, few requests left)
 - Fixed: the NH cash-flow summary didn't pass `forceRefresh` on to the deposit/withdrawal query. `fetchNhDepositWithdrawals` takes an optional `opts`
